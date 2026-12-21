@@ -142,6 +142,42 @@ pub(crate) async fn workflow(
     lease: Arc<Lease>,
     cancel: &Cancellation,
 ) -> Result<()> {
+    drive_workflow(host, store, lease, cancel).await.map(|_| ())
+}
+
+pub(crate) async fn workflow_tool(
+    host: &impl TaskHost,
+    store: &Arc<Store>,
+    owner: Arc<Lease>,
+    parent: &str,
+    key: &str,
+    arguments: Value,
+    cancel: &Cancellation,
+) -> Result<Option<Value>> {
+    let req = call(store, "beginWorkflowTool");
+    let lease = owner.clone();
+    let (actor, handle) = (parent.to_owned(), key.to_owned());
+    let started = store
+        .write(move |db| workflows::begin_tool(db, &req, &lease, &actor, &handle, &arguments))
+        .await;
+    match started {
+        Ok(Some(previous)) => return Ok(Some(previous)),
+        Ok(None) => (),
+        Err(e) if (400..500).contains(&e.status) => return Ok(Some(json!({"error":e.message}))),
+        Err(e) => return Err(e),
+    }
+    if !drive_workflow(host, store, owner.clone(), cancel).await? {
+        return Ok(None);
+    }
+    workflows::finish_tool(store, owner).await
+}
+
+async fn drive_workflow(
+    host: &impl TaskHost,
+    store: &Store,
+    lease: Arc<Lease>,
+    cancel: &Cancellation,
+) -> Result<bool> {
     loop {
         if cancel.cancelled() {
             return Err(invalid());
@@ -152,7 +188,8 @@ pub(crate) async fn workflow(
             .write(move |db| workflows::advance(db, &req, &owner))
             .await?
         {
-            Progress::Finished | Progress::Suspended => return Ok(()),
+            Progress::Finished => return Ok(true),
+            Progress::Suspended => return Ok(false),
             Progress::Continue => continue,
             Progress::Execute(work) => {
                 let stop = Cancellation::new();
@@ -175,7 +212,7 @@ pub(crate) async fn workflow(
                     }
                 };
                 let Some(answer) = response else {
-                    return Ok(());
+                    return Ok(false);
                 };
                 let req = call(store, "recordWorkflowResult");
                 let owner = lease.clone();

@@ -8,6 +8,8 @@ use zeekagent_verification::{portions, substantive};
 
 pub mod conversation;
 pub mod directory;
+mod independent;
+pub mod inquiry;
 
 /// Negative authority is monotonic. A planner paraphrase cannot upgrade the
 /// access specified in the original passage, even with a writable default.
@@ -96,6 +98,7 @@ pub struct Assignment {
     pub text: String,
     pub owner: Option<usize>,
     pub participants: Vec<usize>,
+    pub separate_acceptance: bool,
 }
 
 fn valid(text: &str) -> bool {
@@ -155,6 +158,7 @@ impl Claim {
             text: self.quote.clone(),
             owner,
             participants: self.participant_indices.clone(),
+            separate_acceptance: false,
         })
     }
 }
@@ -276,11 +280,12 @@ impl Plan {
                             text,
                             owner,
                             participants: owner.into_iter().collect(),
+                            separate_acceptance: false,
                         });
                     }
                     Ok(())
                 };
-            for row in bound {
+            for row in independent::combine(self, source, bound)? {
                 if row.start < next {
                     return Err(Invalid::Overlap);
                 }

@@ -23,6 +23,7 @@ zeekagent-delegation.workspace = true
 zeekagent-context.workspace = true
 zeekagent-processes.workspace = true
 zeekagent-models.workspace = true
+zeekagent-network.workspace = true
 zeekagent-model-api.workspace = true
 zeekagent-security.workspace = true
 zeekagent-verification.workspace = true

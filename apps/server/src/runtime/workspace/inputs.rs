@@ -106,35 +106,21 @@ impl Runs {
 }
 
 pub(super) fn capture_digest(target: &Target) -> String {
-    digest(&json!([
-        "native-capture/1",
-        target.config.root_identity,
-        target.config.settings,
-        target.policy,
-        target
-            .actor
-            .as_deref()
-            .and_then(|a| a.candidate.as_deref())
-            .map(|id| (id, &target.tree.scope))
-    ]))
+    let candidate = target
+        .actor
+        .as_deref()
+        .and_then(|a| a.candidate.as_deref())
+        .map(|id| (id, &target.tree.scope));
+    execution::input_digest::capture(&target.config, &target.policy, candidate)
 }
 
 pub(super) fn policy_digest(target: &Target, owner: &Lease) -> String {
-    digest(&json!([
-        "native-policy/2",
-        target.config.permission,
-        target.config.permission_revision,
-        target.policy,
-        target
-            .actor
-            .as_deref()
-            .and_then(|a| a.candidate.as_deref())
-            .map(|id| (id, &target.tree.scope)),
-        owner.configuration["execution_mode"],
-        owner.run["execution_limit"],
-        owner.configuration["limits"],
-        owner.configuration["verification_policy"]
-    ]))
+    let candidate = target
+        .actor
+        .as_deref()
+        .and_then(|a| a.candidate.as_deref())
+        .map(|id| (id, &target.tree.scope));
+    execution::input_digest::policy(&target.config, &target.policy, candidate, owner)
 }
 
 #[derive(Clone)]

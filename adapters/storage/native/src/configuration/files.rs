@@ -96,7 +96,7 @@ impl Scope {
         }
     }
 
-    fn pin_root(&self) -> Result<Vec<File>> {
+    pub(super) fn pin_root(&self) -> Result<Vec<File>> {
         if !self.root.is_absolute() || self.root.parent().is_none() {
             return Err(forbidden());
         }
@@ -313,7 +313,7 @@ fn pin(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn open_regular(path: &Path) -> Result<Option<File>> {
+pub(super) fn open_regular(path: &Path) -> Result<Option<File>> {
     if !plain(path, false)? {
         return Ok(None);
     }
@@ -353,18 +353,22 @@ fn open_regular(path: &Path) -> Result<Option<File>> {
 }
 
 fn read_file(path: &Path) -> Result<Option<Vec<u8>>> {
+    read_limited(path, LIMIT)
+}
+
+pub(super) fn read_limited(path: &Path, limit: usize) -> Result<Option<Vec<u8>>> {
     let Some(file) = open_regular(path)? else {
         return Ok(None);
     };
     let meta = file.metadata().map_err(|_| forbidden())?;
-    if meta.len() > LIMIT as u64 {
+    if meta.len() > limit as u64 {
         return Err(too_large());
     }
     let mut bytes = Vec::with_capacity(meta.len() as usize);
-    file.take(LIMIT as u64 + 1)
+    file.take((limit as u64).saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(|_| forbidden())?;
-    if bytes.len() > LIMIT {
+    if bytes.len() > limit {
         return Err(too_large());
     }
     Ok(Some(bytes))
@@ -379,6 +383,10 @@ pub(crate) struct Change {
     pub after: Option<String>,
     #[serde(default)]
     archive: Option<Archive>,
+    #[serde(default)]
+    asset: Option<String>,
+    #[serde(default)]
+    executable: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -390,6 +398,102 @@ struct Archive {
 }
 
 impl Change {
+    /// Only a newly imported skill may introduce an arbitrary binary asset.
+    /// The authenticated journal carries the exact addition, never a caller-
+    /// supplied source path that could be replaced before crash recovery.
+    pub(super) fn asset(scope: Scope, path: String, data: &[u8], executable: bool) -> Result<Self> {
+        use base64::Engine;
+        let mut value = Self::from_bytes(scope, path, None, None)?;
+        value.asset = Some(base64::engine::general_purpose::STANDARD.encode(data));
+        value.executable = executable;
+        value.verify_asset()?;
+        Ok(value)
+    }
+
+    fn verify_asset(&self) -> Result<()> {
+        if self.scope.id.is_none()
+            || self.before.is_some()
+            || self.after.is_some()
+            || self.archive.is_some()
+            || self.asset.is_none()
+        {
+            return Err(forbidden());
+        }
+        let (name, relative) = self
+            .path
+            .strip_prefix(".zeek/skills/")
+            .and_then(|v| v.split_once('/'))
+            .ok_or_else(forbidden)?;
+        normal(name)?;
+        if relative.eq_ignore_ascii_case("SKILL.md") {
+            return Err(forbidden());
+        }
+        for part in relative.split('/') {
+            normal(part)?;
+        }
+        Ok(())
+    }
+
+    fn asset_bytes(&self) -> Result<Vec<u8>> {
+        use base64::Engine;
+        self.verify_asset()?;
+        base64::engine::general_purpose::STANDARD
+            .decode(self.asset.as_ref().ok_or_else(conflict)?)
+            .map_err(|_| conflict())
+    }
+
+    fn asset_matches(&self, after: bool) -> Result<bool> {
+        let bytes = self.asset_bytes()?;
+        let Some((path, _pins)) = self.scope.parent(&self.path, false)? else {
+            return Ok(!after);
+        };
+        let actual = read_limited(&path, bytes.len())?;
+        Ok(actual.as_deref() == after.then_some(bytes.as_slice()))
+    }
+
+    fn apply_asset(&self, forward: bool) -> Result<()> {
+        if self.asset_matches(forward)? {
+            return Ok(());
+        }
+        if !self.asset_matches(!forward)? {
+            return Err(conflict());
+        }
+        let (path, _pins) = self
+            .scope
+            .parent(&self.path, forward)?
+            .ok_or_else(conflict)?;
+        let parent = path.parent().ok_or_else(forbidden)?;
+        if forward {
+            let mut tmp = tempfile::Builder::new()
+                .prefix(".zeek-asset-")
+                .tempfile_in(parent)
+                .map_err(|_| forbidden())?;
+            tmp.write_all(&self.asset_bytes()?)
+                .map_err(|_| forbidden())?;
+            #[cfg(unix)]
+            if self.executable {
+                use std::os::unix::fs::PermissionsExt;
+                tmp.as_file()
+                    .set_permissions(fs::Permissions::from_mode(0o700))
+                    .map_err(|_| forbidden())?;
+            }
+            tmp.as_file().sync_all().map_err(|_| forbidden())?;
+            tmp.persist_noclobber(&path).map_err(|_| conflict())?;
+        } else {
+            if !self.asset_matches(true)? {
+                return Err(conflict());
+            }
+            fs::remove_file(&path).map_err(|_| conflict())?;
+        }
+        #[cfg(unix)]
+        File::open(parent)
+            .and_then(|f| f.sync_all())
+            .map_err(|_| Error::unavailable())?;
+        if !self.asset_matches(forward)? {
+            return Err(conflict());
+        }
+        Ok(())
+    }
     pub fn from_bytes(
         scope: Scope,
         path: String,
@@ -408,6 +512,8 @@ impl Change {
             before: before.map(text).transpose()?,
             after: after.map(text).transpose()?,
             archive: None,
+            asset: None,
+            executable: false,
         })
     }
 
@@ -484,6 +590,9 @@ impl Change {
     }
 
     pub fn matches(&self, after: bool) -> Result<bool> {
+        if self.asset.is_some() {
+            return self.asset_matches(after);
+        }
         if let Some(archive) = &self.archive {
             return self.archived(archive, after);
         }
@@ -492,6 +601,9 @@ impl Change {
     }
 
     pub fn apply(&self, forward: bool) -> Result<()> {
+        if self.asset.is_some() {
+            return self.apply_asset(forward);
+        }
         if self.scope.id.is_some() && !self.path.starts_with(".zeek/") {
             return Err(forbidden());
         }

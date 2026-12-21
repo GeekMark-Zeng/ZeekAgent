@@ -179,6 +179,12 @@ impl Runs {
         if cancel.cancelled() {
             return Err(invalid());
         }
+        if matches!(request.name.as_str(), "get_process" | "stop_process") {
+            return Ok(self
+                .process_result(owner, invocation, &request.name, &request.arguments, cancel)
+                .await?
+                .value);
+        }
         if request.name == "read_artifact" {
             return Ok(self
                 .artifact(&owner, invocation, &request.arguments)

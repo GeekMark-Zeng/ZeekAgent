@@ -82,9 +82,36 @@ pub struct Publication {
     pub(super) task: String,
     pub(super) revision: u64,
     pub(super) takeover: bool,
+    scope: Selector,
     lease: String,
     plan: Vec<Write>,
     pending: Vec<usize>,
+}
+
+#[derive(Clone)]
+pub(super) enum Selector {
+    All,
+    Module(String, u64),
+    Takeover,
+}
+impl Selector {
+    fn module(&self) -> Option<(&str, u64)> {
+        match self {
+            Self::Module(id, n) => Some((id, *n)),
+            _ => None,
+        }
+    }
+    fn required(
+        &self,
+        db: &Connection,
+        lease: &Lease,
+        task: &Value,
+    ) -> Result<Option<pipeline::Bound>> {
+        if matches!(self, Self::Takeover) {
+            return Ok(None);
+        }
+        pipeline::release(db, lease, task, self.module())
+    }
 }
 
 impl Publication {
@@ -182,7 +209,7 @@ fn reserve(
     publication: &mut Publication,
 ) -> Result<()> {
     execution::validate_lease(db, req, lease)?;
-    proposal(
+    let (task, _) = proposal(
         db,
         lease,
         &publication.parent,
@@ -190,7 +217,13 @@ fn reserve(
         publication.revision,
         publication.takeover,
     )?;
+    let reviewed = publication.scope.required(db, lease, &task)?;
     for (index, write) in publication.plan.iter().enumerate() {
+        if reviewed.as_ref().is_some_and(|bound| {
+            bound.declared.get(&write.path).map(|f| &f.digest) != write.after.as_ref()
+        }) {
+            return Err(conflict());
+        }
         let applied = observed(db, lease, &publication.parent, write)?;
         if applied.is_some() {
             if write.observed != write.after {
@@ -238,6 +271,34 @@ pub async fn prepare_delivery(
     current_snapshot: Option<&str>,
     takeover: bool,
 ) -> Result<Publication> {
+    let selected = if takeover {
+        Selector::Takeover
+    } else {
+        Selector::All
+    };
+    prepare_for(
+        store,
+        lease,
+        parent,
+        id,
+        version,
+        current_snapshot,
+        selected,
+    )
+    .await
+}
+
+pub(super) async fn prepare_for(
+    store: &Store,
+    lease: Arc<Lease>,
+    parent: &str,
+    id: &str,
+    version: u64,
+    current_snapshot: Option<&str>,
+    scope: Selector,
+) -> Result<Publication> {
+    let takeover = matches!(scope, Selector::Takeover);
+    let selection = scope.clone();
     let owner = lease.clone();
     let actor = parent.to_owned();
     let task = id.to_owned();
@@ -250,7 +311,9 @@ pub async fn prepare_delivery(
         .read(move |db| {
             execution::validate_lease(db, &check, &owner)?;
             let (row, scope) = proposal(db, &owner, &actor, &task, version, takeover)?;
-            if row["invocation_id"].is_null()
+            let reviewed = selection.required(db, &owner, &row)?;
+            if (takeover && row["contract"]["owner_key"].is_string())
+                || row["invocation_id"].is_null()
                 || row["contract"]["writable_paths"]
                     .as_array()
                     .is_some_and(Vec::is_empty)
@@ -259,9 +322,12 @@ pub async fn prepare_delivery(
             }
             let live = current.as_deref().ok_or_else(conflict)?;
             execution::verify_current_capture(db, &check, Owner::Run(&owner), live)?;
-            let working = candidates::published(db, live, scope.clone())?;
+            let parent_files = authority::constraints(db, &owner)?
+                .restrict(Default::default())
+                .map_err(translate)?;
+            let working = candidates::published(db, live, parent_files)?;
             let frozen = candidates::frozen(db, &owner, &row, scope)?;
-            Ok(Some((working, frozen)))
+            Ok(Some((working, frozen, reviewed)))
         })
         .await?;
     let dir = store.directory().to_owned();
@@ -271,17 +337,40 @@ pub async fn prepare_delivery(
         task: id.clone(),
         revision: version,
         takeover,
+        scope,
         lease: lease.token.clone(),
         plan: vec![],
         pending: vec![],
     };
-    if let Some((working, frozen)) = data {
+    if let Some((working, frozen, reviewed)) = data {
         publication.plan = tokio::task::spawn_blocking(move || {
             let live = working.project(&dir)?;
             let candidate = frozen.project(&dir)?;
+            if let Some(bound) = &reviewed {
+                for (required, actual) in [
+                    (&bound.declared, &candidate.files),
+                    (&bound.dependencies, &live.files),
+                ] {
+                    if required.iter().any(|(name, file)| {
+                        actual.get(name).is_none_or(|blob| {
+                            blob.hash != file.digest
+                                || blob.length != file.byte_length
+                                || blob.executable != file.executable
+                        })
+                    }) {
+                        return Err(conflict());
+                    }
+                }
+            }
             let mut total = 0u64;
             let mut writes = vec![];
             for (path, (old, new)) in candidate.changes {
+                if reviewed
+                    .as_ref()
+                    .is_some_and(|bound| !bound.declared.contains_key(&path))
+                {
+                    continue;
+                }
                 let before = old.map(|v| v.hash);
                 let after = new.as_ref().map(|v| v.hash.clone());
                 let key = format!("{PREFIX}{id}/{version}/{}", digest(&json!(path)));
@@ -352,7 +441,13 @@ pub fn accept(
         publication.takeover,
     )?;
     let mut files = BTreeMap::new();
+    let reviewed = publication.scope.required(db, lease, &task)?;
     for write in &publication.plan {
+        if reviewed.as_ref().is_some_and(|bound| {
+            bound.declared.get(&write.path).map(|f| &f.digest) != write.after.as_ref()
+        }) {
+            return Err(conflict());
+        }
         let applied = observed(db, lease, &publication.parent, write)?.ok_or_else(conflict)?;
         if db.execute(
             "UPDATE zeek_candidate_publications SET operation_id=?1 WHERE task_id=?2 AND revision=?3
@@ -362,6 +457,9 @@ pub fn accept(
                 publication.parent,lease.token,write.path,write.key,write.before,write.after]
         )?!=1{return Err(conflict())}
         files.insert(write.path.clone(), applied);
+    }
+    if publication.scope.module().is_some() {
+        return Ok(task);
     }
     if let Some(actor) = task["invocation_id"].as_str() {
         let ordinal: u64 = db

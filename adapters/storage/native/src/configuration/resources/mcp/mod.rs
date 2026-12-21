@@ -5,6 +5,8 @@ use rusqlite::{OptionalExtension, params};
 use zeekagent_mcp::{Definition, Servers};
 mod catalogue;
 mod connections;
+pub(super) mod oauth;
+pub(in crate::configuration) use oauth::recover as recover_oauth;
 mod runtime;
 mod stdio;
 mod tools;
@@ -208,6 +210,9 @@ pub fn bind_mcp(
 }
 
 pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) -> Result<Reply> {
+    if req.operation.contains("Authorization") {
+        return oauth::dispatch(store, req, key).await;
+    }
     let (key, prior) = super::super::replay(store, key).await?;
     if let Some(reply) = prior {
         return Ok(reply);

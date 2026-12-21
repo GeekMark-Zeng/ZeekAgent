@@ -178,6 +178,10 @@ pub(crate) fn require_unused(db: &Connection, kind: &str, id: &str) -> Result<()
 }
 
 mod catalog;
+mod plugins;
+pub(crate) use plugins::{
+    publish_plugin_template, retire_plugin, set_plugin_enabled, validate_plugin_template,
+};
 mod commands;
 pub use commands::commands_catalog;
 mod debug;
@@ -185,10 +189,17 @@ pub(crate) mod draft;
 mod history;
 pub(crate) use history::{import_history, relocate_profile};
 mod dependencies;
+mod inline;
+pub use inline::{begin_tool, finish_tool};
+pub(crate) use inline::{catalog_for_turn, only_suspended_root, waiting_tool};
+mod replay;
+mod transfer;
+pub(crate) use transfer::{export_workspace, import_workspace, preview_import};
 mod run;
 pub(crate) use catalog::publish;
 pub(crate) use dependencies::guard;
 pub use dependencies::{actor_binding, expected_model};
+pub(crate) use replay::admit_replay;
 pub use run::{Progress, Work, advance, complete};
 pub(crate) use run::{admit_retry, prepare_retry};
 
@@ -326,15 +337,26 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
             )
             .await;
     }
-    let (req, owner) = store
+    let (req, owner, plugin) = store
         .read(move |db| {
             let owner = catalog::owner(db, &req)?;
-            Ok((req, owner))
+            let plugin = if let Some(id) = req.parameter("workflow_id") {
+                db.prepare_cached(
+                    "SELECT 1 FROM zeek_workflows WHERE id=? AND plugin_id IS NOT NULL",
+                )?
+                .exists([id])?
+            } else {
+                false
+            };
+            Ok((req, owner, plugin))
         })
         .await?;
     let writing = WRITES.contains(&req.operation.as_str());
     if writing || matches!(req.operation.as_str(), "runWorkflow" | "validateWorkflow") {
         configuration::refresh_resources(store, owner.as_deref(), None).await?;
+    }
+    if plugin && writing {
+        return plugins::change(store, req, key).await;
     }
     if owner.is_some() {
         catalog::refresh(store, None, false).await?;

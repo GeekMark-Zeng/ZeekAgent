@@ -189,6 +189,7 @@ mod controls;
 pub use candidates::{PrivateTree, candidate_task_id, private_tree};
 pub use controls::{Command, command, dispatchable, events, prior, record_accept, unsettled};
 mod mailbox;
+pub mod pipeline;
 mod publication;
 mod queue;
 pub(crate) use authority::check_action;

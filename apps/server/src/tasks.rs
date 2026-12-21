@@ -12,6 +12,12 @@ use zeekagent_storage::{
 };
 
 pub(crate) trait TaskHost: Send + Sync {
+    fn module_capture(
+        &self,
+        _lease: Arc<Lease>,
+    ) -> impl Future<Output = Result<delegations::pipeline::Capture>> + Send {
+        std::future::ready(Err(invalid()))
+    }
     fn tools(&self, lease: &Lease) -> BTreeSet<String>;
     fn snapshot(&self, lease: Arc<Lease>) -> impl Future<Output = Result<String>> + Send;
     fn generate(
@@ -54,10 +60,12 @@ fn invalid() -> Error {
     )
 }
 
+mod pipeline;
 mod scope;
+pub(crate) use pipeline::module_tool;
 mod workflow;
 pub(crate) use scope::{needs_scope, resolve_scope};
-pub(crate) use workflow::workflow;
+pub(crate) use workflow::{workflow, workflow_tool};
 mod children;
 #[cfg(test)]
 mod tests;

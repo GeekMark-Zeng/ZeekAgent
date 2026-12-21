@@ -1,9 +1,12 @@
 mod atomic;
 mod files;
+pub mod git;
 mod guard;
 mod job;
 mod launch;
 mod observe;
+mod package;
+pub use package::capture_git_package;
 mod paths;
 mod policy;
 mod stdio;
@@ -27,8 +30,8 @@ use paths::{Pins, Target};
 
 pub use files::{
     CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,
-    ManifestEntry, Mutation, PreparedMutation, PreparedRead, PreparedSearch, PreparedSnapshot,
-    SearchQuery, SearchResult, SnapshotManifest,
+    ManifestEntry, Mutation, PreparedMutation, PreparedPreview, PreparedRead, PreparedRemoval,
+    PreparedSearch, PreparedSnapshot, PreviewResult, SearchQuery, SearchResult, SnapshotManifest,
 };
 
 #[derive(Serialize)]

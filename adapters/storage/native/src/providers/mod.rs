@@ -6,6 +6,8 @@ mod files;
 mod jobs;
 mod legacy;
 mod migration;
+mod oauth;
+pub(crate) use oauth::OAuthVault;
 mod profile;
 mod references;
 mod secrets;
@@ -24,6 +26,7 @@ pub(crate) use legacy::restore_provider;
 pub(crate) use migration::{rewrites, stage_migration};
 pub(crate) use secrets::{McpCredential, verify_history_credentials};
 pub(crate) use secrets::{github_credential, resolve_github_token};
+pub(crate) use secrets::{search_identity, search_token};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 

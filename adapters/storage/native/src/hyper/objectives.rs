@@ -97,6 +97,16 @@ pub(super) fn inputs(
         info["input_revision"] = json!(r.get::<_, i64>(3)?);
         info["created_at"] = json!(r.get::<_, String>(5)?);
         info["execution_settings"] = input["execution_settings"].clone();
+        let source = field(&info, "id")?.to_owned();
+        if input["file_handoffs"].is_array() || input["legacy_file_rules"] == true {
+            info["file_handoffs"] = json!(handoffs::list(db, id, &source)?);
+        }
+        if matches!(
+            info["delivery_state"].as_str(),
+            Some("status_report" | "report_review")
+        ) {
+            info["inquiry"] = handoffs::inquiry::receipt(db, id, &source)?;
+        }
         if !input["reply_to"].is_null() {
             info["reply_to"] = input["reply_to"].clone();
         }
@@ -155,7 +165,8 @@ pub(super) fn create_input(
             return Err(conflict("objective_stopped"));
         }
         let n:i64=db.query_row(
-            "UPDATE zeek_hyper_objectives SET input_revision=input_revision+1,requirements_revision=requirements_revision+1,
+            "UPDATE zeek_hyper_objectives SET input_revision=(SELECT max(input_revision)+1
+               FROM zeek_hyper_inputs WHERE objective_id=zeek_hyper_objectives.id),requirements_revision=requirements_revision+1,
              closure='open',summary_json=NULL WHERE id=? RETURNING input_revision",[id],|r|r.get(0))?;
         (
             id.to_owned(),
@@ -183,6 +194,7 @@ pub(super) fn create_input(
     let delivery = json!({"delivery_state":if active{"pending"}else{"held"}});
     db.execute("INSERT INTO zeek_hyper_inputs(id,objective_id,input_revision,issuer_kind,text,request_json,created_at,
         delivery_json) VALUES(?,?,?,'user',?,?,?,?)",params![input,id,rev,text,body.to_string(),req.now,delivery.to_string()])?;
+    handoffs::register(db, req, &id, &input, body)?;
     let preference = crate::memory::remember_preference(db, req, &input)?;
     if preference.is_some() && plan {
         db.execute("UPDATE zeek_hyper_inputs SET delivery_json=json_object('delivery_state','delivered') WHERE id=?",
@@ -225,11 +237,17 @@ pub(super) fn submit(db: &Connection, req: &Call) -> Result<Reply> {
         return Err(invalid("new_task_settings"));
     }
     let text = field(&req.body, "text")?;
+    handoffs::validate_rules(db, &req.body["file_handoffs"])?;
     let goal = req.parameter("objective_id");
     let chat = conversations::connect(db, req, goal, text)?;
     let mut input = req.body.clone();
     if !input["reply_to"].is_null() {
         input["reply_to"] = conversations::quote(db, &chat, &input["reply_to"])?;
+    }
+    if let Some(id) = goal
+        && let Some(reply) = handoffs::inquiry::record(db, req, &chat, id, &input)?
+    {
+        return Ok(reply);
     }
     if interpret {
         return conversations::enqueue(db, req, &chat, goal, input);
@@ -298,9 +316,13 @@ fn control(db: &Connection, req: &Call, id: &str, brief: bool) -> Result<Reply> 
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             for run in runs {
                 stop_run(db, req, &run)?;
+                handoffs::revoke_run(db, req, &run)?;
             }
             db.execute("UPDATE zeek_hyper_work_items SET intent='stopped',state='stopped',version=version+1
                 WHERE objective_id=? AND management_state='managed'",[id])?;
+        }
+        if next == "active" {
+            delivery::complete(db, req, id)?;
         }
         changed(db, req, id)?
     } else {
@@ -309,7 +331,7 @@ fn control(db: &Connection, req: &Call, id: &str, brief: bool) -> Result<Reply> 
     Ok(Reply::json(202, detail(db, id, brief)?).version(new))
 }
 
-fn progress(db: &Connection, req: &Call, id: &str) -> Result<Reply> {
+pub(super) fn progress(db: &Connection, req: &Call, id: &str) -> Result<Reply> {
     let goal = detail(db, id, true)?;
     let mut result = copy(
         &goal,

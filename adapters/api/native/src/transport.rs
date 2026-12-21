@@ -49,6 +49,8 @@ pub async fn handle(
     request: Request,
 ) -> Response {
     let id = new_id("req");
+    let callback = request.method() == Method::GET
+        && request.uri().path().starts_with("/api/v1/authorizations/");
     let check = access::check(peer, app.address.port(), request.headers(), &app.origins);
     let origin = check
         .is_ok()
@@ -60,6 +62,14 @@ pub async fn handle(
     };
     let mut result = reply.unwrap_or_else(|err| fail(err, &id));
     access::decorate(result.headers_mut(), &id, origin);
+    if callback {
+        result
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        result
+            .headers_mut()
+            .insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    }
     result
 }
 
@@ -119,6 +129,31 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
     let (spec, mut call) = app.catalog.resolve(&path, method.as_str())?;
     spec.parameters(&mut call, request.uri().query().unwrap_or(""))?;
     call.epoch = app.store.epoch().into();
+    if call.operation == "completeAuthorizationCallback" {
+        if method != Method::GET
+            || access::one(headers, "host")? != Some(app.address.to_string().as_str())
+        {
+            return Err(Error::new(
+                403,
+                "host_rejected",
+                "The callback listener does not match the authorization.",
+            ));
+        }
+        // The authorization owns a single-use transaction. Never construct a
+        // generic idempotency key, request log or history entry from its query.
+        return response(zeekagent_storage::configuration::dispatch(&app.store, call, None).await?);
+    }
+    #[cfg(windows)]
+    if call.operation == "streamWorkspaceFileEvents" {
+        return stream::workspace(app, call).await;
+    }
+    #[cfg(windows)]
+    if call.operation == "getWorkspacePreview" {
+        return response(zeekagent_storage::execution::read_workspace(&app.store, call).await?);
+    }
+    if call.operation == "listProcessBrowserScreenshots" {
+        return response(zeekagent_storage::effects::screenshots(&app.store, call).await?);
+    }
     if call.operation == "streamEvents" {
         return stream::start(
             app,
@@ -276,6 +311,17 @@ async fn invoke(
     let service = Arc::clone(&app);
     let profile = app.store.directory().to_owned();
     if let Some(key) = key {
+        if matches!(
+            call.operation.as_str(),
+            "importWorkspace" | "exportWorkspace" | "createGitOperation"
+        ) {
+            return zeekagent_storage::conversations::transfer(&app.store, call, key).await;
+        }
+        if call.operation == "previewResume"
+            || call.operation == "resumeRun" && call.body["action"] == "replay"
+        {
+            return zeekagent_storage::execution::replay_request(&app.store, call, key).await;
+        }
         let (call, key) = if matches!(
             call.operation.as_str(),
             "createSessionFromMessage" | "createTurn" | "retryTurn"

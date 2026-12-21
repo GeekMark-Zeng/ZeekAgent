@@ -86,6 +86,86 @@ fn each_dependency_precedes_its_successors() {
         Err(Invalid::Cycle)
     );
 }
+fn local_plan(
+    shared: &str,
+    other: &str,
+) -> Result<Vec<zeekagent_coordination::Assignment>, Invalid> {
+    resolve(
+        plan(json!([
+            claim("client: test UI", 0),
+            claim(other, 1),
+            claim(shared, 1),
+            claim(shared, 0)
+        ])),
+        &format!("client: test UI; {other}; {shared}"),
+    )
+}
+
+#[test]
+fn repeated_local_check_is_assigned_to_every_named_owner() {
+    let rows = local_plan("Verify each workspace", "service: test data").unwrap();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[2].participants, vec![0, 1]);
+    assert_eq!(
+        serde_json::to_value(&rows[2]).unwrap()["separate_acceptance"],
+        true
+    );
+}
+#[test]
+fn repeated_joint_duty_is_not_projection_of_independent_results() {
+    assert_eq!(
+        local_plan("Verify each workspace together", "service: test data"),
+        Err(Invalid::Overlap)
+    );
+}
+#[test]
+fn proposed_name_does_not_grant_an_unmentioned_recipient() {
+    assert_eq!(
+        local_plan("Verify each workspace", "test data"),
+        Err(Invalid::Overlap)
+    );
+}
+#[test]
+fn a_single_multi_receiver_claim_retains_its_joint_gate() {
+    let rows = resolve(
+        plan(json!([{"quote":"Verify each workspace","owner_index":0,
+        "participant_indices":[0,1]}])),
+        "Verify each workspace",
+    )
+    .unwrap();
+    assert_ne!(
+        serde_json::to_value(&rows[0]).unwrap()["separate_acceptance"],
+        true
+    );
+}
+
+#[test]
+fn explicit_batch_header_belongs_to_all_named_workspaces() {
+    let shared = "Dispatch one task per workspace.";
+    let d = plan(json!([
+        claim(shared, 0),
+        claim(shared, 1),
+        claim("client: test UI", 0),
+        claim("service: test data", 1)
+    ]));
+    let rows = resolve(d, &format!("{shared}\nclient: test UI\nservice: test data")).unwrap();
+    assert!(rows[0].separate_acceptance);
+}
+#[test]
+fn discussion_only_is_not_a_batch_mandate() {
+    let shared = "Dispatch one task per workspace if approved.";
+    let d = plan(json!([
+        claim(shared, 0),
+        claim(shared, 1),
+        claim("client: test UI", 0),
+        claim("service: test data", 1)
+    ]));
+    assert_eq!(
+        resolve(d, &format!("{shared}\nclient: test UI\nservice: test data")),
+        Err(Invalid::Overlap)
+    );
+}
+
 fn workspace(id: &str, path: &str) -> Workspace {
     Workspace {
         id: id.into(),

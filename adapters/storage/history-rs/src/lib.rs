@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub use record::{CheckpointKey, FORMAT, Manifest};
-pub use resume::{AnswerStep, Boundary, RetainedEffect, ToolResult};
+pub use resume::{AnswerStep, Boundary, Pending, Recovery, RetainedEffect, ToolResult};
 
 #[derive(Debug, Error)]
 pub enum Error {

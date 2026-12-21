@@ -15,7 +15,12 @@ pub struct Access {
     pub command: bool,
     pub browser: bool,
     pub artifact: bool,
+    pub web: bool,
+    pub search: bool,
+    pub git: bool,
+    pub worktree: bool,
     pub coordinator: bool,
+    pub handoffs: bool,
     pub memory: bool,
     pub skills: bool,
     pub review: bool,
@@ -31,19 +36,32 @@ impl Access {
             .map(String::from)
             .collect();
         if self.workspace {
+            if self.git {
+                available.extend(zeekagent_tools::GIT_READS.iter().copied().map(String::from));
+                if self.worktree && self.can_write {
+                    available.extend(
+                        zeekagent_tools::GIT_PROPOSALS
+                            .iter()
+                            .copied()
+                            .map(String::from),
+                    );
+                }
+            }
             available.extend(
                 [
                     "list_directory",
                     "read_file",
                     "search_content",
                     "search_files",
+                    "get_process",
+                    "stop_process",
                 ]
                 .into_iter()
                 .map(String::from),
             );
             if self.can_write {
                 available.extend(
-                    ["write_file", "edit_file", "delete_file"]
+                    ["write_file", "edit_file", "delete_file", "delete_directory"]
                         .into_iter()
                         .map(String::from),
                 );
@@ -57,7 +75,11 @@ impl Access {
             ),
             (self.workspace && self.browser, "run_browser"),
             (self.artifact, "read_artifact"),
+            (self.web, "web_fetch"),
+            (self.web && self.search, "web_search"),
             (self.coordinator, "report_to_coordinator"),
+            (self.coordinator && self.handoffs, "list_handoffs"),
+            (self.coordinator && self.handoffs, "read_handoff"),
             (self.memory, "remember_memory"),
             (self.skills, "use_skill"),
             (self.review, "submit_verification"),
@@ -73,6 +95,14 @@ impl Access {
                     .copied()
                     .map(String::from),
             );
+            if self.workspace && self.can_write {
+                available.extend(
+                    zeekagent_tools::MODULE_TOOLS
+                        .iter()
+                        .copied()
+                        .map(String::from),
+                );
+            }
         }
         if let Some(allowed) = &self.allowed_tools {
             available.retain(|name| allowed.contains(name));

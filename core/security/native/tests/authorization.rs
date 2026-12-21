@@ -208,3 +208,65 @@ fn no_part_of_a_run_binding_can_be_substituted() {
         assert_eq!(grant.consume(&live, &request), Err(Denial::Changed));
     }
 }
+
+#[test]
+fn git_proposals_require_user_review_even_when_a_direct_request_is_allowed() {
+    let mut live = authority();
+    live.automatic = PermissionLevel::Full;
+    let mut proposed = action(Effect::GitProposal);
+    proposed.tool = "git_commit".into();
+    let reviewed = action(Effect::Git {
+        read_only: false,
+        explicit_instruction: true,
+    });
+    assert!(matches!(live.decide(&reviewed), Decision::Allow(_)));
+    assert!(matches!(live.decide(&proposed), Decision::Ask(_)));
+}
+
+#[test]
+fn approved_git_proposals_cannot_be_retargeted_or_survive_a_downgrade() {
+    let mut live = authority();
+    let mut proposed = action(Effect::GitProposal);
+    proposed.tool = "git_push".into();
+    proposed.targets = Targets::GitOrigin;
+    let Decision::Ask(question) = live.decide(&proposed) else {
+        panic!()
+    };
+    let reviewed = question
+        .approve_once(&live.binding, proposed.fingerprint)
+        .unwrap();
+    let mut altered = proposed.clone();
+    altered.fingerprint = [8; 32];
+    assert!(reviewed.verify(&live, &altered).is_err());
+    live.automatic = PermissionLevel::WorkspaceReadonly;
+    assert!(reviewed.consume(&live, &proposed).is_err());
+    assert!(matches!(
+        live.decide(&proposed),
+        Decision::Deny(Denial::HardLimit(_))
+    ));
+}
+
+#[test]
+fn git_origin_is_inapplicable_to_other_effects_and_cannot_authorize_external_files() {
+    let mut live = authority();
+    let mut generic = action(Effect::FileWrite);
+    generic.targets = Targets::GitOrigin;
+    assert!(matches!(
+        live.decide(&generic),
+        Decision::Deny(Denial::MissingTarget)
+    ));
+    live.limits.push(HardLimit {
+        source: "managed".into(),
+        permission: PermissionLevel::WorkspaceFull,
+        allowed_tools: None,
+    });
+    let mut git = action(Effect::GitProposal);
+    git.tool = "git_pull".into();
+    git.targets = Targets::IncludesExternal;
+    assert!(matches!(
+        live.decide(&git),
+        Decision::Deny(Denial::HardLimit(_))
+    ));
+    git.targets = Targets::GitOrigin;
+    assert!(matches!(live.decide(&git), Decision::Ask(_)));
+}

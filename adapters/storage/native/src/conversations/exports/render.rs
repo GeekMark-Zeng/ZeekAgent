@@ -3,7 +3,7 @@ use crate::{Error, Result, artifacts, conversations::nonempty};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::{Cursor, Write},
     path::Path,
 };
@@ -170,6 +170,14 @@ pub(in crate::conversations) fn archive(
     files: BTreeMap<String, Vec<u8>>,
     max: u64,
 ) -> Result<Vec<u8>> {
+    package(files, &BTreeSet::new(), max)
+}
+
+pub(in crate::conversations) fn package(
+    files: BTreeMap<String, Vec<u8>>,
+    executable: &BTreeSet<String>,
+    max: u64,
+) -> Result<Vec<u8>> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
@@ -180,7 +188,12 @@ pub(in crate::conversations) fn archive(
         remaining = remaining
             .checked_sub(data.len() as u64)
             .ok_or_else(too_large)?;
-        zip.start_file(name, options)
+        let mode = if executable.contains(&name) {
+            options.unix_permissions(0o755)
+        } else {
+            options
+        };
+        zip.start_file(name, mode)
             .map_err(|_| Error::unavailable())?;
         zip.write_all(&data).map_err(|_| Error::unavailable())?;
     }

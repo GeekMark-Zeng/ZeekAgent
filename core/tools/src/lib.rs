@@ -3,7 +3,11 @@
 #![forbid(unsafe_code)]
 
 mod definitions;
+mod repository;
+pub use repository::{GIT_PROPOSALS, GIT_READS};
+mod pipeline;
 mod tasks;
+pub use pipeline::MODULE_TOOLS;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
@@ -70,7 +74,7 @@ static CATALOG: LazyLock<BTreeMap<String, Entry>> = LazyLock::new(|| {
 /// Public definitions in this build. Availability for a particular turn
 /// still depends on the installed executor, owner and current authority.
 pub fn registered(name: &str) -> bool {
-    CATALOG.contains_key(name)
+    CATALOG.contains_key(name) || name == "run_workflow"
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -107,6 +111,30 @@ fn local_schema(value: &Value, depth: u16) -> bool {
 }
 
 impl Extensions {
+    /// The runtime supplies only frozen, currently dispatchable versions.
+    /// A catalog is metadata. The workflow service checks the full graph
+    /// before starting a call and before each external effect.
+    pub fn add_workflows(&mut self, catalog: &[Value]) -> Result<(), Invalid> {
+        if catalog.is_empty() {
+            return Ok(());
+        }
+        let data = serde_json::to_string(catalog).map_err(|_| Invalid::Arguments)?;
+        let name = "run_workflow";
+        if data.len() > 16 * 1024 * 1024 || self.0.contains_key(name) {
+            return Err(Invalid::Arguments);
+        }
+        let entry = Entry::new(
+            name,
+            &format!(
+                "Run an authorized workflow and return its output artifact. Select the exact workflow_id. Frozen catalog: {data}"
+            ),
+            json!({"workflow_id":{"type":"string","minLength":1},"input":{"type":"object"}}),
+            &["workflow_id", "input"],
+        );
+        self.0.insert(name.into(), Arc::new(entry));
+        Ok(())
+    }
+
     pub fn add(&mut self, tool: ToolDefinition) -> Result<(), Invalid> {
         let name = tool.name;
         if name.is_empty()
@@ -173,6 +201,7 @@ impl Surface {
                     | "report_to_coordinator"
                     | "submit_verification"
                     | "run_command"
+                    | "run_workflow"
                     | "model_request"
             )
     }
@@ -204,7 +233,8 @@ impl Surface {
                     && (matches!(
                         name.as_str(),
                         "delegate" | "spawn_agent" | "wait_agent" | "report_agent_blocked"
-                    ) || COORDINATION.contains(&name.as_str())))
+                    ) || COORDINATION.contains(&name.as_str())
+                        || MODULE_TOOLS.contains(&name.as_str())))
         });
         let selected = available.intersection(&selected).cloned().collect();
         Self {

@@ -37,7 +37,7 @@ pub(super) fn prepare(db: &Connection, req: &mut Call) -> Result<()> {
     Ok(())
 }
 
-fn frame(version: &str, graph: &Graph, input: Value, path: Value) -> Result<Value> {
+pub(super) fn frame(version: &str, graph: &Graph, input: Value, path: Value) -> Result<Value> {
     let machine = graph.start(input).map_err(convert)?;
     let mut row = json!({"version_id":version,"path":path});
     set_machine(&mut row, &machine)?;
@@ -163,6 +163,19 @@ impl Current {
     fn load(db: &Connection, req: &Call, lease: &Lease) -> Result<Self> {
         let snapshot = execution::validate_lease(db, req, lease)?;
         configuration::verify_selection(db, &lease.configuration)?;
+        if snapshot["workflow_version_id"].is_null() {
+            let control = inline::checked(db, lease)?;
+            let revision:i64=db.query_row(
+                "SELECT revision FROM zeek_workflow_runs WHERE run_id=? AND generation=? AND version_id=?",
+                params![lease.run_id,lease.generation,field(&control["inline"],"version_id")?],|r|r.get(0))?;
+            return Self::restore(
+                db,
+                lease.workspace_id.as_deref(),
+                revision,
+                control,
+                json!([]),
+            );
+        }
         let version = field(&lease.configuration["workflow"], "version_id")?;
         if snapshot["workflow_version_id"] != version {
             return Err(conflict());
@@ -212,10 +225,17 @@ impl Current {
     }
 
     pub(super) fn persist(&mut self, db: &Connection, run: &str, generation: i64) -> Result<()> {
+        let seal = inline::stamp(
+            db,
+            run,
+            generation,
+            self.revision.checked_add(1).ok_or_else(conflict)?,
+            &self.state,
+        )?;
         if db.execute(
-            "UPDATE zeek_workflow_runs SET revision=revision+1,control_json=?
+            "UPDATE zeek_workflow_runs SET revision=revision+1,control_json=?,inline_seal=?
             WHERE run_id=? AND generation=? AND revision=?",
-            params![self.state.to_string(), run, generation, self.revision],
+            params![self.state.to_string(), seal, run, generation, self.revision],
         )? != 1
         {
             return Err(stale());
@@ -227,7 +247,9 @@ impl Current {
     fn save(&mut self, db: &Connection, req: &Call, lease: &Lease) -> Result<()> {
         let record = self.encode()?;
         self.persist(db, &lease.run_id, lease.generation)?;
-        execution::save_checkpoint(db, req, lease, record)?;
+        if !self.state["inline"].is_object() {
+            execution::save_checkpoint(db, req, lease, record)?;
+        }
         Ok(())
     }
 
@@ -240,6 +262,12 @@ impl Current {
         Ok(id)
     }
     fn actor_key(&self, lease: &Lease) -> Result<String> {
+        if let Some(key) = self.state["inline"]["root_key"].as_str() {
+            return Ok(format!(
+                "{key}/{}",
+                self.state["next"].as_u64().ok_or_else(conflict)?
+            ));
+        }
         Ok(format!(
             "wf/{}/{}",
             lease.generation,
@@ -492,18 +520,32 @@ fn finish(
 pub fn advance(db: &Connection, req: &Call, lease: &Lease) -> Result<Progress> {
     let mut current = Current::load(db, req, lease)?;
     if current.state["root"].is_null() {
+        let inline = &current.state["inline"];
+        let (key, parent, name) = if inline.is_object() {
+            (
+                field(inline, "root_key")?.to_owned(),
+                Some(field(inline, "parent")?.to_owned()),
+                field(inline, "name")?.to_owned(),
+            )
+        } else {
+            (
+                format!("workflow/root/{}", lease.generation),
+                None,
+                field(&lease.configuration["workflow"], "name")?.to_owned(),
+            )
+        };
         let root = execution::begin_invocation(
             db,
             req,
             lease,
             &execution::InvocationSpec {
-                execution_key: format!("workflow/root/{}", lease.generation),
+                execution_key: key,
                 kind: "workflow".into(),
                 agent_ref: None,
-                parent_id: None,
+                parent_id: parent,
                 model_ref: None,
                 task_id: None,
-                title: Some(field(&lease.configuration["workflow"], "name")?.into()),
+                title: Some(name),
             },
         )?;
         if !root.created {
@@ -531,6 +573,13 @@ pub fn advance(db: &Connection, req: &Call, lease: &Lease) -> Result<Progress> {
     }
     if matches!(step.action, Action::Completed | Action::Terminated) {
         if current.path.as_array().is_none_or(Vec::is_empty) {
+            if current.state["inline"].is_object() {
+                current.state["result"] = json!({"output":step.input,
+                    "status":if step.action==Action::Completed{"succeeded"}else{"failed"},
+                    "reason":step.prompt.as_deref().unwrap_or("Workflow terminated.")});
+                current.save(db, req, lease)?;
+                return Ok(Progress::Finished);
+            }
             return finish(db, req, lease, &current, &step);
         }
         current.state["stack"]

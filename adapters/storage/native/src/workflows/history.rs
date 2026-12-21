@@ -42,12 +42,112 @@ pub(crate) fn relocate_profile(db: &Connection, profile: &Path) -> Result<()> {
             "UPDATE zeek_workflows SET snapshot_json=json_set(snapshot_json,'$.source.path',?) WHERE id=?",
             params![current.to_str().ok_or_else(conflict)?,id])?;
     }
+    // Configuration relocates the owning installer first. An old absolute
+    // component path can never supersede that verified package location.
+    let parts = db
+        .prepare_cached(
+            "SELECT w.id,w.path,json_extract(p.snapshot_json,'$.source.path')
+          FROM zeek_workflows w JOIN zeek_plugins p ON w.plugin_id=p.id AND p.owner=w.owner
+           JOIN zeek_plugin_parts c ON c.plugin_id=p.id AND c.id=w.id AND c.kind='workflow'
+          WHERE w.plugin_id IS NOT NULL AND w.path LIKE 'plugin/%/%'",
+        )?
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (id, key, root) in parts {
+        let relative = key
+            .strip_prefix(&format!("plugin/{id}/"))
+            .ok_or_else(conflict)?;
+        let target = component_path(&root, relative)?;
+        db.execute(
+            "UPDATE zeek_workflows SET snapshot_json=json_set(snapshot_json,'$.source.path',?)
+              WHERE id=? AND plugin_id IS NOT NULL",
+            params![target, id],
+        )?;
+    }
+    Ok(())
+}
+
+fn component_path(root: &str, path: &str) -> Result<String> {
+    if !Path::new(root).is_absolute() || zeekagent_delegation::leaf(path).is_err() {
+        return Err(conflict());
+    }
+    Ok(Path::new(root)
+        .join(path)
+        .to_str()
+        .ok_or_else(conflict)?
+        .into())
+}
+
+fn retained_plugin(db: &Connection, row: &Value, mut item: Value, definition: Value) -> Result<()> {
+    let id = field(row, "id")?;
+    let key = field(row, "source_key")?;
+    let workspace = row["workspace_id"].as_str().unwrap_or_default();
+    let (plugin, raw, deleted): (String, String, bool) = db
+        .prepare_cached(
+            "SELECT p.id,p.snapshot_json,p.deleted FROM zeek_plugins p
+           JOIN zeek_plugin_parts c ON c.plugin_id=p.id AND c.kind='workflow'
+          WHERE c.id=? AND p.owner=?",
+        )?
+        .query_row(params![id, workspace], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()?
+        .ok_or_else(conflict)?;
+    let owner: Value = serde_json::from_str(&raw)?;
+    let source = &owner["source"];
+    let resource = &item["source"];
+    let token = digest(&json!({"plugin":plugin,"kind":"workflow","name":key}));
+    let name = format!("{}/{}", field(source, "qualified_name")?, key);
+    if id != format!("workflow_{}", &token[7..39])
+        || item["id"] != id
+        || item["version"] != row["version"]
+        || resource["scope"] != "plugin"
+        || resource["scope_id"] != row["workspace_id"]
+        || resource["writable"] != false
+        || resource["qualified_name"] != name
+        || resource["digest"] != row["source_digest"]
+        || digest(&definition) != row["source_digest"]
+        || flag(row, "deleted") != deleted
+        || !item["template_document"].is_object()
+        || definition != item["template_document"]
+    {
+        return Err(conflict());
+    }
+    let relative = field(row, "relative_path")?;
+    item["source"]["path"] = json!(component_path(field(source, "path")?, relative)?);
+    item["enabled"] = json!(false);
+    db.execute(
+        "INSERT INTO zeek_workflows(id,owner,path,document_id,document_json,source_digest,revision,
+            plugin_id,plugin_active,enabled_override,deleted,snapshot_json)
+         VALUES(?,?,?,?,?,?,?,?,0,0,?,?)",
+        params![
+            id,
+            workspace,
+            format!("plugin/{id}/{relative}"),
+            format!("plugin:{id}:{}", field(&definition, "id")?),
+            definition.to_string(),
+            field(row, "source_digest")?,
+            row["version"].as_i64(),
+            plugin,
+            deleted,
+            item.to_string()
+        ],
+    )?;
     Ok(())
 }
 
 fn catalog_entry(db: &Connection, profile: &Path, row: &Value) -> Result<()> {
     let mut resource = payload(row, "snapshot_json")?;
     let document = payload(row, "entry_json")?;
+    if row["source_scope"] == "plugin" {
+        return retained_plugin(db, row, resource, document);
+    }
     let id = field(row, "id")?;
     let doc = field(row, "source_key")?;
     let owner = row["workspace_id"].as_str();

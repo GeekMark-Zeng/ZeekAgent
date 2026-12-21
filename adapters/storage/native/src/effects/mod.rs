@@ -9,7 +9,16 @@ mod catalog;
 mod files;
 pub(crate) mod job;
 mod ledger;
+mod owned;
+pub use owned::process_tool;
+mod resolution;
+mod screenshots;
+pub use resolution::prepare_resolution;
+pub(crate) use screenshots::latest as browser_report;
+pub use screenshots::screenshots;
 pub mod processes;
+pub mod repository;
+pub mod web;
 pub use admission::{Admission, Admitted, Dispatch, admit, authority};
 pub use catalog::{approval_page, handle};
 pub use files::{FileIntent, file_result, save_file_intent};
@@ -24,6 +33,8 @@ pub const SCHEMA: &str = concat!(
     include_str!("../conversations/forks/invalidate.sql")
 );
 pub const OPERATIONS: &[&str] = &[
+    "resolveOperation",
+    "listProcessBrowserScreenshots",
     "listRunUnknownOperations",
     "getRunUnknownOperation",
     "listRunOperations",

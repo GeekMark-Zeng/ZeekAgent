@@ -87,7 +87,17 @@ pub(super) fn copy(conn: &Connection, req: &Call) -> Result<Reply> {
     versioned(serde_json::from_str(&raw)?)
 }
 
-pub const JOB_KINDS: &[&str] = &["session_delete", "fork", "export", "share", "changeset"];
+pub const JOB_KINDS: &[&str] = &[
+    "session_delete",
+    "fork",
+    "export",
+    "share",
+    "changeset",
+    "workspace_export",
+    "workspace_import",
+    #[cfg(windows)]
+    "git",
+];
 
 pub async fn run_job(
     store: &crate::Store,
@@ -102,6 +112,11 @@ pub async fn run_job(
         return Err(Error::unavailable());
     }
     let outcome = match lease.kind.as_str() {
+        #[cfg(windows)]
+        "git" => super::git_jobs::execute(store, &lease, stop).await,
+        "workspace_import" | "workspace_export" => {
+            super::transfer::execute(store, &lease, stop).await
+        }
         "session_delete" => super::cleanup::execute(store, &lease, stop).await,
         "changeset" => crate::execution::changesets::execute(store, &lease, stop).await,
         "export" => super::exports::execute(store, &lease, stop).await,

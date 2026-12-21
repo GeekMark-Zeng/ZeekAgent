@@ -1,4 +1,5 @@
 use super::*;
+mod modules;
 use zeekagent_security::{Effect, ProposedAction, Targets};
 
 #[tokio::test]
@@ -51,6 +52,11 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
 }
 
 const PID: &str = "process_stoppable";
+mod fixture;
+mod network;
+mod owned;
+mod reconciliation;
+mod repository;
 const EXEC: &str = "browser_stoppable";
 
 async fn running(

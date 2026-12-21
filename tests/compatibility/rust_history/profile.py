@@ -49,7 +49,7 @@ if __name__ == "__main__":
             (
                 word
                 for word in sys.argv[2:]
-                if word in {"paused", "waiting_approval", "recovery_required"}
+                if word in {"paused", "waiting_input", "waiting_approval", "recovery_required"}
             ),
             "",
         )
@@ -57,7 +57,10 @@ if __name__ == "__main__":
             json.dumps(
                 {
                     "manifest_sha256": export_case(
-                        Path(sys.argv[1]), finished="--finished" in sys.argv, state=state
+                        Path(sys.argv[1]),
+                        finished="--finished" in sys.argv,
+                        answer=state != "waiting_input",
+                        state=state,
                     )
                 }
             )

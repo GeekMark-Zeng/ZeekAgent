@@ -185,6 +185,57 @@ pub struct Materialized {
 }
 
 impl Materialized {
+    pub(super) fn module_command(
+        &self,
+        expected: &Value,
+    ) -> (zeekagent_delegation::deliveries::CheckStatus, &'static str) {
+        use zeekagent_delegation::deliveries::CheckStatus::*;
+        let [process] = self.facts.processes.as_slice() else {
+            return (Blocked, "A single issued command receipt is required.");
+        };
+        if expected.is_null()
+            || process.actor != self.plan.observer
+            || !self.facts.authorized.contains(&process.operation_id)
+            || !matches!(&process.output, ExecutionOutput::Command { .. })
+            || process.before_snapshot_id != process.after_snapshot_id
+            || process.reconciled
+            || ["program", "argv", "cwd", "input_paths"]
+                .iter()
+                .any(|&k| expected[k] != process.arguments[k])
+            || expected["timeout_seconds"].is_number()
+                && expected["timeout_seconds"] != process.arguments["timeout_seconds"]
+            || process.policy_digest != self.plan.snapshot.policy_digest
+            || process.environment_digest != self.plan.snapshot.environment_digest
+            || self.facts.current_views.get(&process.operation_id) != Some(&process.capture_digest)
+            || self
+                .plan
+                .snapshot
+                .manifest
+                .project(&process.input_paths)
+                .is_none_or(|m| m.digest() != process.input_digest)
+        {
+            return (
+                Blocked,
+                "The process was not issued for the required frozen inputs.",
+            );
+        }
+        if !process.completed {
+            return (Blocked, "The command must be reconciled.");
+        }
+        if !process.successful() {
+            return (Failed, "The command did not complete successfully.");
+        }
+        if !self.plan.criteria.is_empty() || !self.plan.coverage.is_empty() {
+            return (
+                Blocked,
+                "A scoped reviewer must independently verify the additional criteria.",
+            );
+        }
+        (
+            Passed,
+            "The required command completed successfully on the frozen inputs.",
+        )
+    }
     pub fn checked_prior(&self, db: &rusqlite::Connection) -> Result<Option<super::Decision>> {
         let Some(doc) = super::current(db, &self.plan.scope.run_id)? else {
             return Ok(None);
@@ -306,7 +357,10 @@ impl FrozenReview {
 
     fn resolve(self, dir: &Path) -> Result<Materialized> {
         let request = self.request;
-        let current = manifest(dir, &self.metadata["manifest"])?;
+        let current = match self.closed_manifest {
+            Some(projected) => projected,
+            None => manifest(dir, &self.metadata["manifest"])?,
+        };
         let mut requirements = request.requirements.clone();
         let rendered = current.files.keys().any(|key| {
             request.readable.contains(key)

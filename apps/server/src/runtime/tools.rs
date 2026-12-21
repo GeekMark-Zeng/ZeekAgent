@@ -46,14 +46,23 @@ impl Runs {
                 let workspace = cfg!(windows)
                     && owner.workspace_id.is_some()
                     && owner.working_copy_id.is_some();
+                let allowed=zeekagent_storage::configuration::allowed_tools(db,&owner.configuration)?;
+                let (git,worktree)=effects::repository::access(db,&owner)?;
+                let mut extension_tools=zeekagent_storage::configuration::mcp_extensions(db,&owner)?;
+                if cfg!(windows)&&allowed.contains("run_workflow")
+                    && permission>=zeekagent_security::PermissionLevel::WorkspaceFull
+                    && let Some(catalog)=owner.configuration["workflow_tools"].as_array(){
+                    extension_tools.add_workflows(catalog).map_err(|_|invalid())?;
+                }
                 Ok(Access {
-                    extension_tools: zeekagent_storage::configuration::mcp_extensions(db,&owner)?,
-                    allowed_tools: Some(zeekagent_storage::configuration::allowed_tools(
-                        db,
-                        &owner.configuration,
-                    )?),
+                    git,worktree,
+                    web:cfg!(windows),
+                    search:cfg!(windows)&&effects::web::search_enabled(db,&owner)?,
+                    extension_tools,
+                    allowed_tools: Some(allowed),
                     browser,
                     coordinator:workspace && owner.run["execution_limit"].is_object(),
+                    handoffs:workspace && zeekagent_storage::hyper::handoffs::available(db,&owner)?,
                     skills:owner.configuration["available_skills"].as_array().is_some_and(|s|!s.is_empty()),
                     memory:permission>=zeekagent_security::PermissionLevel::WorkspaceFull,
                     review: workspace,
@@ -82,6 +91,23 @@ impl Runs {
         if stop.cancelled() {
             return Err(invalid());
         }
+        if frame.owner.configuration["historical_boundary"]["approval_key"]
+            == frame.cursor.tool_key()
+        {
+            let owner = frame.owner.clone();
+            let key = frame.cursor.tool_key();
+            let call_data = proposal.clone();
+            let req = call(&self.store, "reviewMigratedApproval");
+            if self
+                .store
+                .read(move |db| execution::denied_by_history(db, &req, &owner, &key, &call_data))
+                .await?
+            {
+                let rejection =
+                    Observation::error(&proposal.name, "The user rejected this action.");
+                return self.observe(frame, proposal, rejection).await;
+            }
+        }
         let surface = access.tools(&frame.cursor);
         let request = surface.resolve(&proposal);
         let single = frame.cursor.calls_remaining() == 1 && frame.cursor.tool_key().ends_with("/0");
@@ -104,6 +130,49 @@ impl Runs {
         let result = match request {
             Err(e) => Observation::error("unavailable", &e.to_string()),
             Ok(Request { name, arguments }) => match name.as_str() {
+                #[cfg(windows)]
+                "run_workflow" => match crate::tasks::workflow_tool(
+                    self,
+                    &self.store,
+                    frame.owner.clone(),
+                    &frame.invocation,
+                    &frame.cursor.tool_key(),
+                    arguments,
+                    stop,
+                )
+                .await?
+                {
+                    None => return Ok(None),
+                    Some(result) if result["error"].is_string() => {
+                        Observation::error(&name, result["error"].as_str().ok_or_else(invalid)?)
+                    }
+                    Some(result) => Observation {
+                        name,
+                        failed: result["status"] != "succeeded",
+                        value: result,
+                    },
+                },
+                #[cfg(windows)]
+                operation if zeekagent_tools::MODULE_TOOLS.contains(&operation) => {
+                    match crate::tasks::module_tool(
+                        self,
+                        &self.store,
+                        frame.owner.clone(),
+                        zeekagent_storage::delegations::Command {
+                            parent: &frame.invocation,
+                            name: &name,
+                            arguments: &arguments,
+                            key: &frame.cursor.tool_key(),
+                        },
+                        stop,
+                    )
+                    .await
+                    {
+                        Ok(value) => Observation::success(&name, value),
+                        Err(e) if e.status < 500 => Observation::error(&name, &e.message),
+                        Err(e) => return Err(e),
+                    }
+                }
                 #[cfg(windows)]
                 operation if zeekagent_tools::COORDINATION.contains(&operation) => {
                     match crate::tasks::coordinate(
@@ -138,6 +207,19 @@ impl Runs {
                         Observation::success(&name, result)
                     }
                     Err(e) => Observation::error(&name, &e.to_string()),
+                },
+                "list_handoffs" | "read_handoff" => match zeekagent_storage::hyper::handoffs::tool(
+                    &self.store,
+                    frame.owner.clone(),
+                    &frame.invocation,
+                    &name,
+                    arguments,
+                )
+                .await
+                {
+                    Ok(data) => Observation::success(&name, data),
+                    Err(e) if e.status < 500 => Observation::error(&name, &e.message),
+                    Err(e) => return Err(e),
                 },
                 "report_to_coordinator" | "remember_memory" | "use_skill" => {
                     let owner = frame.owner.clone();
@@ -258,6 +340,16 @@ impl Runs {
                 "submit_verification" => {
                     Observation::error(&name, "Submit a verification report in a separate turn.")
                 }
+                "get_process" | "stop_process" => {
+                    self.process_result(
+                        frame.owner.clone(),
+                        &frame.invocation,
+                        &name,
+                        &arguments,
+                        stop,
+                    )
+                    .await?
+                }
                 "read_artifact" => {
                     self.artifact(&frame.owner, &frame.invocation, &arguments)
                         .await?
@@ -270,8 +362,9 @@ impl Runs {
                 }
                 #[cfg(windows)]
                 "list_directory" | "read_file" | "search_files" | "search_content"
-                | "write_file" | "edit_file" | "delete_file" | "run_validation" | "run_shell"
-                | "run_browser" => {
+                | "git_status" | "git_log" | "git_diff" | "git_commit" | "git_pull"
+                | "git_push" | "write_file" | "edit_file" | "delete_file" | "delete_directory"
+                | "run_validation" | "run_shell" | "run_browser" | "web_fetch" | "web_search" => {
                     return self
                         .workspace(frame, proposal, Request { name, arguments }, stop)
                         .await;
@@ -280,6 +373,24 @@ impl Runs {
             },
         };
         self.observe(frame, proposal, result).await
+    }
+
+    pub(super) async fn process_result(
+        &self,
+        owner: Arc<Lease>,
+        invocation: &str,
+        name: &str,
+        args: &Value,
+        stop: &Cancellation,
+    ) -> Result<Observation> {
+        match effects::process_tool(&self.store, owner, invocation, name, args, stop).await {
+            Ok(value) => Ok(Observation::success(name, value)),
+            Err(e) if matches!(e.status, 403 | 404 | 409 | 412 | 422) => Ok(Observation::error(
+                name,
+                "The process is unavailable to this invocation.",
+            )),
+            Err(e) => Err(e),
+        }
     }
 
     pub(super) async fn artifact(

@@ -41,6 +41,32 @@ fn changed() -> Error {
     conflict("The current execution no longer authorizes the prepared action.")
 }
 
+/// Network operations may originate in a conversation with no workspace.
+/// Neither the approval nor this internal subject represents a file capability.
+pub(super) fn subject(db: &Connection, lease: &Lease, tool: &str) -> Result<String> {
+    if let Some(id) = &lease.workspace_id {
+        return Ok(id.clone());
+    }
+    if !matches!(tool, "web_fetch" | "web_search")
+        || lease.working_copy_id.is_some()
+        || !lease.configuration["workspace_id"].is_null()
+    {
+        return Err(changed());
+    }
+    let scope = format!("session:{}", lease.session_id);
+    if !db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_sessions WHERE id=? AND workspace_id IS NULL
+        AND working_copy_id IS NULL AND deleted_at IS NULL AND archived_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM zeek_workspaces WHERE id=?)",
+        )?
+        .exists(params![lease.session_id, scope])?
+    {
+        return Err(changed());
+    }
+    Ok(scope)
+}
+
 fn issue(
     db: &Connection,
     req: &Call,
@@ -49,7 +75,16 @@ fn issue(
     revision: u64,
     read_only: bool,
 ) -> Result<Authority> {
-    let workspace = lease.workspace_id.as_deref().ok_or_else(changed)?;
+    let workspace = match &lease.workspace_id {
+        Some(id) => id.clone(),
+        None => {
+            let op = super::get(db, id)?;
+            let tool = op["normalized_action"]["adapter"]
+                .as_str()
+                .ok_or_else(changed)?;
+            subject(db, lease, tool)?
+        }
+    };
     let automatic = execution::effective_permission(db, req, lease)?;
     if execution::permission_revision(db, &lease.session_id)? != revision {
         return Err(changed());
@@ -78,7 +113,7 @@ fn issue(
             session_id: lease.session_id.clone(),
             run_id: lease.run_id.clone(),
             operation_id: id.into(),
-            workspace_id: workspace.into(),
+            workspace_id: workspace,
             lease_token: lease.token.clone(),
             permission_revision: revision,
             database_generation: database_generation(&req.epoch)?,
@@ -119,6 +154,7 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
         return Err(changed());
     }
     let op = super::get(db, operation)?;
+    super::repository::current(db, lease, &op)?;
     let key: String = db
         .prepare_cached("SELECT logical_key FROM zeek_operations WHERE id=?")?
         .query_row([operation], |row| row.get(0))?;
@@ -147,11 +183,13 @@ pub fn admit(
     let owner = Owner::Run(lease);
     owner.validate(db, req, false)?;
     let p = dispatch.proposal;
-    let workspace = lease.workspace_id.as_deref().ok_or_else(changed)?;
+    let workspace = subject(db, lease, &p.tool)?;
+    super::web::validate(db, lease, &dispatch)?;
+    super::repository::check(db, lease, &dispatch)?;
     if workspace != p.workspace_id
         || dispatch.context["working_copy_id"] != json!(lease.working_copy_id)
         || dispatch.context["mode"] != lease.configuration["execution_mode"]
-        || dispatch.target["workspace_id"] != workspace
+        || dispatch.target["workspace_id"] != json!(lease.workspace_id)
         || !dispatch.arguments.is_object()
     {
         return Err(changed());
@@ -233,11 +271,15 @@ pub fn admit(
                 .map_err(|_| changed())?
         }
     };
-    if matches!(
-        p.effect,
-        Effect::FileWrite | Effect::FileDelete | Effect::WorkspaceCommand { read_only: false }
-    ) {
-        let path = if matches!(p.effect, Effect::WorkspaceCommand { .. }) {
+    let repository_write =
+        p.effect == Effect::GitProposal && op["target"]["phase"] != "read_remote_head";
+    if repository_write
+        || matches!(
+            p.effect,
+            Effect::FileWrite | Effect::FileDelete | Effect::WorkspaceCommand { read_only: false }
+        )
+    {
+        let path = if repository_write || matches!(p.effect, Effect::WorkspaceCommand { .. }) {
             "*"
         } else {
             op["target"]["path"].as_str().ok_or_else(changed)?

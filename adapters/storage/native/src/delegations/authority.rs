@@ -4,7 +4,7 @@ use super::*;
 use crate::configuration;
 use core_task::{Constraints, Mandate, Policy, Template};
 use std::collections::BTreeSet;
-use zeekagent_security::{FileEffect, FileScope, PathTarget, PermissionLevel};
+use zeekagent_security::{FileEffect, FileScope, PathTarget};
 
 pub(super) fn identity(lease: &Lease) -> String {
     lease.configuration["development_id"]
@@ -333,7 +333,11 @@ fn can_read_artifact(
     };
     Ok(source == actor
         || invocation["kind"] == "main_agent"
-            && accepted_source(db, lease, actor, &source)?.is_some())
+            && (accepted_source(db, lease, actor, &source)?.is_some()
+                || db.prepare_cached("SELECT 1 FROM zeek_workflow_receipts t,json_each(t.result_json,'$.artifact_ids') a
+                    WHERE t.run_id=? AND t.generation=? AND t.parent_id=? AND t.invocation_id=?
+                      AND json_extract(t.result_json,'$.status')='succeeded' AND a.value=?")?
+                .exists(params![lease.run_id,lease.generation,actor,source,artifact])?))
 }
 
 /// Do not keep a DB snapshot or write lease open during byte access. A
@@ -450,15 +454,7 @@ pub(super) fn mandate(
         return Err(forbidden());
     }
     let definition = &lease.configuration["agent_binding"]["definition"];
-    let mut granted =
-        serde_json::from_value::<PermissionLevel>(lease.configuration["permission_level"].clone())?;
-    let session:String=db.prepare_cached(
-        "SELECT permission_level FROM zeek_sessions WHERE id=? AND archived_at IS NULL AND deleted_at IS NULL"
-    )?.query_row([&lease.session_id],|r|r.get(0))?;
-    granted = granted.min(serde_json::from_value(json!(session))?);
-    if let Some(level) = lease.run["execution_limit"].get("permission_level") {
-        granted = granted.min(serde_json::from_value(level.clone())?)
-    }
+    let granted = crate::execution::live_permission(db, lease)?;
     let root = constraints(db, lease)?
         .restrict(FileScope::default())
         .map_err(translate)?;
@@ -543,6 +539,7 @@ pub(super) fn verified_child(
             return Err(conflict());
         }
     }
+    pipeline::require_versions(db, lease, &task, &contract)?;
     Ok((task, active, files))
 }
 
@@ -577,9 +574,12 @@ pub fn guard_keyed(
         if tool.starts_with("mcp_tool_") && (state.pending() || !state.restrictions.is_empty()) {
             return Err(forbidden());
         }
-        return crate::workflows::guard(db, lease, invocation, tool, limits);
+        limits = crate::workflows::guard(db, lease, invocation, tool, limits)?;
     }
     if actor["kind"] == "command_check" {
+        if actor["agent_ref"] == pipeline::REVIEWER {
+            return pipeline::limit(db, lease, invocation, tool, limits);
+        }
         if !matches!(
             tool,
             "read_file"
@@ -594,7 +594,9 @@ pub fn guard_keyed(
         }
         return Ok(limits.restrict_write(vec![], vec![]));
     }
-    if actor["kind"] != "main_agent" || !actor["parent_id"].is_null() {
+    if actor["kind"] != "workflow"
+        && (actor["kind"] != "main_agent" || !actor["parent_id"].is_null())
+    {
         return Err(forbidden());
     }
     let publishing = publication::authorized(db, lease, invocation, tool, key)?;
@@ -606,6 +608,7 @@ pub fn guard_keyed(
     let mut files = owned
         .query_map([identity(lease)], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    files.extend(pipeline::reserved(db, lease)?);
     if let Some(path) = publishing {
         files.retain(|item| item != &path);
         let target = PathTarget::file(&path).map_err(|_| forbidden())?;
@@ -645,6 +648,28 @@ pub(crate) fn check_action(
 ) -> Result<FileScope> {
     let scope = guard_keyed(db, lease, invocation, tool, key)?;
     match tool {
+        "delete_directory" => {
+            let path = field(args, "path")?;
+            if path == "."
+                || target["path"] != path
+                || !scope.visible_directory(path)
+                || !scope.writable(path, FileEffect::Delete, true)
+            {
+                return Err(forbidden());
+            }
+        }
+        "git_status" | "git_diff" | "git_log" => {
+            let path = args["path"].as_str().unwrap_or(".");
+            if target["path"] != path
+                || path == "." && !scope.unrestricted_reads()
+                || path != "." && !scope.readable(path)
+            {
+                return Err(forbidden());
+            }
+        }
+        "git_commit" | "git_pull" | "git_push" if scope != FileScope::default() => {
+            return Err(forbidden());
+        }
         "read_file" | "write_file" | "edit_file" | "delete_file" => {
             let path = field(args, "path")?;
             if target["path"] != path || !scope.readable(path) {
@@ -696,6 +721,9 @@ pub fn verify_model(db: &Connection, lease: &Lease, actor: &str) -> Result<()> {
     }
     if invocation["kind"] == "subagent" {
         verified_child(db, lease, actor)?;
+    }
+    if invocation["agent_ref"] == pipeline::REVIEWER {
+        pipeline::review_identity(db, lease, actor)?;
     }
     Ok(())
 }

@@ -17,14 +17,14 @@ import pytest
 
 from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch
-from tests.benchmarks.native_service import BIN, initialize, memory, sample, service, watch_tree
+from tests.benchmarks.native_service import initialize, memory, sample, service, watch_tree
 from tests.benchmarks.test_hyperagent_saturation import (
     SLOTS,
     PairedRelease,
     claim_latencies,
     observe,
 )
-from tests.compatibility.native_service import ROOT, local_model
+from tests.compatibility.native_service import BIN, ROOT, local_model
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 
@@ -67,7 +67,12 @@ class Loopback:
         else:
             data = await self.fixture.respond(body)
         if not isinstance(data, str):
-            return data.status_code, data.content, "application/json"
+            return (
+                data.status_code,
+                data.content,
+                "application/json",
+                {key: value for key, value in data.headers.items() if key.lower() == "retry-after"},
+            )
         lines = []
         for line in data.splitlines(keepends=True):
             if '"tool_calls": [' in line:

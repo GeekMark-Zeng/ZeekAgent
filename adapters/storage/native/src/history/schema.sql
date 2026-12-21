@@ -65,6 +65,21 @@ CREATE TABLE zeek_history_answers(
     created_at TEXT NOT NULL,
     PRIMARY KEY(run_id,checkpoint_id)
 ) STRICT;
+-- Original envelopes remain immutable. Only a reviewed, exact boundary
+-- can be associated with a new, initially dormant native runtime cursor.
+CREATE TABLE zeek_history_handoffs(
+    run_id TEXT PRIMARY KEY REFERENCES zeek_history_runs(run_id),
+    checkpoint_id TEXT NOT NULL,
+    invocation_id TEXT NOT NULL UNIQUE REFERENCES zeek_invocations(id),
+    previous_ref TEXT NOT NULL CHECK(json_type(previous_ref)='object'),
+    source_digest TEXT NOT NULL,
+    config_digest TEXT NOT NULL,
+    journal_digest TEXT NOT NULL,
+    source_messages TEXT NOT NULL CHECK(json_type(source_messages)='object'),
+    action_key TEXT,
+    approval_id TEXT UNIQUE,
+    created_at TEXT NOT NULL
+) STRICT;
 CREATE TABLE zeek_history_identities(
     workspace_id TEXT PRIMARY KEY REFERENCES zeek_workspaces(id),
     legacy_identity TEXT NOT NULL CHECK(json_valid(legacy_identity)),

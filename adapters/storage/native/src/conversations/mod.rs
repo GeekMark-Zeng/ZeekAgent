@@ -6,6 +6,8 @@ mod cleanup;
 mod development;
 pub(crate) mod exports;
 pub(crate) mod forks;
+#[cfg(windows)]
+pub(crate) mod git_jobs;
 mod jobs;
 mod lifecycle;
 pub(crate) mod messages;
@@ -14,6 +16,9 @@ mod retirement;
 mod search;
 mod sessions;
 mod snapshot;
+mod transfer;
+pub use transfer::transfer;
+pub(crate) use transfer::verify as verify_transfer;
 pub(crate) mod workspaces;
 
 pub use jobs::{JOB_KINDS, run_job};
@@ -32,6 +37,9 @@ pub const SCHEMA: &str = concat!(
 );
 
 pub const OPERATIONS: &[&str] = &[
+    "importWorkspace",
+    "exportWorkspace",
+    "createGitOperation",
     "createWorkspace",
     "getWorkspace",
     "patchWorkspace",
@@ -79,7 +87,8 @@ pub fn prepare(conn: &Connection, req: &mut Call) -> Result<()> {
             workspaces::inspect(nonempty(&req.body, "root_path")?)?
         }
         "getWorkspaceAvailability" => workspaces::availability(conn, req)?,
-        "createSessionFromMessage" | "createTurn" => admission::prepare(conn, req)?,
+        "createSessionFromMessage" => admission::prepare(conn, req)?,
+        "createTurn" => admission::prepare_direct(conn, req)?,
         "patchSession" => sessions::prepare_patch(conn, req)?,
         _ => Value::Null,
     };

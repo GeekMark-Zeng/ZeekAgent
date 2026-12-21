@@ -82,6 +82,19 @@ enum Command {
         #[arg(long)]
         run_id: String,
     },
+    /// Verify one suspended owner and prepare a dormant cursor. Never submits a request.
+    PrepareResume {
+        #[arg(long)]
+        package: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        review_sha256: String,
+        #[arg(long)]
+        session_id: String,
+        #[arg(long)]
+        run_id: String,
+    },
     /// Convert a sealed package into a new candidate. Never starts a writer on the original profile.
     Import {
         #[arg(long)]
@@ -126,6 +139,8 @@ enum Command {
 enum Error {
     #[error("The candidate could not be verified or was not approved. Inspect its offline status.")]
     Review,
+    #[error("{0}")]
+    Stage(Value),
     #[error("The maintenance data is not a local, regular, immutable input.")]
     Source,
     #[error("The supplied manifest does not match the expected data.")]
@@ -172,6 +187,14 @@ fn local_file(path: &Path) -> Result<File, Error> {
     File::open(path).map_err(|_| Error::Source)
 }
 
+fn stage(name: &'static str) -> impl FnOnce(zeekagent_storage::Error) -> Error {
+    move |reason| {
+        let mut sanitized = history::diagnostic(&reason);
+        sanitized["stage"] = json!(name);
+        Error::Stage(sanitized)
+    }
+}
+
 fn execute(command: Command) -> Result<Value, Error> {
     match command {
         Command::Backup {
@@ -200,24 +223,32 @@ fn execute(command: Command) -> Result<Value, Error> {
             run_id,
         } => history::apply_answer(&package, &target, &review_sha256, &session_id, &run_id)
             .map_err(|_| Error::Review),
+        Command::PrepareResume {
+            package,
+            target,
+            review_sha256,
+            session_id,
+            run_id,
+        } => history::prepare_resume(&package, &target, &review_sha256, &session_id, &run_id)
+            .map_err(|_| Error::Review),
         Command::Import {
             package,
             target,
             manifest_sha256,
-        } => history::import(&package, &target, &manifest_sha256).map_err(|_| Error::Review),
+        } => history::import(&package, &target, &manifest_sha256).map_err(stage("import")),
         Command::Status { target } => history::status(&target).map_err(|_| Error::Review),
         Command::VerifyProfile {
             target,
             review_sha256,
         } => {
-            let _view =
-                history::Inspection::open(&target, &review_sha256).map_err(|_| Error::Review)?;
+            let _view = history::Inspection::open(&target, &review_sha256)
+                .map_err(stage("verify_profile"))?;
             Ok(json!({"review_sha256":review_sha256,"integrity":"verified"}))
         }
         Command::Activate {
             target,
             review_sha256,
-        } => history::activate(&target, &review_sha256).map_err(|_| Error::Review),
+        } => history::activate(&target, &review_sha256).map_err(stage("activate")),
         Command::VerifyCheckpoints {
             archive,
             manifest,
@@ -254,5 +285,36 @@ fn main() -> ExitCode {
             eprintln!("{reason}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn review_errors_never_echo_source_details_or_messages() {
+        let sample = |check: &str, table: &str| {
+            let err = zeekagent_storage::Error::new(409, "source_code", "untrusted record")
+                .details(json!({"check":check,"table":table,"value":"untrusted secret"}));
+            serde_json::from_str::<Value>(&stage("import")(err).to_string()).unwrap()
+        };
+        assert_eq!(
+            sample("legacy_table", "zeek_messages"),
+            json!({
+                "check":"legacy_table","table":"zeek_messages","status":409,"stage":"import"
+            })
+        );
+        assert_eq!(
+            sample("legacy_table", "untrusted path"),
+            json!({
+                "check":"legacy_table","status":409,"stage":"import"
+            })
+        );
+        assert_eq!(
+            sample("untrusted code", "zeek_messages"),
+            json!({
+                "check":"validation","status":409,"stage":"import"
+            })
+        );
     }
 }

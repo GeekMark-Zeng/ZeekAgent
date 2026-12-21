@@ -8,21 +8,29 @@ mod checkpoints;
 mod comparison;
 mod control;
 mod copies;
+pub(crate) use copies::review as copy_review;
 mod git;
 mod history;
+pub mod input_digest;
 mod inputs;
 mod job_control;
 mod job_workers;
 mod jobs;
 mod journal;
 pub(crate) mod legacy;
+pub use legacy::denied_by_history;
 mod metrics;
 mod queue;
 mod recovery;
 pub(crate) mod replay;
+pub use replay::{replay_request, replay_source};
 mod runs;
 mod streams;
 mod usage;
+#[cfg(windows)]
+mod workspace;
+#[cfg(windows)]
+pub use workspace::{WorkspaceWatch, read_workspace};
 
 pub use change_record::{notify_changes, recorded_changes};
 pub(crate) use changes::inspect_changes;
@@ -49,7 +57,7 @@ pub use journal::{
     finish_invocation, get_attempt, get_invocation,
 };
 pub use queue::{claim, has_ready, record_disposition};
-pub use runs::{effective_permission, validate_lease};
+pub use runs::{effective_permission, live_permission, validate_lease};
 pub use streams::{
     Delta, append_delta, append_deltas, complete_assistant, finish_message, publish_message,
 };
@@ -61,6 +69,10 @@ use serde_json::Value;
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 pub const OPERATIONS: &[&str] = &[
+    #[cfg(windows)]
+    "getWorkspacePreview",
+    #[cfg(windows)]
+    "streamWorkspaceFileEvents",
     "listChangeSets",
     "createChangeSet",
     "getChangeSet",
@@ -79,6 +91,7 @@ pub const OPERATIONS: &[&str] = &[
     "submitRunInput",
     "cancelRun",
     "resumeRun",
+    "previewResume",
     "getInvocation",
     "listAttempts",
     "listInvocations",

@@ -132,7 +132,8 @@ pub(super) fn sync(db: &Connection, req: &Call, job: &Value, payload: &Value) ->
             )?;
             Some(id)
         }
-        "waiting_approval" | "cancelling" | "recovery_required" => return Ok(()),
+        "waiting_approval" if job["kind"] != "git" => return Ok(()),
+        "cancelling" | "recovery_required" => return Ok(()),
         _ => {
             if db.execute(
                 "DELETE FROM zeek_workspace_job_owners WHERE workspace_id=? AND job_id=?",

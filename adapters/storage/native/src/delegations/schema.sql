@@ -87,3 +87,47 @@ CREATE TABLE zeek_delegation_commands(
     response_json TEXT NOT NULL CHECK(json_type(response_json)='object'),
     PRIMARY KEY(run_id,generation,actor,logical_key)
 ) STRICT;
+
+-- A check is tied to one immutable closed input, never to the text of a
+-- tool response. The report cannot be transferred to the run-wide ledger.
+CREATE TABLE zeek_module_reviews(
+    invocation_id TEXT PRIMARY KEY REFERENCES zeek_invocations(id),
+    parent_id TEXT NOT NULL REFERENCES zeek_invocations(id),
+    run_id TEXT NOT NULL REFERENCES zeek_runs(id),
+    generation INTEGER NOT NULL,
+    development_id TEXT NOT NULL REFERENCES zeek_developments(id),
+    working_copy_id TEXT NOT NULL REFERENCES zeek_working_copies(id),
+    candidate_id TEXT REFERENCES zeek_delegations(id),
+    permission_revision INTEGER NOT NULL,
+    input_revision INTEGER NOT NULL,
+    policy_digest TEXT NOT NULL,
+    scope_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    attempt INTEGER NOT NULL CHECK(attempt>0),
+    status TEXT NOT NULL CHECK(status IN('queued','passed','failed','blocked','stale')),
+    inputs_json TEXT NOT NULL CHECK(json_type(inputs_json)='object'),
+    result_json TEXT CHECK(json_type(result_json)='object'),
+    result_digest TEXT,
+    UNIQUE(run_id,generation,scope_id,fingerprint,attempt)
+) STRICT;
+CREATE INDEX ix_module_review_run ON zeek_module_reviews(run_id,generation,status);
+CREATE TABLE zeek_module_seals(
+    run_id TEXT PRIMARY KEY REFERENCES zeek_runs(id),
+    generation INTEGER NOT NULL,
+    development_id TEXT NOT NULL REFERENCES zeek_developments(id),
+    working_copy_id TEXT NOT NULL REFERENCES zeek_working_copies(id),
+    snapshot_id TEXT NOT NULL REFERENCES zeek_snapshots(id),
+    permission_revision INTEGER NOT NULL,
+    input_revision INTEGER NOT NULL,
+    policy_digest TEXT NOT NULL,
+    change_revision TEXT NOT NULL,
+    state_digest TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE zeek_module_evidence(
+    ordinal INTEGER PRIMARY KEY,
+    operation_id TEXT NOT NULL UNIQUE REFERENCES zeek_operations(id),
+    invocation_id TEXT NOT NULL REFERENCES zeek_module_reviews(invocation_id),
+    record_digest TEXT NOT NULL
+) STRICT;
+CREATE INDEX ix_module_evidence_actor ON zeek_module_evidence(invocation_id,ordinal);

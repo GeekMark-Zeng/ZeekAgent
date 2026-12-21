@@ -21,7 +21,11 @@ use super::paths::{Pins, Target};
 use super::{Workspace, atomic};
 use crate::{Error, MAX_FILE_BYTES, Result, TextEdit, TextPage, text};
 
+mod removal;
 mod search;
+pub use removal::PreparedRemoval;
+mod preview;
+pub use preview::{PreparedPreview, PreviewResult};
 mod snapshot;
 mod tree;
 pub use search::{ContentHit, PreparedSearch, SearchQuery, SearchResult};

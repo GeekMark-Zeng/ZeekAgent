@@ -2,7 +2,7 @@
 //! Progress, model summaries and terminal process states do not confer a pass.
 use super::*;
 use crate::verification;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn disposition(db: &Connection, task: &Value) -> Result<Option<Value>> {
     let run = field(task, "run_id")?;
@@ -175,7 +175,7 @@ fn bind(
     Ok(())
 }
 
-fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
+pub(super) fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
     let current = objectives::get(db, goal)?;
     if current["intent"] != "active"
         || current["closure"] != "open"
@@ -183,13 +183,18 @@ fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
     {
         return Ok(());
     }
+    handoffs::reconcile(db, req, goal)?;
     if db.prepare_cached(
         "SELECT 1 FROM zeek_hyper_requirements WHERE objective_id=?1 AND required=1
          AND state NOT IN ('local_verified','joint_verified','replaced')
          UNION ALL SELECT 1 FROM zeek_hyper_work_items WHERE objective_id=?1 AND management_state='managed'
-            AND (run_id IS NULL OR json_extract(detail_json,'$.closure')<>'completed')")?.exists([goal])?{
+            AND (intent<>'active' OR run_id IS NULL OR json_extract(detail_json,'$.closure')<>'completed')")?.exists([goal])?{
         return Ok(())
     }
+    if !handoffs::ready_to_close(db, goal)? {
+        return Ok(());
+    }
+    let mut joint_reports = BTreeMap::new();
     let mut outcomes = Vec::new();
     let mut sources = Vec::new();
     let mut checked = BTreeSet::new();
@@ -214,20 +219,47 @@ fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
             }
             sources.push(reports::notification_source(&receipt["reply"]));
         }
-        outcomes.push(
-            json!({"id":row.get::<_,String>(0)?,"state":row.get::<_,String>(1)?,
+        let mut result = json!({"id":row.get::<_,String>(0)?,"state":row.get::<_,String>(1)?,
             "required":row.get::<_,bool>(3)?,"requirement":claim["text"],"reply":receipt["reply"],
             "check":"acceptance","verification_summary":receipt["verification_summary"],
             "source_citations_verified":true,"snapshot_digest":claim["evidence"]["snapshot_digest"],
-            "process_ids":claim["evidence"]["process_ids"]}),
-        );
+            "process_ids":claim["evidence"]["process_ids"]});
+        if result["state"] == "joint_verified" {
+            let observed = &claim["evidence"]["joint"];
+            let pid = field(observed, "process_id")?.to_owned();
+            joint_reports.insert(
+                pid.clone(),
+                json!({"task_id":claim["evidence"]["task_id"],
+                "process_id":pid,"artifact_id":observed["report_artifact_id"]}),
+            );
+            result["joint_check"] = observed["check"].clone();
+            result["file_version"] = copy(
+                &observed["source"],
+                &[
+                    "handoff_id",
+                    "producer_task_id",
+                    "publication_id",
+                    "publication_version",
+                    "digest",
+                    "path",
+                ],
+            );
+        }
+        if let Some(peers) = claim.get("peer_evidence") {
+            result["peer_evidence"] = peers.clone();
+        }
+        crate::configuration::validate_api("HyperDeliveryOutcome", &result)?;
+        outcomes.push(result);
     }
     if outcomes.is_empty() {
         return Ok(());
     }
     let id = new_id("delivery");
-    let notice = json!({"id":id,"input_revision":current["input_revision"],"published_at":req.now,
+    let mut notice = json!({"id":id,"input_revision":current["input_revision"],"published_at":req.now,
         "requirements_revision":current["requirements_revision"],"outcome_count":outcomes.len()});
+    if !joint_reports.is_empty() {
+        notice["joint_reports"] = json!(joint_reports.into_values().collect::<Vec<_>>());
+    }
     db.execute(
         "INSERT INTO zeek_hyper_deliveries(id,objective_id,input_revision,requirements_revision,
         notice_json,results_json) VALUES(?,?,?,?,?,?)",
@@ -284,6 +316,7 @@ fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
         WHERE id=?",params![delivery.to_string(),field(&proof,"snapshot_id")?,
         json!([{"name":"acceptance","status":"passed","required":true}]).to_string(),work])?;
     bind(db, task, &cfg["mandate"], &proof, &out, &report)?;
+    handoffs::published(db, req, task, &proof, &out)?;
     complete(db, req, goal)?;
     Ok(())
 }

@@ -21,7 +21,12 @@ pub(crate) use resources::attach;
 pub use resources::install_address;
 #[cfg(windows)]
 pub use resources::install_mcp_sandbox;
+pub(crate) use resources::installations::cancel_installation;
+pub(crate) use resources::installations::history::verify_plugins_at;
+pub use resources::installations::installation_job;
+pub(crate) use resources::installations::{capture_package, decode_package};
 pub(crate) use resources::request_close_session;
+pub(crate) use resources::transfer::{export_workspace, import_workspace, preview_import};
 pub use resources::watch_mcp;
 pub use resources::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
 pub use resources::{
@@ -34,7 +39,11 @@ pub const SCHEMA: &str = concat!(
     "\n",
     include_str!("resources/schema.sql"),
     "\n",
-    include_str!("resources/mcp/schema.sql")
+    include_str!("resources/mcp/schema.sql"),
+    "\n",
+    include_str!("resources/mcp/oauth/schema.sql"),
+    "\n",
+    include_str!("resources/installations/schema.sql")
 );
 pub(crate) fn initialize(db: &Connection) -> Result<()> {
     db.execute_batch(SCHEMA)?;
@@ -57,6 +66,14 @@ pub const OPERATIONS: &[&str] = &[
     "deleteSkill",
     "validateSkill",
     "getCatalog",
+    "listPlugins",
+    "getPlugin",
+    "patchPlugin",
+    "deletePlugin",
+    "planSkillImport",
+    "planPluginImport",
+    "getInstallationPlan",
+    "executeInstallationPlan",
     "listMcpServers",
     "getMcpServer",
     "createMcpServer",
@@ -67,6 +84,9 @@ pub const OPERATIONS: &[&str] = &[
     "listMcpConnections",
     "listMcpTools",
     "patchMcpTool",
+    "createMcpAuthorization",
+    "getAuthorization",
+    "completeAuthorizationCallback",
 ];
 
 fn invalid(reason: &str) -> Error {
@@ -95,6 +115,9 @@ fn too_large() -> Error {
 }
 
 fn writable(name: &str) -> bool {
+    if name == "importWorkspaceDeclarations" {
+        return true;
+    }
     if resources::WRITES.contains(&name) || crate::workflows::WRITES.contains(&name) {
         return true;
     }
@@ -171,6 +194,7 @@ fn scopes(id: Option<&str>) -> BTreeSet<String> {
 
 pub async fn startup(store: &Store) -> Result<()> {
     journal::recover(store).await?;
+    resources::recover_oauth(store).await?;
     resources::recover_mcp(store).await?;
     refresh(store, None).await
 }
@@ -212,6 +236,9 @@ pub(crate) async fn refresh_provider_sources(store: &Store, ids: BTreeSet<String
 }
 
 fn apply(db: &Connection, req: &Call, revisions: &[document::Revision]) -> Result<Reply> {
+    if req.operation == "importWorkspaceDeclarations" {
+        return resources::transfer::publish(db, req, revisions);
+    }
     if crate::workflows::WRITES.contains(&req.operation.as_str()) {
         return crate::workflows::publish(db, req);
     }
@@ -269,6 +296,8 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
     req.epoch = store.epoch().to_owned();
     req.prepared = json!({"running_settings":req.prepared["running_settings"],"service_limits":req.prepared["service_limits"]});
     if req.operation == "getCatalog"
+        || req.operation.contains("Authorization")
+        || resources::installations::handles(&req.operation)
         || req.operation.contains("Agent")
         || req.operation.contains("Skill")
         || req.operation.contains("Mcp")

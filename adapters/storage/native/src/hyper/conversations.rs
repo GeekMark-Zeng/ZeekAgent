@@ -230,12 +230,32 @@ fn retry(db: &Connection, req: &Call, chat: &str) -> Result<Reply> {
 }
 
 pub(super) fn turns(db: &Connection, chat: &str, objective: Option<&str>) -> Result<Vec<Value>> {
+    selected_turns(db, chat, objective, 0, -1)
+}
+
+pub(super) fn recent_turns(
+    db: &Connection,
+    chat: &str,
+    goal: Option<&str>,
+    first: i64,
+) -> Result<Vec<Value>> {
+    selected_turns(db, chat, goal, first, 12)
+}
+
+fn selected_turns(
+    db: &Connection,
+    chat: &str,
+    objective: Option<&str>,
+    first: i64,
+    limit: i64,
+) -> Result<Vec<Value>> {
     let mut stmt=db.prepare_cached(
         "SELECT id,objective_id,requested_at,status,request_json,response_json,responded_at,
                 (SELECT status FROM zeek_jobs WHERE id=t.job_id)
          FROM zeek_hyper_turns t WHERE conversation_id=? AND (?2 IS NULL OR objective_id IS NULL OR objective_id=?2)
-         ORDER BY ordinal DESC")?;
-    let mut rows = stmt.query(params![chat, objective])?;
+         AND ordinal>=?3 AND (?4<0 OR t.status IN('reply','clarify'))
+         ORDER BY ordinal DESC LIMIT ?4")?;
+    let mut rows = stmt.query(params![chat, objective, first, limit])?;
     let mut results = vec![];
     while let Some(r) = rows.next()? {
         let input: Value = serde_json::from_str(&r.get::<_, String>(4)?)?;

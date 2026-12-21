@@ -22,7 +22,7 @@ pub fn normalized(reference: &str) -> String {
         .to_lowercase()
 }
 
-fn mentioned(text: &str, label: &str) -> bool {
+pub(super) fn mentioned(text: &str, label: &str) -> bool {
     if label.is_empty() {
         return false;
     }

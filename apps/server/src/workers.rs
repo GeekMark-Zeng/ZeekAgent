@@ -95,6 +95,15 @@ impl Queue for Jobs {
                 return zeekagent_storage::configuration::mcp_job(&self.store, req, lease, &cancel)
                     .await;
             }
+            if lease.kind == "installation" {
+                return zeekagent_storage::configuration::installation_job(
+                    self.store.clone(),
+                    lease,
+                    cancel.clone(),
+                )
+                .await
+                .map(|_| ());
+            }
             if zeekagent_storage::memory::JOB_KINDS.contains(&lease.kind.as_str()) {
                 let _slot = if lease.kind == "index_rebuild"
                     && lease.payload["index_name"] == "memory_keyword"
@@ -236,7 +245,7 @@ pub async fn open(
         store: store.clone(),
         models: models.clone(),
         capacity: run_capacity,
-        kinds: &["mcp_connection"],
+        kinds: &["mcp_connection", "installation"],
     }));
     queues.push(Arc::new(Jobs {
         changes: controls.clone(),

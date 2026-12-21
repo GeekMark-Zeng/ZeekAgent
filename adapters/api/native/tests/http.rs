@@ -293,8 +293,11 @@ async fn with_model() -> (TempDir, Live) {
         "enabled":true,"write_scope":{"scope":"user"}
     });
     read(api.post("/providers", "add-route").json(&provider), 201).await;
+    // Installing a provider also updates the user configuration document.
+    let settings = status(api.get("/service/settings"), 200).await;
+    let etag = settings.headers()["etag"].to_str().unwrap();
     read(
-        api.settings("\"1\"", "choose-model")
+        api.settings(etag, "choose-model")
             .json(&json!({"default_model_ref":"offline/model"})),
         200,
     )

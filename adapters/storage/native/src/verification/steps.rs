@@ -65,6 +65,9 @@ pub fn supersede(db: &Connection, req: &Call, lease: &Lease, parent: &str) -> Re
 fn check(db: &Connection, req: &Call, lease: &Lease, invocation: &str) -> Result<()> {
     execution::validate_lease(db, req, lease)?;
     let active = execution::get_invocation(db, invocation)?;
+    if active["agent_ref"] == crate::delegations::pipeline::REVIEWER {
+        return crate::delegations::pipeline::review_identity(db, lease, invocation);
+    }
     let revision = execution::permission_revision(db, &lease.session_id)?;
     if active["status"]!="running" || evidence::actor(db,lease,invocation,true)?.role==Role::Developer
         || !db.prepare_cached(

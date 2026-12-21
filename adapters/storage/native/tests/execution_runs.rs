@@ -11,6 +11,9 @@ mod changesets;
 mod copies;
 #[path = "execution_runs/exports.rs"]
 mod exports;
+#[cfg(windows)]
+#[path = "execution_runs/git_jobs.rs"]
+mod git_jobs;
 #[path = "execution_runs/inputs.rs"]
 mod inputs;
 #[path = "execution_runs/journal.rs"]
@@ -27,6 +30,11 @@ mod replay;
 mod streams;
 #[path = "execution_runs/titles.rs"]
 mod titles;
+#[path = "execution_runs/transfers.rs"]
+mod transfers;
+#[cfg(windows)]
+#[path = "execution_runs/workspace.rs"]
+mod workspace;
 use serde_json::{Value, json};
 use std::path::Path;
 use zeekagent_storage::{

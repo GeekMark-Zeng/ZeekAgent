@@ -185,6 +185,107 @@ async fn scope_decision_persists_across_two_calls_without_an_extra_model_exchang
     .await
 }
 
+impl TaskHost for Host {
+    fn tools(&self, lease: &Lease) -> BTreeSet<String> {
+        ReviewHost::tools(self, lease)
+    }
+    async fn module_capture(&self, owner: Arc<Lease>) -> Result<delegations::pipeline::Capture> {
+        let scope = ReviewHost::snapshot(self, owner).await?;
+        Ok(delegations::pipeline::Capture {
+            snapshot_id: scope.snapshot_id,
+            environment_digest: scope.environment_digest,
+            policy_digest: scope.policy_digest,
+            capture_digest: scope.capture_digest,
+        })
+    }
+    async fn snapshot(&self, owner: Arc<Lease>) -> Result<String> {
+        Ok(ReviewHost::snapshot(self, owner).await?.snapshot_id)
+    }
+    async fn generate(
+        &self,
+        owner: Arc<Lease>,
+        actor: &str,
+        request: &ModelRequest,
+        key: &str,
+        cancel: &Cancellation,
+    ) -> Result<ModelResponse> {
+        ReviewHost::generate(self, owner, actor, request, key, cancel).await
+    }
+    async fn inspect(
+        &self,
+        owner: Arc<Lease>,
+        actor: &str,
+        tool: &ToolCall,
+        key: &str,
+        cancel: &Cancellation,
+    ) -> Result<Value> {
+        ReviewHost::inspect(self, owner, actor, tool, key, cancel).await
+    }
+}
+
+#[tokio::test]
+async fn a_scoped_worker_reviews_once_and_cannot_copy_its_signed_result_to_main_acceptance() {
+    workspace_mode(
+        "workspace_full",
+        "standard",
+        false,
+        async |host, owner, parent| {
+            let rule = "Read policy.md and identify the required manifest.";
+            let plan = json!({"plan":{"design_summary":"Verify the rule.","requirements":{"r":rule},
+          "modules":[{"id":"doc","files":["policy.md"],"owner_key":"main","objective":rule,
+              "acceptance_criteria":[rule],"parallel_notes":"Separate document."}],
+          "scopes":[{"id":"verify","level":"module","module_ids":["doc"],"requirement_ids":["r"],
+              "check":{"name":"v","stage":"review","instructions":rule}}]}});
+            let stop = Cancellation::new();
+            let issue = async |name: &str, key: &str, arguments: Value| {
+                module_tool(
+                    host,
+                    &host.store,
+                    owner.clone(),
+                    delegations::Command {
+                        parent,
+                        name,
+                        key,
+                        arguments: &arguments,
+                    },
+                    &stop,
+                )
+                .await
+            };
+            issue("configure_module_pipeline", "setup", plan).await?;
+            let delivery = json!({"module_id":"doc","summary":"Ready for review."});
+            let original = issue("publish_module_delivery", "published", delivery.clone()).await?;
+            assert_eq!(
+                original,
+                issue("publish_module_delivery", "published", delivery).await?
+            );
+            let current = issue(
+                "accept_module_delivery",
+                "accept",
+                json!({"module_id":"doc","version":1}),
+            )
+            .await?;
+            assert_eq!(current["status"], "accepted");
+            let final_state = issue("get_module_pipeline", "inspect", json!({})).await?;
+            assert_eq!(final_state["complete"], true);
+            let identities =
+                host.store
+                    .read(move |db| {
+                        Ok(db.query_row(
+            "SELECT (SELECT count(*) FROM zeek_module_reviews WHERE status='passed'),
+                    (SELECT count(*) FROM zeek_verification_steps),
+                    (SELECT count(*) FROM zeek_module_evidence),
+                    (SELECT count(*) FROM zeek_verification_reviews)",[],
+             |r|Ok((r.get::<_,u64>(0)?,r.get::<_,u64>(1)?,r.get::<_,u64>(2)?,r.get::<_,u64>(3)?)))?)
+                    })
+                    .await?;
+            assert_eq!(identities, (1, 3, 1, 0));
+            Ok(())
+        },
+    )
+    .await
+}
+
 struct WorkflowHost<'a>(&'a Store, AtomicUsize);
 
 impl TaskHost for WorkflowHost<'_> {

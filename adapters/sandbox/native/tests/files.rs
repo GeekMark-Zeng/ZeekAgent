@@ -1,5 +1,8 @@
 #![cfg(windows)]
 
+#[path = "files/removal.rs"]
+mod removal;
+
 use std::fs;
 use std::io;
 use std::path::Path;

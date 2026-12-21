@@ -23,6 +23,15 @@ pub(super) fn actor(db: &Connection, lease: &Lease, id: &str, read_only: bool) -
              AND json_extract(snapshot_json,'$.status')=status AND json_extract(snapshot_json,'$.parent_id') IS parent_id
              AND json_extract(snapshot_json,'$.version')=version"
         )?.exists(params![id,lease.run_id,lease.generation])? {return Err(conflict())}
+    if invocation["agent_ref"] == crate::delegations::pipeline::REVIEWER {
+        crate::delegations::pipeline::review_identity(db, lease, id)?;
+        return Ok(Actor {
+            actor_id: id.into(),
+            invocation_id: id.into(),
+            role: Role::Reviewer,
+            read_only: true,
+        });
+    }
     let role = match (
         invocation["kind"].as_str(),
         invocation["agent_ref"].as_str(),
@@ -56,7 +65,7 @@ pub(super) struct Trusted {
     pub artifacts: BTreeMap<String, Value>,
 }
 
-fn artifact_ids(result: &Value, tool: &str) -> Result<BTreeSet<String>> {
+pub(super) fn artifact_ids(result: &Value, tool: &str) -> Result<BTreeSet<String>> {
     let mut ids = BTreeSet::new();
     match tool {
         "read_file" => {
@@ -91,7 +100,13 @@ fn artifact_ids(result: &Value, tool: &str) -> Result<BTreeSet<String>> {
     Ok(ids)
 }
 
-fn trusted(db: &Connection, lease: &Lease, id: &str, rev: u64, read_only: bool) -> Result<Trusted> {
+pub(super) fn trusted(
+    db: &Connection,
+    lease: &Lease,
+    id: &str,
+    rev: u64,
+    read_only: bool,
+) -> Result<Trusted> {
     let op = effects::get(db, id)?;
     let context = &op["execution_context"];
     let action = &op["normalized_action"];
@@ -200,6 +215,9 @@ fn bind(db: &Connection, req: &Call, lease: &Lease, op: &Value, read: bool) -> R
     if proof.operation != *op {
         return Err(conflict());
     }
+    if inv["agent_ref"] == crate::delegations::pipeline::REVIEWER {
+        return super::module::bind(db, &proof);
+    }
     let pid = op["result"]["process_id"].as_str();
     let args = params![
         id,
@@ -236,7 +254,11 @@ pub fn bind_read(db: &Connection, req: &Call, lease: &Lease, operation: &Value) 
     bind(db, req, lease, operation, true)
 }
 pub fn bind_process(db: &Connection, req: &Call, lease: &Lease, operation: &Value) -> Result<()> {
-    bind(db, req, lease, operation, false)
+    bind(db, req, lease, operation, false)?;
+    if operation["normalized_action"]["tool"] == "run_browser" {
+        crate::hyper::handoffs::record_browser(db, req, lease, operation)?;
+    }
+    Ok(())
 }
 
 pub(super) fn load(

@@ -27,6 +27,12 @@ pub(super) fn watermark(db: &Connection, run: &Run) -> Result<String> {
 }
 
 fn inflight(db: &Connection, run: &Run) -> Result<bool> {
+    has_unfinished(db, run, false)
+}
+
+// A human disposition allows an interrupted request to be abandoned.
+// It cannot replace the provider receipt needed to resume a checkpoint.
+fn has_unfinished(db: &Connection, run: &Run, abandoning: bool) -> Result<bool> {
     Ok(db
         .prepare_cached(
             "SELECT 1 FROM zeek_attempts WHERE run_id=?1 AND status='running'
@@ -34,9 +40,13 @@ fn inflight(db: &Connection, run: &Run) -> Result<bool> {
               JOIN zeek_messages m ON m.id=s.message_id WHERE a.run_id=?1 AND m.status='streaming'
          UNION ALL SELECT 1 FROM zeek_operations o JOIN zeek_model_requests m ON m.operation_id=o.id
               WHERE o.run_id=?1 AND m.receipt_json IS NULL
+                AND NOT (?2 AND o.status IN ('failed','not_started','succeeded') AND EXISTS(
+                    SELECT 1 FROM zeek_operation_resolutions d WHERE d.operation_id=o.id
+                    AND json_extract(d.request_json,'$.expected_version')=o.version-1
+                    AND json_extract(d.request_json,'$.action_digest')=json_extract(o.snapshot_json,'$.action_digest')))
          LIMIT 1",
         )?
-        .exists([&run.id])?)
+        .exists(params![run.id,abandoning])?)
 }
 
 pub(super) fn require_boundary(db: &Connection, run: &Run, saved: &Value) -> Result<()> {
@@ -49,7 +59,7 @@ pub(super) fn require_boundary(db: &Connection, run: &Run, saved: &Value) -> Res
 }
 
 pub(super) fn close_idle(db: &Connection, req: &Call, run: &Run, outcome: &str) -> Result<()> {
-    if inflight(db, run)? {
+    if has_unfinished(db, run, outcome == "cancelled")? {
         return Err(conflict(
             "Reconcile the active attempts before closing this execution.",
         ));
@@ -57,7 +67,9 @@ pub(super) fn close_idle(db: &Connection, req: &Call, run: &Run, outcome: &str) 
     db.execute(
         "UPDATE zeek_invocations SET status=?1,version=version+1,updated_at=?2,snapshot_json=json_set(
          snapshot_json,'$.status',?1,'$.updated_at',?2,'$.version',version+1)
-         WHERE run_id=?3 AND generation=?4 AND parent_id IS NULL AND status='running'
+         WHERE run_id=?3 AND generation=?4 AND parent_id IS NULL
+           AND (status='running' OR (?1='cancelled' AND status IN
+               ('waiting_input','waiting_approval','recovery_required','paused')))
            AND NOT EXISTS(SELECT 1 FROM zeek_invocations c WHERE c.parent_id=zeek_invocations.id
                           AND c.status NOT IN ('succeeded','failed','cancelled'))",
         params![outcome,req.now,run.id,run.generation]

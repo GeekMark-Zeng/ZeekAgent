@@ -120,7 +120,9 @@ pub fn submit(
     execution::validate_lease(db, req, lease)?;
     let task_id = field(&lease.run["execution_limit"], "work_item_id")?;
     let task = tasks::get(db, task_id)?;
-    if task["run_id"] != lease.run_id
+    if task["management_state"] != "managed"
+        || task["intent"] == "stopped"
+        || task["run_id"] != lease.run_id
         || task["execution"]["generation"] != lease.generation
         || !db
             .prepare_cached(

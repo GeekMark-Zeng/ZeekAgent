@@ -132,3 +132,14 @@ These checks used local scripted responses, real SQLite and independent service 
 | Fair priority for ready work | 28/28 | 5.84 s | 135.82 ms | 49.39 ms | 100.38 / 1690.73 MiB |
 
 The first two browser results lacked a link from the assertion to its original passage. [The verifier](../../core/verification/native/tests/verifier/browser_claims.rs) only infers a missing scenario when one issued requirement, one authenticated successful assertion and the source agree. Both successful runs reached 24 active runs and 10 model slots, received 142 local requests and closed two separate goals. The four slowest items had waited at three queue boundaries for up to 458 ms combined. [One bounded writer](../../adapters/storage/native/src/writer.rs) now prioritizes cancellation and revocation, then readiness, with capped bursts and FIFO within each class. Every transition still checks current authority inside its own transaction.
+
+## G · Current authority, independent checks and recovery
+
+| Boundary | Observable behavior |
+| --- | --- |
+| [Work order changes](../../tests/compatibility/test_native_task_controls.py) | A manual model change does not replay a request with an unknown outcome. Reconciliation and an explicit replacement retain the original session and constraints. Stopping, detaching or retiring an owner cannot revive it. |
+| [Planning](../../core/coordination/native/tests/plan.rs) | A common local check can bind once to the exact original passage and still require every named recipient’s evidence. Overlapping quotes, hidden recipients and ambiguous joint work cannot grant a new mandate. A restored joint requirement still needs a joint receipt. |
+| [Context](../../tests/compatibility/test_native_hyper_context.py) | Clearing a goal invalidates an in-flight draft. The old completion cannot publish into the new context. |
+| [Capabilities](../../adapters/storage/native/src/effects) | Tool, process, browser, Git and network results retain their owners. Session, run, effect, approval and generation checks still apply when an operation completes late. |
+
+The isolated Windows build passed strict Clippy for every target. Of 688 Rust checks in the affected packages, 686 passed initially. Two HTTP fixtures used the pre-install settings version after adding a provider. Both passed on a targeted rerun with the current ETag. The service still rejects stale versions. Four interactive Electron cases are outside this count. The two-round controlled restart-workload smoke test completed 20/20 items. A 429 before admission may retry after releasing the model slot. An ambiguous timeout may not. This is an intermediate build, not a production cutover.

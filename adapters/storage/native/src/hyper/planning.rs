@@ -88,6 +88,7 @@ pub(super) fn record(
                 "work_item_id":null,"answer_text":null});
             db.execute("INSERT INTO zeek_hyper_targets(id,objective_id,input_id,proposal_index,detail_json)
                 VALUES(?,?,?,?,?)",params![selection,goal,input_id,i,target.to_string()])?;
+            targets::notice(db, req, &target)?;
         }
         materialize(db, req, goal, input_id, &plan, &rows)?;
     }
@@ -106,7 +107,7 @@ fn prior_workspace(db: &Connection, goal: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-fn materialize(
+pub(super) fn materialize(
     db: &Connection,
     req: &Call,
     goal: &str,
@@ -169,7 +170,17 @@ fn materialize(
         } else {
             "waiting_dependency"
         };
-        let meta = json!({"workspace_name":receiving,"outcome":title,"settings_revision":1,"requested_settings":settings,
+        let source = claims
+            .iter()
+            .filter(|a| a.participants.contains(&index))
+            .map(|a| a.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let ceiling = preferences::original(&settings, &source)?;
+        let mut prefs = settings.clone();
+        prefs["permission_level"] = json!(ceiling);
+        let meta = json!({"workspace_name":receiving,"outcome":title,"settings_revision":1,"requested_settings":prefs,
+            "permission_ceiling":ceiling,
             "control_epoch":1,"requirement_id":requirement_ids[assigned],"dependency_count":dependencies,
             "location_epoch":workspace["location_epoch"],"root_path":workspace["root_path"],
             "settings_source":"original_instruction","closure":"open","objective_control_epoch":current["control_epoch"]});
@@ -210,7 +221,7 @@ fn materialize(
             .iter()
             .map(|&i| &items[i])
             .collect::<Vec<_>>();
-        let data = json!({"text":claim.text,"participants":peers});
+        let data = json!({"text":claim.text,"participants":peers,"separate_acceptance":claim.separate_acceptance});
         db.execute("INSERT INTO zeek_hyper_requirements(id,objective_id,input_revision,source_input_id,start,end,
             required,state,owner_task_id,detail_json) VALUES(?,?,?,?,?,?,1,'awaiting_evidence',?,?)",
             params![requirement_ids[index],goal,revision,input,claim.start,claim.end,owner,data.to_string()])?;
@@ -220,6 +231,7 @@ fn materialize(
             VALUES(?,?,?,?,?)",params![new_id("edge"),goal,field(&items[edge.upstream_index],"task_id")?,
             field(&items[edge.downstream_index],"task_id")?,edge.required_result])?;
     }
+    handoffs::attach(db, req, goal, input)?;
     db.execute(
         "UPDATE zeek_hyper_inputs SET delivery_json=json_set(delivery_json,'$.deliveries',json(?))
         WHERE id=?",

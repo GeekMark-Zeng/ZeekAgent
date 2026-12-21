@@ -52,15 +52,15 @@ fn failed(status: u16) -> Error {
 }
 
 #[derive(Clone, PartialEq)]
-struct Source {
-    id: String,
-    root: PathBuf,
-    identity: Value,
-    location: i64,
-    configuration: i64,
+pub(super) struct Source {
+    pub id: String,
+    pub root: PathBuf,
+    pub identity: Value,
+    pub location: i64,
+    pub configuration: i64,
 }
 
-fn source(db: &Connection, id: &str) -> Result<Source> {
+pub(super) fn source(db: &Connection, id: &str) -> Result<Source> {
     let (root,raw,location,configuration):(String,String,i64,i64)=db.prepare_cached(
         "SELECT canonical_root,root_identity,location_epoch,configuration_version FROM zeek_workspaces
          WHERE id=? AND deleted_at IS NULL"

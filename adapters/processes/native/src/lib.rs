@@ -11,13 +11,13 @@ pub use zeekagent_security::{
 };
 
 #[cfg(windows)]
-mod windows;
-#[cfg(windows)]
 pub mod git;
+#[cfg(windows)]
+mod windows;
 #[cfg(windows)]
 pub use windows::*;
 #[cfg(windows)]
 pub use zeekagent_sandbox::{
-    CaptureSettings, Change, FileRead, FileResult, Files, FrozenInputs, Mutation, PreparedSnapshot,
-    Sandbox, SearchQuery, SearchResult, WorkspaceIdentity,
+    CaptureSettings, Change, FileRead, FileResult, Files, FrozenInputs, Mutation, PreparedRemoval,
+    PreparedSnapshot, Sandbox, SearchQuery, SearchResult, WorkspaceIdentity,
 };

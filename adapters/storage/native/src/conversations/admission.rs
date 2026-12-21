@@ -163,7 +163,8 @@ fn configuration(
            "template_bindings":bindings.templates,"settings_revision":global["version"],
            "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
            "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
-           "memory":global["memory"],"search":global["search"],
+           "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+           "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
            "available_harness_modes":global["available_harness_modes"],
            "harness":{"mode":"standard","version":1,"source":"user"}
         }));
@@ -239,12 +240,23 @@ fn configuration(
     // resolved by the authorized model transport at execution time.
     let extraction =
         crate::memory::extraction::target(conn, workspace, &global["memory"], &selected)?;
+    let workflows = if req.operation != "runWorkflowTurn"
+        && level >= zeekagent_security::PermissionLevel::WorkspaceFull
+        && agent["effective_tools"]
+            .as_array()
+            .is_some_and(|items| items.iter().any(|v| v == "run_workflow"))
+    {
+        crate::workflows::catalog_for_turn(conn, workspace, mode == "sim")?
+    } else {
+        json!([])
+    };
     Ok(json!({
         "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
-        "extraction_target":extraction,
+        "extraction_target":extraction,"workflow_tools":workflows,
         "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
         "template_bindings":bindings.templates,
-        "memory":global["memory"],"search":global["search"],
+        "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+        "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
         "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
         "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
         "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
@@ -339,6 +351,7 @@ fn record_turn(
     turn: &str,
     run: &str,
     data: &Value,
+    origin: Option<&str>,
 ) -> Result<()> {
     conn.execute(
         "INSERT INTO zeek_turns(id,version,created_at,updated_at,session_id,ordinal,status,input_json,effective_run_id)
@@ -357,7 +370,7 @@ fn record_turn(
             agent_name: None,
             status: "completed",
             blocks: message_blocks(data)?,
-            source_ids: Vec::new(),
+            source_ids: origin.into_iter().map(String::from).collect(),
         },
     )?;
     Ok(())
@@ -417,7 +430,8 @@ fn enqueue_run(
         "development_id":config["development_id"],"config_digest":checksum,"graph_version":graph,
         "harness_mode":config["harness"]["mode"],"harness_mode_source":config["harness"]["source"],
         "elapsed_ms":0,"checkpoint_ref":null,"checkpoint_sync":"unverified",
-        "pending_input_ids":[],"pending_approval_ids":[],"origin_run_id":null,"retry_of_run_id":retry_of,
+        "pending_input_ids":[],"pending_approval_ids":[],"origin_run_id":config["replay_source_run_id"],
+        "retry_of_run_id":retry_of,
         "usage":{"estimated":false,"source":"unavailable","input_tokens":null,
             "output_tokens":null,"total_tokens":null,"cost_amount":null,"currency":null},"phases":[]
     });
@@ -451,7 +465,35 @@ fn enqueue_run(
     }))
 }
 
+pub(super) fn prepare_direct(db: &Connection, req: &mut Call) -> Result<Value> {
+    let owned = crate::hyper::continuation(db, req)?;
+    if let Some(model) = owned["model_ref"].as_str() {
+        req.body["model_ref"] = json!(model);
+    }
+    let mut doc = prepare(db, req)?;
+    doc["continued_assignment"] = owned;
+    Ok(doc)
+}
+
 pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
+    if req.operation == "createTurn" {
+        let owned = crate::hyper::continuation(conn, req)?;
+        if req.prepared["continued_assignment"] != owned {
+            return Err(conflict("The current work assignment changed."));
+        }
+        if let Some(source) = owned["source"].as_str() {
+            let grant = crate::hyper::retry_assignment(conn, req, source)?;
+            let reply = admit_turn(conn, req, Some(&grant), None)?;
+            crate::hyper::bind_continuation(
+                conn,
+                req,
+                source,
+                &grant,
+                nonempty(&reply.body, "run_id")?,
+            )?;
+            return Ok(reply);
+        }
+    }
     admit_turn(conn, req, None, None)
 }
 
@@ -539,6 +581,25 @@ fn admit_turn(
     frozen["verification_policy"] = assignment.policy;
     frozen["working_copy_id"] = session["working_copy_id"].clone();
     frozen["workspace_identity"] = req.prepared["workspace"]["identity"].clone();
+    if let Some(replay) = req.prepared.get("replay") {
+        if existing.is_none() || retry_of.is_some() || !replay.is_object() {
+            return Err(conflict("The reviewed input does not belong to this turn."));
+        }
+        for key in [
+            "replay_preview_id",
+            "replay_source_run_id",
+            "replay_checkpoint_id",
+            "replay_source_digest",
+        ] {
+            frozen[key] = json!(nonempty(replay, key)?);
+        }
+        frozen["replay_permission_revision"] = replay["permission_revision"].clone();
+        let current: zeekagent_security::PermissionLevel =
+            serde_json::from_value(frozen["permission_level"].clone())?;
+        let old: zeekagent_security::PermissionLevel =
+            serde_json::from_value(replay["permission_limit"].clone())?;
+        frozen["permission_level"] = json!(current.min(old));
+    }
     if let Some(grant) = managed {
         grant.bind(conn, id, &mut frozen)?;
     }
@@ -553,7 +614,12 @@ fn admit_turn(
                       AND status IN ('succeeded','failed','cancelled'))",
            params![run,req.now,turn,id,previous])?!=1{return Err(conflict("The original turn cannot be retried."));}
     } else {
-        record_turn(conn, req, id, &turn, &run, &data)?;
+        let source = if req.prepared["continued_assignment"].is_object() {
+            None
+        } else {
+            managed.map(|scope| scope.origin()).transpose()?
+        };
+        record_turn(conn, req, id, &turn, &run, &data, source)?;
     }
     let mut accepted = enqueue_run(
         conn,
@@ -641,4 +707,17 @@ pub(crate) fn admit_workflow_retry(
     turn.body["development_action"] = json!("continue");
     turn.body["development_id"] = json!(dev);
     retry(db, &turn, turn_id, source_id, None)
+}
+
+pub(crate) fn admit_workflow_replay(db: &Connection, req: &Call, source: &str) -> Result<Reply> {
+    let mut turn = workflow_turn(req, &req.prepared["workflow"])?;
+    turn.prepared = req.prepared.clone();
+    let dev: String = db.query_row(
+        "SELECT development_id FROM zeek_development_executions WHERE run_id=?",
+        [source],
+        |r| r.get(0),
+    )?;
+    turn.body["development_action"] = json!("continue");
+    turn.body["development_id"] = json!(dev);
+    admit(db, &turn)
 }

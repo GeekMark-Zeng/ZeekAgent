@@ -41,7 +41,7 @@ pub fn references(config: &Value) -> Vec<String> {
         .collect()
 }
 
-fn denied(address: IpAddr) -> bool {
+pub(super) fn denied(address: IpAddr) -> bool {
     let ip = match address {
         IpAddr::V6(v) => v.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(address),
         _ => address,
@@ -172,6 +172,7 @@ impl PreparedHttp {
             None
         };
         Ok(Box::new(Http {
+            token: None,
             client,
             target,
             legacy: self.legacy,
@@ -183,7 +184,7 @@ impl PreparedHttp {
     }
 }
 
-fn private(ip: IpAddr) -> bool {
+pub(super) fn private(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v) => v.is_private(),
         IpAddr::V6(v) => {
@@ -204,11 +205,11 @@ fn media(response: &Response) -> &str {
         .trim()
 }
 
-async fn read(mut response: Response) -> Result<Value> {
+pub(super) async fn read(mut response: Response) -> Result<Value> {
     if response.content_length().is_some_and(|v| v > LIMIT as u64) {
         return Err(Error::Limit);
     }
-    let mut data = Vec::new();
+    let mut data = Zeroizing::new(Vec::new());
     while let Some(bytes) = response.chunk().await.map_err(|_| Error::Transport)? {
         if bytes.len() > LIMIT - data.len() {
             return Err(Error::Limit);
@@ -220,6 +221,7 @@ async fn read(mut response: Response) -> Result<Value> {
 }
 
 struct Http {
+    token: Option<HeaderValue>,
     client: Client,
     target: Url,
     legacy: bool,
@@ -231,6 +233,9 @@ struct Http {
 
 impl Http {
     fn bind(&self, mut request: RequestBuilder) -> RequestBuilder {
+        if let Some(token) = &self.token {
+            request = request.header(header::AUTHORIZATION, token.clone())
+        }
         if let Some(protocol) = self.protocol {
             request = request.header("mcp-protocol-version", protocol)
         }
@@ -299,6 +304,16 @@ impl Http {
 }
 
 impl Channel for Http {
+    fn rotate_bearer(&mut self, token: &str) -> Result<()> {
+        if self.target.scheme() != "https" || token.is_empty() {
+            return Err(Error::Authority);
+        }
+        let raw = Zeroizing::new(format!("Bearer {token}"));
+        let mut header = HeaderValue::from_str(&raw).map_err(|_| Error::Credential)?;
+        header.set_sensitive(true);
+        self.token = Some(header);
+        Ok(())
+    }
     fn negotiated(&mut self, version: &'static str) {
         self.protocol = Some(version);
     }

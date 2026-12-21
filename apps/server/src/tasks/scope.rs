@@ -9,6 +9,8 @@ pub(crate) fn needs_scope(tool: &str) -> bool {
         tool,
         "read_file"
             | "read_artifact"
+            | "list_handoffs"
+            | "read_handoff"
             | "list_directory"
             | "search_files"
             | "search_content"

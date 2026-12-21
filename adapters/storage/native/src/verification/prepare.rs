@@ -41,21 +41,27 @@ pub struct FrozenReview {
     pub(super) changes: Value,
     pub(super) evidence: Vec<Trusted>,
     pub(super) failures: BTreeSet<String>,
+    pub(super) closed_manifest: Option<zeekagent_verification::Manifest>,
 }
 
 pub(super) fn original_messages(db: &Connection, lease: &Lease) -> Result<Vec<(String, String)>> {
-    let mut query=db.prepare_cached(
-        "SELECT id,content_json,content_digest FROM zeek_messages WHERE owner_session_id=? AND turn_id=?
-         AND role IN ('user','coordinator') AND status='completed' ORDER BY created_at,rowid"
+    let mut query = db.prepare_cached(
+        "SELECT id,content_json,content_digest FROM zeek_messages WHERE owner_session_id=?1 AND
+         (turn_id=?2 OR id IN (SELECT message_id FROM zeek_hyper_instructions
+             WHERE session_id=?1 AND run_id=?3))
+         AND role IN ('user','coordinator') AND status='completed' ORDER BY created_at,rowid",
     )?;
     let mut originals = Vec::new();
-    for row in query.query_map(params![lease.session_id, lease.turn_id], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, String>(2)?,
-        ))
-    })? {
+    for row in query.query_map(
+        params![lease.session_id, lease.turn_id, lease.run_id],
+        |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        },
+    )? {
         let (id, raw, hash) = row?;
         let blocks: Value = serde_json::from_str(&raw)?;
         if digest(&blocks) != hash {
@@ -176,7 +182,9 @@ fn validation_actor(
 ) -> Result<(Actor, Actor)> {
     let observer = evidence::actor(db, lease, id, read_only)?;
     let current = execution::get_invocation(db, id)?;
-    if current["status"] != "running" {
+    if current["status"] != "running"
+        || current["agent_ref"] == crate::delegations::pipeline::REVIEWER
+    {
         return Err(conflict());
     }
     let developer = if observer.role == Role::Developer {
@@ -267,6 +275,7 @@ pub fn prepare(
         changes,
         evidence: records,
         failures,
+        closed_manifest: None,
     })
 }
 

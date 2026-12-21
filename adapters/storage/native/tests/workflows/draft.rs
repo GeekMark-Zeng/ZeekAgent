@@ -108,7 +108,7 @@ async fn serve(listener: TcpListener, case: Case) {
         .unwrap();
 }
 
-async fn configure(store: &Store, base_url: String) -> Result<()> {
+pub(super) async fn configure(store: &Store, base_url: String) -> Result<()> {
     let mut credential = call(store, "createCredential");
     credential.body = json!({"source":"env","env_var":VARIABLE,"kind":"provider_api_key","write_scope":{"scope":"user"}});
     let key = RequestKey::new("POST", "createCredential", "token", &credential)?;

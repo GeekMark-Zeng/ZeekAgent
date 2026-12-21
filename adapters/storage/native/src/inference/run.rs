@@ -216,6 +216,7 @@ impl Pending {
                         "actual_model_ref":exchange.actual_model_ref}),
                 )?;
                 let error = if !self.sources_valid
+                    || scope.handoff_route(db, &self.call.binding).is_err()
                     || crate::memory::verify_recall(db, lease, attempt).is_err()
                     || execution::validate_lease(db, req, lease).is_err()
                     || crate::configuration::verify_selection(db, &lease.configuration).is_err()

@@ -37,12 +37,7 @@ impl Capability {
                 "git_diff",
                 "git_log",
             ],
-            Self::FileEdit => &[
-                "write_file",
-                "edit_file",
-                "delete_file",
-                "publish_module_delivery",
-            ],
+            Self::FileEdit => &["write_file", "edit_file", "delete_file"],
             Self::Validation => &[
                 "run_validation",
                 "run_browser",
@@ -312,6 +307,9 @@ impl Policy {
         }
         for capability in &caps {
             tools.extend(capability.tools().iter().map(|v| v.to_string()));
+        }
+        if wants_edit && contract.owner_key.is_some() {
+            tools.insert("publish_module_delivery".to_owned());
         }
         tools.retain(|k| self.tools.contains(k) && template.is_none_or(|t| t.tools.contains(k)));
         if contract.requested_capabilities.is_some()

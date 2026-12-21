@@ -3,7 +3,7 @@
 use super::{
     hash, invalid,
     package::{Package, location, verify_files},
-    parse, projection, review, stream, text,
+    parse, projection, review, stage, stream, text,
 };
 use crate::{Error, Result, profile::Profile, utc_now};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
@@ -86,11 +86,11 @@ pub(super) fn verify_graph(
 }
 
 pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> {
-    let package = Package::open(directory, expected)?;
-    let target = location(target, true)?;
+    let package = Package::open(directory, expected).map_err(stage("manifest"))?;
+    let target = location(target, true).map_err(stage("destination"))?;
     admit(&package, &target)?;
     space(&package, &target)?;
-    let profile = Profile::claim(target)?;
+    let profile = Profile::claim(target).map_err(stage("profile_owner"))?;
     let mut db = open(&profile)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if profile.fresh {
@@ -116,15 +116,19 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
     }
     tx.commit()?;
     drop(verify_graph(&package, &profile.root)?);
-    stream::ingest(&mut db, &package, false)?;
-    stream::ingest(&mut db, &package, true)?;
+    stream::ingest(&mut db, &package, false).map_err(stage("entities"))?;
+    stream::ingest(&mut db, &package, true).map_err(stage("checkpoints"))?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.pragma_update(None, "defer_foreign_keys", true)?;
-    stream::verify(&tx, &package.manifest)?;
-    package.copy_objects(&tx, &profile.root)?;
-    verify_files(&tx, &profile.root, &package.manifest)?;
-    let blockers = projection::materialize(&tx, &package.manifest, &profile.root)?;
-    let checkpoints = crate::execution::legacy::project(&tx, &profile.root)?;
+    stream::verify(&tx, &package.manifest).map_err(stage("row_integrity"))?;
+    package
+        .copy_objects(&tx, &profile.root)
+        .map_err(stage("copy_objects"))?;
+    verify_files(&tx, &profile.root, &package.manifest).map_err(stage("verify_objects"))?;
+    let blockers = projection::materialize(&tx, &package.manifest, &profile.root)
+        .map_err(stage("projection"))?;
+    let checkpoints = crate::execution::legacy::project(&tx, &profile.root)
+        .map_err(stage("checkpoint_projection"))?;
     review::integrity(&tx)?;
     let report = json!({"format":"zeekagent.transfer-review.v1","source_revision":package.manifest.source_revision,
         "source_sha256":package.manifest.source_sha256,"manifest_sha256":expected,"checkpoints":checkpoints,
@@ -135,6 +139,94 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
         "UPDATE zeek_history_transfer SET stage='review',review_digest=?,review_json=?
         WHERE id=1 AND stage='loading'",
         params![hash(&raw), raw],
+    )? != 1
+    {
+        return Err(invalid());
+    }
+    tx.commit()?;
+    summary(&db)
+}
+
+/// Prepare a single suspended execution for the next explicit user action.
+/// Reducing an already received answer is local. No worker is queued, no
+/// approval is recorded, and review remains mandatory before activation.
+pub fn prepare_resume(
+    directory: &Path,
+    target: &Path,
+    expected: &str,
+    session: &str,
+    run: &str,
+) -> Result<Value> {
+    let target = location(target, false)?;
+    if !crate::profile::plain(&target.join("native.sqlite3"), false)? {
+        return Err(invalid());
+    }
+    let profile = Profile::claim(target)?;
+    let mut db = open(&profile)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut report = review::validate(&tx, &profile.root, expected)?;
+    if !tx
+        .prepare_cached(
+            "SELECT 1 FROM zeek_history_runs WHERE run_id=? AND session_id=? AND held=1
+        AND held_reason IN ('legacy_boundary','answered')",
+        )?
+        .exists([run, session])?
+    {
+        return Err(invalid().details(json!({"check":"held_owner"})));
+    }
+    let package = Package::open(directory, text(&report, "manifest_sha256")?)?;
+    admit(&package, &profile.root)?;
+    let (graph, scratch) = verify_graph(&package, &profile.root)?;
+    let suspended = graph
+        .recoverable(session, run)
+        .map_err(|_| invalid().details(json!({"check":"suspended_graph"})))?;
+    drop(graph);
+    drop(scratch);
+    let mut request = crate::Call::new("prepareHistoricalResume");
+    request.epoch = tx.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
+        r.get(0)
+    })?;
+    let result = crate::execution::legacy::prepare(&tx, &request, suspended)?;
+    if !tx
+        .prepare_cached("SELECT 1 FROM zeek_history_runs WHERE held=1")?
+        .exists([])?
+    {
+        report["blockers"]
+            .as_array_mut()
+            .ok_or_else(invalid)?
+            .retain(|v| v != "legacy_execution_requires_review");
+    }
+    if !tx
+        .prepare_cached(
+            "SELECT 1 FROM zeek_approvals a LEFT JOIN zeek_history_handoffs h
+        ON a.run_id=h.run_id AND a.id=h.approval_id WHERE a.status='pending' AND h.run_id IS NULL",
+        )?
+        .exists([])?
+    {
+        report["blockers"]
+            .as_array_mut()
+            .ok_or_else(invalid)?
+            .retain(|v| v != "pending_approvals");
+    }
+    if report.get("prepared").is_none() {
+        report["prepared"] = json!([]);
+    }
+    report["prepared"]
+        .as_array_mut()
+        .ok_or_else(invalid)?
+        .push(result);
+    report["applied_answers"] = json!(tx.query_row(
+        "SELECT count(*) FROM zeek_history_answers",
+        [],
+        |r| r.get::<_, u64>(0)
+    )?);
+    review::integrity(&tx)?;
+    report["projection_sha256"] = json!(review::digest(&tx)?);
+    let raw = report.to_string();
+    if tx.execute(
+        "UPDATE zeek_history_transfer SET review_digest=?,review_json=?
+        WHERE id=1 AND stage='review' AND review_digest=?",
+        params![hash(&raw), raw, expected],
     )? != 1
     {
         return Err(invalid());
@@ -188,18 +280,18 @@ pub fn activate(target: &Path, expected: &str) -> Result<Value> {
     {
         return Err(invalid().details(json!({"check":"unresolved_review"})));
     }
-    crate::providers::verify_history_credentials(&db)?;
+    crate::providers::verify_history_credentials(&db).map_err(stage("credentials"))?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if restored.is_some() {
         let result = super::backup::activate(&tx, &profile.root, expected)?;
         tx.commit()?;
         return Ok(result);
     }
-    let report = review::validate(&tx, &profile.root, expected)?;
+    let report = review::validate(&tx, &profile.root, expected).map_err(stage("verify_review"))?;
     if report["blockers"] != json!([]) {
         return Err(invalid().details(json!({"check":"unresolved_review"})));
     }
-    projection::require_current_roots(&tx, &profile.root)?;
+    projection::require_current_roots(&tx, &profile.root).map_err(stage("workspace_authority"))?;
     if tx.execute(
         "UPDATE zeek_history_transfer SET stage='activated',activated_at=?
          WHERE id=1 AND stage='review' AND review_digest=?",

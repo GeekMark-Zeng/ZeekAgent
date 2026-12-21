@@ -11,7 +11,7 @@ mod transfer;
 
 pub use backup::{BackupKey, backup, restore, validate_backup};
 pub use review::Inspection;
-pub use transfer::{activate, apply_answer, import, status};
+pub use transfer::{activate, apply_answer, import, prepare_resume, status};
 
 pub(crate) use projection::legacy_config;
 
@@ -31,6 +31,83 @@ fn invalid() -> Error {
         "dependency_conflict",
         "The retained legacy state failed validation.",
     )
+}
+
+fn stage(name: &'static str) -> impl FnOnce(Error) -> Error {
+    move |err| {
+        if err.details["check"].is_string() {
+            err
+        } else {
+            err.details(json!({"check":name}))
+        }
+    }
+}
+
+/// Maintenance failures never print data from an imported row, path, SQL
+/// error, credential, or the contents of a source-supplied exception.
+pub fn diagnostic(error: &Error) -> Value {
+    const ALLOWED: &[&str] = &[
+        "available_space",
+        "workspace_overlap",
+        "legacy_graph",
+        "held_owner",
+        "suspended_graph",
+        "unresolved_review",
+        "already_applied",
+        "unsupported_boundary",
+        "database_integrity",
+        "unsettled_journal",
+        "pending_configuration",
+        "authenticated_object",
+        "workspace_identity_changed",
+        "legacy_table",
+        "credentials",
+        "identity",
+        "configuration",
+        "delegations",
+        "workflows",
+        "memory",
+        "hyper",
+        "message_index",
+        "runs",
+        "manifest",
+        "entities",
+        "checkpoints",
+        "row_integrity",
+        "copy_objects",
+        "verify_objects",
+        "checkpoint_projection",
+        "projection",
+        "verify_review",
+        "workspace_authority",
+        "profile_owner",
+        "idempotency",
+        "verify_database",
+        "destination",
+        "history_hyper_config",
+        "history_hyper_conversations",
+        "history_hyper_inputs",
+        "history_hyper_tasks",
+        "history_hyper_work_items",
+        "history_hyper_delivery",
+        "history_hyper_notices",
+    ];
+    let allowed = ALLOWED.iter().find(|name| error.details["check"] == **name);
+    let mut message =
+        json!({"check":allowed.copied().unwrap_or("validation"),"status":error.status});
+    if allowed == Some(&"legacy_table")
+        && let Some(table) = projection::DIRECT
+            .iter()
+            .find(|key| error.details["table"] == **key)
+    {
+        message["table"] = json!(table);
+    }
+    if allowed == Some(&"available_space")
+        && let Some(bytes) = error.details["required"].as_u64()
+    {
+        message["required_bytes"] = json!(bytes);
+    }
+    message
 }
 
 fn hash(bytes: impl AsRef<[u8]>) -> String {

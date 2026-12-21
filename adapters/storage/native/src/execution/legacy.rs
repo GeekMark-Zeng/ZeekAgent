@@ -12,6 +12,13 @@ use sha2::{Digest, Sha256};
 use super::{change_record, conflict, copies::path_key, field, history, runs::Run};
 use crate::{Error, Result, conversations::digest};
 
+mod authorities;
+mod exchange;
+mod recovery;
+pub use exchange::denied_by_history;
+pub(crate) use exchange::restored_calls;
+pub(crate) use recovery::prepare;
+
 const FORMAT: &str = "zeekagent.legacy.checkpoint.v1";
 fn invalid() -> Error {
     conflict("The imported checkpoint cannot be verified.")
@@ -28,11 +35,15 @@ pub(super) fn retained(db: &Connection, run: &Run, id: &str) -> Result<Value> {
          FROM zeek_run_checkpoints c JOIN zeek_history_graph h
            ON h.kind='checkpoint' AND h.namespace='' AND h.owner=c.thread_id AND h.resource_id=c.checkpoint_id
          WHERE c.run_id=? AND c.checkpoint_id=? AND c.thread_id=? AND c.config_digest=?")?;
+    let source_config = run
+        .config
+        .get("historical_boundary")
+        .map_or(&run.snapshot, |h| &h["source"]);
     let mut rows = q.query(params![
         run.id,
         id,
         run.thread,
-        field(&run.snapshot, "config_digest")?
+        field(source_config, "config_digest")?
     ])?;
     let row = rows.next()?.ok_or_else(invalid)?;
     let record: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
@@ -45,7 +56,9 @@ pub(super) fn retained(db: &Connection, run: &Run, id: &str) -> Result<Value> {
         || record["turn_id"] != run.turn
         || record["generation"] != generation
         || generation > run.generation
-        || record["reference"] != reference(run, id)
+        || record["reference"]
+            != json!({"thread_id":run.thread,"checkpoint_ns":"","checkpoint_id":id,
+            "graph_version":source_config["graph_version"],"config_digest":source_config["config_digest"]})
         || record["source_digest"] != hash
         || hash != hex::encode(Sha256::digest(source))
         || digest(&record)? != row.get::<_, String>(1)?
@@ -435,6 +448,27 @@ pub(crate) fn settle_answer(
         params![run.id,source.checkpoint.checkpoint_id,step.dispatch_id,step.result.input_id,raw,req.now]
     )?;
     inputs::settle(db, req, &run, &mut item, "applied", Some(run.generation))?;
+    // Only the isolated reducer can produce this receipt. Preserve the
+    // matching tool result before materializing its already admitted input.
+    crate::conversations::append_message(
+        db,
+        req,
+        crate::conversations::NewMessage {
+            session_id: &run.session,
+            turn_id: Some(&run.turn),
+            invocation_id: Some(&step.invocation_id),
+            attempt_id: None,
+            role: "tool",
+            agent_name: None,
+            status: "completed",
+            source_ids: vec![step.result.input_id.clone()],
+            blocks: vec![
+                json!({"type":"tool_result","block_id":crate::new_id("block"),
+            "tool_call_id":step.result.tool_call_id,"tool_name":"ask_user","text":"{\"answered\":true}",
+            "artifact_id":null,"data":{"failed":false,"tool":"ask_user","question_id":step.result.question_id}}),
+            ],
+        },
+    )?;
     inputs::materialize(db, req, &run, &item)?;
     if db.execute(
         "DELETE FROM zeek_run_continuations WHERE run_id=? AND status='queued'

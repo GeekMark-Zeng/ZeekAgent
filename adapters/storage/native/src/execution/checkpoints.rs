@@ -34,7 +34,15 @@ pub(super) fn by_id(db: &Connection, run: &Run, id: &str) -> Result<Value> {
             "The checkpoint is no longer retained.",
         ));
     }
-    if run.snapshot["graph_version"] != "zeek-native-v1" {
+    if run.snapshot["graph_version"] != "zeek-native-v1"
+        || run.config["historical_boundary"].is_object()
+            && db
+                .prepare_cached(
+                    "SELECT 1 FROM zeek_run_checkpoints WHERE run_id=? AND checkpoint_id=?
+            AND json_extract(snapshot_json,'$.format')='zeekagent.legacy.checkpoint.v1'",
+                )?
+                .exists([run.id.as_str(), id])?
+    {
         return super::legacy::retained(db, run, id);
     }
     walk(db, run, true, Some(id))?.ok_or_else(Error::missing)
@@ -45,7 +53,12 @@ fn walk(db: &Connection, run: &Run, full: bool, target: Option<&str>) -> Result<
     if next.is_null() {
         if run.snapshot["checkpoint_sync"] != "unverified"
             || db
-                .prepare_cached("SELECT 1 FROM zeek_run_checkpoints WHERE run_id=?")?
+                .prepare_cached(
+                    "SELECT 1 FROM zeek_run_checkpoints c WHERE c.run_id=? AND NOT EXISTS(
+                    SELECT 1 FROM zeek_history_handoffs h WHERE h.run_id=c.run_id
+                      AND json_extract(c.snapshot_json,'$.format')='zeekagent.legacy.checkpoint.v1'
+                      AND c.config_digest=json_extract(h.previous_ref,'$.config_digest'))",
+                )?
                 .exists([&run.id])?
         {
             return Err(broken());
@@ -209,7 +222,7 @@ pub fn replace_debug_checkpoint(
     publish(db, req, run, state)
 }
 
-fn publish(db: &Connection, req: &Call, mut run: Run, state: Value) -> Result<Value> {
+pub(super) fn publish(db: &Connection, req: &Call, mut run: Run, state: Value) -> Result<Value> {
     let previous = read(db, &run, false)?;
     let revision = super::change_record::pin(db, &run)?;
     let verification = crate::verification::checkpoint(db, &run.id)?;
@@ -241,10 +254,19 @@ fn publish(db: &Connection, req: &Call, mut run: Run, state: Value) -> Result<Va
         .as_ref()
         .map(|prior| json!({"reference":prior["reference"],"digest":prior["digest"]}));
     let reference = reference(&run, &id);
+    // Auto-incremented journal positions disambiguate streaming edits and
+    // turns accepted in the same clock tick. Only two integers are retained.
+    let (membership, version): (i64, i64) = db
+        .prepare_cached(
+            "SELECT coalesce((SELECT max(link_seq) FROM zeek_session_messages),0),
+            coalesce((SELECT max(search_id) FROM zeek_message_versions),0)",
+        )?
+        .query_row([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     let mut record = json!({
         "format":FORMAT,"reference":reference,"parent":parent,"step":step,"run_id":run.id,
         "session_id":run.session,"turn_id":run.turn,"generation":run.generation,"created_at":req.now,
         "changes_revision":revision,"journal_digest":journal,"permission_revision":authority,"epoch":req.epoch,
+        "message_boundary":{"membership":membership,"version":version,"context_epoch":run.config["context_epoch"]},
         "pending_input_ids":run.snapshot["pending_input_ids"],
         "pending_approval_ids":run.snapshot["pending_approval_ids"]
     });

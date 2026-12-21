@@ -40,7 +40,7 @@ fn existing<'a>(rows: &'a Entries, id: Option<&str>, req: &Call) -> Result<&'a E
     Ok(row)
 }
 
-fn require_unused(db: &Connection, row: &Entry) -> Result<()> {
+pub(super) fn require_unused(db: &Connection, row: &Entry) -> Result<()> {
     let id = row.id();
     crate::workflows::require_unused(db, &row.kind, id)?;
     if row.kind == "mcp" {
@@ -276,6 +276,21 @@ pub(super) async fn write(
         _ => return Err(Error::missing()),
     }
     let root = store.directory().to_owned();
+    if let Some(lookup) = id.clone() {
+        let plugin=store.read(move|db|Ok(db.prepare_cached(
+            "SELECT 1 FROM zeek_config_resources WHERE id=? AND kind=? AND layer='plugin' AND deleted=0"
+        )?.exists(params![lookup,kind])?)).await?;
+        if plugin {
+            return store
+                .write(move |db| {
+                    Scope::load(db, &root, owner.as_deref(), true)?;
+                    let rows = catalog::load(db, kind, owner.as_deref())?;
+                    let row = existing(&rows, id.as_deref(), &req)?;
+                    installations::change_component(db, &req, row)
+                })
+                .await;
+        }
+    }
     if kind != "mcp" && req.operation.starts_with("patch") && req.body.get("definition").is_none() {
         return store
             .write(move |db| {

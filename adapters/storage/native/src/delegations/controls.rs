@@ -18,7 +18,21 @@ impl Command<'_> {
 
     fn authorize(&self, db: &Connection, req: &Call, lease: &Lease) -> Result<()> {
         execution::validate_lease(db, req, lease)?;
-        if !zeekagent_tools::COORDINATION.contains(&self.name)
+        if self.name == "publish_module_delivery"
+            && execution::get_invocation(db, self.parent)?["kind"] == "subagent"
+        {
+            let (_, binding, _) = authority::verified_child(db, lease, self.parent)?;
+            if !self.arguments.is_object()
+                || self.key.trim().is_empty()
+                || self.key.len() > 1024
+                || !binding.tools.contains(self.name)
+            {
+                return Err(forbidden());
+            }
+            return Ok(());
+        }
+        if !(zeekagent_tools::COORDINATION.contains(&self.name)
+            || zeekagent_tools::MODULE_TOOLS.contains(&self.name))
             || self.key.trim().is_empty()
             || self.key.len() > 1024
             || !self.arguments.is_object()
@@ -60,7 +74,12 @@ pub fn prior(
     }
 }
 
-fn record(db: &Connection, lease: &Lease, command: &Command<'_>, value: Value) -> Result<Value> {
+pub(super) fn record(
+    db: &Connection,
+    lease: &Lease,
+    command: &Command<'_>,
+    value: Value,
+) -> Result<Value> {
     db.execute(
         "INSERT INTO zeek_delegation_commands(run_id,generation,actor,logical_key,request_digest,response_json)
          VALUES(?,?,?,?,?,?)",params![lease.run_id,lease.generation,command.parent,
@@ -154,7 +173,7 @@ pub(super) fn change_dependencies(db: &Connection, origin: &Value) -> Result<()>
     Ok(())
 }
 
-fn resume(
+pub(super) fn resume(
     db: &Connection,
     req: &Call,
     lease: &Lease,
@@ -192,6 +211,7 @@ fn resume(
     let (binding, _) = authority::mandate(db, lease, command.parent, &contract)?;
     let tasks = queue::rows(db, &authority::identity(lease))?;
     queue::validate_ownership(&tasks, &contract, Some(&id))?;
+    pipeline::bind(db, req, lease, &id, &contract)?;
     change_dependencies(db, task)?;
     let fingerprint = digest(&json!(binding));
     db.execute("UPDATE zeek_delegations SET mandate_json=?,admitted_digest=?,permission_revision=?,context_json=NULL
@@ -218,6 +238,9 @@ fn resume(
 }
 
 pub fn command(db: &Connection, req: &Call, lease: &Lease, command: &Command<'_>) -> Result<Value> {
+    if !zeekagent_tools::COORDINATION.contains(&command.name) {
+        return Err(forbidden());
+    }
     if let Some(prior) = prior(db, req, lease, command)? {
         return Ok(prior);
     }
@@ -276,10 +299,11 @@ pub fn dispatchable(db: &Connection, req: &Call, lease: &Lease, parent: &str) ->
 }
 
 pub fn unsettled(db: &Connection, run: &str, generation: i64) -> Result<bool> {
-    Ok(db.prepare_cached(
+    Ok(pipeline::incomplete(db,run,generation)? || db.prepare_cached(
         "SELECT 1 FROM zeek_delegations d WHERE d.run_id=? AND d.generation=? AND d.status<>'accepted'
           AND coalesce(json_extract(d.snapshot_json,'$.result.main_takeover'),0)=0
-          AND coalesce(json_extract(d.snapshot_json,'$.result.steering_retired'),0)=0"
+          AND coalesce(json_extract(d.snapshot_json,'$.result.steering_retired'),0)=0
+          UNION ALL SELECT 1 FROM zeek_workflow_runs WHERE run_id=?1 AND generation=?2 AND inline_seal IS NOT NULL"
     )?.exists(params![run,generation])?)
 }
 

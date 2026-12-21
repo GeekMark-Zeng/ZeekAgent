@@ -145,6 +145,9 @@ impl Entry {
     }
 
     pub fn publish(&self, db: &Connection, req: &Call) -> Result<()> {
+        if self.kind=="skill"&&self.layer==managed((!self.owner.is_empty()).then_some(&self.owner))&&
+            db.prepare_cached("SELECT 1 FROM zeek_installation_publications WHERE owner=? AND target||'/SKILL.md'=?")?
+                .exists(params![self.owner,self.relative_path])?{return Err(conflict())}
         let current: i64 = db
             .query_row(
                 "SELECT version FROM zeek_config_resources WHERE id=?",

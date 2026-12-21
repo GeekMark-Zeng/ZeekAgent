@@ -22,6 +22,14 @@ pub struct PrivateTree {
 
 pub fn candidate_task_id(db: &Connection, invocation: &str) -> Result<Option<String>> {
     let inv = execution::get_invocation(db, invocation)?;
+    if inv["kind"] == "command_check" && inv["agent_ref"] == pipeline::REVIEWER {
+        let candidate:Option<String>=db.prepare_cached(
+         "SELECT candidate_id FROM zeek_module_reviews WHERE invocation_id=? AND run_id=? AND generation=?
+           AND status='queued'"
+        )?.query_row(params![invocation,inv["run_id"].as_str(),inv["generation"].as_i64()],|r|r.get(0))
+         .optional()?.ok_or_else(forbidden)?;
+        return Ok(candidate);
+    }
     if inv["kind"] != "subagent" {
         return Ok(None);
     }
@@ -42,6 +50,7 @@ pub fn candidate_task_id(db: &Connection, invocation: &str) -> Result<Option<Str
 pub(super) struct Blob {
     pub hash: String,
     pub length: u64,
+    pub executable: bool,
 }
 
 impl Blob {
@@ -68,6 +77,7 @@ fn blob(metadata: &Value) -> Result<Blob> {
     Ok(Blob {
         hash: field(metadata, "digest")?.into(),
         length: metadata["byte_length"].as_u64().ok_or_else(conflict)?,
+        executable: metadata["executable"].as_bool().unwrap_or(false),
     })
 }
 
@@ -268,21 +278,53 @@ pub async fn private_tree(
     let actor = invocation.to_owned();
     let mut req = Call::new("openChildView");
     req.epoch = store.epoch().to_owned();
+    enum Projected {
+        Child(Frozen),
+        Review(Project),
+    }
     let inputs = store
         .read(move |db| {
             if candidate_task_id(db, &actor)?.is_none() {
                 return Ok(None);
             }
             execution::validate_lease(db, &req, &lease)?;
+            if execution::get_invocation(db, &actor)?["agent_ref"] == pipeline::REVIEWER {
+                let binding = pipeline::access(db, &lease, &actor)?;
+                let mut files = BTreeMap::new();
+                let mut directories = BTreeSet::new();
+                for (key, metadata) in binding["snapshot"]["files"]
+                    .as_object()
+                    .ok_or_else(conflict)?
+                {
+                    core_task::leaf(key).map_err(translate)?;
+                    let mut part = key.as_str();
+                    while let Some((name, _)) = part.rsplit_once('/') {
+                        directories.insert(name.to_owned());
+                        part = name;
+                    }
+                    files.insert(key.clone(), blob(metadata)?);
+                }
+                return Ok(Some(Projected::Review(Project {
+                    files,
+                    directories,
+                    changes: Default::default(),
+                })));
+            }
             let (task, _, scope) = authority::verified_child(db, &lease, &actor)?;
-            Ok(Some(frozen(db, &lease, &task, scope)?))
+            Ok(Some(Projected::Child(frozen(db, &lease, &task, scope)?)))
         })
         .await?;
     let Some(frozen) = inputs else {
         return Ok(None);
     };
     let dir = store.directory().to_owned();
-    tokio::task::spawn_blocking(move || frozen.project(&dir)?.materialize(&dir).map(Some))
-        .await
-        .map_err(|_| Error::unavailable())?
+    tokio::task::spawn_blocking(move || {
+        let project = match frozen {
+            Projected::Review(p) => p,
+            Projected::Child(f) => f.project(&dir)?,
+        };
+        project.materialize(&dir).map(Some)
+    })
+    .await
+    .map_err(|_| Error::unavailable())?
 }

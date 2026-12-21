@@ -376,3 +376,98 @@ fn read_scope_is_not_a_free_form_path_string_in_the_task_contract() {
         Err(Invalid::Arguments)
     ));
 }
+
+#[test]
+fn historical_replay_does_not_reissue_an_unfinished_tool_call_or_inherit_authority() {
+    let mut previous = cursor();
+    previous.loaded.insert("read".into());
+    previous.require_review();
+    previous
+        .accepted(
+            &response(vec![call("edit", json!({"path":"input.txt"}))]),
+            "source",
+        )
+        .unwrap();
+    let record = json!({"format":"zeekagent.checkpoint.v1","run_id":"run","generation":1,
+        "state":previous.checkpoint().unwrap()});
+    let next = Cursor::replay(&record, "another", 1, "isolated", false).unwrap();
+    assert_eq!(next.step(), Step::Model);
+    assert_eq!(next.calls_remaining(), 0);
+    assert!(
+        next.loaded.is_empty() && next.formal && next.delivery.is_none() && next.reviewed.is_none()
+    );
+}
+
+#[test]
+fn replay_rejects_misbound_history_or_the_original_actor() {
+    let mut record = json!({"format":"zeekagent.checkpoint.v1","run_id":"wrong","generation":1,
+        "state":cursor().checkpoint().unwrap()});
+    assert!(Cursor::replay(&record, "another", 1, "next", false).is_err());
+    record["run_id"] = json!("run");
+    assert!(Cursor::replay(&record, "another", 1, "actor", false).is_err());
+    assert!(Cursor::replay(&record, "run", 1, "new-actor", false).is_err());
+}
+
+#[test]
+fn module_delivery_tools_require_a_standard_writable_delegator_even_on_resume() {
+    let mut state = cursor();
+    state.loaded.extend(
+        zeekagent_tools::MODULE_TOOLS
+            .iter()
+            .copied()
+            .map(String::from),
+    );
+    let mut access = editable();
+    access.delegate = true;
+    for (single, write, delegate, workspace, granted) in [
+        (true, true, true, true, false),
+        (false, false, true, true, false),
+        (false, true, false, true, false),
+        (false, true, true, false, false),
+        (false, true, true, true, true),
+    ] {
+        access.single = single;
+        access.can_write = write;
+        access.delegate = delegate;
+        access.workspace = workspace;
+        let shown = tools(&access, &state);
+        for name in zeekagent_tools::MODULE_TOOLS {
+            assert_eq!(shown.iter().any(|n| n == name), granted, "{name}");
+            assert!(access.extension_tools.add(extension(name)).is_err());
+        }
+    }
+}
+
+#[test]
+fn module_tool_does_not_accept_receipts_or_decisions_from_the_model() {
+    let mut state = cursor();
+    state.loaded.insert("publish_module_delivery".to_owned());
+    let mut access = editable();
+    access.single = false;
+    access.delegate = true;
+    let publish = |v| call("publish_module_delivery", v);
+    let surface = access.tools(&state);
+    let mut valid = json!({"module_id":"first","summary":"Completed."});
+    assert!(surface.resolve(&publish(valid.clone())).is_ok());
+    valid["status"] = json!("accepted");
+    assert!(surface.resolve(&publish(valid)).is_err());
+}
+
+#[test]
+fn a_verified_handoff_resumes_only_the_pending_frozen_question() {
+    let item = call("ask_user", json!({"prompt":"Keep?"}));
+    let old = Cursor::handoff("run", 2, "actor", 3, Some(&item), true, true).unwrap();
+    let mut cursor = Cursor::resume(old.checkpoint().unwrap(), "run", 2, "actor").unwrap();
+    assert_eq!(cursor.step(), Step::AwaitAnswer);
+    assert_eq!(cursor.tool_key(), "tool/2/actor/3/0");
+    assert_eq!(
+        cursor.verify(&call("ask_user", json!({"prompt":"Changed?"}))),
+        Err(Error::Proposal)
+    );
+    assert!(Cursor::handoff("run", 2, "actor", 3, Some(&item), false, true).is_err());
+    cursor.settled(&item, "ask_user", false, "receipt").unwrap();
+    assert_eq!(cursor.step(), Step::Model);
+    assert_eq!(cursor.calls_remaining(), 0);
+    assert!(cursor.formal);
+    assert!(cursor.settled(&item, "ask_user", false, "receipt").is_err());
+}

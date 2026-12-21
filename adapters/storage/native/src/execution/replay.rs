@@ -1,10 +1,12 @@
 //! Retrying a turn creates a fresh owner for the original immutable user
 //! input. No prior answer, approval, review receipt or authorization transfers.
+mod preview;
 use super::{conflict, field, runs::Run};
 use crate::{
     Call, Error, Reply, Result,
     conversations::{self, admission},
 };
+pub use preview::{replay_request, replay_source};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 

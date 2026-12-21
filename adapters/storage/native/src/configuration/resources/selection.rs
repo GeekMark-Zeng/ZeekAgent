@@ -280,9 +280,14 @@ pub fn allowed_tools(db: &Connection, frozen: &Value) -> Result<BTreeSet<String>
     let selected = frozen["agent_binding"]["effective_tools"]
         .as_array()
         .ok_or_else(conflict)?;
+    let retained = frozen
+        .get("historical_boundary")
+        .map(|v| v["allowed_tools"].as_array().ok_or_else(conflict))
+        .transpose()?;
     Ok(selected
         .iter()
         .filter(|name| declared.contains(name))
+        .filter(|name| retained.is_none_or(|allowed| allowed.contains(name)))
         .filter_map(|s| s.as_str().map(str::to_owned))
         .collect())
 }

@@ -22,3 +22,8 @@ CREATE TABLE zeek_resource_versions(
     UNIQUE(id,version)
 ) STRICT;
 CREATE INDEX ix_resource_source_history ON zeek_resource_versions(id,ordinal);
+CREATE TABLE zeek_imported_declarations(
+    job_id TEXT PRIMARY KEY REFERENCES zeek_jobs(id) ON DELETE CASCADE,
+    binding TEXT NOT NULL,
+    counts TEXT NOT NULL CHECK(json_type(counts)='object')
+) STRICT;

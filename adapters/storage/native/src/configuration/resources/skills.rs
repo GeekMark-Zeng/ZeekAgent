@@ -84,6 +84,14 @@ pub(super) fn normalized(mut definition: Value) -> Result<Value> {
 }
 
 pub(super) fn parse(bytes: &[u8], name: &str) -> Result<Value> {
+    let declaration = package_definition(bytes)?;
+    if declaration["name"] != name {
+        return Err(bad());
+    }
+    Ok(declaration)
+}
+
+pub(super) fn package_definition(bytes: &[u8]) -> Result<Value> {
     let data = std::str::from_utf8(bytes).map_err(|_| bad())?;
     let mut lines = data.trim_start_matches('\u{feff}').split_inclusive('\n');
     if lines.next().is_none_or(|v| v.trim() != "---") {
@@ -109,13 +117,10 @@ pub(super) fn parse(bytes: &[u8], name: &str) -> Result<Value> {
         );
     }
     map.insert("body".into(), Value::String(lines.collect()));
-    if declaration["name"] != name {
-        return Err(bad());
-    }
     normalized(declaration)
 }
 
-fn warnings(value: &Value) -> Value {
+pub(super) fn warnings(value: &Value) -> Value {
     if value["allowed_tools"]
         .as_array()
         .is_some_and(|t| !t.is_empty())

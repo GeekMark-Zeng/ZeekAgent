@@ -32,6 +32,8 @@ pub enum Targets {
     None,
     AllInside,
     IncludesExternal,
+    /// The Git adapter pinned a configured HTTPS origin and excluded local paths.
+    GitOrigin,
 }
 
 /// Read-only execution requires an enforcing adapter, not a classification of shell text.
@@ -55,6 +57,9 @@ pub enum Effect {
         read_only: bool,
         explicit_instruction: bool,
     },
+    /// A mutation proposed by a model. Only a decision on this exact
+    /// operation may supply the required explicit instruction.
+    GitProposal,
     Mcp {
         read_only: bool,
         target_authorized: bool,
@@ -69,7 +74,7 @@ impl Effect {
     fn read_only(self) -> bool {
         match self {
             Self::FileRead => true,
-            Self::FileWrite | Self::FileDelete | Self::Configuration => false,
+            Self::FileWrite | Self::FileDelete | Self::Configuration | Self::GitProposal => false,
             Self::Network { read_only, .. }
             | Self::Shell { read_only }
             | Self::WorkspaceCommand { read_only }
@@ -224,6 +229,18 @@ impl Authority {
         {
             return Err(Denial::Unbound);
         }
+        if action.targets == Targets::GitOrigin
+            && !matches!(
+                action.effect,
+                Effect::GitProposal
+                    | Effect::Git {
+                        read_only: false,
+                        ..
+                    }
+            )
+        {
+            return Err(Denial::MissingTarget);
+        }
         if matches!(action.effect, Effect::WorkspaceCommand { .. })
             && action.targets != Targets::AllInside
         {
@@ -232,7 +249,7 @@ impl Authority {
         if action.targets == Targets::None
             && matches!(
                 action.effect,
-                Effect::FileRead | Effect::FileWrite | Effect::FileDelete
+                Effect::FileRead | Effect::FileWrite | Effect::FileDelete | Effect::GitProposal
             )
         {
             return Err(Denial::MissingTarget);
@@ -290,7 +307,7 @@ impl Authority {
             }
             _ if proposed.high_risk => false,
             Effect::WorkspaceCommand { .. } => true,
-            Effect::Configuration => false,
+            Effect::Configuration | Effect::GitProposal => false,
             Effect::Network {
                 target_authorized, ..
             }

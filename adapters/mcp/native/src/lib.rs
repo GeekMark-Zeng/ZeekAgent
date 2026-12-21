@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 mod definition;
 mod http;
+pub mod oauth;
 mod protocol;
 pub use definition::{Definition, Servers, parse, reference, render};
 pub use http::{PreparedHttp, references};

@@ -173,6 +173,11 @@ async fn initial(
         .cloned()
         .collect::<BTreeSet<_>>();
     tools.insert("report_agent_blocked".to_owned());
+    if child.mandate().tools.contains("publish_module_delivery")
+        && data["module_pipeline"].is_object()
+    {
+        tools.insert("publish_module_delivery".into());
+    }
     tools.remove("manage_context");
     tools.remove("search_tools");
     let surface = Surface::new(Mode::Standard, tools.clone(), tools);
@@ -317,6 +322,22 @@ async fn session(
                 }
                 Ok(r) if r.name == "report_agent_blocked" => {
                     json!({"error":"Report the blocker in a single call."})
+                }
+                Ok(r) if r.name == "publish_module_delivery" => {
+                    match super::pipeline::child_publish(
+                        host,
+                        store,
+                        lease,
+                        child,
+                        r.arguments,
+                        format!("{identity}/{pos}"),
+                    )
+                    .await
+                    {
+                        Ok(receipt) => receipt,
+                        Err(e) if e.status < 500 => json!({"error":e.message}),
+                        Err(e) => return Err(e),
+                    }
                 }
                 Ok(r) => {
                     if r.name == "read_artifact" {

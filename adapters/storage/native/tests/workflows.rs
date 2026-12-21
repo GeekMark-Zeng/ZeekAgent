@@ -1,6 +1,10 @@
 use serde_json::{Value, json};
 #[path = "workflows/draft.rs"]
 mod draft;
+#[path = "workflows/inline.rs"]
+mod inline;
+#[path = "workflows/portability.rs"]
+mod portability;
 use std::{path::Path, sync::Arc};
 use zeekagent_storage::{
     Call, Reply, RequestKey, Result, Store, conversations, execution, workflows,

@@ -149,7 +149,11 @@ pub(super) fn authorization_for(
     }
     let mut scopes = vec!["none"];
     if !high_risk && reusable && owner.run().is_some() {
-        scopes.extend(["session", "workspace", "user"]);
+        scopes.push("session");
+        if owner.workspace().is_some() {
+            scopes.push("workspace");
+        }
+        scopes.push("user");
         let mut stmt = db.prepare_cached(
             "SELECT id FROM zeek_grants WHERE fingerprint=?1 AND (
             (scope='session' AND scope_id=?2) OR (scope='workspace' AND scope_id=?3)

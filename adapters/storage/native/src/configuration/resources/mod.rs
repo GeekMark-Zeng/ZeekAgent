@@ -3,10 +3,13 @@
 mod agents;
 mod catalog;
 mod completion;
+pub(super) mod installations;
 mod mcp;
+pub(in crate::configuration) use mcp::recover_oauth;
 mod mutations;
 mod selection;
 mod skills;
+pub(super) mod transfer;
 
 pub(super) use agents::identity as agent_identity;
 pub(crate) use mcp::McpSessions;
@@ -237,6 +240,9 @@ async fn refresh(
     home: Option<&Path>,
     kind: &'static str,
 ) -> Result<()> {
+    if matches!(kind, "skill" | "mcp") {
+        installations::check_installed(store, workspace, Some(kind)).await?;
+    }
     let owner = workspace.map(str::to_owned);
     let root = store.directory().to_owned();
     let user_home = home.map(Path::to_owned);
@@ -314,6 +320,7 @@ pub(super) fn publish(db: &Connection, req: &Call) -> Result<Reply> {
 }
 
 pub(super) fn relocate(db: &Connection, req: &Call, workspace: &str) -> Result<()> {
+    installations::retire_workspace(db, req, workspace)?;
     for kind in ["agent", "skill", "mcp"] {
         let entries = catalog::load(db, kind, Some(workspace))?;
         for old in entries
@@ -331,10 +338,15 @@ pub(super) fn relocate(db: &Connection, req: &Call, workspace: &str) -> Result<(
 }
 
 pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) -> Result<Reply> {
+    if installations::handles(&req.operation) {
+        return installations::dispatch(store, req, key).await;
+    }
     if req.operation == "getCatalog" {
         return completion::dispatch(store, req).await;
     }
-    if req.operation.contains("Mcp") && !req.operation.contains("McpServer") {
+    if req.operation.contains("Authorization")
+        || req.operation.contains("Mcp") && !req.operation.contains("McpServer")
+    {
         return mcp::dispatch(store, req, key).await;
     }
     if req.operation == "validateSkill" {
@@ -374,7 +386,15 @@ pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) 
     }
     if list {
         return store
-            .read(move |db| catalog::page(db, &req, kind, owner.as_deref()))
+            .read(move |db| {
+                let mut reply = catalog::page(db, &req, kind, owner.as_deref())?;
+                if kind == "mcp" {
+                    for row in reply.body["items"].as_array_mut().ok_or_else(conflict)? {
+                        mcp::oauth::decorate(db, row)?;
+                    }
+                }
+                Ok(reply)
+            })
             .await;
     }
     if req.operation.starts_with("get") {
@@ -386,6 +406,11 @@ pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) 
                     .filter(|row| row.exists())
                     .ok_or_else(Error::missing)?;
                 let version = item.version();
+                installations::require_current(db, &item)?;
+                let mut item = item;
+                if kind == "mcp" {
+                    mcp::oauth::decorate(db, &mut item.value)?;
+                }
                 Ok(Reply::json(200, item.value).version(version))
             })
             .await;

@@ -11,6 +11,9 @@ use std::{
 pub type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 pub trait Channel: Send {
+    fn rotate_bearer(&mut self, _token: &str) -> Result<()> {
+        Err(Error::Unsupported)
+    }
     fn send(&mut self, request: Value) -> Pending<'_, ()>;
     fn receive(&mut self) -> Pending<'_, Value>;
     fn negotiated(&mut self, _protocol: &'static str) {}
@@ -166,6 +169,9 @@ impl Session {
 
     pub fn tools(&self) -> &[Value] {
         &self.tools
+    }
+    pub fn rotate_bearer(&mut self, token: &str) -> Result<()> {
+        self.channel.rotate_bearer(token)
     }
     pub fn digest(&self) -> &str {
         &self.digest

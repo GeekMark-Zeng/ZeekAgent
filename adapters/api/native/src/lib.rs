@@ -39,12 +39,13 @@ const BASE_ROUTES: &[&str] = &[
     "getArtifactContent",
 ];
 
-fn registered() -> [&'static [&'static str]; 11] {
+fn registered() -> [&'static [&'static str]; 12] {
     [
         BASE_ROUTES,
         zeekagent_storage::memory::OPERATIONS,
         zeekagent_storage::workflows::OPERATIONS,
         zeekagent_storage::hyper::OPERATIONS,
+        zeekagent_storage::hyper::handoffs::OPERATIONS,
         zeekagent_storage::context::OPERATIONS,
         zeekagent_storage::delegations::OPERATIONS,
         zeekagent_storage::configuration::OPERATIONS,
@@ -224,6 +225,9 @@ impl Server {
 }
 
 fn prepare(db: &Connection, call: &mut Call, profile: &std::path::Path) -> Result<()> {
+    if call.operation == "resolveOperation" {
+        return zeekagent_storage::effects::prepare_resolution(db, call, profile);
+    }
     if conversations::OPERATIONS.contains(&call.operation.as_str()) {
         conversations::prepare(db, call)?;
         let path = match call.operation.as_str() {
@@ -301,7 +305,9 @@ impl App {
             op if zeekagent_storage::context::OPERATIONS.contains(&op) => {
                 zeekagent_storage::context::handle(db, call)
             }
-            op if zeekagent_storage::hyper::OPERATIONS.contains(&op) => {
+            op if zeekagent_storage::hyper::OPERATIONS.contains(&op)
+                || zeekagent_storage::hyper::handoffs::OPERATIONS.contains(&op) =>
+            {
                 zeekagent_storage::hyper::handle(db, call, &self.running["limits"])
             }
             op if execution::OPERATIONS.contains(&op) => execution::handle(db, call),

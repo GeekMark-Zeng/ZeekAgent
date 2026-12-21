@@ -313,11 +313,30 @@ impl CopyReceiver {
         )?;
         let changes = captures::differences(&self.directory, &self.target, &self.manifest)?;
         let time = utc_now();
-        let metadata = json!({
+        #[allow(unused_mut)]
+        let mut metadata = json!({
             "manifest":{"digest":self.manifest_digest,"byte_length":self.manifest.len()},
             "kind":"snapshot","head":null,"diagnostic":null,"captured_at":time,
             "root_identity":self.target.root_identity
         });
+        #[cfg(windows)]
+        {
+            let image = std::env::current_exe().map_err(|_| Error::unavailable())?;
+            let denied = [
+                self.directory.clone(),
+                image.parent().ok_or_else(Error::unavailable)?.into(),
+            ];
+            let repo = zeekagent_sandbox::git::repository(
+                &self.target.root_path,
+                &self.target.root_identity,
+                &denied,
+                self.target.stage == "initial",
+            )
+            .map_err(|_| mismatch())?;
+            metadata["kind"] = json!(repo.kind);
+            metadata["head"] = json!(repo.head);
+            metadata["diagnostic"] = json!(repo.diagnostic);
+        }
         self.artifacts.insert(
             self.manifest_digest.clone(),
             ("manifest.json".into(), self.manifest.len() as u64),
@@ -476,12 +495,15 @@ pub(super) fn sync_job(db: &Connection, req: &Call, job: &Value, payload: &Value
                 return Err(mismatch());
             }
             let captured:String=db.query_row(
-                "SELECT json_extract(s.snapshot_json,'$.captured_at') FROM zeek_snapshots s
+                "SELECT s.snapshot_json FROM zeek_snapshots s
                  JOIN zeek_retention_pins p ON p.target_kind='snapshot' AND p.target_id=s.id
                  WHERE s.id=? AND s.workspace_id=? AND p.owner_kind='working_copy' AND p.owner_id=?",
                 [base,workspace,key],|r|r.get(0)
             ).optional()?.ok_or_else(mismatch)?;
-            body["captured_at"] = json!(captured);
+            let baseline: Value = serde_json::from_str(&captured)?;
+            body["captured_at"] = json!(field(&baseline, "captured_at")?);
+            body["kind"] = baseline["kind"].clone();
+            body["base_head"] = baseline["head"].clone();
             "ready"
         }
         "running" | "queued" | "waiting_approval" | "cancelling" => "preparing",

@@ -223,3 +223,55 @@ impl Permit {
         Ok((start(db, req, actor, &self.record)?, grant))
     }
 }
+
+#[cfg(windows)]
+pub(crate) fn git_grant(
+    db: &Connection,
+    req: &Call,
+    lease: &JobLease,
+    record: &Value,
+    authority: &Authority,
+    proposal: &ProposedAction,
+) -> Result<Option<AuthorizedAction>> {
+    let owner = Owner::Job(lease);
+    owner.validate(db, req, false)?;
+    if proposal.effect
+        != (Effect::Git {
+            read_only: false,
+            explicit_instruction: true,
+        })
+        || lease.kind != "git"
+        || record["normalized_action"]["kind"] != "git"
+        || record["normalized_action"]["tool"] != proposal.tool
+        || record["normalized_action"]["request_digest"] != hex::encode(proposal.fingerprint)
+        || record["id"] != authority.binding.operation_id
+        || record["status"] != "not_started"
+        || proposal.workspace_id != authority.binding.workspace_id
+    {
+        return Err(changed());
+    }
+    let grant = match authority.decide(proposal) {
+        Decision::Allow(value) => value,
+        Decision::Ask(challenge) if challenge.high_risk() => {
+            match approvals::authorization_for(db, req, owner, record, true, false)? {
+                approvals::Authorization::Pending(id) => {
+                    execution::wait_job_approval(db, req, lease, &[id])?;
+                    return Ok(None);
+                }
+                approvals::Authorization::Once(_) => challenge
+                    .approve_once(&authority.binding, proposal.fingerprint)
+                    .map_err(|_| changed())?,
+                _ => return Err(changed()),
+            }
+        }
+        _ => {
+            return Err(Error::new(
+                403,
+                "permission_denied",
+                "This Git operation is outside its authority.",
+            ));
+        }
+    };
+    start(db, req, owner, record)?;
+    Ok(Some(grant))
+}

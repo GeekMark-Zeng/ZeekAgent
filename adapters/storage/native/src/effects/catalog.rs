@@ -239,6 +239,7 @@ pub fn handle(db: &Connection, req: &Call) -> Result<Reply> {
         "getOperation" => response(current(db, "operation", parameter(req, "operation_id")?)?),
         "getProcess" => response(current(db, "process", parameter(req, "process_id")?)?),
         "stopProcess" => super::processes::stop(db, req),
+        "resolveOperation" => super::resolution::resolve(db, req),
         _ => Err(Error::missing()),
     }
 }

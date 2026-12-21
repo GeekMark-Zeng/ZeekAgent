@@ -136,6 +136,31 @@ impl Scope {
     ) -> Result<Invocation> {
         self.register_keyed(db, req, binding, purpose, "provider/job")
     }
+    fn handoff_route(&self, db: &Connection, binding: &Binding) -> Result<()> {
+        use crate::hyper::handoffs;
+        match self {
+            Scope::Run { lease, .. } => handoffs::check_route(db, &lease.session_id, binding),
+            Scope::Job(job)
+                if matches!(
+                    job.kind.as_str(),
+                    "session_title" | "memory_extraction" | "workflow_conversion"
+                ) =>
+            {
+                if let Some(session) = job
+                    .session_id
+                    .as_deref()
+                    .or_else(|| job.payload["session_id"].as_str())
+                {
+                    if job.kind != "session_title" && handoffs::has_history(db, session)? {
+                        return Err(conflict());
+                    }
+                    handoffs::check_route(db, session, binding)?;
+                }
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
     fn register_keyed(
         &self,
         db: &Connection,
@@ -145,6 +170,7 @@ impl Scope {
         key: &str,
     ) -> Result<Invocation> {
         self.verify(db, req)?;
+        self.handoff_route(db, binding)?;
         let (key, invocation, context) = match self {
             Self::Job(_) | Self::Embedding(..) => {
                 (key.to_string(), None, json!({"mode":"trusted_local"}))

@@ -1,4 +1,6 @@
 include!("verification/fixture.rs");
+#[path = "delegations/modules.rs"]
+mod modules;
 use zeekagent_delegation::TaskContract;
 use zeekagent_storage::{
     artifacts,
@@ -165,6 +167,30 @@ async fn a_child_operation_output_cannot_be_laundered_as_an_unrelated_sibling_in
         Ok(())
     })
     .await
+}
+
+#[tokio::test]
+async fn a_worker_keeps_its_fence_to_settle_but_loses_discovery_rights_on_cancellation() {
+    run(async|trial|{
+        let owner=trial.lease.clone();
+        assert!(trial.apply(|db,_,lease|execution::live_permission(db,lease)).await.is_ok());
+        trial.apply(|db,req,lease|{
+            let mut cancel=Call::new("cancelRun");
+            cancel.epoch=req.epoch.clone();
+            cancel.path.insert("run_id".into(),lease.run_id.clone());
+            cancel.version=lease.run["version"].as_i64();
+            cancel.body=json!({"expected_version":cancel.version,"expected_generation":lease.generation});
+            execution::handle(db,&cancel)?;
+            Ok(())
+        }).await?;
+        trial.store.read(move|db|{
+            let current:(String,String)=db.query_row("SELECT status,worker_owner FROM zeek_runs WHERE id=?",
+                [&owner.run_id],|r|Ok((r.get(0)?,r.get(1)?)))?;
+            assert_eq!(current,("cancelling".to_owned(),owner.token.clone()));
+            assert!(execution::live_permission(db,&owner).is_err());
+            Ok(())
+        }).await
+    }).await
 }
 
 #[tokio::test]

@@ -38,6 +38,15 @@ pub(super) struct Binding {
     missing: Vec<PathBuf>,
 }
 
+impl Binding {
+    pub(super) fn directory_identity(&self) -> Option<&Identity> {
+        if self.file.is_some() || !self.missing.is_empty() {
+            return None;
+        }
+        self.ancestors.last()
+    }
+}
+
 pub(super) struct Guard {
     pins: Pins,
     file: Option<File>,

@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{Call, Error, Reply, Result, new_id};
 
-pub(super) fn fold(value: &str) -> String {
+pub(crate) fn fold(value: &str) -> String {
     value.nfkc().case_fold().collect()
 }
 

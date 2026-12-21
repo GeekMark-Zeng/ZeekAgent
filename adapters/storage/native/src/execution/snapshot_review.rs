@@ -1,12 +1,22 @@
 //! One checked read-only capture protocol for change sets and historical
 //! comparison. The process adapter never sees a caller-supplied path.
 use super::*;
-use crate::{Error, effects};
+use crate::{
+    Error, effects,
+    execution::{permission_revision, runs::Run},
+};
 use zeekagent_models::client::Cancellation;
 
 #[derive(Clone)]
 pub(crate) enum Source {
     Job(Box<JobLease>),
+    Replay {
+        run: String,
+        version: i64,
+        generation: i64,
+        session_revision: i64,
+        scope: String,
+    },
 }
 
 #[derive(Clone)]
@@ -29,7 +39,7 @@ impl Capture {
             Source::Job(lease) => {
                 let mut target =
                     capture_target(db, &call, effects::Owner::Job(lease), CaptureStage::Current)?;
-                if lease.kind!="changeset" || lease.payload["permission_revision"]!=target.permission_revision
+                if !matches!(lease.kind.as_str(),"changeset"|"git") || lease.payload["permission_revision"]!=target.permission_revision
                     || lease.payload["working_copy_id"]!=target.working_copy_id
                     || !db.prepare_cached(
                         "SELECT 1 FROM zeek_working_copies WHERE id=? AND json_extract(snapshot_json,'$.base_snapshot_id')=?"
@@ -38,6 +48,66 @@ impl Capture {
                 }
                 target.snapshot_id.clone_from(&self.id);
                 target
+            }
+            Source::Replay {
+                run,
+                version,
+                generation,
+                session_revision,
+                scope,
+            } => {
+                let owner = Run::load(db, run)?;
+                crate::execution::replay::guard(db, &owner)?;
+                owner.check_generation(*generation)?;
+                if owner.version != *version || !owner.enabled {
+                    return Err(mismatch());
+                }
+                let copy = owner.copy.as_deref().ok_or_else(mismatch)?;
+                let workspace = owner.workspace.as_deref().ok_or_else(mismatch)?;
+                let mut query=db.prepare_cached(
+                    "SELECT w.canonical_root,w.root_identity,s.execution_mode,c.version,w.version
+                     FROM zeek_sessions s JOIN zeek_workspaces w ON w.id=s.workspace_id
+                     JOIN zeek_runs r ON r.session_id=s.id
+                     JOIN zeek_working_copies c ON c.session_id=s.id AND c.workspace_id=w.id
+                     WHERE s.id=?1 AND s.version=?2 AND c.id=?3 AND c.status='ready' AND r.id=?4
+                       AND s.working_copy_id=c.id AND c.capture_job_id IS NULL
+                       AND json_extract(c.snapshot_json,'$.root_path')=w.canonical_root
+                       AND NOT EXISTS (SELECT 1 FROM zeek_workspace_job_owners WHERE workspace_id=w.id)
+                       AND NOT EXISTS (SELECT 1 FROM zeek_sessions WHERE workspace_id=w.id AND active_run_id IS NOT NULL)
+                       AND NOT EXISTS (SELECT 1 FROM zeek_operations o JOIN zeek_working_copies other
+                          ON other.id=json_extract(o.snapshot_json,'$.execution_context.working_copy_id')
+                          WHERE other.workspace_id=w.id AND o.status IN ('running','unknown'))
+                       AND NOT EXISTS (SELECT 1 FROM zeek_processes p JOIN zeek_working_copies other
+                          ON other.id=p.working_copy_id WHERE other.workspace_id=w.id AND p.status NOT IN ('exited','failed'))"
+                )?;
+                let mut rows = query.query(params![owner.session, session_revision, copy, run])?;
+                let row = rows.next()?.ok_or_else(mismatch)?;
+                let identity = serde_json::from_str::<Value>(&row.get::<_, String>(1)?)?;
+                if owner.config["workspace_identity"] != identity {
+                    return Err(mismatch());
+                }
+                CopyTarget {
+                    workspace_id: workspace.to_owned(),
+                    session_id: owner.session.clone(),
+                    working_copy_id: copy.to_owned(),
+                    snapshot_id: self.id.clone(),
+                    root_path: row.get::<_, String>(0)?.into(),
+                    root_identity: identity,
+                    settings: capture_settings(settings::read(db)?["working_copies"].clone())?,
+                    permission: PermissionLevel::WorkspaceReadonly,
+                    permission_revision: permission_revision(db, &owner.session)?,
+                    execution_mode: row.get(2)?,
+                    epoch: self.epoch.clone(),
+                    worker_token: scope.to_owned(),
+                    job_id: None,
+                    run_id: Some(owner.id),
+                    generation: Some(owner.generation),
+                    operation_id: None,
+                    stage: "replay",
+                    previous: None,
+                    copy_version: row.get(3)?,
+                    workspace_version: row.get(4)?,
+                }
             }
         };
         if let Some(patch)=db.prepare_cached(
@@ -135,6 +205,7 @@ fn run(
         .timeout;
     let generation = match &capture.source {
         Source::Job(lease) => lease.attempt,
+        Source::Replay { generation, .. } => *generation,
     };
     let auth = Authority {
         binding: Binding {

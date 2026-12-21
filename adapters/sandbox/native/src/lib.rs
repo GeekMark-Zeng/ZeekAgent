@@ -19,9 +19,10 @@ mod windows;
 #[cfg(windows)]
 pub use windows::{
     CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,
-    ManifestEntry, Mutation, PreparedCommand, PreparedMutation, PreparedRead, PreparedSearch,
-    PreparedSnapshot, PreparedStdio, Sandbox, SearchQuery, SearchResult, SnapshotManifest,
-    StdioSession, Workspace, WorkspaceIdentity,
+    ManifestEntry, Mutation, PreparedCommand, PreparedMutation, PreparedPreview, PreparedRead,
+    PreparedRemoval, PreparedSearch, PreparedSnapshot, PreparedStdio, PreviewResult, Sandbox,
+    SearchQuery, SearchResult, SnapshotManifest, StdioSession, Workspace, WorkspaceIdentity,
+    capture_git_package, git,
 };
 
 /// Registered by the trusted host. An executable alone gives no read access to sibling files.

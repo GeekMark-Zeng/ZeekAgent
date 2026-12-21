@@ -67,7 +67,7 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
             let model = owner.configuration["model_ref"]
                 .as_str()
                 .ok_or_else(invalid)?;
-            let spec = InvocationSpec::main(&format!("main/{}", owner.generation), model);
+            let spec = InvocationSpec::active_main(&owner, model);
             let row = execution::begin_invocation(db, &req, &owner, &spec)?;
             if row.snapshot["status"] != "running" {
                 return Err(invalid());
@@ -110,8 +110,19 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                         PhaseState::Started,
                         json!({}),
                     )?;
-                    Cursor::start(&owner.run_id, owner.generation, &invocation, formal)
+                    if let Some(source) = execution::replay_source(db, &req, &owner)? {
+                        Cursor::replay(
+                            &source,
+                            &owner.run_id,
+                            owner.generation,
+                            &invocation,
+                            formal,
+                        )
                         .map_err(|_| invalid())?
+                    } else {
+                        Cursor::start(&owner.run_id, owner.generation, &invocation, formal)
+                            .map_err(|_| invalid())?
+                    }
                 }
             };
             if formal {

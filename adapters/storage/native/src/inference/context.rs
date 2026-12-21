@@ -284,18 +284,24 @@ const HISTORY:&str="
                AND json_array_length(i.snapshot_json,'$.input.attachments')>0)
         END END
     FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
-    JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=coalesce(l.frozen_version,m.version)
+    LEFT JOIN zeek_replay_sources p ON p.preview_id=?5 AND p.message_id=m.id AND m.turn_id IS NOT ?3
+    JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=coalesce(p.version,l.frozen_version,m.version)
     LEFT JOIN zeek_turns t ON t.id=m.turn_id AND t.session_id=m.owner_session_id
     JOIN zeek_turns active ON active.id=?3 AND active.session_id=?1
     JOIN zeek_sessions child ON child.id=l.session_id
     WHERE l.session_id=?1 AND l.context_epoch=?2 AND l.context_visible=1
       AND m.owner_session_id=json_extract(v.snapshot_json,'$.session_id')
+      AND (?5 IS NULL OR (l.inherited_from IS NULL AND m.turn_id=?3)
+             OR (p.digest=json_extract(v.snapshot_json,'$.content_digest')
+                 AND (l.frozen_version IS NULL OR p.version=l.frozen_version)))
       AND ((l.inherited_from=child.parent_session_id AND l.frozen_version IS NOT NULL
             AND m.owner_session_id<>?1 AND m.owner_session_id IN (SELECT id FROM ancestry))
-           OR (l.inherited_from IS NULL AND l.frozen_version IS NULL AND m.status='completed'
-               AND m.owner_session_id=?1 AND (t.id=?3 OR (t.ordinal<active.ordinal AND t.status='completed'))))
+           OR (l.inherited_from IS NULL AND l.frozen_version IS NULL AND (m.status='completed' OR p.version IS NOT NULL)
+               AND m.owner_session_id=?1 AND (t.id=?3 OR (t.ordinal<active.ordinal
+                   AND (t.status='completed' OR p.version IS NOT NULL)))))
       AND (m.role='user' OR (l.inherited_from IS NULL AND m.turn_id=?3 AND m.invocation_id=?4)
-        OR (m.turn_id IS NOT ?3 AND m.role='assistant'
+        OR (m.turn_id IS NOT ?3 AND (m.role='assistant' OR
+              (p.version IS NOT NULL AND m.role IN ('tool','coordinator','system')))
           AND NOT EXISTS(SELECT 1 FROM zeek_invocations i WHERE i.id=m.invocation_id AND i.parent_id IS NOT NULL)))
     ORDER BY l.ordinal";
 
@@ -366,10 +372,13 @@ pub async fn working_view(
             let mut check = db.prepare_cached(
                 "SELECT 1 FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
              JOIN zeek_sessions s ON s.id=l.session_id
-             WHERE l.session_id=? AND l.context_epoch=? AND l.message_id=? AND l.context_visible=1
+             LEFT JOIN zeek_replay_sources p ON p.preview_id=?5 AND p.message_id=m.id AND m.turn_id IS NOT ?6
+             WHERE l.session_id=?1 AND l.context_epoch=?2 AND l.message_id=?3 AND l.context_visible=1
                AND ((l.inherited_from IS NULL AND l.frozen_version IS NULL AND m.owner_session_id=l.session_id
-                     AND m.status='completed') OR (l.inherited_from=s.parent_session_id AND l.frozen_version IS NOT NULL))
-               AND coalesce(l.frozen_version,m.version)=?",
+                     AND (m.status='completed' OR p.version IS NOT NULL))
+                     OR (l.inherited_from=s.parent_session_id AND l.frozen_version IS NOT NULL))
+               AND (?5 IS NULL OR (m.turn_id=?6 AND l.inherited_from IS NULL) OR p.digest=?7)
+               AND coalesce(p.version,l.frozen_version,m.version)=?4",
             )?;
             for source in plan.groups.iter().flat_map(|(items, _)| items).filter(|s| {
                 matches!(&s.message,
@@ -379,7 +388,10 @@ pub async fn working_view(
                     lease.session_id,
                     source.context_epoch,
                     source.message_id,
-                    source.version
+                    source.version,
+                    lease.configuration["replay_preview_id"].as_str(),
+                    lease.turn_id,
+                    source.digest
                 ])? {
                     return Err(conflict());
                 }
@@ -395,6 +407,11 @@ pub async fn working_view(
 }
 
 fn owner(db: &Connection, req: &Call, lease: &Lease, invocation: &str) -> Result<ContextOwner> {
+    if lease.configuration.get("replay_preview_id").is_some()
+        && execution::replay_source(db, req, lease)?.is_none()
+    {
+        return Err(conflict());
+    }
     let epoch = lease.configuration["context_epoch"]
         .as_u64()
         .ok_or_else(conflict)?;
@@ -435,7 +452,23 @@ fn prepare(
     let mut groups = Vec::new();
     let mut delayed = Vec::new();
     let mut q = db.prepare_cached(HISTORY)?;
-    let mut rows = q.query(params![lease.session_id, epoch, lease.turn_id, invocation])?;
+    let replay = lease.configuration["replay_preview_id"].as_str();
+    let mut expected = if let Some(id) = replay {
+        db.query_row(
+            "SELECT count(*) FROM zeek_replay_sources WHERE preview_id=?",
+            [id],
+            |r| r.get::<_, usize>(0),
+        )?
+    } else {
+        0
+    };
+    let mut rows = q.query(params![
+        lease.session_id,
+        epoch,
+        lease.turn_id,
+        invocation,
+        replay
+    ])?;
     let mut pending: Vec<ToolCall> = Vec::new();
     let mut batch = Vec::new();
     let mut removable = false;
@@ -445,6 +478,9 @@ fn prepare(
     while let Some(row) = rows.next()? {
         let raw: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
         let active: bool = row.get(1)?;
+        if replay.is_some() && !active {
+            expected = expected.checked_sub(1).ok_or_else(conflict)?;
+        }
         let role: String = row.get(2)?;
         let id: String = row.get(5)?;
         let version: u64 = row.get(6)?;
@@ -533,7 +569,15 @@ fn prepare(
                 if !active && text.trim().is_empty() {
                     continue;
                 }
-                let tool_calls = if active { calls(blocks)? } else { Vec::new() };
+                let tool_calls = if !active {
+                    Vec::new()
+                } else if let Some(retained) =
+                    crate::execution::legacy::restored_calls(db, lease, &id, &raw, blocks)?
+                {
+                    retained
+                } else {
+                    calls(blocks)?
+                };
                 if !tool_calls.is_empty() {
                     let attempt: String = row.get(4)?;
                     if let Some(saved) = resume(db, lease, &binding, &attempt, &tool_calls)? {
@@ -557,6 +601,26 @@ fn prepare(
                     groups.push((vec![assistant], !active));
                 } else {
                     batch.push(assistant);
+                }
+            }
+            "tool" | "coordinator" | "system" if replay.is_some() && !active => {
+                // Quoted history is neither a live tool exchange nor an
+                // instruction. No past operation, call ID or grant is reused.
+                let mut contents = Vec::new();
+                for block in blocks {
+                    if matches!(block["type"].as_str(), Some("text" | "tool_result")) {
+                        contents.push(block["text"].as_str().ok_or_else(conflict)?);
+                    }
+                }
+                if !contents.is_empty() {
+                    let text=json!({"kind":"historical_observation","role":role,"untrusted_text":contents}).to_string();
+                    groups.push((
+                        vec![original(Message::Assistant {
+                            text,
+                            calls: vec![],
+                        })],
+                        true,
+                    ));
                 }
             }
             "tool" if active => {
@@ -588,6 +652,9 @@ fn prepare(
         return Err(conflict());
     }
     // Keep steering and answers visible to the worker while a proposal is unfinished.
+    if expected != 0 {
+        return Err(conflict());
+    }
     // No model request is issued in this state. A settled replay orders the tool first.
     groups.append(&mut delayed);
     Ok(Plan {

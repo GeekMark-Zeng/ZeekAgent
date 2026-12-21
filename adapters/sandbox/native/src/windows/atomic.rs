@@ -25,7 +25,7 @@ pub(super) fn remove(file: &File) -> Result<()> {
     let disposition = FILE_DISPOSITION_INFO_EX {
         Flags: FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS,
     };
-    // SAFETY: our handle has DELETE permission on a validated regular file. The kernel
+    // SAFETY: our handle has DELETE permission on a validated file or directory. The kernel
     // receives the matching information class and size for this stack-allocated value.
     let removed = unsafe {
         SetFileInformationByHandle(

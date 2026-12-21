@@ -40,7 +40,10 @@ pub(super) fn capacity(db: &Connection, limits: &Value) -> Result<Value> {
     let reserved: i64 = db
         .prepare_cached(
             "SELECT count(*) FROM zeek_hyper_work_items w JOIN zeek_runs r ON r.id=w.run_id
-         WHERE w.management_state='managed' AND w.state='dispatched' AND r.status='queued'",
+         JOIN zeek_hyper_objectives g ON g.id=w.objective_id
+         WHERE w.management_state='managed' AND w.state='dispatched' AND r.status='queued'
+         AND w.intent='active' AND g.intent='active' AND g.review_required=0
+         AND NOT EXISTS(SELECT 1 FROM zeek_hyper_intake WHERE workspace_id=w.workspace_id AND intake='paused')",
         )?
         .query_row([], |r| r.get(0))?;
     Ok(

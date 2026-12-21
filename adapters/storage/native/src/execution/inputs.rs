@@ -44,7 +44,9 @@ pub(super) fn ask(
 ) -> Result<()> {
     schema(input_schema)?;
     if let Some(inner) = input_schema.get("x-zeek-workflow-resume-schema") {
-        if !run.config["workflow"].is_object() {
+        if !run.config["workflow"].is_object()
+            && !crate::workflows::waiting_tool(db, &run.id, run.generation)?
+        {
             return Err(invalid(
                 "Only a workflow can request a structured decision.",
             ));
@@ -99,7 +101,8 @@ fn answer(
         let rejected =
             || invalid("The answer must contain one JSON decision matching the workflow schema.");
         let block = &data["content_blocks"][0];
-        if !run.config["workflow"].is_object()
+        if (!run.config["workflow"].is_object()
+            && !crate::workflows::waiting_tool(db, &run.id, run.generation)?)
             || !data["attachments"].as_array().is_some_and(Vec::is_empty)
             || !data["content_blocks"]
                 .as_array()

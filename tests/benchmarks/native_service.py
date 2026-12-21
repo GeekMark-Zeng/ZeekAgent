@@ -14,10 +14,8 @@ from pathlib import Path
 
 import httpx
 
-from tests.compatibility.native_service import API, ROOT, native_client, provider
+from tests.compatibility.native_service import API, BIN, ROOT, native_client, provider
 from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
-
-BIN = ROOT / "target" / "release"
 
 
 def initialize(directory: Path, endpoint: str, slots: int):

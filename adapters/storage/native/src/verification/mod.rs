@@ -8,6 +8,7 @@ pub use zeekagent_verification::{Assessment, Decision, Next, Requirements};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 mod evidence;
+pub mod module;
 mod policy;
 mod prepare;
 mod record;

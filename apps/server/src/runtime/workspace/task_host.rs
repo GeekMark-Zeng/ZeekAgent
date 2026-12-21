@@ -7,6 +7,15 @@ use zeekagent_model_api::{ModelRequest, ModelResponse};
 use zeekagent_tools::{Mode, Surface};
 
 impl TaskHost for Runs {
+    async fn module_capture(&self, lease: Arc<Lease>) -> Result<delegations::pipeline::Capture> {
+        let current = crate::review::ReviewHost::snapshot(self, lease).await?;
+        Ok(delegations::pipeline::Capture {
+            snapshot_id: current.snapshot_id,
+            policy_digest: current.policy_digest,
+            environment_digest: current.environment_digest,
+            capture_digest: current.capture_digest,
+        })
+    }
     async fn mcp(
         &self,
         lease: Arc<Lease>,
@@ -58,9 +67,17 @@ impl TaskHost for Runs {
             "edit_file",
             "delete_file",
             "run_validation",
+            "get_process",
+            "stop_process",
+            "git_status",
+            "git_log",
+            "git_diff",
+            "web_search",
             "run_browser",
         ] {
             if tool == "run_validation" && !self.executable()
+                || tool == "web_search"
+                    && lease.configuration["search_binding"]["configured"] != true
                 || tool == "run_browser" && self.browser.available().is_err()
             {
                 continue;

@@ -194,6 +194,12 @@ CREATE TABLE zeek_jobs(
     snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json))
 ) STRICT;
 CREATE INDEX ix_zeek_jobs_queued_ordinal ON zeek_jobs(ordinal) WHERE status='queued';
+CREATE TABLE zeek_transfer_receipts(
+    job_id TEXT PRIMARY KEY REFERENCES zeek_jobs(id),
+    workspace_id TEXT NOT NULL REFERENCES zeek_workspaces(id),
+    digest TEXT NOT NULL,
+    receipt_json TEXT NOT NULL CHECK(json_type(receipt_json)='object')
+) STRICT;
 CREATE INDEX ix_jobs_run ON zeek_jobs(run_id);
 CREATE INDEX ix_jobs_title_owner ON zeek_jobs(json_extract(payload_json,'$.session_id'),ordinal)
     WHERE kind='session_title';
@@ -313,3 +319,13 @@ CREATE TABLE zeek_replay_previews(
     payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
 ) STRICT;
 CREATE INDEX ix_replay_previews_run ON zeek_replay_previews(source_run_id);
+
+CREATE TABLE zeek_replay_sources(
+    preview_id TEXT NOT NULL REFERENCES zeek_replay_previews(id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    digest TEXT NOT NULL,
+    PRIMARY KEY(preview_id,message_id),
+    FOREIGN KEY(message_id,version) REFERENCES zeek_message_versions(message_id,version)
+) STRICT;
+CREATE INDEX ix_replay_source_version ON zeek_replay_sources(message_id,version);

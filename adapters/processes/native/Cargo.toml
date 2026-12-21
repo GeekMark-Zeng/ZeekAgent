@@ -5,14 +5,6 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
-tempfile.workspace = true
-thiserror.workspace = true
-hex.workspace = true
 zeekagent-security.workspace = true
 zeekagent-sandbox.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-winapi-util = "0.1"

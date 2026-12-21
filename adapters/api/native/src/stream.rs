@@ -64,3 +64,38 @@ pub async fn start(app: Arc<App>, call: Call, override_cursor: Option<String>) -
     )
         .into_response())
 }
+
+#[cfg(windows)]
+pub(super) async fn workspace(app: Arc<App>, call: Call) -> Result<Response> {
+    let id = call
+        .parameter("workspace_id")
+        .ok_or_else(zeekagent_storage::Error::missing)?;
+    let mut monitor = zeekagent_storage::execution::WorkspaceWatch::open(&app.store, id).await?;
+    let mut stop = app.stop.subscribe();
+    let frames = async_stream::stream! {
+        while !*stop.borrow(){
+            let next=tokio::select!{
+                biased;
+                _=stop.changed()=>break,
+                receipt=monitor.next(&app.store)=>receipt,
+            };
+            let event=match next{
+                Ok(Some(record))=>{
+                    let (Some(id),Some(kind))=(record["event_id"].as_str(),record["type"].as_str())else{break};
+                    Event::default().id(id).event(kind).data(record.to_string())
+                }
+                Ok(None)=>Event::default().comment("keep-alive"),
+                Err(_)=>break,
+            };
+            yield Ok::<_,Infallible>(event);
+        }
+    };
+    Ok((
+        [
+            (header::CACHE_CONTROL.as_str(), "no-store, no-transform"),
+            ("x-accel-buffering", "no"),
+        ],
+        Sse::new(frames),
+    )
+        .into_response())
+}

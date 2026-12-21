@@ -174,10 +174,18 @@ CREATE TABLE zeek_hyper_instructions(
     message_digest TEXT NOT NULL,
     mandate_json TEXT NOT NULL CHECK(json_type(mandate_json)='object'),
     created_at TEXT NOT NULL,
-    UNIQUE(work_item_id,input_id),
+    UNIQUE(work_item_id,input_id,run_id),
     UNIQUE(session_id,message_id)
 ) STRICT;
 CREATE INDEX ix_hi_run ON zeek_hyper_instructions(run_id,ordinal);
+
+-- Local continuations retain the signed instruction and ceiling after
+-- detachment without modifying the coordinator's original execution.
+CREATE TABLE zeek_detached_executions(
+    run_id TEXT PRIMARY KEY REFERENCES zeek_runs(id),
+    task_id TEXT NOT NULL REFERENCES zeek_hyper_work_items(id),
+    source_run_id TEXT NOT NULL REFERENCES zeek_runs(id)
+) STRICT;
 
 CREATE TABLE zeek_hyper_workspace_reports(
     ordinal INTEGER PRIMARY KEY,
@@ -228,6 +236,12 @@ CREATE TABLE zeek_hyper_notifications(
     UNIQUE(objective_id,purpose,subject_id)
 ) STRICT;
 CREATE INDEX ix_hn_goal ON zeek_hyper_notifications(objective_id,ordinal DESC);
+
+CREATE TABLE zeek_hyper_context_resets(
+    objective_id TEXT PRIMARY KEY REFERENCES zeek_hyper_objectives(id),
+    first_input INTEGER NOT NULL,
+    first_turn INTEGER NOT NULL
+) STRICT;
 
 CREATE TABLE zeek_hyper_receipts(
     ordinal INTEGER PRIMARY KEY,

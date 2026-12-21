@@ -68,11 +68,31 @@ pub(crate) struct Assignment {
 }
 
 impl Assignment {
+    pub(crate) fn origin(&self) -> Result<&str> {
+        field(&self.mandate, "input_id")
+    }
     pub(crate) fn bind(&self, db: &Connection, session: &str, config: &mut Value) -> Result<()> {
         if self.mandate["workspace_id"] != config["workspace_id"] {
             return Err(denied());
         }
         let mut limit = self.limit.clone();
+        let cap = preferences::level(&limit["authorized_permission"])?;
+        let mut allowed = cap
+            .min(preferences::level(&limit["permission_level"])?)
+            .min(preferences::level(&config["permission_level"])?);
+        if let Some(id) = self.mandate["task_id"].as_str() {
+            let raw: String = db.query_row(
+                "SELECT detail_json FROM zeek_hyper_work_items WHERE id=?",
+                [id],
+                |r| r.get(0),
+            )?;
+            let meta: Value = serde_json::from_str(&raw)?;
+            allowed = allowed.min(preferences::limit(&meta)?);
+            if meta["settings_source"] == "work_item" {
+                config["reasoning_effort"] = meta["requested_settings"]["reasoning_effort"].clone();
+            }
+        }
+        config["permission_level"] = json!(allowed);
         limit["permission_epoch"] = json!(execution::permission_revision(db, session)?);
         limit["permission_level"] = config["permission_level"].clone();
         config["execution_limit"] = limit;
@@ -100,8 +120,11 @@ pub fn validate_mandate(db: &Connection, run: &Value, config: &Value) -> Result<
         || assignment["task_id"] != limit["work_item_id"]
         || assignment["workspace_id"] != config["workspace_id"]
         || limit["permission_level"] != config["permission_level"]
+        || preferences::level(&limit["permission_level"])?
+            > preferences::level(&limit["authorized_permission"])?
         || limit["permission_epoch"]
-            != execution::permission_revision(db, field(run, "session_id")?)?
+            .as_u64()
+            .is_none_or(|e| e == 0 || e > i64::MAX as u64)
         || limit["source_passages_verified"] != true
     {
         return Err(denied());
@@ -114,14 +137,17 @@ pub fn validate_mandate(db: &Connection, run: &Value, config: &Value) -> Result<
            JOIN zeek_workspaces w ON w.id=t.workspace_id
            JOIN zeek_sessions s ON s.id=h.session_id AND s.workspace_id=w.id
            JOIN zeek_messages m ON m.id=h.message_id AND m.owner_session_id=s.id
-        WHERE h.run_id=? AND h.session_id=? AND t.id=? AND t.workspace_id=? AND h.input_id=?
+        LEFT JOIN zeek_detached_executions d ON d.run_id=?1 AND d.task_id=t.id AND d.source_run_id=h.run_id
+        WHERE (h.run_id=?1 OR d.run_id IS NOT NULL) AND h.session_id=?2 AND t.id=?3 AND t.workspace_id=?4 AND h.input_id=?5
            AND m.role='user' AND m.status='completed' AND m.version=h.message_version AND m.content_digest=h.message_digest
-           AND w.location_epoch=? AND t.intent<>'stopped' AND g.intent<>'stopped' AND g.review_required=0
-           AND t.management_state='managed' AND t.state='dispatched' AND c.deleted_at IS NULL
-           AND t.development_id=?"
+           AND w.location_epoch=?6 AND t.intent<>'stopped'
+           AND ((t.management_state='managed' AND g.intent<>'stopped' AND g.review_required=0
+                AND t.state='dispatched' AND c.deleted_at IS NULL)
+                OR (t.management_state='detached' AND d.run_id IS NOT NULL))
+           AND t.development_id=?7 AND s.permission_revision>=?8"
     )?.query_row(params![field(run,"id")?,field(run,"session_id")?,field(limit,"work_item_id")?,
         field(config,"workspace_id")?,field(assignment,"input_id")?,
-        assignment["location_epoch"].as_i64(),field(config,"development_id")?],
+        assignment["location_epoch"].as_i64(),field(config,"development_id")?,limit["permission_epoch"].as_i64()],
         |r|r.get::<_,String>(0)).optional()?;
     if found
         .as_deref()
@@ -132,7 +158,7 @@ pub fn validate_mandate(db: &Connection, run: &Value, config: &Value) -> Result<
     {
         return Err(denied());
     }
-    Ok(())
+    handoffs::validate_mandate(db, run, config)
 }
 
 fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignment)> {
@@ -141,9 +167,10 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
     let mut stmt = db.prepare_cached(
         "SELECT a.id,a.start,a.end,a.detail_json,a.owner_task_id,i.text
           FROM zeek_hyper_requirements a JOIN zeek_hyper_inputs i ON a.source_input_id=i.id
-         WHERE a.objective_id=? AND i.id=? AND a.required=1 AND a.state='awaiting_evidence'
+         WHERE a.objective_id=? AND i.id=? AND a.required=1 AND a.state IN ('awaiting_evidence','joint_evidence_required')
+          AND (a.owner_task_id=?3 OR coalesce(json_extract(a.detail_json,'$.separate_acceptance'),0)=1)
           AND EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.participants') p
-                     WHERE json_extract(p.value,'$.task_id')=?) ORDER BY a.start",
+                     WHERE json_extract(p.value,'$.task_id')=?3) ORDER BY a.start",
     )?;
     let mut rows = stmt.query(params![ticket.goal, ticket.input, ticket.task])?;
     while let Some(row) = rows.next()? {
@@ -174,14 +201,8 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
     let base = &ticket.detail;
     let prefs = &base["requested_settings"];
     let text = lines.join("\n");
-    let requested = prefs["permission_level"]
-        .as_str()
-        .unwrap_or("workspace_full");
-    let permission = if zeekagent_coordination::requires_read_only(&text) {
-        "workspace_readonly"
-    } else {
-        requested
-    };
+    let permission = preferences::original(prefs, &text)?.min(preferences::limit(base)?);
+    let routed = preferences::validate_route(db, &ticket.workspace, None, prefs)?;
     let aligned: bool = db
         .prepare_cached(
             "SELECT 1 FROM zeek_workspaces WHERE id=? AND location_epoch=?
@@ -209,14 +230,15 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
             req.body[key] = prefs[key].clone();
         }
     }
+    req.body["model_ref"] = json!(routed);
     sessions::prepare(db, &mut req)?;
     let mandate_id = new_id("mandate");
     let mandate = json!({"id":mandate_id,"task_id":ticket.task,"workspace_id":ticket.workspace,
         "location_epoch":base["location_epoch"],"objective_id":ticket.goal,"input_id":ticket.input,
         "source_passages":claims,"objective_control_epoch":ticket.epoch,"settings_revision":base["settings_revision"],
-        "outcome":base["outcome"]});
+        "outcome":base["outcome"],"files":handoffs::declarations(db,&ticket.task,&routed)?});
     let limit = json!({"id":new_id("run_limit"),"work_item_id":ticket.task,"mandate_id":mandate_id,
-        "mandate_revision":base["settings_revision"],"permission_level":permission,"authorized_permission":permission,
+        "mandate_revision":base["settings_revision"],"permission_level":permission,"authorized_permission":base["permission_ceiling"],
         "source_passages_verified":true,"development_history_only":false});
     Ok((req, Assignment { mandate, limit }))
 }
@@ -224,6 +246,11 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
 fn admit(db: &Connection, ticket: &Ticket, req: Call, assignment: Assignment) -> Result<()> {
     if candidate(db)?.as_ref() != Some(ticket) {
         return Ok(());
+    }
+    if assignment.mandate["files"]
+        != handoffs::declarations(db, &ticket.task, field(&req.body, "model_ref")?)?
+    {
+        return Err(denied());
     }
     let answer = sessions::admission::admit_managed(db, &req, &assignment)?.body;
     let session = field(&answer["session"], "id")?;
@@ -288,7 +315,14 @@ async fn dispatch(store: &Store, ticket: Arc<Ticket>) -> Result<()> {
 pub async fn drive(store: Arc<Store>, mut stop: watch::Receiver<bool>) -> Result<()> {
     let mut events = store.subscribe();
     while !*stop.borrow() {
-        let Some(next) = store.read(candidate).await? else {
+        let (restart, next) = store
+            .read(|db| Ok((replacement::pending(db)?, candidate(db)?)))
+            .await?;
+        if let Some(job) = restart {
+            replacement::apply(&store, job).await?;
+            continue;
+        }
+        let Some(next) = next else {
             tokio::select! {
                 _=stop.changed()=>break,
                 change=events.changed()=>change?,
@@ -314,18 +348,60 @@ pub async fn drive(store: Arc<Store>, mut stop: watch::Receiver<bool>) -> Result
     Ok(())
 }
 
+/// A local follow-up belongs to the selected development, never to every
+/// conversation sharing its workspace. Recheck this selection at commit.
+pub(crate) fn continuation(db: &Connection, req: &Call) -> Result<Value> {
+    if req.body["development_action"] == "new" {
+        return Ok(Value::Null);
+    }
+    let session = path(req, "session_id")?;
+    let pair: Option<(String, String, String)> = db
+        .prepare_cached(
+            "SELECT t.id,t.run_id,t.development_id FROM zeek_hyper_work_items t
+         JOIN zeek_developments d ON d.id=t.development_id AND d.session_id=t.session_id
+         WHERE t.session_id=?1 AND t.management_state IN('managed','detached')
+          AND (t.development_id=?2 OR (?2 IS NULL AND d.status NOT IN ('completed','cancelled')))
+          ORDER BY t.ordinal DESC LIMIT 1",
+        )?
+        .query_row(params![session, req.body["development_id"].as_str()], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()?;
+    let Some((task, source, dev)) = pair else {
+        return Ok(Value::Null);
+    };
+    let item = tasks::get(db, &task)?;
+    if item["model_change_status"].is_string() {
+        return Err(conflict("restart_pending"));
+    }
+    let prefs = &item["requested_settings"];
+    let target = prefs["model_ref"]
+        .as_str()
+        .or_else(|| item["current_model_ref"].as_str())
+        .ok_or_else(denied)?;
+    if req.body["model_ref"].as_str().is_some_and(|v| v != target) {
+        return Err(conflict("coordinator_model_change_required"));
+    }
+    Ok(
+        json!({"task":task,"source":source,"development_id":dev,"model_ref":target,
+        "revision":item["settings_revision"],"epoch":item["control_epoch"]}),
+    )
+}
+
 /// A retry replaces just the current execution binding. The old run keeps
 /// its original immutable config, receipts and report for history.
 pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Result<Assignment> {
     let (raw,frozen):(String,String)=db.prepare_cached(
         "SELECT r.snapshot_json,c.snapshot_json FROM zeek_runs r JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
          JOIN zeek_turns t ON t.effective_run_id=r.id AND t.id=r.turn_id AND t.session_id=r.session_id
-         JOIN zeek_hyper_work_items w ON w.run_id=r.id AND w.session_id=r.session_id
+         LEFT JOIN zeek_detached_executions a ON a.run_id=r.id
+         JOIN zeek_hyper_work_items w ON w.run_id=coalesce(a.source_run_id,r.id) AND w.session_id=r.session_id
          JOIN zeek_hyper_objectives g ON g.id=w.objective_id
          JOIN zeek_hyper_config f ON f.id=1
          WHERE r.id=? AND r.status IN ('succeeded','failed','cancelled') AND w.intent='active'
-           AND w.management_state='managed' AND g.intent='active' AND g.review_required=0 AND f.enabled
-           AND w.input_revision=g.input_revision
+           AND ((w.management_state='managed' AND g.intent='active' AND g.review_required=0 AND f.enabled
+                 AND w.input_revision=g.input_revision)
+              OR (w.management_state='detached' AND a.task_id=w.id))
            AND NOT EXISTS(SELECT 1 FROM zeek_run_inputs WHERE run_id=r.id AND status IN ('pending','applied'))
            AND NOT EXISTS(SELECT 1 FROM zeek_hyper_dependencies e JOIN zeek_hyper_work_items u ON u.id=e.downstream
                           WHERE e.upstream=w.id AND u.run_id IS NOT NULL)")?
@@ -334,12 +410,25 @@ pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Res
     let run: Value = serde_json::from_str(&raw)?;
     let mut cfg: Value = serde_json::from_str(&frozen)?;
     validate_mandate(db, &run, &cfg)?;
+    let task = tasks::get(db, field(&cfg["mandate"], "task_id")?)?;
+    let requested = &task["requested_settings"];
     if req
         .body
         .get("model_ref")
-        .is_some_and(|v| *v != cfg["model_ref"])
+        .is_some_and(|v| *v != cfg["model_ref"] && v != &requested["model_ref"])
     {
         return Err(conflict("coordinator_model_change_required"));
+    }
+    if req.body["model_ref"].is_string() && req.body["model_ref"] != cfg["model_ref"] {
+        let selected = preferences::validate_route(
+            db,
+            field(&task, "workspace_id")?,
+            cfg["model_ref"].as_str(),
+            requested,
+        )?;
+        if req.body["model_ref"] != selected {
+            return Err(denied());
+        }
     }
     let mut limit = cfg["execution_limit"].take();
     limit["id"] = json!(new_id("run_limit"));
@@ -356,10 +445,58 @@ pub(crate) fn bind_retry(
     grant: &Assignment,
     run: &str,
 ) -> Result<()> {
+    bind_next(db, req, source, grant, run, false)
+}
+
+pub(crate) fn bind_continuation(
+    db: &Connection,
+    req: &Call,
+    source: &str,
+    grant: &Assignment,
+    run: &str,
+) -> Result<()> {
+    bind_next(db, req, source, grant, run, true)
+}
+
+fn bind_next(
+    db: &Connection,
+    req: &Call,
+    source: &str,
+    grant: &Assignment,
+    run: &str,
+    personal: bool,
+) -> Result<()> {
     let task = field(&grant.mandate, "task_id")?;
     let goal = field(&grant.mandate, "objective_id")?;
     let original = field(&grant.mandate, "input_id")?;
-    if db.execute(
+    let replay:bool=db.query_row(
+        "SELECT old.turn_id<>fresh.turn_id FROM zeek_runs old JOIN zeek_runs fresh ON old.session_id=fresh.session_id
+         JOIN zeek_turns a ON a.id=old.turn_id AND a.session_id=old.session_id
+         JOIN zeek_turns b ON b.id=fresh.turn_id AND b.session_id=fresh.session_id
+         WHERE old.id=? AND fresh.id=? AND (a.input_json=b.input_json OR
+            (? AND a.id<>b.id AND json_extract(old.snapshot_json,'$.development_id')=
+                      json_extract(fresh.snapshot_json,'$.development_id')))",params![source,run,personal],|r|r.get(0)
+    ).optional()?.ok_or_else(||conflict("retry_input_changed"))?;
+    if db.execute("INSERT INTO zeek_detached_executions(run_id,task_id,source_run_id)
+        SELECT ?1,a.task_id,a.source_run_id FROM zeek_detached_executions a JOIN zeek_hyper_work_items w
+        ON w.id=a.task_id AND w.run_id=a.source_run_id AND w.management_state='detached'
+        WHERE a.run_id=?2 AND a.task_id=?3",[run,source,task])?==1{
+        return Ok(())
+    }
+    handoffs::rebind(db, req, goal, task, source)?;
+    if replay && !personal{
+        if db.execute("INSERT INTO zeek_hyper_instructions(id,objective_id,work_item_id,input_id,session_id,run_id,
+            message_id,message_version,message_digest,mandate_json,created_at)
+            SELECT ?1,h.objective_id,h.work_item_id,h.input_id,h.session_id,r.id,
+                m.id,m.version,m.content_digest,h.mandate_json,?2
+            FROM zeek_hyper_instructions h JOIN zeek_runs r ON r.id=?3 AND r.session_id=h.session_id
+            JOIN zeek_messages m ON m.owner_session_id=r.session_id AND m.turn_id=r.turn_id
+            WHERE h.run_id=?4 AND h.work_item_id=?5 AND h.input_id=?6 AND h.mandate_json=?7
+              AND m.role='user' AND m.status='completed' AND m.source_ids=json_array(?6)",
+            params![new_id("instruction"),req.now,run,source,task,original,grant.mandate.to_string()])?!=1{
+            return Err(conflict("replay_input_changed"))
+        }
+    }else if db.execute(
         "UPDATE zeek_hyper_instructions SET run_id=? WHERE work_item_id=? AND run_id=? AND input_id=?
          AND mandate_json=?",
          params![run,task,source,original,grant.mandate.to_string()])?!=1{return Err(conflict("retry_source_changed"))}

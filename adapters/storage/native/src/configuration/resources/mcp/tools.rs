@@ -37,17 +37,8 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
     if lease.configuration["workspace_id"] != workspace {
         return Err(conflict());
     }
-    let permission: String = db
-        .query_row(
-            "SELECT permission_level FROM zeek_sessions WHERE id=? AND workspace_id=?
-        AND archived_at IS NULL AND deleted_at IS NULL",
-            params![lease.session_id, workspace],
-            |r| r.get(0),
-        )
-        .optional()?
-        .ok_or_else(forbidden)?;
-    if permission == "workspace_readonly"
-        || lease.configuration["permission_level"] == "workspace_readonly"
+    if execution::live_permission(db, lease)?
+        == zeekagent_security::PermissionLevel::WorkspaceReadonly
     {
         return Ok(vec![]);
     }
@@ -112,7 +103,9 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
             let Ok(secret) = runtime::credential(db, server) else {
                 continue;
             };
-            if json!(secret.map(|s| s.revision())) != payload["credential_revision"] {
+            if payload["credential_id"] != json!(oauth::credential_id(db, server)?)
+                || json!(secret.map(|s| s.revision())) != payload["credential_revision"]
+            {
                 continue;
             }
             checked.insert(server_id.to_owned());
@@ -121,7 +114,7 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
             "connection_version":connection["version"],"connection_job_id":connection["job_id"],"workspace_id":workspace,
             "session_id":lease.session_id,"catalog_digest":catalog,"qualified_name":tool["qualified_name"],
             "tool_name":tool["name"],"tool_id":name,"tool_version":tool["version"],
-            "credential_revision":payload["credential_revision"]});
+            "credential_id":payload["credential_id"],"credential_revision":payload["credential_revision"]});
         approved.push(Candidate {
             tool,
             target,
@@ -287,6 +280,25 @@ pub async fn invoke_mcp(
         .accepts(expected, name, &invocation.arguments)
         .map_err(failure)?;
     check(store, lease, &operation, &invocation, Some(grant)).await?;
+    if let Some(id) = target["credential_id"].as_str() {
+        let server_id = field(target, "server_id")?.to_owned();
+        let workspace = lease.workspace_id.clone();
+        let server = store
+            .read(move |db| active(db, workspace.as_deref(), &server_id))
+            .await?;
+        if server["connection"]["auth"]["type"] == "oauth2" {
+            let token = tokio::select! {
+                biased;
+                _=stop.wait()=>return Err(forbidden()),
+                _=live.closing.wait()=>return Err(forbidden()),
+                result=tokio::time::timeout_at(deadline,oauth::refresh_access(store,&server,id))=>result.map_err(|_|conflict())??
+            };
+            if let Some(key) = token {
+                session.rotate_bearer(&key).map_err(failure)?;
+            }
+            check(store, lease, &operation, &invocation, None).await?;
+        }
+    }
     // Recheck tools/list even if a transport cannot deliver change notifications.
     // A newly discovered schema revokes the current approval before tools/call.
     let changed = tokio::select! {

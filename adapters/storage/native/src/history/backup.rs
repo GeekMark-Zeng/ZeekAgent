@@ -553,6 +553,8 @@ pub fn restore(
         return Err(invalid());
     }
     tx.execute("UPDATE zeek_events SET epoch=?", [&epoch])?;
+    crate::hyper::after_backup_restore(&tx, &epoch)?;
+    crate::configuration::verify_plugins_at(&tx, candidate.path())?;
     crate::configuration::relocate_profile(&tx, &target)?;
     crate::workflows::relocate_profile(&tx, &target)?;
     header.files.remove(DATABASE);

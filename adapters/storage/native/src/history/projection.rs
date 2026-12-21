@@ -15,7 +15,7 @@ use crate::{
     conversations::{messages, workspaces},
 };
 
-const DIRECT: &[&str] = &[
+pub(super) const DIRECT: &[&str] = &[
     "zeek_workspaces",
     "zeek_workspace_aliases",
     "zeek_sessions",
@@ -332,7 +332,7 @@ pub(super) fn materialize(
         project_table(db, table, count)
             .map_err(|_| invalid().details(json!({"check":"legacy_table","table":table})))?;
     }
-    idempotency(db)?;
+    idempotency(db).map_err(super::stage("idempotency"))?;
     db.execute("UPDATE zeek_sessions AS s SET context_revision=(
          SELECT max(c.version) FROM zeek_contexts c WHERE c.session_id=s.id
        ) WHERE EXISTS(SELECT 1 FROM zeek_contexts c WHERE c.session_id=s.id AND c.version>s.context_revision)",[])?;
@@ -355,27 +355,17 @@ pub(super) fn materialize(
     db.execute("UPDATE zeek_session_messages SET context_visible=0 WHERE inherited_from IS NOT NULL
         AND message_id IN (SELECT m.id FROM zeek_messages m JOIN zeek_invocations i ON m.invocation_id=i.id
                             WHERE i.parent_id IS NOT NULL)",[])?;
-    roots(db, manifest, profile, &mut blockers)?;
-    blockers.extend(crate::configuration::import_history(db, profile)?);
-    blockers.extend(crate::delegations::import_history(db)?);
-    blockers.extend(crate::workflows::import_history(db, profile)?);
-    blockers.extend(crate::memory::import_history(db)?);
-    for (prefix, issue) in [
-        ("zeek_hyper_", "coordination_history_requires_review"),
-        ("zeek_workspace_purpose_", "purpose_history_requires_review"),
-        ("zeek_plugin_", "plugin_history_requires_review"),
-    ] {
-        if manifest
-            .entities
-            .counts
-            .iter()
-            .any(|(name, count)| name.starts_with(prefix) && *count > 0)
-        {
-            blockers.insert(issue.to_owned());
-        }
-    }
-    index_messages(db)?;
-    runs(db, &mut blockers)?;
+    roots(db, manifest, profile, &mut blockers).map_err(super::stage("identity"))?;
+    blockers.extend(
+        crate::configuration::import_history(db, profile).map_err(super::stage("configuration"))?,
+    );
+    blockers.extend(crate::delegations::import_history(db).map_err(super::stage("delegations"))?);
+    blockers
+        .extend(crate::workflows::import_history(db, profile).map_err(super::stage("workflows"))?);
+    blockers.extend(crate::memory::import_history(db).map_err(super::stage("memory"))?);
+    blockers.extend(crate::hyper::import_history(db).map_err(super::stage("hyper"))?);
+    index_messages(db).map_err(super::stage("message_index"))?;
+    runs(db, &mut blockers).map_err(super::stage("runs"))?;
     Ok(blockers)
 }
 

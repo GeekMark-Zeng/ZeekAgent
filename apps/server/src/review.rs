@@ -148,8 +148,58 @@ async fn ask(
     cancel: &Cancellation,
 ) -> Result<Value> {
     let tools = prompt::allowed(host, &lease, view);
+    let request = prompt::request(&tools, view);
+    let journal = journal::Journal::new(store, lease, actor.into(), context(view), cancel);
+    inspect(host, tools, request, journal).await
+}
+
+pub(crate) async fn module(
+    host: &impl ReviewHost,
+    store: &Store,
+    lease: Arc<Lease>,
+    work: &zeekagent_storage::delegations::pipeline::Review,
+    view: &Materialized,
+    cancel: &Cancellation,
+) -> Result<Value> {
+    let available = host
+        .tools(&lease)
+        .intersection(work.tools())
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let tools = Surface::new(Mode::Standard, available.clone(), available);
+    let mut journal = journal::Journal::new(
+        store,
+        lease,
+        work.invocation().into(),
+        context(view),
+        cancel,
+    );
+    if let Some(selected) = work.command() {
+        if let Some(args) = selected.as_object() {
+            let tool = ToolCall {
+                call_id: "module_validation".into(),
+                name: "run_validation".into(),
+                arguments: args.clone(),
+            };
+            journal.inspect(host, &tools, &tool).await?;
+        }
+        // The store derives the verdict from the issued process, never from
+        // a generated explanation of the command output.
+        return Ok(Value::Null);
+    }
     let mut request = prompt::request(&tools, view);
-    let mut journal = journal::Journal::new(store, lease, actor.into(), context(view), cancel);
+    if let Some(approved) = work.instructions() {
+        request.messages.insert(0, Message::System(approved.into()));
+    }
+    inspect(host, tools, request, journal).await
+}
+
+async fn inspect(
+    host: &impl ReviewHost,
+    tools: Surface,
+    mut request: ModelRequest,
+    mut journal: journal::Journal<'_>,
+) -> Result<Value> {
     loop {
         let calls = match journal.generate(host, &request).await? {
             journal::Answer::Terminal(value) => return Ok(value),

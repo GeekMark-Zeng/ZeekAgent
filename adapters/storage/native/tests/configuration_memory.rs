@@ -1,6 +1,8 @@
 //! Test memories via the same SQLite service and issued job/session receipts.
 #[path = "configuration_memory/maintenance.rs"]
 mod maintenance;
+#[path = "configuration_memory/transfer.rs"]
+mod transfer;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::{fs, path::Path};

@@ -140,13 +140,14 @@ WHERE j.status='queued' AND j.kind IN (SELECT value FROM json_each(?1))
   AND (j.kind<>'mcp_connection' OR (j.run_id IS NULL AND s.id IS NOT NULL
       AND s.workspace_id IS json_extract(j.payload_json,'$.workspace_id')))
   AND (j.kind<>'fork' OR s.workspace_id IS json_extract(j.payload_json,'$.workspace_id'))
-  AND (j.kind NOT IN ('fork','working_copy','changeset') OR (j.kind='fork' AND s.workspace_id IS NULL) OR (
+  AND (j.kind NOT IN ('fork','working_copy','changeset','workspace_import','git') OR (j.kind='fork' AND s.workspace_id IS NULL) OR (
       w.id=json_extract(j.payload_json,'$.workspace_id')
-      AND s.working_copy_id=json_extract(j.payload_json,'$.working_copy_id')
+      AND (j.kind='workspace_import' OR (j.kind='git' AND s.id IS NULL)
+      OR (s.working_copy_id=json_extract(j.payload_json,'$.working_copy_id')
       AND EXISTS (SELECT 1 FROM zeek_working_copies b WHERE b.id=s.working_copy_id
           AND b.session_id=s.id AND b.workspace_id=w.id AND b.capture_job_id IS NULL
-          AND ((j.kind='changeset' AND b.status='ready') OR
-               (j.kind<>'changeset' AND b.status='preparing' AND b.job_id=j.id)))
+          AND ((j.kind IN ('changeset','git') AND b.status='ready') OR
+               (j.kind NOT IN ('changeset','git') AND b.status='preparing' AND b.job_id=j.id)))))
       AND NOT EXISTS (SELECT 1 FROM zeek_sessions peer WHERE peer.workspace_id=w.id AND peer.active_run_id IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM zeek_working_copies busy
           WHERE busy.workspace_id=w.id AND busy.capture_job_id IS NOT NULL)
@@ -243,6 +244,26 @@ fn result_matches(kind: &str, result: &Value, payload: &Value) -> bool {
         .as_array()
         .is_some_and(|ds| ds.iter().all(diagnostic));
     match kind {
+        "git" => {
+            valid_diagnostics
+                && result["operation_id"].is_string()
+                && result["head"].is_string()
+                && result["branch"] == payload["request"]["branch"]
+        }
+        "workspace_export" => result["artifact_id"] == payload["archive_id"],
+        "workspace_import" => {
+            valid_diagnostics
+                && result["workspace_id"] == payload["workspace_id"]
+                && result["imported_counts"].as_object().is_some_and(|counts| {
+                    counts.len() == payload["selection"].as_array().map_or(0, Vec::len)
+                        && counts.iter().all(|(key, n)| {
+                            n.is_u64()
+                                && payload["selection"]
+                                    .as_array()
+                                    .is_some_and(|selected| selected.iter().any(|k| k == key))
+                        })
+                })
+        }
         "changeset" => result["changeset_id"] == payload["changeset_id"],
         "workflow_conversion" => {
             result["usage"].is_object()
@@ -472,6 +493,28 @@ pub fn complete_job(
                 "session_id":lease.session_id,"job_id":lease.job_id
             }),
         )?;
+    }
+    if status=="succeeded" && lease.kind=="git" && !db.prepare_cached(
+        "SELECT 1 FROM zeek_operations WHERE id=? AND job_id=? AND status='succeeded' AND logical_key='git-write'
+         AND json_extract(snapshot_json,'$.result')=?"
+    )?.exists(params![result["operation_id"].as_str(),lease.job_id,result.to_string()])?{
+        return Err(conflict("The Git operation has no matching durable receipt."));
+    }
+    if status == "succeeded"
+        && matches!(lease.kind.as_str(), "workspace_import" | "workspace_export")
+        && !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_transfer_receipts
+          WHERE job_id=? AND workspace_id=? AND digest=? AND receipt_json=?",
+            )?
+            .exists(params![
+                lease.job_id,
+                lease.workspace_id,
+                lease.payload["archive_digest"].as_str(),
+                result.to_string()
+            ])?
+    {
+        return Err(conflict("The portable workspace has not been published."));
     }
     if status=="succeeded" && lease.kind=="changeset" && !db.prepare_cached(
         "SELECT 1 FROM zeek_changesets s JOIN zeek_working_copies c ON s.working_copy_id=c.id

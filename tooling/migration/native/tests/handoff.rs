@@ -335,3 +335,6 @@ async fn a_pending_approval_stays_bound_and_unapproved() {
 async fn an_unknown_result_never_becomes_a_success_or_an_automatic_retry() {
     held("recovery_required").await.unwrap();
 }
+
+#[path = "handoff/continuation.rs"]
+mod continuation;

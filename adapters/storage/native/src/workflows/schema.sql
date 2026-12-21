@@ -51,11 +51,23 @@ CREATE TABLE zeek_workflow_runs(
     generation INTEGER NOT NULL,
     revision INTEGER NOT NULL,
     control_json TEXT NOT NULL CHECK(json_type(control_json)='object'),
+    inline_seal TEXT,
     single_step INTEGER NOT NULL DEFAULT 0 CHECK(single_step IN(0,1)),
     breakpoint_version INTEGER NOT NULL DEFAULT 1,
     breakpoints_json TEXT NOT NULL DEFAULT '[]' CHECK(json_type(breakpoints_json)='array')
 ) STRICT;
 CREATE INDEX ix_workflow_run_version ON zeek_workflow_runs(version_id,run_id);
+CREATE TABLE zeek_workflow_receipts(
+    run_id TEXT NOT NULL REFERENCES zeek_runs(id),
+    generation INTEGER NOT NULL,
+    actor_key TEXT NOT NULL,
+    parent_id TEXT NOT NULL REFERENCES zeek_invocations(id),
+    invocation_id TEXT NOT NULL UNIQUE REFERENCES zeek_invocations(id),
+    request_digest TEXT NOT NULL,
+    result_json TEXT NOT NULL CHECK(json_type(result_json)='object'),
+    receipt_seal TEXT NOT NULL,
+    PRIMARY KEY(run_id,generation,actor_key)
+) STRICT;
 CREATE TABLE zeek_workflow_nodes(
     invocation_id TEXT PRIMARY KEY REFERENCES zeek_invocations(id),
     run_id TEXT NOT NULL REFERENCES zeek_runs(id),

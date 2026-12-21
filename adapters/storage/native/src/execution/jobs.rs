@@ -12,6 +12,9 @@ pub(super) fn supported(kind: &str) -> bool {
             | "working_copy"
             | "session_title"
             | "workflow_conversion"
+            | "workspace_export"
+            | "workspace_import"
+            | "git"
             | "session_delete"
             | "fork"
             | "changeset"
@@ -38,6 +41,54 @@ pub(super) fn resource_matches(
     let standalone =
         run.is_none() && payload["run_id"].is_null() && payload["session_id"].is_null();
     match kind {
+        "git" => {
+            run.is_none()
+                && policy == "reconcile"
+                && id("workspace_id")
+                && id("root")
+                && payload["root_identity"].is_object()
+                && payload["location_epoch"].is_u64()
+                && payload["request"].is_object()
+                && payload["args"].is_object()
+                && payload["target"]["workspace_id"] == payload["workspace_id"]
+                && payload["target"]["root_identity"] == payload["root_identity"]
+                && payload["target"]["root"] == payload["root"]
+                && payload["target"]["index_digest"].is_string()
+                && id("index_artifact_id")
+                && (payload["session_id"].is_null()
+                    && payload["working_copy_id"].is_null()
+                    && payload["request"]["target"] == payload["workspace_id"]
+                    || id("session_id")
+                        && id("working_copy_id")
+                        && id("base_snapshot_id")
+                        && payload["permission_revision"].is_u64()
+                        && payload["request"]["target"] == payload["working_copy_id"])
+                && matches!(
+                    payload["tool"].as_str(),
+                    Some("git_commit" | "git_push" | "git_pull")
+                )
+        }
+        "workspace_import" | "workspace_export" => {
+            standalone
+                && policy == "restart"
+                && id("workspace_id")
+                && id("root")
+                && payload["root_identity"].is_object()
+                && payload["location_epoch"].is_u64()
+                && id("archive_id")
+                && id("archive_digest")
+                && payload["archive_bytes"].as_u64().is_some_and(|n| n > 0)
+                && payload["selection"]
+                    .as_array()
+                    .is_some_and(|arr| !arr.is_empty())
+                && (kind == "workspace_export"
+                    || id("transfer_id")
+                        && payload["names"].is_object()
+                        && matches!(
+                            payload["conflict_policy"].as_str(),
+                            Some("reject" | "rename")
+                        ))
+        }
         "changeset" => {
             policy == "restart"
                 && run.is_none()
@@ -167,7 +218,26 @@ pub(super) fn hyper_matches(
 
 pub(super) fn event(db: &Connection, req: &Call, snapshot: &Value, payload: &Value) -> Result<()> {
     let id = field(snapshot, "id")?;
-    if snapshot["kind"] == "changeset" {
+    if snapshot["kind"] == "workspace_import"
+        || snapshot["kind"] == "git" && payload["session_id"].is_null()
+    {
+        let workspace = field(payload, "workspace_id")?;
+        match field(snapshot, "status")? {
+            "running" => {
+                db.execute(
+                    "INSERT INTO zeek_workspace_job_owners(workspace_id,job_id) VALUES(?,?)",
+                    [workspace, id],
+                )?;
+            }
+            "recovery_required" | "cancelling" => (),
+            _ => {
+                db.execute(
+                    "DELETE FROM zeek_workspace_job_owners WHERE workspace_id=? AND job_id=?",
+                    [workspace, id],
+                )?;
+            }
+        }
+    } else if snapshot["kind"] == "changeset" || snapshot["kind"] == "git" {
         super::changesets::sync(db, req, snapshot, payload)?;
     } else {
         super::copies::sync_job(db, req, snapshot, payload)?;

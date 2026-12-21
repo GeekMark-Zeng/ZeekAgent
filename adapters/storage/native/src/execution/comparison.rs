@@ -21,7 +21,7 @@ const PAGE: usize = 64;
 const SEGMENT: usize = 2048;
 const CACHE_BYTES: usize = 192 * 1024 * 1024;
 
-fn decode(bytes: Vec<u8>) -> Option<String> {
+pub(super) fn decode(bytes: Vec<u8>) -> Option<String> {
     let result = if bytes.starts_with(&[255, 254, 0, 0]) || bytes.starts_with(&[0, 0, 254, 255]) {
         if !bytes.len().is_multiple_of(4) {
             return None;

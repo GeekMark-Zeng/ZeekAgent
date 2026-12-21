@@ -153,7 +153,7 @@ pub(in crate::configuration) async fn prune(
             AND (s.workspace_id IS NULL OR EXISTS(SELECT 1 FROM zeek_workspaces w
                 WHERE w.id=s.workspace_id AND w.archived_at IS NULL AND w.deleted_at IS NULL))
             AND (json_extract(j.payload_json,'$.credential_revision') IS NULL OR EXISTS(
-                SELECT 1 FROM zeek_credentials k WHERE k.id=json_extract(j.payload_json,'$.server.connection.auth.credential_ref')
+                SELECT 1 FROM zeek_credentials k WHERE k.id=json_extract(j.payload_json,'$.credential_id')
                 AND k.version=json_extract(j.payload_json,'$.credential_revision') AND k.revoked_at IS NULL))")?;
         for (id,job) in entries{
             if !stmt.exists(params![id,job])?{keys.push((id,job))}
@@ -226,10 +226,10 @@ pub(super) fn credential(db: &Connection, server: &Value) -> Result<Option<McpCr
     if !matches!(auth["type"].as_str(), Some("bearer" | "oauth2")) {
         return Err(forbidden());
     }
-    let id = field(auth, "credential_ref")?;
+    let id = oauth::credential_id(db, server)?.ok_or_else(forbidden)?;
     let auth = McpCredential::require(
         db,
-        id,
+        &id,
         server["source"]["scope_id"].as_str(),
         auth["type"] == "oauth2",
     )?;
@@ -253,6 +253,7 @@ pub(super) fn approved(db: &Connection, req: &Call, lease: &JobLease) -> Result<
         || value["execution_context"] != payload["execution_context"]
         || context(db, server, session, &value["execution_context"])? != value["execution_context"]
         || payload["permission_revision"] != execution::permission_revision(db, session)?
+        || payload["credential_id"] != json!(oauth::credential_id(db, server)?)
         || payload["credential_revision"]
             != json!(
                 credential(db, server)?
@@ -338,6 +339,16 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
         return Ok(());
     };
     let server = lease.payload["server"].clone();
+    let secret = if server["connection"]["auth"]["type"] == "oauth2" {
+        let id = field(&lease.payload, "credential_id")?;
+        oauth::refresh_access(store, &server, id).await?;
+        let current = lease.clone();
+        store
+            .read(move |db| credential(db, &current.payload["server"]))
+            .await?
+    } else {
+        secret
+    };
     let prepared = if pipe.is_none() {
         Some(
             tokio::task::spawn_blocking(move || preflight(server, secret))

@@ -6,25 +6,54 @@ use serde_json::{Value, json};
 use zeekagent_coordination::{Plan, directory::Workspace};
 
 mod config;
+mod context;
+mod controls;
 mod conversations;
 mod delivery;
+pub mod handoffs;
+pub(crate) use handoffs::after_backup_restore;
 mod directory;
+mod history;
+pub(crate) use history::import_history;
 mod dispatch;
 pub(crate) mod jobs;
 mod notices;
 mod objectives;
 mod pages;
 mod planning;
+pub(crate) mod preferences;
+mod replacement;
 mod reports;
+mod targets;
 mod tasks;
 pub(crate) use delivery::transition;
-pub(crate) use dispatch::{Assignment, bind_retry, retry_assignment};
+pub(crate) use dispatch::{
+    Assignment, bind_continuation, bind_retry, continuation, retry_assignment,
+};
 pub use dispatch::{drive, validate_mandate};
 use pages::{flag, page, query};
+pub(crate) use replacement::after_resolution;
 pub use reports::submit as submit_report;
 
-pub const SCHEMA: &str = include_str!("schema.sql");
+pub const SCHEMA: &str = concat!(
+    include_str!("schema.sql"),
+    "\n",
+    include_str!("handoffs/schema.sql")
+);
 pub const OPERATIONS: &[&str] = &[
+    "pauseHyperTask",
+    "resumeHyperTask",
+    "stopHyperTask",
+    "detachHyperTask",
+    "setHyperTaskPriority",
+    "updateHyperTaskExecutionSettings",
+    "listHyperTargetResolutions",
+    "answerHyperTargetResolution",
+    "resolveHyperTarget",
+    "getHyperObjectiveContext",
+    "listHyperContextSources",
+    "listHyperContextInputPassages",
+    "clearHyperObjectiveContext",
     "listHyperNotifications",
     "markHyperNotificationRead",
     "listHyperNotificationSources",
@@ -181,6 +210,7 @@ pub(crate) fn retire_session_bindings(
             {
                 return Err(conflict("execution_active"));
             }
+            handoffs::revoke_run(db, req, id)?;
         }
         db.execute(
             "UPDATE zeek_hyper_work_items SET management_state='source_retired',state='detached',
@@ -213,6 +243,17 @@ pub fn handle(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
         }
     }
     match req.operation.as_str() {
+        op if handoffs::OPERATIONS.contains(&op) => handoffs::handle(db, req),
+        "getHyperObjectiveContext"
+        | "listHyperContextSources"
+        | "listHyperContextInputPassages"
+        | "clearHyperObjectiveContext" => context::handle(db, req),
+        "pauseHyperTask"
+        | "resumeHyperTask"
+        | "stopHyperTask"
+        | "detachHyperTask"
+        | "setHyperTaskPriority"
+        | "updateHyperTaskExecutionSettings" => controls::handle(db, req),
         "getHyperAgent"
         | "updateHyperAgent"
         | "getHyperWorkspacePolicy"
@@ -220,6 +261,9 @@ pub fn handle(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
         | "getHyperNotificationPreferences"
         | "updateHyperNotificationPreferences" => config::handle(db, req, limits),
         "listHyperWorkspaces" | "listHyperAgents" => directory::handle(db, req),
+        "listHyperTargetResolutions" | "answerHyperTargetResolution" | "resolveHyperTarget" => {
+            targets::handle(db, req)
+        }
         "listHyperNotifications" | "listHyperNotificationSources" | "markHyperNotificationRead" => {
             notices::handle(db, req)
         }

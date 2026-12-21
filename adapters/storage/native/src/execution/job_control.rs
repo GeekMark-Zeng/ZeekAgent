@@ -88,7 +88,8 @@ pub(crate) fn stop_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
     )?;
     row.snapshot["approval_ids"] = json!([]);
     if row.token.is_none() {
-        release(db, req, row, "cancelled")?;
+        let status = cancel_status(db, req, id, &row)?;
+        release(db, req, row, status)?;
     } else {
         row.snapshot["status"] = json!("cancelling");
         row.snapshot["version"] = json!(row.version.checked_add(1).ok_or_else(Error::unavailable)?);
@@ -101,6 +102,15 @@ pub(crate) fn stop_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
         event(db, req, &row.snapshot, &row.payload)?;
     }
     Ok(())
+}
+
+fn cancel_status(db: &Connection, req: &Call, id: &str, row: &Record) -> Result<&'static str> {
+    if row.snapshot["kind"] == "installation"
+        && !crate::configuration::cancel_installation(db, req, id, &row.payload)?
+    {
+        return Ok("recovery_required");
+    }
+    Ok("cancelled")
 }
 
 pub fn wait_job_approval(
@@ -172,7 +182,7 @@ pub fn recover_jobs(db: &Connection, req: &Call) -> Result<Vec<Value>> {
         let mut row = record(db, &id)?;
         let status = if can_retry(db, &id)? {
             if row.snapshot["status"] == "cancelling" {
-                "cancelled"
+                cancel_status(db, req, &id, &row)?
             } else if row.policy == "restart" {
                 "queued"
             } else {

@@ -61,14 +61,14 @@ async def control(client, endpoint, epoch, cycle, action):
         attempt += 1
 
 
-async def complete_board(root, client, db, replay, epoch, cycle):
+async def complete_board(root, client, db, replay, epoch, cycle, *, filename="zeek.db"):
     replay.start(rate_limit=(cycle % 3 == 1))
     requests_before = replay.rate_limits
     started = monotonic()
     # An independent SQLite writer delays this acceptance in the same way as a busy local store.
     if cycle % 3 == 1:
         with closing(
-            sqlite3.connect(root / "zeek.db", timeout=3, check_same_thread=False)
+            sqlite3.connect(root / filename, timeout=3, check_same_thread=False)
         ) as writer:
             await asyncio.to_thread(writer.execute, "BEGIN IMMEDIATE")
             pending = asyncio.create_task(submit(client, replay, epoch, cycle))
@@ -150,8 +150,8 @@ async def complete_board(root, client, db, replay, epoch, cycle):
         control_ms=controls,
         rate_limits=replay.rate_limits - requests_before,
         events=db.execute("SELECT max(sequence) FROM zeek_events").fetchone()[0],
-        db_bytes=(root / "zeek.db").stat().st_size,
-        wal_bytes=sum(path.stat().st_size for path in root.glob("zeek.db-wal")),
+        db_bytes=(root / filename).stat().st_size,
+        wal_bytes=sum(path.stat().st_size for path in root.glob(filename + "-wal")),
     )
     return goal
 

@@ -99,6 +99,13 @@ impl Run {
             serde_json::from_value(config["permission_level"].clone())?
         };
         let session: PermissionLevel = serde_json::from_value(Value::String(row.get(11)?))?;
+        let granted =
+            if !imported && let Some(item) = config["execution_limit"]["work_item_id"].as_str() {
+                let id: String = row.get(0)?;
+                granted.min(crate::hyper::preferences::effective(db, item, &id)?)
+            } else {
+                granted
+            };
         Ok(Self {
             id: id.to_owned(),
             session: row.get(0)?,
@@ -122,9 +129,13 @@ impl Run {
 
     pub fn leased(db: &Connection, req: &Call, lease: &Lease) -> Result<Self> {
         transaction(db, req)?;
+        Self::owned(db, &req.epoch, lease)
+    }
+
+    fn owned(db: &Connection, epoch: &str, lease: &Lease) -> Result<Self> {
         let current = Self::load(db, &lease.run_id)?;
         current.check_generation(lease.generation)?;
-        if lease.epoch != req.epoch
+        if lease.epoch != epoch
             || !current.slot
             || current.worker.as_ref() != Some(&lease.token)
             || current.session != lease.session_id
@@ -140,6 +151,25 @@ impl Run {
     }
 
     pub fn current_authority(&self, db: &Connection) -> Result<()> {
+        if let Some(frozen) = self.config.get("historical_boundary")
+            && (frozen["permission_revision"] != super::permission_revision(db, &self.session)?
+                || self.config["context_epoch"]
+                    != crate::conversations::current(db, "session", &self.session)?["context_epoch"])
+        {
+            return Err(conflict(
+                "Permissions or context changed after the historical review.",
+            ));
+        }
+        if !self.config["replay_preview_id"].is_null()
+            && (self.config["replay_permission_revision"]
+                != super::permission_revision(db, &self.session)?
+                || self.config["context_epoch"]
+                    != crate::conversations::current(db, "session", &self.session)?["context_epoch"])
+        {
+            return Err(conflict(
+                "Permissions or context changed after replay admission.",
+            ));
+        }
         if !self.enabled
             || self.status != Status::Running
             || self.snapshot["awaiting_children"] == true
@@ -281,7 +311,9 @@ impl Run {
             } else {
                 EffectState::Clear
             },
-            active_children: row.get(2)?,
+            active_children: row.get::<_, bool>(2)?
+                && !(matches!(self.status, Status::WaitingInput | Status::WaitingApproval)
+                    && crate::workflows::only_suspended_root(db, &self.id, self.generation)?),
             pending_input: !pending_input.is_empty()
                 || row.get(3)?
                 || !self.snapshot["pending_hyper_adoption"].is_null(),
@@ -501,6 +533,17 @@ pub fn validate_lease(db: &Connection, req: &Call, lease: &Lease) -> Result<Valu
     let run = Run::leased(db, req, lease)?;
     run.current_authority(db)?;
     Ok(run.snapshot)
+}
+
+/// Re-read ceilings for catalog filtering or narrowing a child grant. Execution
+/// still needs a transactional lease, effect identity and permission revision.
+pub fn live_permission(db: &Connection, lease: &Lease) -> Result<PermissionLevel> {
+    let epoch: String = db
+        .prepare_cached("SELECT epoch FROM native_profile WHERE id=1")?
+        .query_row([], |r| r.get(0))?;
+    let current = Run::owned(db, &epoch, lease)?;
+    current.current_authority(db)?;
+    Ok(current.permission)
 }
 
 pub fn effective_permission(db: &Connection, req: &Call, lease: &Lease) -> Result<PermissionLevel> {

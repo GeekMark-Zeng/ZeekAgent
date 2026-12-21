@@ -94,7 +94,12 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
                         hyper::jobs::reject(db,&req,&job,reason)?;
                         let mut result=json!({"kind":job.kind,"model_ref":job.payload["model_ref"],"usage":consumed,
                             "reason":reason});
-                        for key in if job.kind=="hyper_conversation"{&["turn_id"][..]}else{&["objective_id","input_revision"][..]}{
+                        let ids:&[&str]=match job.kind.as_str(){
+                            "hyper_conversation"=>&["turn_id"],
+                            "hyper_review"=>&["objective_id","review_id"],
+                            _=>&["objective_id","input_revision"],
+                        };
+                        for key in ids{
                             result[key]=job.payload[key].clone();
                         }
                         execution::complete_job(db,&req,&job,"failed",result,vec![json!({

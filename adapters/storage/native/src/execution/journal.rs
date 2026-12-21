@@ -22,6 +22,18 @@ pub struct InvocationSpec {
 }
 
 impl InvocationSpec {
+    /// A recovered actor retains the exact historical identity. A new
+    /// generation always receives the ordinary native binding.
+    pub fn active_main(owner: &Lease, model_ref: &str) -> Self {
+        let mut spec = Self::main(&format!("main/{}", owner.generation), model_ref);
+        let anchor = &owner.configuration["historical_boundary"];
+        if anchor["generation"] == owner.generation {
+            spec.agent_ref = anchor["agent_ref"].as_str().map(str::to_owned);
+            spec.title = anchor["title"].as_str().map(str::to_owned);
+        }
+        spec
+    }
+
     pub fn main(key: &str, model_ref: &str) -> Self {
         Self {
             execution_key: key.to_owned(),
@@ -72,7 +84,7 @@ fn mismatch() -> Error {
     conflict("This execution identity was already used with a different binding.")
 }
 
-fn invocation(db: &Connection, run: &Run, id: &str) -> Result<Value> {
+pub(super) fn invocation(db: &Connection, run: &Run, id: &str) -> Result<Value> {
     let raw:String=db.query_row(
         "SELECT snapshot_json FROM zeek_invocations WHERE id=? AND run_id=? AND generation=?
          AND json_extract(snapshot_json,'$.run_id')=run_id AND json_extract(snapshot_json,'$.id')=id

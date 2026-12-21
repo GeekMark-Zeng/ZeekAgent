@@ -97,7 +97,7 @@ pub(super) fn normalized(mut value: Value) -> Result<Value> {
     Ok(value)
 }
 
-fn resolve(value: &Value) -> Result<Value> {
+pub(super) fn resolve(value: &Value) -> Result<Value> {
     if value.get("extends").is_none() {
         return Ok(value.clone());
     }

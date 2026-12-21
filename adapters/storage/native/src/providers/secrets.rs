@@ -18,12 +18,53 @@ pub(crate) async fn resolve_github_token(
     workspace: Option<&str>,
     version: i64,
 ) -> Result<zeroize::Zeroizing<String>> {
+    token(
+        store,
+        id,
+        workspace,
+        Kind::GithubToken,
+        version.try_into().map_err(|_| unavailable())?,
+    )
+    .await
+}
+
+pub(crate) fn search_identity(
+    db: &Connection,
+    id: &str,
+    workspace: Option<&str>,
+) -> Result<(u64, Option<String>)> {
+    let record = Credential::require(db, id, Kind::SearchApiKey, workspace)?;
+    Ok((record.revision, record.workspace_id))
+}
+
+pub(crate) async fn search_token(
+    store: &crate::Store,
+    binding: &zeekagent_network::Search,
+    workspace: Option<&str>,
+) -> Result<zeroize::Zeroizing<String>> {
+    token(
+        store,
+        &binding.credential_id,
+        workspace,
+        Kind::SearchApiKey,
+        binding.revision,
+    )
+    .await
+}
+
+async fn token(
+    store: &crate::Store,
+    id: &str,
+    workspace: Option<&str>,
+    kind: Kind,
+    version: u64,
+) -> Result<zeroize::Zeroizing<String>> {
     let id = id.to_string();
     let workspace = workspace.map(String::from);
     let record = store
         .read(move |db| {
-            let current = Credential::require(db, &id, Kind::GithubToken, workspace.as_deref())?;
-            current.check_revision(version.try_into().map_err(|_| unavailable())?)?;
+            let current = Credential::require(db, &id, kind, workspace.as_deref())?;
+            current.check_revision(version)?;
             Ok(current)
         })
         .await?;

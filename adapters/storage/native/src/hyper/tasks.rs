@@ -7,9 +7,9 @@ const PROJECT:&str="SELECT json_object('id',t.id,'version',t.version,'workspace_
  'development_id',t.development_id,'run_id',t.run_id,'objective_intent',o.intent,'objective_control_epoch',o.control_epoch),
  t.detail_json,r.status,r.generation,d.status,b.status,p.intake,w.archived_at IS NOT NULL OR w.deleted_at IS NOT NULL,
  t.session_id IS NOT NULL AND (s.id IS NULL OR s.deleted_at IS NOT NULL OR s.archived_at IS NOT NULL),
- json_extract(r.snapshot_json,'$.checkpoint_ref'),json_extract(f.snapshot_json,'$.model_ref'),
+ json_extract(r.snapshot_json,'$.checkpoint_ref.checkpoint_id'),json_extract(f.snapshot_json,'$.model_ref'),
  json_extract(f.snapshot_json,'$.permission_level'),json_extract(f.snapshot_json,'$.verification_policy.strategy'),
- json_extract(f.snapshot_json,'$.harness.mode'),json_extract(f.snapshot_json,'$.reasoning_effort')
+ json_extract(f.snapshot_json,'$.harness.mode'),json_extract(f.snapshot_json,'$.reasoning_effort'),s.permission_level
  FROM zeek_hyper_work_items t JOIN zeek_hyper_objectives o ON t.objective_id=o.id
  JOIN zeek_hyper_conversations c ON o.conversation_id=c.id JOIN zeek_workspaces w ON w.id=t.workspace_id
  LEFT JOIN zeek_hyper_intake p ON p.workspace_id=t.workspace_id
@@ -69,6 +69,7 @@ fn row(item: &rusqlite::Row<'_>, detail: bool) -> Result<Value> {
     } else {
         match status.as_deref() {
             Some("cancelling") => "stopping",
+            Some("recovery_required") => "review_required",
             Some("paused") => "run_paused",
             Some("succeeded") => "execution_finished",
             Some("failed" | "cancelled") => "execution_failed",
@@ -106,6 +107,16 @@ fn row(item: &rusqlite::Row<'_>, detail: bool) -> Result<Value> {
         task["execution"] = running;
         task["current_model_ref"] = json!(item.get::<_, Option<String>>(10)?);
         task["run_permission"] = json!(item.get::<_, Option<String>>(11)?);
+        if !task["run_permission"].is_null()
+            && task["permission_ceiling"].is_string()
+            && let Some(live) = item.get::<_, Option<String>>(15)?
+        {
+            task["run_permission"] = json!(
+                preferences::level(&task["run_permission"])?
+                    .min(preferences::level(&json!(live))?)
+                    .min(preferences::limit(&task)?)
+            );
+        }
         task["current_reasoning_effort"] = json!(item.get::<_, Option<String>>(14)?);
     }
     Ok(task)
@@ -116,6 +127,11 @@ pub(super) fn get(db: &Connection, id: &str) -> Result<Value> {
     let mut rows = statement.query([id])?;
     let mut task = row(rows.next()?.ok_or_else(Error::missing)?, true)?;
     if let Some(run) = task["run_id"].as_str().map(String::from) {
+        if let Some(generation) = task["execution"]["generation"].as_i64()
+            && let Some(report) = crate::effects::browser_report(db, &run, generation)?
+        {
+            task["browser_report"] = report;
+        }
         for (key, table) in [
             ("approvals", "zeek_approvals"),
             ("questions", "zeek_run_questions"),
@@ -206,7 +222,9 @@ fn instructions(db: &Connection, req: &Call, id: &str) -> Result<Reply> {
          JOIN zeek_runs r ON r.id=i.run_id AND r.session_id=i.session_id
          JOIN zeek_messages m ON i.message_id=m.id AND m.version=i.message_version AND m.content_digest=i.message_digest
          LEFT JOIN zeek_run_dispositions d ON d.run_id=r.id AND d.generation=r.generation
-         LEFT JOIN zeek_messages a ON a.id=json_extract(d.details_json,'$.final_message_id')
+         LEFT JOIN zeek_messages a ON a.id=coalesce(json_extract(d.details_json,'$.final_message_id'),
+            CASE WHEN json_extract(i.mandate_json,'$.archived')=1 THEN
+                json_extract(r.snapshot_json,'$.phases[#-1].details.delivery.final_message_id') END)
              AND a.role='assistant' AND a.owner_session_id=i.session_id AND a.turn_id=r.turn_id AND a.status='completed'
          WHERE i.work_item_id=? ORDER BY i.ordinal DESC")?;
     let mut rows = stmt.query([id])?;

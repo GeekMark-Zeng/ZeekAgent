@@ -12,6 +12,9 @@ use serde_json::Value;
 use crate::record::{Record, digest, id};
 use crate::{CheckpointKey, Error, History, Result, data_version, parse};
 
+mod recovery;
+pub use recovery::{Pending, Recovery};
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Boundary {
@@ -124,7 +127,11 @@ fn fact(db: &Connection, kind: &str, run: &str, identity: &str) -> Result<Value>
     Ok(snapshot)
 }
 
-fn ledger(db: &Connection, source: &Boundary) -> Result<Vec<RetainedEffect>> {
+fn ledger(
+    db: &Connection,
+    source: &Boundary,
+    pending: Option<(&str, &str)>,
+) -> Result<Vec<RetainedEffect>> {
     let mut query = db.prepare(
         "SELECT source FROM records WHERE owner=? AND kind IN ('operation','process','approval','attempt')
          ORDER BY kind,id",
@@ -138,6 +145,8 @@ fn ledger(db: &Connection, source: &Boundary) -> Result<Vec<RetainedEffect>> {
             return Err(Error::Identity);
         };
         match (category.as_str(), id(&snapshot, "status")?) {
+            ("approval", "pending") if pending.is_some_and(|(a, _)| snapshot["id"] == a) => {}
+            ("operation", "not_started") if pending.is_some_and(|(_, o)| snapshot["id"] == o) => {}
             ("operation", "succeeded") => {
                 let logical = id(&snapshot, "logical_key")?;
                 let action = id(&snapshot, "action_digest")?;
@@ -220,7 +229,11 @@ fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interr
         return Err(Error::Identity);
     }
     let interrupt = exactly_one(&write.value)?;
-    if interrupt["$zeek.legacy"] != "Interrupt" || interrupt["data"]["value"]["kind"] != "question"
+    if interrupt["$zeek.legacy"] != "Interrupt"
+        || !matches!(
+            interrupt["data"]["value"]["kind"].as_str(),
+            Some("question" | "approval")
+        )
     {
         return Err(Error::Blocked);
     }
@@ -230,6 +243,37 @@ fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interr
         task: task_id,
         interrupt: interrupt["data"].clone(),
     })
+}
+
+fn waiting_call(child: &Interrupt) -> Result<&Value> {
+    // The main checkpoint and its child retain the same interrupt. Link both
+    // to the actual suspended call and resolve it once, not once per namespace.
+    let send = exactly_one(&child.channels["__pregel_tasks"])?;
+    let tool = exactly_one(&send["data"][1])?;
+    if send["$zeek.legacy"] != "Send" || send["data"][0] != "tools" || !tool["args"].is_object() {
+        return Err(Error::Blocked);
+    }
+    // Call IDs may legitimately repeat across model attempts. Only the last
+    // assistant message can own this pending single-tool batch. A trailing tool
+    // result means that batch already settled and is not a valid resumption.
+    let latest = list(&child.channels["messages"])?
+        .last()
+        .ok_or(Error::Identity)?;
+    if latest["$zeek.legacy"] != "AIMessage"
+        || !list(&latest["data"]["invalid_tool_calls"])?.is_empty()
+    {
+        return Err(Error::Identity);
+    }
+    let proposed = exactly_one(&latest["data"]["tool_calls"])?;
+    if proposed["id"] != tool["id"]
+        || proposed["name"] != tool["name"]
+        || proposed["args"] != tool["args"]
+        || proposed["type"] != "tool_call"
+        || tool["type"] != "tool_call"
+    {
+        return Err(Error::Identity);
+    }
+    Ok(tool)
 }
 
 fn answer(db: &Connection, request: &Boundary) -> Result<AnswerStep> {
@@ -248,7 +292,7 @@ fn answer(db: &Connection, request: &Boundary) -> Result<AnswerStep> {
     {
         return Err(Error::Blocked);
     }
-    let completed = ledger(db, &source)?;
+    let completed = ledger(db, &source, None)?;
     let root = waiting_node(db, &source.checkpoint.thread_id, "")?;
     let values = &root.channels;
     if root.key != source.checkpoint
@@ -327,36 +371,12 @@ fn answer(db: &Connection, request: &Boundary) -> Result<AnswerStep> {
         return Err(Error::Identity);
     }
 
-    // The main checkpoint and its child retain the same interrupt. Link both
-    // to the actual suspended call and resolve it once, not once per namespace.
-    let send = exactly_one(&child.channels["__pregel_tasks"])?;
-    let tool = exactly_one(&send["data"][1])?;
-    if send["$zeek.legacy"] != "Send"
-        || send["data"][0] != "tools"
+    let tool = waiting_call(&child)?;
+    if child.interrupt["value"]["kind"] != "question"
         || tool["name"] != "ask_user"
         || tool["args"]["prompt"] != question["prompt"]
     {
         return Err(Error::Blocked);
-    }
-    // Call IDs may legitimately repeat across model attempts. Only the last
-    // assistant message can own this pending single-tool batch. A trailing tool
-    // result means that batch already settled and is not a valid resumption.
-    let latest = list(&child.channels["messages"])?
-        .last()
-        .ok_or(Error::Identity)?;
-    if latest["$zeek.legacy"] != "AIMessage"
-        || !list(&latest["data"]["invalid_tool_calls"])?.is_empty()
-    {
-        return Err(Error::Identity);
-    }
-    let proposed = exactly_one(&latest["data"]["tool_calls"])?;
-    if proposed["id"] != tool["id"]
-        || proposed["name"] != tool["name"]
-        || proposed["args"] != tool["args"]
-        || proposed["type"] != "tool_call"
-        || tool["type"] != "tool_call"
-    {
-        return Err(Error::Identity);
     }
     Ok(AnswerStep {
         source,

@@ -26,6 +26,7 @@ pub(crate) fn relocate_profile(db: &Connection, profile: &Path) -> Result<()> {
     {
         return Err(bad());
     }
+    resources::installations::history::relocate(db, profile)?;
     let root = profile.to_str().ok_or_else(bad)?;
     let config = profile.join("config.yaml");
     let source = config.to_str().ok_or_else(bad)?;
@@ -501,6 +502,42 @@ fn resource_catalog(db: &Connection, profile: &Path, issues: &mut BTreeSet<Strin
     })
 }
 
+/// Older clients could execute directly from the user settings file before
+/// the provider catalog had ever been populated. Reproduce this one case
+/// only. Any tombstone, disabled binding or version history stays authoritative.
+fn uncached_user_models(db: &Connection, root: &Path, issues: &mut BTreeSet<String>) -> Result<()> {
+    if db.prepare_cached(
+        "SELECT 1 FROM zeek_history_rows WHERE table_name IN ('zeek_providers','zeek_provider_versions')
+           AND json_extract(entity_json,'$.workspace_id') IS NULL LIMIT 1"
+    )?.exists([])? ||db.prepare_cached("SELECT 1 FROM zeek_providers WHERE workspace_id IS NULL")?.exists([])?{
+        return Ok(());
+    }
+    let Some((size, hash)) = db
+        .prepare_cached("SELECT size,sha256 FROM zeek_history_objects WHERE path='config.yaml'")?
+        .query_row([], |r| Ok((r.get::<_, u64>(0)?, r.get::<_, String>(1)?)))
+        .optional()?
+    else {
+        return Ok(());
+    };
+    let scope = files::Scope::load(db, root, None, false)?;
+    let raw = scope.read("config.yaml")?.ok_or_else(bad)?;
+    if raw.len() as u64 != size || files::hash(Some(&raw)) != format!("sha256:{hash}") {
+        return Err(bad());
+    }
+    let revision = document::Revision::parse(scope, Some(raw))?;
+    let entries = &revision.doc["providers"];
+    for entry in entries.as_object().ok_or_else(bad)?.values() {
+        if entry["enabled"] == true {
+            provider_integrity(db, &entry["definition"], None, issues)?;
+        }
+    }
+    let mut req = crate::Call::new("projectUserProviderCatalog");
+    req.epoch = db.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
+        r.get(0)
+    })?;
+    providers::synchronize(db, &req, root, None, entries)
+}
+
 fn views(db: &Connection) -> Result<()> {
     retained(db, "zeek_settings_views", |row| {
         let user = owner(db, &row, "scope_id")?;
@@ -557,7 +594,9 @@ pub(crate) fn import_history(db: &Connection, root: &Path) -> Result<Vec<String>
     let mut issues = BTreeSet::new();
     credentials(db, &mut issues)?;
     providers(db, root, &mut issues)?;
+    uncached_user_models(db, root, &mut issues)?;
     views(db)?;
     resource_catalog(db, root, &mut issues)?;
+    resources::installations::history::project(db, root, &mut issues)?;
     Ok(issues.into_iter().collect())
 }

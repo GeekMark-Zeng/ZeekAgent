@@ -16,7 +16,8 @@ use crate::{Call, Error, Result};
 const NEXT: &str = r#"
 WITH active AS (
   SELECT count(*) AS total,
-      coalesce(sum(json_type(snapshot_json,'$.execution_limit')='object'),0) AS managed
+      coalesce(sum(EXISTS(SELECT 1 FROM zeek_hyper_work_items x
+          WHERE x.run_id=zeek_runs.id AND x.management_state='managed')),0) AS managed
   FROM zeek_runs WHERE worker_owner IS NOT NULL AND status IN ('running','cancelling')
 )
 SELECT r.id,k.run_id IS NOT NULL
@@ -29,7 +30,11 @@ LEFT JOIN zeek_workspaces w ON w.id=s.workspace_id
 LEFT JOIN zeek_working_copies b ON b.id=s.working_copy_id AND b.workspace_id=w.id AND b.session_id=s.id
 CROSS JOIN active
 WHERE active.total<min(?1,(SELECT json_extract(body,'$.limits.concurrent_runs') FROM zeek_settings WHERE id=1))
-AND (json_type(r.snapshot_json,'$.execution_limit') IS NULL OR EXISTS (
+AND (json_type(r.snapshot_json,'$.execution_limit') IS NULL
+ OR EXISTS(SELECT 1 FROM zeek_detached_executions de JOIN zeek_hyper_work_items t
+    ON t.id=de.task_id AND t.run_id=de.source_run_id AND t.session_id=r.session_id
+    WHERE de.run_id=r.id AND t.management_state='detached' AND t.intent<>'stopped'
+       AND t.id=json_extract(r.snapshot_json,'$.execution_limit.work_item_id')) OR EXISTS (
   SELECT 1 FROM zeek_hyper_config hc JOIN zeek_hyper_work_items hi ON hi.run_id=r.id
   JOIN zeek_hyper_objectives ho ON ho.id=hi.objective_id
   WHERE hc.enabled AND hc.dispatch_enabled AND active.managed<min(?2,hc.ceiling)

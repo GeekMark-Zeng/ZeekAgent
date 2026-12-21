@@ -81,15 +81,24 @@ pub fn launch(
     event(db, req, &snapshot)
 }
 
-fn advance(db: &Connection, req: &Call, doc: &mut Value, next: &str) -> Result<()> {
+pub(super) fn advance(db: &Connection, req: &Call, doc: &mut Value, next: &str) -> Result<()> {
     let current = doc["version"].as_i64().ok_or_else(mismatch)?;
     doc["version"] = json!(current + 1);
     doc["updated_at"] = json!(req.now);
     doc["status"] = json!(next);
     if db.execute(
         "UPDATE zeek_processes SET version=version+1,updated_at=?,status=?,snapshot_json=?
-        WHERE id=? AND version=? AND status IN ('running','stopping','starting')",
-        params![req.now, next, doc.to_string(), doc["id"].as_str(), current],
+        WHERE id=? AND version=? AND (status IN ('running','stopping','starting') OR
+            (status='recovery_required' AND ? AND ?='failed'))",
+        params![
+            req.now,
+            next,
+            doc.to_string(),
+            doc["id"].as_str(),
+            current,
+            req.operation == "resolveOperation",
+            next
+        ],
     )? != 1
     {
         return Err(mismatch());

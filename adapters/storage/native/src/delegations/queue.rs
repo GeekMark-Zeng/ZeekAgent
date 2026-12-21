@@ -128,6 +128,7 @@ pub fn start(
     }
     validate_ownership(&existing, &contract, None)?;
     let id = new_id("task");
+    pipeline::bind(db, req, lease, &id, &contract)?;
     let revision = execution::permission_revision(db, &lease.session_id)?;
     let task = json!({
         "id":id,"run_id":lease.run_id,"development_id":development,"generation":lease.generation,
@@ -190,6 +191,7 @@ pub(super) fn available(
             && task["generation"] == lease.generation
             && creator.as_deref() == Some(parent)
             && *rev == auth
+            && pipeline::input_versions(db, lease, contract)?.is_some()
             && task["result"]["steering_retired"] != true;
         candidates.push(Pending {
             id: field(task, "id")?,
@@ -265,6 +267,8 @@ pub fn claim(
     let token = new_id("worker");
     task["invocation_id"] = json!(actor);
     task["baseline_snapshot_id"] = json!(baseline);
+    task["module_inputs"] =
+        json!(pipeline::input_versions(db, lease, &contract)?.ok_or_else(conflict)?);
     task["execution_epoch"] = json!(epoch);
     task["result"]["dependencies"] = versions;
     save(db, &mut task, Transition::Claim)?;
@@ -523,5 +527,10 @@ pub fn child_input(db: &Connection, req: &Call, lease: &Lease, child: &Child) ->
             dependencies[id] = json!({"summary":prior["message"],"revision":revision});
         }
     }
-    Ok(json!({"template":template,"assignment":task["contract"],"dependencies":dependencies}))
+    let mut result =
+        json!({"template":template,"assignment":task["contract"],"dependencies":dependencies});
+    if task["contract"]["owner_key"].is_string() {
+        result["module_pipeline"] = pipeline::assignment(db, lease, &task)?;
+    }
+    Ok(result)
 }

@@ -225,6 +225,9 @@ pub(super) fn verified(
 }
 
 pub(super) fn node(db: &Connection, owner: &Lease, actor: &str) -> Result<(Value, Value)> {
+    if !owner.configuration["workflow"].is_object() {
+        inline::checked(db, owner)?;
+    }
     let (version,name):(String,String)=db.prepare_cached(
         "SELECT n.version_id,n.node_id FROM zeek_workflow_nodes n
          JOIN zeek_invocations i ON n.invocation_id=i.id AND i.generation=n.generation AND i.run_id=n.run_id
@@ -258,8 +261,7 @@ pub(crate) fn guard(
     base: FileScope,
 ) -> Result<FileScope> {
     let (spec, binding) = node(db, owner, actor)?;
-    let mut level: PermissionLevel =
-        serde_json::from_value(owner.configuration["permission_level"].clone())?;
+    let mut level = crate::execution::live_permission(db, owner)?;
     if let Some(limit) = spec.get("permission") {
         level = level.min(serde_json::from_value(limit.clone())?)
     }
@@ -294,14 +296,20 @@ pub(crate) fn guard(
 }
 
 pub fn expected_model(db: &Connection, lease: &Lease, key: &str) -> Result<Option<String>> {
-    if !lease.configuration["workflow"].is_object() || lease.run["workflow_version_id"].is_null() {
-        return Err(forbidden());
-    }
+    let root = if lease.configuration["workflow"].is_object() {
+        field(&lease.run, "workflow_version_id")?.to_owned()
+    } else {
+        let state = inline::checked(db, lease)?;
+        if state["root"].is_null() && state["inline"]["root_key"] == key {
+            return Ok(None);
+        }
+        field(&state["inline"], "version_id")?.to_owned()
+    };
     let (version,name):(String,String)=db.prepare_cached(
         "SELECT json_extract(control_json,'$.pending.version_id'),json_extract(control_json,'$.pending.node_id')
            FROM zeek_workflow_runs WHERE run_id=? AND generation=? AND version_id=?
              AND json_extract(control_json,'$.pending.key')=?"
-    )?.query_row(params![lease.run_id,lease.generation,lease.run["workflow_version_id"].as_str(),key],
+    )?.query_row(params![lease.run_id,lease.generation,root,key],
         |r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or_else(forbidden)?;
     let (graph, binding) = verified(db, lease.workspace_id.as_deref(), &version)?;
     if graph.document()["nodes"][&name]["type"] != "agent" {

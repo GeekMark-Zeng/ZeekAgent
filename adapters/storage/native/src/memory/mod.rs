@@ -11,6 +11,7 @@ mod history;
 pub(crate) mod jobs;
 pub(crate) mod semantic;
 mod tools;
+pub(crate) mod transfer;
 pub(crate) use extraction::extract_completed;
 pub(crate) use history::import_history;
 pub use jobs::{JOB_KINDS, execute_job};

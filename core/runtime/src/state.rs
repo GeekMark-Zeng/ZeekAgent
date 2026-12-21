@@ -114,6 +114,80 @@ impl Cursor {
     pub fn checkpoint(&self) -> Result<Value, Error> {
         serde_json::to_value(self).map_err(|_| Error::Invalid)
     }
+
+    /// Construct a fresh native cursor after offline verification of one
+    /// historical boundary. Never import a provider continuation, cached
+    /// permission, claimed operation or unverified acceptance decision.
+    pub fn handoff(
+        run: &str,
+        generation: i64,
+        actor: &str,
+        completed_models: u64,
+        pending: Option<&ToolCall>,
+        waiting_for_answer: bool,
+        requires_review: bool,
+    ) -> Result<Self, Error> {
+        let mut data = Self::start(run, generation, actor, requires_review)?;
+        data.cycle = completed_models;
+        if let Some(call) = pending {
+            if completed_models == 0
+                || call.call_id.trim().is_empty()
+                || call.name.trim().is_empty()
+                || waiting_for_answer != (call.name == "ask_user")
+            {
+                return Err(Error::Proposal);
+            }
+            data.expected.push(signature(call)?);
+            data.step = Step::Tools;
+            if waiting_for_answer {
+                data.wait_for_user(call)?;
+            }
+        } else if waiting_for_answer {
+            return Err(Error::Proposal);
+        }
+        Ok(data)
+    }
+
+    /// Replaying a reviewed historical boundary reprojects its public
+    /// messages. The new actor never inherits pending calls, an approval,
+    /// private provider continuation state or the old delivery verdict.
+    pub fn replay(
+        source: &Value,
+        run: &str,
+        generation: i64,
+        actor: &str,
+        formal: bool,
+    ) -> Result<Self, Error> {
+        let previous = source["run_id"]
+            .as_str()
+            .filter(|id| !id.is_empty() && *id != run)
+            .ok_or(Error::Identity)?;
+        let original = source["generation"]
+            .as_i64()
+            .filter(|g| *g > 0)
+            .ok_or(Error::Identity)?;
+        let prior = &source["state"];
+        let review = match source["format"].as_str() {
+            Some("zeekagent.checkpoint.v1") => {
+                let owner = prior["actor"]
+                    .as_str()
+                    .filter(|id| !id.is_empty() && *id != actor)
+                    .ok_or(Error::Identity)?;
+                let old = Self::resume(prior.clone(), previous, original, owner)?;
+                old.formal || old.edited || old.repair.is_some() || old.reviewed.is_some()
+            }
+            Some("zeekagent.legacy.checkpoint.v1")
+                if source["source_digest"]
+                    .as_str()
+                    .is_some_and(|d| d.len() == 64 && d.bytes().all(|c| c.is_ascii_hexdigit()))
+                    && prior["next"].is_string() =>
+            {
+                true
+            }
+            _ => return Err(Error::Invalid),
+        };
+        Self::start(run, generation, actor, formal || review)
+    }
     pub fn step(&self) -> Step {
         self.step
     }

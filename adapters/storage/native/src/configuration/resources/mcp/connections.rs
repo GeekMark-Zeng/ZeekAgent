@@ -143,6 +143,7 @@ pub(in crate::configuration::resources) fn server_changed(
     req: &Call,
     row: &Entry,
 ) -> Result<()> {
+    oauth::changed(db, req, row)?;
     let mut query=db.prepare_cached("SELECT c.snapshot_json,j.status FROM zeek_mcp_connections c
         LEFT JOIN zeek_jobs j ON j.id=c.job_id WHERE c.server_id=? AND
         (c.status NOT IN ('disconnected','failed') OR j.status NOT IN ('succeeded','failed','cancelled'))")?;
@@ -235,6 +236,7 @@ pub(super) fn create(db: &Connection, req: &Call, server: &Value) -> Result<Repl
         "mcp_connection",
         json!({"connection_id":row["id"],"server":server,"execution_context":ctx,
             "workspace_id":workspace,"session_id":session,
+            "credential_id":oauth::credential_id(db,server)?,
             "timeout_seconds":seconds,"credential_revision":runtime::credential(db,server)?.map(|v|v.revision()),
             "permission_revision":execution::permission_revision(db,session)?}),
         "restart",

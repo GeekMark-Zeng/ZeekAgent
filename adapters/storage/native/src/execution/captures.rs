@@ -114,7 +114,7 @@ pub fn capture_target(
         {
             return copy_target(db, req, job);
         }
-        Owner::Job(job) if job.kind == "changeset" => None,
+        Owner::Job(job) if matches!(job.kind.as_str(), "changeset" | "git") => None,
         Owner::Job(_) => return Err(mismatch()),
     };
     let mut q=db.prepare_cached(

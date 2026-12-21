@@ -204,6 +204,7 @@ impl Authority for Gate {
             let mut req=Call::new("admitModelAccess");
             req.epoch=epoch;
             scope.verify(db,&req)?;
+            scope.handoff_route(db,&root)?;
             match &scope {
                 Scope::Run{lease,..}=>crate::configuration::verify_selection(db,&lease.configuration)?,
                 Scope::Job(job) if matches!(job.kind.as_str(),"session_title"|"memory_extraction"|"workflow_conversion")=>

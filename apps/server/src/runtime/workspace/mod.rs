@@ -4,10 +4,13 @@ mod browser;
 mod files;
 mod inputs;
 mod process;
+mod removal;
+mod repository;
 mod review_host;
 mod task_host;
 #[cfg(test)]
 mod tests;
+mod web;
 pub(super) use inputs::Programs;
 
 use super::{tools::Observation, *};
@@ -53,6 +56,8 @@ struct Prepared {
 
 enum Engine {
     Native(native::Prepared),
+    Git(Box<repository::Plan>),
+    Directory(Box<native::PreparedRemoval>),
     Browser(Box<zeekagent_browser::Prepared>),
     Mcp(Box<zeekagent_storage::configuration::McpInvocation>),
 }
@@ -61,6 +66,8 @@ impl Engine {
     fn action(&self) -> &native::ProposedAction {
         match self {
             Self::Native(plan) => plan.action(),
+            Self::Git(plan) => plan.action(),
+            Self::Directory(plan) => plan.action(),
             Self::Browser(item) => item.action(),
             Self::Mcp(item) => &item.proposal,
         }
@@ -68,6 +75,7 @@ impl Engine {
 }
 
 enum ResultKind {
+    Web(Box<effects::web::Receipt>),
     Body(Value),
     Process(Box<process::Finished>),
     Recorded(effects::Outcome, Value),
@@ -237,6 +245,22 @@ impl Runs {
         request: Request,
         cancel: &Cancellation,
     ) -> Result<Progress> {
+        if matches!(request.name.as_str(), "web_fetch" | "web_search") {
+            return self.web_task(job, request, cancel).await;
+        }
+        if matches!(request.name.as_str(), "git_push" | "git_pull") {
+            return self.sync_remote(job, request, cancel).await;
+        }
+        self.dispatch_one(job, request, cancel, None).await
+    }
+
+    async fn dispatch_one(
+        &self,
+        job: Job,
+        request: Request,
+        cancel: &Cancellation,
+        remote: Option<String>,
+    ) -> Result<Progress> {
         let name = request.name.clone();
         let target = match job.target(&self.store, &name).await {
             Ok(target) => target,
@@ -247,7 +271,15 @@ impl Runs {
         };
         // Hold the private directory through final OS completion.
         let _private = target.actor.clone();
-        let plan = match self.prepare_local(&job, target, request, cancel).await {
+        let result = if name.starts_with("git_") {
+            self.prepare_git(&job, target, request, cancel, remote)
+                .await
+        } else if name == "delete_directory" {
+            self.prepare_removal(&job, target, request, cancel).await
+        } else {
+            self.prepare_local(&job, target, request, cancel).await
+        };
+        let plan = match result {
             Ok(Ok(item)) => item,
             Ok(Err(reply)) => return Ok(Progress::Skip(reply)),
             Err(e) if matches!(e.status, 400 | 403 | 404 | 422) => {
@@ -345,6 +377,8 @@ impl Runs {
                 }
             }
             Engine::Browser(active) => self.browser_task(live, *active, permit, cancel).await,
+            Engine::Git(active) => self.git_task(live, *active, permit, cancel).await,
+            Engine::Directory(active) => self.remove_directory(live, *active, permit, cancel).await,
             Engine::Native(item) => self.native_task(live, item, permit, cancel, &name).await,
         };
         Ok(Progress::Finished(Receipt {
@@ -490,6 +524,7 @@ impl Receipt {
             )?;
         }
         let (state, mut result) = match self.result {
+            ResultKind::Web(data) => data.publish(db, req, owner)?,
             ResultKind::Process(data) => data.persist(db, req, owner, op, allowed)?,
             ResultKind::Recorded(state, value) if allowed => (state, value),
             ResultKind::Recorded(_, mut value) => {

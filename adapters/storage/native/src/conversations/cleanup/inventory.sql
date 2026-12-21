@@ -10,6 +10,8 @@ INSERT INTO zeek_reclamation_members
     SELECT ?1,'thread',thread_id FROM zeek_graph_threads WHERE session_id IN (SELECT id FROM own WHERE kind='session');
 INSERT INTO zeek_reclamation_members
     SELECT DISTINCT ?1,'config',config_snapshot_id FROM zeek_runs WHERE id IN (SELECT id FROM own WHERE kind='run');
+INSERT OR IGNORE INTO zeek_reclamation_members
+    SELECT ?1,'config',config_id FROM zeek_history_runs WHERE run_id IN (SELECT id FROM own WHERE kind='run');
 INSERT INTO zeek_reclamation_members
     SELECT ?1,'working_copy',id FROM zeek_working_copies WHERE session_id IN (SELECT id FROM own WHERE kind='session');
 INSERT INTO zeek_reclamation_members

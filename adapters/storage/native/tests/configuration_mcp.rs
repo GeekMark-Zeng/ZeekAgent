@@ -9,14 +9,19 @@ use zeekagent_models::client::Cancellation;
 use zeekagent_storage::{Call, Reply, RequestKey, Result, Store, configuration, conversations};
 use zeekagent_storage::{effects, execution, providers};
 
-async fn session(store: &Store, workspace: Option<&str>) -> Result<String> {
+async fn provider(store: &Store, base_url: &str) -> Result<()> {
     let mut req = Call::new("createProvider");
     req.body = json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{
-        "name":"fixture","protocol":"openai_chat","base_url":"http://127.0.0.1:1/v1",
+        "name":"fixture","protocol":"openai_chat","base_url":base_url,
         "model_profiles":[{"name":"test","vision":false,"tool_calling":true,"structured_output":false,
             "context_window_tokens":32000,"max_output_tokens":4096}] }});
     let key = RequestKey::new("POST", "/providers", "create", &req)?;
     providers::dispatch(store, req, Some(key)).await?;
+    Ok(())
+}
+
+async fn session(store: &Store, workspace: Option<&str>) -> Result<String> {
+    provider(store, "http://127.0.0.1:1/v1").await?;
     let mut req = Call::new("createSessionFromMessage");
     req.body = json!({"workspace_id":workspace,"execution_mode":"trusted_local","permission_level":"workspace_full",
         "model_ref":"fixture/test","harness_mode":"standard","input":{"content_blocks":[{"type":"text",
@@ -94,25 +99,29 @@ async fn decide(store: &Store, job: &Value, decision: &str) -> Result<Value> {
         .await?
         .body)
 }
+async fn incoming(listener: &TcpListener) -> (BufReader<tokio::net::TcpStream>, Value) {
+    let (socket, _) = listener.accept().await.unwrap();
+    let mut stream = BufReader::new(socket);
+    let mut length = None;
+    loop {
+        let mut line = String::new();
+        assert_ne!(stream.read_line(&mut line).await.unwrap(), 0);
+        if line == "\r\n" {
+            break;
+        }
+        if let Some(v) = line.to_lowercase().strip_prefix("content-length:") {
+            length = Some(v.trim().parse::<usize>().unwrap());
+        }
+    }
+    let mut buf = vec![0; length.unwrap()];
+    stream.read_exact(&mut buf).await.unwrap();
+    let body: Value = serde_json::from_slice(&buf).unwrap();
+    (stream, body)
+}
 async fn simulate(listener: TcpListener, additional: &[&str]) {
     let first = ["initialize", "notifications/initialized", "tools/list"];
     for &method in first.iter().chain(additional) {
-        let (socket, _) = listener.accept().await.unwrap();
-        let mut stream = BufReader::new(socket);
-        let mut length = None;
-        loop {
-            let mut line = String::new();
-            assert_ne!(stream.read_line(&mut line).await.unwrap(), 0);
-            if line == "\r\n" {
-                break;
-            }
-            if let Some(v) = line.to_lowercase().strip_prefix("content-length:") {
-                length = Some(v.trim().parse::<usize>().unwrap());
-            }
-        }
-        let mut buf = vec![0; length.unwrap()];
-        stream.read_exact(&mut buf).await.unwrap();
-        let body: Value = serde_json::from_slice(&buf).unwrap();
+        let (mut stream, body) = incoming(&listener).await;
         assert_eq!(body["method"], method);
         let (status,payload)=match method{
             "initialize"=>("200 OK",json!({"jsonrpc":"2.0","id":body["id"],"result":{
@@ -294,9 +303,13 @@ fn http() -> Value {
 }
 
 async fn ready_workspace(store: &Store, root: &Path) -> Result<String> {
-    use sha2::{Digest, Sha256};
     let workspace = workspace(store, &root.join("workspace")).await?;
     let sid = session(store, Some(&workspace)).await?;
+    finish_capture(store, sid).await
+}
+
+async fn finish_capture(store: &Store, sid: String) -> Result<String> {
+    use sha2::{Digest, Sha256};
     let req = rpc(store, "capture");
     let (task, target) = store
         .write(move |db| {
@@ -401,27 +414,36 @@ fn admit(
     )
 }
 
+async fn enable_ping(
+    store: &Store,
+    sid: &str,
+    methods: &'static [&'static str],
+) -> Result<(String, Value, tokio::task::JoinHandle<()>)> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = http();
+    config["url"] = json!(format!("http://{}/mcp", listener.local_addr().unwrap()));
+    let server = create(store, "sample", None, config).await?;
+    connect(store, &server, sid, "first").await?;
+    let opening = run(store).await?;
+    decide(store, &opening, "approve").await?;
+    let responder = tokio::spawn(simulate(listener, methods));
+    assert_eq!(run(store).await?["status"], "succeeded");
+    let page = by_id(store, "listMcpTools", &server, Value::Null).await?;
+    let tool = &page.body["items"][0];
+    let name = id(tool).to_string();
+    let mut enable = rpc(store, "patchMcpTool");
+    enable.path.insert("tool_id".into(), name.clone());
+    enable.body = json!({"enabled":true,"catalog_digest":tool["catalog_digest"]});
+    enable.version = Some(1);
+    configuration::dispatch(store, enable, None).await?;
+    Ok((name, opening, responder))
+}
+
 #[tokio::test]
 async fn workspace_tool_requires_a_second_distinct_approval_before_a_single_invocation() {
     isolated(async|store,root|{
-        let listener=TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let mut config=http();
-        config["url"]=json!(format!("http://{}/mcp",listener.local_addr().unwrap()));
-        let server=create(store,"sample",None,config).await?;
         let sid=ready_workspace(store,root).await?;
-        connect(store,&server,&sid,"first").await?;
-        let opening=run(store).await?;
-        decide(store,&opening,"approve").await?;
-        let responder=tokio::spawn(simulate(listener,&["tools/list","tools/call"]));
-        assert_eq!(run(store).await?["status"],"succeeded");
-        let page=by_id(store,"listMcpTools",&server,Value::Null).await?;
-        let tool=&page.body["items"][0];
-        let name=id(tool).to_string();
-        let mut enable=rpc(store,"patchMcpTool");
-        enable.path.insert("tool_id".into(),name.clone());
-        enable.body=json!({"enabled":true,"catalog_digest":tool["catalog_digest"]});
-        enable.version=Some(1);
-        configuration::dispatch(store,enable,None).await?;
+        let (name,opening,responder)=enable_ping(store,&sid,&["tools/list","tools/call"]).await?;
         let lease=claimed(store).await?;
         let req=rpc(store,"request");
         let (actor,approval,item)=store.write(move|db|{
@@ -592,3 +614,6 @@ async fn invalid_external_declaration_aborts_publication_without_touching_the_fi
     })
     .await
 }
+
+#[path = "configuration_mcp/managed.rs"]
+mod managed;

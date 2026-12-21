@@ -12,6 +12,9 @@ pub fn digest(value: &Value) -> String {
 }
 
 mod contract;
+pub mod deliveries;
+mod pipeline;
+pub use pipeline::{CheckScope, CoverageGaps, Module, ModulePlan, Relationship};
 mod schedule;
 mod scope;
 pub use contract::{Capability, Mandate, Policy, Purpose, TaskContract, Template};

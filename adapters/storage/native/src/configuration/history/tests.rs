@@ -236,3 +236,131 @@ async fn a_historical_credential_cannot_be_mapped_to_an_unrelated_scope() {
         Ok(())
     }).await
 }
+
+fn retained_workflow(db: &Connection, root: &Path) -> Result<String> {
+    let manifest =
+        json!({"name":"retained","version":"1.2.3","components":{"workflows":["workflow.json"]}});
+    let flow = json!({"schema_version":"zeek.workflow/1","id":"audit","version":"1",
+        "state_schema":{"type":"object","properties":{"note":{"type":"string"}}},"initial_state":{"note":"Audit"},
+        "input_schema":{"type":"object","additionalProperties":false},"output_schema":{"type":"object"},
+        "entry":"approve","nodes":{"approve":{"type":"approval","prompt":"Allow?",
+            "decision_field":"accepted","input_schema":{"type":"object"},"bindings":{},
+            "output_schema":{"type":"object","required":["accepted"],"properties":{"accepted":{"type":"boolean"}}}}},
+        "edges":[{"from":"approve","to":"END"}],"output_bindings":{}});
+    let target = root.join("plugins/user/retained-aabbccdd");
+    fs::create_dir_all(&target).unwrap();
+    let mut tree = json!({});
+    for (file, item) in [("plugin.json", &manifest), ("workflow.json", &flow)] {
+        let data = item.to_string();
+        fs::write(target.join(file), &data).unwrap();
+        tree[file] = json!({"digest":files::hash(Some(data.as_bytes())),"executable":false});
+    }
+    let hash = digest(&tree)?;
+    let plan = "install_aabbccdd";
+    let plugin = format!(
+        "plugin_{}",
+        &digest(&json!({"plan_id":plan,"name":"retained"}))?[7..39]
+    );
+    let id = format!(
+        "workflow_{}",
+        &digest(&json!({"plugin":plugin,"kind":"workflow","name":"audit"}))?[7..39]
+    );
+    let old = root.join("old/plugins/user/retained-aabbccdd");
+    let reference = json!({"scope":"plugin","scope_id":null,"path":old.join("workflow.json"),"writable":false,
+        "qualified_name":"plugin:user:retained/audit","digest":digest(&flow)?});
+    let payload = json!({"target_root":old,"target_name":"retained","package":{"digest":hash,"executable_paths":[]}});
+    save(
+        db,
+        "zeek_installation_plans",
+        json!({"id":plan,"kind":"plugin","status":"completed",
+        "payload_json":payload.to_string()}),
+    )?;
+    let package = json!({"id":plugin,"version":1,"name":"retained","created_at":STAMP,"updated_at":STAMP,
+        "source":{"scope":"user_zeek","scope_id":null,"qualified_name":"plugin:user:retained",
+            "writable":false,"path":old,"digest":hash},"enabled":true,"package_version":"1.2.3","package_digest":hash,
+        "status":"installed","diagnostics":[],"components":[reference],"environment_id":null});
+    save(
+        db,
+        "zeek_plugin_installations",
+        json!({"id":plugin,"version":1,"name":"retained","root":old,
+        "scope_key":"user","workspace_id":null,"deleted":0,"enabled":1,"environment_id":null,
+        "plan_id":plan,"snapshot_json":package.to_string()}),
+    )?;
+    let resource = json!({"id":id,"version":1,"created_at":STAMP,"updated_at":STAMP,"source":reference,
+        "name":"audit","description":"","template_document":flow,"node_types":["approval"],
+        "enabled":false,"current_version_id":null,"diagnostics":[]});
+    save(
+        db,
+        "zeek_resource_catalog",
+        json!({"id":id,"version":1,"kind":"workflow","source_scope":"plugin",
+        "source_key":"audit","workspace_id":null,"deleted":0,"source_digest":reference["digest"],
+        "relative_path":"workflow.json","root":old,"enabled_override":0,"entry_json":flow.to_string(),
+        "snapshot_json":resource.to_string()}),
+    )?;
+    save(
+        db,
+        "zeek_plugin_components",
+        json!({"plugin_id":plugin,"resource_id":id,"enabled":0}),
+    )?;
+    Ok(id)
+}
+
+#[tokio::test]
+async fn retained_plugin_workflow_is_relocated_without_enabling_a_template() {
+    isolated(async |store| {
+        let root = store.directory().to_owned();
+        store
+            .write(move |db| {
+                start(db)?;
+                let id = retained_workflow(db, &root)?;
+                assert!(configuration::import_history(db, &root)?.is_empty());
+                assert!(crate::workflows::import_history(db, &root)?.is_empty());
+                configuration::verify_plugins_at(db, &root)?;
+                let relocated = root.join("new");
+                configuration::relocate_profile(db, &relocated)?;
+                crate::workflows::relocate_profile(db, &relocated)?;
+                let (active,enabled,path):(bool,bool,String)=db.query_row(
+                "SELECT plugin_active,enabled_override,json_extract(snapshot_json,'$.source.path')
+                 FROM zeek_workflows WHERE id=?",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+                assert!(!active && !enabled);
+                let prefix = relocated.to_str().unwrap().trim_start_matches(r"\\?\");
+                assert_eq!(
+                    Path::new(&path),
+                    Path::new(prefix).join("plugins/user/retained-aabbccdd/workflow.json")
+                );
+                Ok(())
+            })
+            .await
+    })
+    .await
+}
+
+#[tokio::test]
+async fn altered_retained_plugin_is_inert_even_if_an_older_snapshot_was_enabled() {
+    isolated(async |store| {
+        let root = store.directory().to_owned();
+        store
+            .write(move |db| {
+                start(db)?;
+                retained_workflow(db, &root)?;
+                fs::write(
+                    root.join("plugins/user/retained-aabbccdd/extra.js"),
+                    b"unapproved",
+                )
+                .unwrap();
+                assert_eq!(
+                    configuration::import_history(db, &root)?,
+                    vec!["plugin_history_requires_review"]
+                );
+                let (blocked, enabled): (bool, bool) = db.query_row(
+                    "SELECT blocked,json_extract(snapshot_json,'$.enabled') FROM zeek_plugins",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?;
+                assert!(blocked && !enabled);
+                Ok(())
+            })
+            .await
+    })
+    .await
+}
