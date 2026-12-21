@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from time import perf_counter, process_time
 from unittest.mock import patch
+from weakref import WeakKeyDictionary
 
 import pytest
 
@@ -188,26 +189,66 @@ async def exercise(root):
             epoch = await allow_dispatch(client, SLOTS)
             assert (await capacity(client))["available"] == SLOTS
             with closing(sqlite3.connect((data / "zeek.db").as_uri() + "?mode=ro", uri=True)) as db:
-                lock = app.state.connections.business._write_lock
+                business = app.state.connections.business
+                lock = business._write_lock
                 acquire = lock.acquire
+                release = lock.release
                 waits = []
+                holds = []
+                acquired_at = None
+                begin_write = business._begin_write
+                notify = business._notify_committed
+                started = WeakKeyDictionary()
+                transactions = []
+
+                async def timed_begin(connection):
+                    await begin_write(connection)
+                    started[connection] = perf_counter()
+
+                def timed_notify(transaction):
+                    tick = started.pop(transaction.connection, None)
+                    if tick is not None:
+                        transactions.append((perf_counter() - tick) * 1000)
+                    notify(transaction)
 
                 async def timed_acquire():
+                    nonlocal acquired_at
                     tick = perf_counter()
                     acquired = await acquire()
-                    waits.append((perf_counter() - tick) * 1000)
+                    acquired_at = perf_counter()
+                    waits.append((acquired_at - tick) * 1000)
                     return acquired
+
+                def timed_release():
+                    nonlocal acquired_at
+                    if acquired_at is not None:
+                        holds.append((perf_counter() - acquired_at) * 1000)
+                        acquired_at = None
+                    release()
 
                 start_memory = memory()
                 cpu = process_time()
-                with patch.object(lock, "acquire", timed_acquire):
+                with (
+                    patch.object(lock, "acquire", timed_acquire),
+                    patch.object(lock, "release", timed_release),
+                    patch.object(business, "_begin_write", timed_begin),
+                    patch.object(business, "_notify_committed", timed_notify),
+                ):
                     facts = await observe(pair, client, db, epoch)
                 facts["core_cpu_seconds"] = round(process_time() - cpu, 2)
                 facts["writer_queue"] = latency(waits)
+                # Includes checkout. A bulk operation can release this gate before WAL commit.
+                facts["writer_gate_hold"] = latency(holds) | {"total_ms": round(sum(holds), 2)}
+                # Successful business BEGIN IMMEDIATE to commit acknowledgement.
+                # Independent checkpoint-saver transactions are not counted in this series.
+                facts["business_transaction"] = latency(transactions) | {
+                    "total_ms": round(sum(transactions), 2)
+                }
                 facts["claims"] = claim_latencies(db)
                 facts["start_mib"] = start_memory
                 facts["settled_mib"] = memory()
                 facts["model_requests"] = len(calls)
+                assert facts["model_requests"] == 142
         cleanup = json.loads((root / "host" / "cleanup.json").read_text())
         assert not cleanup["remaining"] and cleanup["studioAlive"]
     facts["desktop"] = cleanup["metrics"]
@@ -258,6 +299,13 @@ async def observe(pair, client, db, epoch):
                 peak = max(peak, running)
                 if running == SLOTS and pair.waiting == MODEL_LIMIT:
                     pair.full.set()
+                failed = db.execute(
+                    "SELECT count(*) FROM zeek_runs WHERE status IN ('failed', 'cancelled')"
+                ).fetchone()[0]
+                if failed:
+                    raise AssertionError(
+                        f"{failed} terminal run failures in the saturation workload"
+                    )
                 if (
                     db.execute(
                         "SELECT count(*) FROM zeek_hyper_objectives WHERE closure='completed'"
@@ -286,6 +334,27 @@ async def observe(pair, client, db, epoch):
             "event_loop": latency(delays),
             "full_collections": latency(pauses) if pauses else None,
         }
+    except (AssertionError, TimeoutError):
+        # Emit counts only. Do not retain messages, workspaces, credentials or tool inputs.
+        print(
+            json.dumps(
+                {
+                    "peak_runs": peak,
+                    "peak_model": pair.peak,
+                    "steps": {name: dict(board.steps) for name, board in pair.boards.items()},
+                    "runs": dict(
+                        db.execute("SELECT status, COUNT(*) FROM zeek_runs GROUP BY status")
+                    ),
+                    "goals": dict(
+                        db.execute(
+                            "SELECT closure, COUNT(*) FROM zeek_hyper_objectives GROUP BY closure"
+                        )
+                    ),
+                }
+            ),
+            flush=True,
+        )
+        raise
     finally:
         gc.callbacks.remove(on_gc)
         watcher.cancel()

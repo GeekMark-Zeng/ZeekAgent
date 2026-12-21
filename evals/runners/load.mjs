@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { layout } from "../../tooling/layout.mjs";
@@ -7,6 +7,16 @@ import { layout } from "../../tooling/layout.mjs";
 const { repository: core } = layout();
 const test = "tests/benchmarks/test_hyperagent_saturation.py";
 if (process.platform !== "win32") throw new Error("The saturation gate requires the native Windows host.");
+
+// The paired host always launches a private worker. A missing supervisor used
+// to leave both browser orders blocked until the end of the business timeout.
+const runtime = join(core, "desktop-resources/core-runtime");
+if (!existsSync(join(runtime, "python.exe"))) {
+  throw new Error("The isolated browser runtime is missing. Run npm run prepare:sidecar before eval:load.");
+}
+if (!existsSync(join(core, "node_modules/electron/dist/electron.exe"))) {
+  throw new Error("The Electron host is missing. Run npm run setup:electron before eval:load.");
+}
 
 // Keep Git discovery and other pytest owners outside the measured workspaces.
 const parent = realpathSync(tmpdir());
