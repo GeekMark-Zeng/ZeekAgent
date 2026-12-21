@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "adapters/api/native",
+    "adapters/credentials/native",
     "adapters/models/native",
     "adapters/sandbox/native",
     "adapters/storage/history-rs",
