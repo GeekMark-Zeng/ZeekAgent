@@ -191,6 +191,7 @@ fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interr
     };
     if key.thread_id != thread
         || key.checkpoint_ns != namespace
+        || payload.value["v"] != 4
         || metadata["step"].as_u64().is_none()
     {
         return Err(Error::Identity);

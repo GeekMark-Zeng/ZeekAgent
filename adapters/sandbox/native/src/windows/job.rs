@@ -124,6 +124,7 @@ pub(super) struct Process {
     process: OwnedHandle,
     thread: OwnedHandle,
     pub identity: ProcessIdentity,
+    pub stdin: Option<io::PipeWriter>,
     pub stdout: PipeReader,
     pub stderr: PipeReader,
 }
@@ -138,6 +139,7 @@ impl Process {
         command_line: &str,
         cwd: &Path,
         environment: &[u16],
+        interactive: bool,
     ) -> io::Result<Self> {
         if !environment.ends_with(&[0, 0]) {
             return Err(io::Error::new(
@@ -147,7 +149,7 @@ impl Process {
         }
         let job = Job::new()?;
         let (stdin, input) = pipe()?;
-        drop(input);
+        let input = interactive.then_some(input);
         let (stdout, output) = pipe()?;
         let (stderr, errors) = pipe()?;
         let copies = [inherit(&stdin)?, inherit(&output)?, inherit(&errors)?];
@@ -253,6 +255,7 @@ impl Process {
             process,
             thread,
             identity,
+            stdin: input,
             stdout,
             stderr,
         })

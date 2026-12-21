@@ -6,6 +6,8 @@ mod launch;
 mod observe;
 mod paths;
 mod policy;
+mod stdio;
+pub use stdio::{PreparedStdio, StdioSession};
 
 use std::collections::BTreeMap;
 use std::io;

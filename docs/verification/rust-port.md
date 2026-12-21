@@ -93,3 +93,15 @@ At `a240865`, 30 process-level checks covered sessions, working copies, files, m
 Build with `cargo build --locked -p zeekagent-server` and set `ZEEK_NATIVE_HTTP=1` for the [compatibility tests](../../tests/compatibility). Set `ZEEK_NATIVE_WINDOWS=1` separately for real Windows commands on a host that supports the isolation backend. Tests use separate directories without reading daily provider credentials.
 
 Steering during review previously forced recovery. The superseded review now closes and the same task receives both requirements for a fresh independent read. A confirmed model truncation leaves evidence blocked. An uncertain request still requires reconciliation. A separate regression withdraws permission between command exit and settlement. Exit status and change snapshots remain recorded while output, launch references and future sensitive fields stay hidden from the model.
+
+### MCP and standard delegation
+
+Local HTTP tests exercised tool discovery, approval, revocation and a single real invocation. A controlled Node process on Windows separately verified bidirectional standard I/O, denied writes under read-only scope and process exit on disconnect. Connection approval is distinct from tool approval. Catalog, credential or session changes require a fresh authority check. External OAuth providers remain unverified.
+
+With one main execution slot, two child tasks reached a test barrier concurrently and read only their assigned files. Child writes stay in a private directory until the parent confirms source bytes, destination bytes, revision and operation identity. Revocation, parent restrictions, missing receipts and unconfirmed candidates cannot create a verified delivery. Protocols lacking forced tool choice originally failed before the first write. The adapter now accepts automatic tool choice and still requires one verifiable scope decision. The HTTP regressions for creating an empty project and rejecting an intervening edit both passed.
+
+### Offline conversion and recovery rehearsal
+
+The [exporter](../../tooling/migration/profile_export.py) operates on isolated copies from `current-10` through `current-26`. The 25 export checks and 12 [cross-runtime cases](../../tooling/migration/native/tests/handoff.rs) cover every revision, answered questions, paused work, pending approvals and uncertain effects. Historical diffs still use sealed bytes after the workspace changes. Activation requires the reviewed digest and excludes unresolved effects.
+
+Cold backup and recovery passed five isolated checks, with three additional credential-binding checks. Restore rotates the database identity. Damaged archives and incorrect keys cannot replace live data. All rehearsals used disposable profiles. Daily storage remains on the original service.

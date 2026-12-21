@@ -90,6 +90,31 @@ impl Runs {
         let mut context = json!({"mode":job.owner.configuration["execution_mode"],"working_copy_id":job.owner.working_copy_id,
             "capture_digest":inputs::capture_digest(&target),"policy_digest":inputs::policy_digest(&target,&job.owner),
             "environment_digest":self.programs().await?.digest});
+        let actor = target.actor.clone().ok_or_else(invalid)?;
+        if request.name.starts_with("mcp_tool_") {
+            if actor.candidate.is_some() || job.read_only {
+                return Err(denied("This actor cannot use MCP tools."));
+            }
+            let owner = job.owner.clone();
+            let tool = request.name.clone();
+            let arguments = request.arguments.clone();
+            let invocation = self
+                .store
+                .read(move |db| {
+                    zeekagent_storage::configuration::prepare_mcp(db, &owner, &tool, &arguments)
+                })
+                .await?;
+            return Ok(Ok(Prepared {
+                request,
+                context: invocation.context.clone(),
+                target: invocation.target.clone(),
+                revision: invocation.permission_revision,
+                plan: Engine::Mcp(Box::new(invocation)),
+            }));
+        }
+        if let Some(candidate) = &actor.candidate {
+            context["candidate_task_id"] = json!(candidate);
+        }
         let mut location = json!({"workspace_id":target.config.workspace_id});
         let revision = target.config.permission_revision;
         let name = request.name.clone();
@@ -118,6 +143,7 @@ impl Runs {
             request.arguments["timeout_seconds"] = json!(selected);
             if name == "run_shell" {
                 if job.read_only
+                    || actor.candidate.is_some()
                     || request.arguments.get("write_paths").is_some()
                     || request.arguments.get("input_paths").is_some()
                 {
@@ -132,7 +158,7 @@ impl Runs {
                 let capture = self
                     .capture(
                         job.owner.clone(),
-                        inputs::Stage::Current,
+                        inputs::Stage::Inputs(actor.clone()),
                         Some(paths.clone()),
                         name == "run_browser",
                         stop,
@@ -158,6 +184,7 @@ impl Runs {
                         .ok_or_else(invalid)?
                         .remove("remeasure_process_id");
                     if !job.read_only
+                        && actor.candidate.is_none()
                         && let Some(reused) = self
                             .reuse(
                                 job,

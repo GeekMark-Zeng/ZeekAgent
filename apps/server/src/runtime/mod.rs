@@ -57,6 +57,13 @@ fn id(item: &Value) -> Result<&str> {
 }
 
 impl Runs {
+    #[cfg(windows)]
+    pub(crate) async fn install_mcp(&self) -> Result<()> {
+        if let Some(backend) = self.programs().await?.sandbox.clone() {
+            zeekagent_storage::configuration::install_mcp_sandbox(&self.store, backend)?;
+        }
+        Ok(())
+    }
     pub fn new(
         store: Arc<Store>,
         models: Arc<Semaphore>,
@@ -101,7 +108,24 @@ impl Runs {
     }
 
     async fn run(&self, owner: Arc<Lease>, stop: &Cancellation) -> Result<()> {
-        let mut frame = journal::open(&self.store, owner).await?;
+        let frame = journal::open(&self.store, owner).await?;
+        #[cfg(windows)]
+        if frame.owner.configuration["harness"]["mode"] == "standard" {
+            let source = frame.invocation.clone();
+            return crate::tasks::drive(
+                self,
+                &self.store,
+                frame.owner.clone(),
+                &source,
+                stop,
+                self.advance(frame, stop),
+            )
+            .await;
+        }
+        self.advance(frame, stop).await
+    }
+
+    async fn advance(&self, mut frame: Frame, stop: &Cancellation) -> Result<()> {
         loop {
             if stop.cancelled() {
                 return Err(invalid());

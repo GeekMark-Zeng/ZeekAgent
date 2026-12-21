@@ -10,7 +10,7 @@ use std::{
 use zeekagent_verification::digest;
 
 pub(in crate::runtime) struct Programs {
-    pub(super) sandbox: Option<Sandbox>,
+    pub(in crate::runtime) sandbox: Option<Sandbox>,
     pub(super) digest: String,
 }
 
@@ -110,7 +110,12 @@ pub(super) fn capture_digest(target: &Target) -> String {
         "native-capture/1",
         target.config.root_identity,
         target.config.settings,
-        target.tree.scope
+        target.policy,
+        target
+            .actor
+            .as_deref()
+            .and_then(|a| a.candidate.as_deref())
+            .map(|id| (id, &target.tree.scope))
     ]))
 }
 
@@ -119,7 +124,12 @@ pub(super) fn policy_digest(target: &Target, owner: &Lease) -> String {
         "native-policy/2",
         target.config.permission,
         target.config.permission_revision,
-        target.tree.scope,
+        target.policy,
+        target
+            .actor
+            .as_deref()
+            .and_then(|a| a.candidate.as_deref())
+            .map(|id| (id, &target.tree.scope)),
         owner.configuration["execution_mode"],
         owner.run["execution_limit"],
         owner.configuration["limits"],
@@ -130,13 +140,29 @@ pub(super) fn policy_digest(target: &Target, owner: &Lease) -> String {
 #[derive(Clone)]
 pub(super) enum Stage {
     Current,
+    Inputs(Arc<Actor>),
     Before(String),
     After(String),
 }
 impl Stage {
+    fn actor(&self) -> Option<Arc<Actor>> {
+        if let Self::Inputs(actor) = self {
+            Some(actor.clone())
+        } else {
+            None
+        }
+    }
+    fn permissions(&self, db: &Connection, lease: &Lease) -> Result<(FileScope, FileScope)> {
+        let policy = mandate(db, lease)?;
+        let scope = match self {
+            Self::Inputs(actor) => actor.scope(db, lease)?,
+            _ => policy.clone(),
+        };
+        Ok((scope, policy))
+    }
     fn stage(&self) -> CaptureStage<'_> {
         match self {
-            Self::Current => CaptureStage::Current,
+            Self::Current | Self::Inputs(_) => CaptureStage::Current,
             Self::Before(id) => CaptureStage::Before(id),
             Self::After(id) => CaptureStage::After(id),
         }
@@ -164,19 +190,22 @@ fn freeze(
         let lease = owner.clone();
         let selected = stage.clone();
         handle.block_on(store.read(move |db| {
-            execution::capture_target(db, &req, Owner::Run(&lease), selected.stage())
+            let config = execution::capture_target(db, &req, Owner::Run(&lease), selected.stage())?;
+            Ok((config, selected.permissions(db, &lease)?))
         }))
     };
-    let config = fetch()?;
-    let tree = Worktree {
-        workspace_id: config.workspace_id.clone(),
-        root: config.root_path.clone(),
-        identity: serde_json::from_value(config.root_identity.clone())?,
-        denied: crate::copies::protected(&store)?,
-        scope: scope(&owner)?,
-    };
-    let target = Target { tree, config };
+    let (config, (scope, policy)) = fetch()?;
+    let target = Target::open(&store, config, scope, policy, stage.actor())?;
     let cfg = &target.config;
+    if paths
+        .as_ref()
+        .is_some_and(|items| items.iter().any(|v| v == "."))
+        && !target.tree.scope.unrestricted_reads()
+    {
+        return Err(denied(
+            "Use explicitly authorized input files for this assignment.",
+        ));
+    }
     let tool = if browser {
         "run_browser"
     } else {
@@ -222,9 +251,9 @@ fn freeze(
         .capture(permit, &stop, || {
             if commits.has_changed().map_err(io::Error::other)? {
                 commits = store.subscribe();
-                let mut checked = fetch().map_err(io::Error::other)?;
+                let (mut checked, (scope, policy)) = fetch().map_err(io::Error::other)?;
                 checked.snapshot_id.clone_from(&cfg.snapshot_id);
-                if checked != *cfg {
+                if checked != *cfg || scope != target.tree.scope || policy != target.policy {
                     return Err(io::ErrorKind::PermissionDenied.into());
                 }
             }
@@ -271,10 +300,22 @@ fn freeze(
     }
     let prepared = output.finish()?;
     let req = call(&store, "confirmCapture");
-    let saved =
-        handle.block_on(store.write(move |db| {
-            execution::complete_capture(db, &req, Owner::Run(&owner), &prepared)
-        }))?;
+    let saved = handle.block_on(store.write(move |db| {
+        let (scope, policy) = stage.permissions(db, &owner)?;
+        if scope != target.tree.scope || policy != target.policy {
+            return Err(invalid());
+        }
+        let row = execution::complete_capture(db, &req, Owner::Run(&owner), &prepared)?;
+        if let Some(actor) = stage.actor()
+            && let Some(task) = actor.candidate.as_deref()
+        {
+            db.execute(
+                "INSERT INTO zeek_candidate_inputs(snapshot_id,task_id) VALUES(?,?)",
+                [row["snapshot_id"].as_str().ok_or_else(invalid)?, task],
+            )?;
+        }
+        Ok(row)
+    }))?;
     if saved["snapshot_id"] != current.snapshot_id || saved["manifest"]["digest"] != frozen.digest()
     {
         return Err(invalid());

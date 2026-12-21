@@ -11,7 +11,7 @@ use std::{
 use serde_json::{Value, json};
 use similar::{DiffTag, TextDiff};
 
-use crate::{Call, Error, Result, Store};
+use crate::{Call, Error, Result, store::ReadView};
 
 pub(super) const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const PREVIEW_BYTES: usize = 256 * 1024;
@@ -611,7 +611,7 @@ fn view(req: &Call) -> Result<Option<&str>> {
 }
 
 pub(super) async fn project(
-    store: &Store,
+    store: &ReadView,
     req: Arc<Call>,
     job: impl FnOnce(&ChangeDocuments, &Call) -> Result<Value> + Send + 'static,
 ) -> Result<Value> {

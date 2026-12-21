@@ -240,3 +240,34 @@ CREATE INDEX ix_change_revisions_run ON zeek_change_revisions(run_id);
 CREATE INDEX ix_file_snapshots_digest ON zeek_artifacts(
     json_extract(snapshot_json,'$.origin.snapshot_id'),json_extract(snapshot_json,'$.digest')
 ) WHERE json_extract(snapshot_json,'$.origin.snapshot_id') IS NOT NULL;
+
+CREATE TABLE zeek_contexts(
+    ordinal INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    version INTEGER NOT NULL CHECK(version>0),
+    session_id TEXT NOT NULL REFERENCES zeek_sessions(id),
+    invocation_id TEXT NOT NULL REFERENCES zeek_invocations(id),
+    attempt_id TEXT NOT NULL UNIQUE REFERENCES zeek_attempts(id),
+    context_epoch INTEGER NOT NULL CHECK(context_epoch>=0),
+    snapshot_json TEXT NOT NULL CHECK(json_type(snapshot_json)='object')
+) STRICT;
+CREATE INDEX ix_zeek_context_session ON zeek_contexts(session_id,context_epoch,ordinal);
+CREATE INDEX ix_zeek_context_invocation ON zeek_contexts(invocation_id,ordinal);
+CREATE TABLE zeek_context_summaries(
+    artifact_id TEXT PRIMARY KEY REFERENCES zeek_artifacts(id),
+    session_id TEXT NOT NULL REFERENCES zeek_sessions(id),
+    context_epoch INTEGER NOT NULL CHECK(context_epoch>=0),
+    kind TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 0 CHECK(active IN(0,1)),
+    created_at TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL CHECK(json_type(snapshot_json)='object')
+) STRICT;
+CREATE INDEX ix_zeek_context_summary_scope ON zeek_context_summaries(session_id,context_epoch);
+CREATE INDEX ix_model_delta_clock ON zeek_events(run_id,unixepoch(committed_at,'subsec'),attempt_id)
+    WHERE type IN ('message.delta','reasoning.delta','tool_call.delta');
+CREATE INDEX ix_model_delta_attempt ON zeek_events(attempt_id,sequence)
+    WHERE type IN ('message.delta','reasoning.delta','tool_call.delta');
+CREATE INDEX ix_run_artifact_owner ON zeek_artifacts(json_extract(snapshot_json,'$.origin.run_id'),id);
+CREATE TRIGGER zeek_artifact_invalidate_page AFTER DELETE ON zeek_artifacts BEGIN
+    UPDATE zeek_catalog_safety SET invalidation=invalidation+1;
+END;

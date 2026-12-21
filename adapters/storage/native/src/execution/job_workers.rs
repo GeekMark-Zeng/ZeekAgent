@@ -55,9 +55,19 @@ pub(super) fn record(db: &Connection, id: &str) -> Result<Record> {
         })
         .optional()?
         .ok_or_else(Error::unavailable)?;
+    let payload: Value = serde_json::from_str(&raw.1)?;
+    let snapshot: Value = serde_json::from_str(&raw.0)?;
+    if !super::jobs::hyper_matches(
+        field(&snapshot, "kind")?,
+        &payload,
+        snapshot["run_id"].as_str(),
+        None,
+    ) {
+        return Err(lost());
+    }
     Ok(Record {
-        snapshot: serde_json::from_str(&raw.0)?,
-        payload: serde_json::from_str(&raw.1)?,
+        snapshot,
+        payload,
         policy: raw.2,
         token: raw.3,
         version: raw.4,
@@ -109,6 +119,7 @@ LEFT JOIN zeek_runs r ON r.id=j.run_id
 LEFT JOIN zeek_sessions s ON s.id=coalesce(r.session_id,json_extract(j.payload_json,'$.session_id'))
 LEFT JOIN zeek_workspaces w ON w.id=coalesce(s.workspace_id,json_extract(j.payload_json,'$.workspace_id'))
 WHERE j.status='queued' AND j.kind IN (SELECT value FROM json_each(?1))
+  AND NOT EXISTS (SELECT 1 FROM zeek_history_jobs h WHERE h.job_id=j.id AND h.held=1)
   AND (j.run_id IS NULL OR r.id IS NOT NULL)
   AND (coalesce(r.session_id,json_extract(j.payload_json,'$.session_id')) IS NULL
       OR (s.id IS NOT NULL AND s.deleted_at IS NULL AND s.archived_at IS NULL))
@@ -117,6 +128,8 @@ WHERE j.status='queued' AND j.kind IN (SELECT value FROM json_each(?1))
   AND NOT EXISTS (SELECT 1 FROM zeek_operations o WHERE o.job_id=j.id AND o.status IN ('running','unknown'))
   AND NOT EXISTS (SELECT 1 FROM zeek_processes p WHERE p.job_id=j.id AND p.status NOT IN ('exited','failed'))
   AND NOT EXISTS (SELECT 1 FROM zeek_approvals a WHERE a.job_id=j.id AND a.status='pending')
+  AND (j.kind<>'mcp_connection' OR (j.run_id IS NULL AND s.id IS NOT NULL
+      AND s.workspace_id IS json_extract(j.payload_json,'$.workspace_id')))
   AND (j.kind<>'working_copy' OR (
       w.id=json_extract(j.payload_json,'$.workspace_id')
       AND s.working_copy_id=json_extract(j.payload_json,'$.working_copy_id')
@@ -145,12 +158,7 @@ fn candidate(db: &Connection, kinds: &[&str]) -> Result<Option<String>> {
     if kinds.is_empty() {
         return Ok(None);
     }
-    if kinds.iter().any(|kind| {
-        !matches!(
-            *kind,
-            "provider_test" | "model_discovery" | "session_title" | "working_copy"
-        )
-    }) {
+    if kinds.iter().any(|kind| !super::jobs::supported(kind)) {
         return Err(Error::invalid(
             "This worker requested an unsupported queue.",
         ));
@@ -223,6 +231,13 @@ fn result_matches(kind: &str, result: &Value, payload: &Value) -> bool {
         .as_array()
         .is_some_and(|ds| ds.iter().all(diagnostic));
     match kind {
+        "hyper_coordination" | "hyper_conversation" | "hyper_review" | "hyper_experience" => {
+            super::jobs::hyper_matches(kind, payload, None, Some(result))
+        }
+        "mcp_connection" => {
+            result["connection_id"] == payload["connection_id"]
+                && matches!(result["status"].as_str(), Some("ready" | "disconnected"))
+        }
         "working_copy" => {
             result["working_copy_id"] == payload["working_copy_id"]
                 && result["snapshot_id"].is_string()

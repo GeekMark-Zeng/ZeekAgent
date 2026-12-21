@@ -34,6 +34,9 @@ pub(super) fn by_id(db: &Connection, run: &Run, id: &str) -> Result<Value> {
             "The checkpoint is no longer retained.",
         ));
     }
+    if run.snapshot["graph_version"] != "zeek-native-v1" {
+        return super::legacy::retained(db, run, id);
+    }
     walk(db, run, true, Some(id))?.ok_or_else(Error::missing)
 }
 

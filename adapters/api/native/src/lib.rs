@@ -39,9 +39,10 @@ const BASE_ROUTES: &[&str] = &[
     "getArtifactContent",
 ];
 
-fn registered() -> [&'static [&'static str]; 6] {
+fn registered() -> [&'static [&'static str]; 7] {
     [
         BASE_ROUTES,
+        zeekagent_storage::delegations::OPERATIONS,
         zeekagent_storage::configuration::OPERATIONS,
         conversations::OPERATIONS,
         providers::OPERATIONS,
@@ -293,6 +294,9 @@ impl App {
             }
             op if conversations::OPERATIONS.contains(&op) => conversations::handle(db, call),
             op if execution::OPERATIONS.contains(&op) => execution::handle(db, call),
+            op if zeekagent_storage::delegations::OPERATIONS.contains(&op) => {
+                zeekagent_storage::delegations::handle(db, call)
+            }
             op if effects::OPERATIONS.contains(&op) => effects::handle(db, call),
             _ => Err(Error::missing()),
         }

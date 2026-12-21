@@ -105,6 +105,51 @@ fn run(workspace: &Workspace, request: CommandRequest) -> Execution {
 }
 
 #[test]
+fn mcp_interactive_pipe_preserves_request_order_inside_readonly_container() {
+    let fixture = fixture();
+    let mut request = node(
+        r#"
+        const fs=require('fs');
+        const reader=require('readline').createInterface({input:process.stdin});
+        reader.on('line', line => {
+            let blocked=false;
+            try { fs.writeFileSync('unexpected','no'); } catch { blocked=true; }
+            process.stdout.write(JSON.stringify({line,blocked})+'\n');
+        });
+    "#,
+    );
+    request.access = Access::ReadOnly;
+    let work = fixture.workspace.prepare_mcp(request, [41; 32]).unwrap();
+    let auth = authority();
+    let Decision::Ask(challenge) = auth.decide(work.action()) else {
+        panic!("A dedicated approval is required")
+    };
+    let grant = challenge
+        .approve_once(&auth.binding, work.action().fingerprint)
+        .unwrap();
+    let mut channel = work.open(grant, |_| Ok(()), || Ok(auth.clone())).unwrap();
+    assert!(channel.send(b"one\ntwo".to_vec()).is_err());
+    for line in ["first", "second"] {
+        channel.send(line.as_bytes().to_vec()).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let result = loop {
+            if let Some(bytes) = channel.poll().unwrap() {
+                break bytes;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "No response from container stdin"
+            );
+            thread::sleep(Duration::from_millis(5));
+        };
+        let value: serde_json::Value = serde_json::from_slice(&result).unwrap();
+        assert_eq!(value["line"], line);
+        assert_eq!(value["blocked"], true);
+    }
+    assert!(!fixture.root.join("unexpected").exists());
+}
+
+#[test]
 fn a_container_can_create_a_workspace_file() {
     let f = fixture();
     let result = run(

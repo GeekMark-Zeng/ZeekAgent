@@ -116,6 +116,23 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
     {
         return Err(changed());
     }
+    let op = super::get(db, operation)?;
+    let key: String = db
+        .prepare_cached("SELECT logical_key FROM zeek_operations WHERE id=?")?
+        .query_row([operation], |row| row.get(0))?;
+    let action = &op["normalized_action"];
+    let scope = crate::delegations::check_action(
+        db,
+        lease,
+        op["invocation_id"].as_str().ok_or_else(changed)?,
+        action["adapter"].as_str().ok_or_else(changed)?,
+        &action["arguments"],
+        &op["target"],
+        &key,
+    )?;
+    if action["scope_digest"] != super::digest(&json!(scope))? {
+        return Err(changed());
+    }
     issue(db, req, lease, operation, revision, read_only)
 }
 
@@ -138,9 +155,25 @@ pub fn admit(
         return Err(changed());
     }
     let actor = execution::get_invocation(db, dispatch.invocation)?;
-    if actor["run_id"] != lease.run_id || actor["status"] != "running" {
+    if actor["run_id"] != lease.run_id
+        || actor["status"] != "running"
+        || dispatch.context["candidate_task_id"]
+            != json!(crate::delegations::candidate_task_id(
+                db,
+                dispatch.invocation
+            )?)
+    {
         return Err(changed());
     }
+    let scope = crate::delegations::check_action(
+        db,
+        lease,
+        dispatch.invocation,
+        &p.tool,
+        &dispatch.arguments,
+        &dispatch.target,
+        dispatch.key,
+    )?;
     let read_only = dispatch.read_only || actor["kind"] == "command_check";
     let native = format!("sha256:{}", hex::encode(p.fingerprint));
     let tool = match p.tool.as_str() {
@@ -148,7 +181,8 @@ pub fn admit(
         v => v,
     };
     let action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
-        "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only});
+        "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only,
+        "scope_digest":super::digest(&json!(scope))?});
     let op = register(
         db,
         req,

@@ -25,6 +25,45 @@ fn release(db: &Connection, req: &Call, mut row: Record, status: &str) -> Result
     Ok(row.snapshot)
 }
 
+/// Disconnect can withdraw only jobs which have not started or are waiting
+/// for consent. An active external connection must be reconciled by its owner.
+pub fn cancel_connection_job(
+    db: &Connection,
+    req: &Call,
+    session: &str,
+    connection: &str,
+) -> Result<()> {
+    transaction(db, req)?;
+    crate::conversations::require_session(db, session, true)?;
+    let ids=db.prepare_cached(
+        "SELECT id FROM zeek_jobs WHERE kind='mcp_connection' AND run_id IS NULL
+           AND json_extract(payload_json,'$.session_id')=? AND json_extract(payload_json,'$.connection_id')=?
+           AND status NOT IN ('succeeded','failed','cancelled') ORDER BY ordinal"
+    )?.query_map([session,connection],|row|row.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in ids {
+        let mut row = record(db, &id)?;
+        if row.token.is_some()
+            || !matches!(
+                row.snapshot["status"].as_str(),
+                Some("queued" | "waiting_approval")
+            )
+        {
+            return Err(conflict("The connection worker still owns its operation."));
+        }
+        effects::ensure_settled(db, None, Some(&id))?;
+        approvals::withdraw(
+            db,
+            req,
+            None,
+            Some(&id),
+            json!({"session_id":session,"job_id":id}),
+        )?;
+        row.snapshot["approval_ids"] = json!([]);
+        release(db, req, row, "cancelled")?;
+    }
+    Ok(())
+}
+
 pub fn wait_job_approval(
     db: &Connection,
     req: &Call,

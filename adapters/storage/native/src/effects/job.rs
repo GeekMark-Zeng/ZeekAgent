@@ -1,0 +1,225 @@
+//! A connection review is bound to a job, never to the entire server, session
+//! or workspace. No transport runs until a fresh worker has consumed the
+//! approval and durably recorded dispatch on its own lease.
+use super::{Owner, Plan, approvals, conflict, database_generation, digest, register, start};
+use crate::{Call, Error, Result, execution};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+use std::time::{Duration, SystemTime};
+use zeekagent_kernel::JobLease;
+use zeekagent_security::{
+    Authority, AuthorizedAction, Binding, Decision, Effect, HardLimit, PermissionLevel,
+    ProposedAction, Targets,
+};
+
+pub(crate) enum Review {
+    Pending(String),
+    Denied,
+    Ready(Box<Permit>),
+}
+
+pub(crate) struct Permit {
+    approval: String,
+    record: Value,
+    grant: AuthorizedAction,
+    proposal: ProposedAction,
+}
+
+fn changed() -> Error {
+    conflict("The session, approved target or active worker changed before dispatch.")
+}
+
+fn text<'a>(data: &'a Value, name: &str) -> Result<&'a str> {
+    data[name]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(changed)
+}
+
+pub(crate) fn authority(
+    db: &Connection,
+    req: &Call,
+    lease: &JobLease,
+    id: &str,
+) -> Result<Authority> {
+    Owner::Job(lease).validate(db, req, false)?;
+    let data = &lease.payload;
+    let session = lease.session_id.as_deref().ok_or_else(changed)?;
+    let revision = execution::permission_revision(db, session)?;
+    if lease.kind != "mcp_connection"
+        || lease.run_id.is_some()
+        || data["permission_revision"] != revision
+        || data["session_id"] != session
+        || data["workspace_id"] != json!(lease.workspace_id)
+    {
+        return Err(changed());
+    }
+    let permission:String=db.query_row("SELECT permission_level FROM zeek_sessions
+        WHERE id=? AND workspace_id IS ? AND permission_revision=? AND deleted_at IS NULL AND archived_at IS NULL
+        AND execution_mode=? AND working_copy_id IS ?",
+        params![session,lease.workspace_id,revision,data["execution_context"]["mode"].as_str(),
+            data["execution_context"]["working_copy_id"].as_str()],
+        |r|r.get(0)).optional()?.ok_or_else(changed)?;
+    let level: PermissionLevel = serde_json::from_value(json!(permission))?;
+    // A workspace-less HTTP connection has no authority over any directory.
+    let workspace = lease
+        .workspace_id
+        .clone()
+        .unwrap_or_else(|| format!("session:{session}"));
+    let automatic = if data["server"]["connection"]["transport"] == "stdio" {
+        if lease.workspace_id.is_none() {
+            return Err(changed());
+        }
+        let access = data["server"]["connection"]["workspace_access"]
+            .as_str()
+            .unwrap_or("workspace_readonly");
+        let requested: PermissionLevel = serde_json::from_value(json!(access))?;
+        if requested > level {
+            return Err(changed());
+        }
+        requested
+    } else {
+        level
+    };
+    Ok(Authority {
+        binding: Binding {
+            workspace_id: workspace,
+            session_id: session.into(),
+            run_id: Owner::Job(lease).key(),
+            operation_id: id.into(),
+            database_generation: database_generation(&req.epoch)?,
+            run_generation: lease.attempt.try_into().map_err(|_| changed())?,
+            permission_revision: revision,
+            lease_token: lease.token.clone(),
+        },
+        automatic,
+        limits: vec![HardLimit {
+            source: "connection".into(),
+            permission: automatic,
+            allowed_tools: None,
+        }],
+        expires_at: SystemTime::now()
+            .checked_add(Duration::from_secs(60))
+            .ok_or_else(changed)?,
+    })
+}
+
+pub(crate) fn review(
+    db: &Connection,
+    req: &Call,
+    lease: &JobLease,
+    prepared: Option<ProposedAction>,
+) -> Result<Review> {
+    let actor = Owner::Job(lease);
+    actor.validate(db, req, false)?;
+    let body = &lease.payload;
+    let revision = body["permission_revision"]
+        .as_u64()
+        .filter(|n| *n > 0)
+        .ok_or_else(changed)?;
+    let server = &body["server"];
+    let stdio = server["connection"]["transport"] == "stdio";
+    if prepared.is_some() != stdio {
+        return Err(changed());
+    }
+    let operation = register(
+        db,
+        req,
+        actor,
+        Plan {
+            key: "connect",
+            invocation: None,
+            action: json!({"kind":"mcp_connection","server":server,"high_risk":true,
+            "permission_revision":revision,"session_id":body["session_id"],
+            "credential_revision":body["credential_revision"],
+            "request_digest":prepared.as_ref().map(|a|hex::encode(a.fingerprint))}),
+            target: json!({"connection_id":body["connection_id"],"server_id":server["id"],
+            "workspace_id":body["workspace_id"],"session_id":body["session_id"]}),
+            context: body["execution_context"].clone(),
+            permission_epoch: revision,
+        },
+    )?;
+    if operation["status"] != "not_started" {
+        return Err(Error::outstanding());
+    }
+    let auth = authority(db, req, lease, text(&operation, "id")?)?;
+    let fingerprint = digest(&json!({"action_digest":operation["action_digest"],
+        "job_id":lease.job_id,"operation_id":operation["id"]}))?;
+    let action = prepared.unwrap_or(ProposedAction {
+        workspace_id: auth.binding.workspace_id.clone(),
+        tool: "mcp_connection".into(),
+        effect: Effect::Mcp {
+            read_only: !stdio || auth.automatic == PermissionLevel::WorkspaceReadonly,
+            target_authorized: false,
+        },
+        targets: if stdio {
+            Targets::AllInside
+        } else {
+            Targets::None
+        },
+        high_risk: true,
+        fingerprint: hex::decode(&fingerprint[7..])
+            .map_err(|_| changed())?
+            .try_into()
+            .map_err(|_| changed())?,
+    });
+    if !action.high_risk
+        || action.tool != "mcp_connection"
+        || action.workspace_id != auth.binding.workspace_id
+        || !matches!(
+            action.effect,
+            Effect::Mcp {
+                target_authorized: false,
+                ..
+            }
+        )
+    {
+        return Err(changed());
+    }
+    let Decision::Ask(challenge) = auth.decide(&action) else {
+        return Ok(Review::Denied);
+    };
+    let token = match approvals::authorization_for(db, req, actor, &operation, true, false)? {
+        approvals::Authorization::Pending(id) => return Ok(Review::Pending(id)),
+        approvals::Authorization::Once(id) => id,
+        _ => return Ok(Review::Denied),
+    };
+    let grant = challenge
+        .approve_once(&auth.binding, action.fingerprint)
+        .map_err(|_| changed())?;
+    Ok(Review::Ready(Box::new(Permit {
+        approval: token,
+        record: operation,
+        grant,
+        proposal: action,
+    })))
+}
+
+impl Permit {
+    pub(crate) fn start(
+        self,
+        db: &Connection,
+        req: &Call,
+        lease: &JobLease,
+    ) -> Result<(Value, Option<AuthorizedAction>)> {
+        let actor = Owner::Job(lease);
+        let current = authority(db, req, lease, text(&self.record, "id")?)?;
+        if !matches!(approvals::authorization_for(db,req,actor,&self.record,true,false)?,
+            approvals::Authorization::Once(id) if id==self.approval)
+        {
+            return Err(changed());
+        }
+        let grant = if lease.payload["server"]["connection"]["transport"] == "stdio" {
+            self.grant
+                .check_proposal(&self.proposal)
+                .map_err(|_| changed())?;
+            Some(self.grant)
+        } else {
+            self.grant
+                .consume(&current, &self.proposal)
+                .map_err(|_| changed())?;
+            None
+        };
+        Ok((start(db, req, actor, &self.record)?, grant))
+    }
+}

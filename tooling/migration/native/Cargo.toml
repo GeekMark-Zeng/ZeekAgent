@@ -1,0 +1,26 @@
+[package]
+name = "zeekagent-migrate"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+legacy-fixtures = []
+
+[[test]]
+name = "handoff"
+required-features = ["legacy-fixtures"]
+
+[dependencies]
+clap.workspace = true
+hex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+zeekagent-history = { path = "../../../adapters/storage/history-rs" }
+zeekagent-storage.workspace = true

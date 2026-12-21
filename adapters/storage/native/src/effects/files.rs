@@ -62,6 +62,7 @@ pub fn save_file_intent(
     let action = &op["normalized_action"];
     let before = input.before.as_ref().map(PreparedOutput::digest);
     let after = input.after.as_ref().map(PreparedOutput::digest);
+    crate::delegations::verify_publication(db, lease, &op, &input.path, before, after)?;
     let valid = match action["tool"].as_str() {
         Some("write_file") => after.is_some(),
         Some("edit_file") => before.is_some() && after.is_some(),

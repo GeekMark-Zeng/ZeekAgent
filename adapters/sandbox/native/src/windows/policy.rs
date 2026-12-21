@@ -93,6 +93,10 @@ pub(super) fn command(program: &Path, args: &[String]) -> Result<String> {
 }
 
 pub(super) fn launch(backend: &Backend, arg: &str) -> Result<Process> {
+    launch_piped(backend, arg, false)
+}
+
+pub(super) fn launch_piped(backend: &Backend, arg: &str, interactive: bool) -> Result<Process> {
     let binary = &backend.broker.path;
     let windows = unicode(&backend.windows.path)?;
     let env =
@@ -104,6 +108,7 @@ pub(super) fn launch(backend: &Backend, arg: &str) -> Result<Process> {
         &command,
         cwd,
         &env.encode_utf16().collect::<Vec<_>>(),
+        interactive,
     )?)
 }
 

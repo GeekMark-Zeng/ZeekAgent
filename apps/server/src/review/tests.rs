@@ -201,6 +201,15 @@ pub(crate) async fn workspace(
     rejected: bool,
     check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
 ) {
+    workspace_mode(permission, "sim", rejected, check).await
+}
+
+pub(crate) async fn workspace_mode(
+    permission: &str,
+    mode: &str,
+    rejected: bool,
+    check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
     let project = temp.path().join("project");
@@ -221,7 +230,7 @@ pub(crate) async fn workspace(
         .unwrap();
     publish(&store,"createSessionFromMessage",json!({
          "workspace_id":workspace["id"],"permission_level":permission,"execution_mode":"trusted_local",
-         "verification_strategy":"goal","harness_mode":"sim",
+         "verification_strategy":"goal","harness_mode":mode,
          "input":{"content_blocks":[{"type":"text","text":PROMPT}]}
     })).await.unwrap();
     let host = Host {

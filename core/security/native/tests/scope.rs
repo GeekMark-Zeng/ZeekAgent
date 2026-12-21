@@ -96,3 +96,31 @@ fn scope_names_are_logical_workspace_keys() {
     }
     assert!(FileScope::default().readable("app/[id]/page.tsx"));
 }
+
+#[test]
+fn reserving_a_child_leaf_denies_case_aliases_and_parent_replacement_without_widening_scope() {
+    let scope = FileScope::default()
+        .restrict_write(
+            vec![WriteAllowance {
+                target: subtree("src"),
+                operations: vec![FileEffect::Write, FileEffect::Delete],
+            }],
+            vec![],
+        )
+        .deny_writes(vec![file("src/orders/main.rs")]);
+    assert!(!scope.writable("src/orders/Main.rs", FileEffect::Write, false));
+    assert!(!scope.writable("src/orders", FileEffect::Delete, true));
+    assert!(!scope.writable("src/orders/main.rs/shadow", FileEffect::Write, false));
+    assert!(scope.writable("src/orders/shared.rs", FileEffect::Write, false));
+    assert!(!scope.writable("tests/test.rs", FileEffect::Write, false));
+}
+
+#[test]
+fn even_an_empty_read_intersection_precludes_a_whole_tree_capture() {
+    assert!(FileScope::default().unrestricted_reads());
+    assert!(
+        !FileScope::default()
+            .restrict_read(vec![])
+            .unrestricted_reads()
+    );
+}

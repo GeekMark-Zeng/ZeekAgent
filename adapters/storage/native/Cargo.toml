@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+fs2 = "0.4"
 getrandom = "0.4"
 ring = "0.17"
 hex.workspace = true
@@ -28,13 +29,17 @@ zeroize = "1"
 yaml-rust2 = { version = "0.11", default-features = false }
 zeekagent-verification.workspace = true
 zeekagent-domain.workspace = true
+zeekagent-history = { path = "../history-rs" }
 zeekagent-kernel.workspace = true
 zeekagent-context.workspace = true
 zeekagent-credentials.workspace = true
 zeekagent-models.workspace = true
+zeekagent-mcp.workspace = true
 zeekagent-model-api.workspace = true
 zeekagent-security.workspace = true
+zeekagent-sandbox.workspace = true
 zeekagent-tools.workspace = true
+zeekagent-delegation.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = "0.1"

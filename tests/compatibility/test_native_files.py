@@ -27,12 +27,30 @@ def _tool_messages(request):
     return [json.loads(item["content"]) for item in request["messages"] if item["role"] == "tool"]
 
 
+def _scope_request(request):
+    if not any(
+        t.get("function", {}).get("name") == "resolve_task_scope" for t in request.get("tools", ())
+    ):
+        return None
+    return response(
+        tool="resolve_task_scope",
+        name="scope",
+        action="keep",
+        evidence="",
+        write_scope=None,
+        release_ids=[],
+        question="",
+    )
+
+
 def test_create_and_edit_from_empty_workspace_preserves_checkpoint_diff(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     received = []
 
     def develop(request):
+        if scope := _scope_request(request):
+            return scope
         if reviewer(request):
             return response(tool="report_missing_evidence", reason="No tests executed.")
         results = _tool_messages(request)
@@ -142,6 +160,8 @@ def test_stale_digest_conflict_never_replaces_the_intervening_edit(tmp_path):
     replies = []
 
     def develop(request):
+        if scope := _scope_request(request):
+            return scope
         if reviewer(request):
             return response(tool="report_missing_evidence", reason="The input was edited.")
         results = _tool_messages(request)

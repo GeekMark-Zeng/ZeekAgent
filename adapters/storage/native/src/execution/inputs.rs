@@ -165,7 +165,7 @@ pub(super) fn submit(db: &Connection, req: &Call) -> Result<Reply> {
         .location(format!("/api/v1/runs/{}", run.id)))
 }
 
-fn pending(db: &Connection, run: &Run) -> Result<Vec<Value>> {
+pub(super) fn pending(db: &Connection, run: &Run) -> Result<Vec<Value>> {
     let ids = run.snapshot["pending_input_ids"]
         .as_array()
         .ok_or_else(Error::unavailable)?;
@@ -195,7 +195,7 @@ fn pending(db: &Connection, run: &Run) -> Result<Vec<Value>> {
         .collect()
 }
 
-fn settle(
+pub(super) fn settle(
     db: &Connection,
     req: &Call,
     run: &Run,
@@ -242,7 +242,7 @@ fn settle(
     Ok(())
 }
 
-fn materialize(db: &Connection, req: &Call, run: &Run, item: &Value) -> Result<()> {
+pub(super) fn materialize(db: &Connection, req: &Call, run: &Run, item: &Value) -> Result<()> {
     let data = &item["input"];
     admission::check_references(db, data, Some(&run.session))?;
     let mut blocks = admission::message_blocks(data)?;

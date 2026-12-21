@@ -181,6 +181,21 @@ impl Provider {
             "INSERT INTO zeek_provider_versions(provider_id,version,deleted,snapshot_json) VALUES(?,?,?,?)",
             params![self.id,version,deleted,snapshot.to_string()],
         )?;
+        self.replace_bindings(db, &definition, version, enabled, deleted)?;
+        publish(db, req, "provider", &snapshot, &source_digest)?;
+        Ok(snapshot)
+    }
+
+    pub(super) fn replace_bindings(
+        &self,
+        db: &Connection,
+        definition: &ProviderDefinition,
+        version: i64,
+        enabled: bool,
+        deleted: bool,
+    ) -> Result<()> {
+        let owner = self.owner.as_deref();
+        let aliases = self.aliases()?;
         db.execute(
             "DELETE FROM zeek_model_bindings WHERE scope=? AND json_extract(binding_json,'$.provider_resource_id')=?",
             params![owner.unwrap_or_default(),self.id],
@@ -203,8 +218,7 @@ impl Provider {
                 }
             }
         }
-        publish(db, req, "provider", &snapshot, &source_digest)?;
-        Ok(snapshot)
+        Ok(())
     }
 }
 

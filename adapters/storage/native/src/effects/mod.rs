@@ -6,6 +6,7 @@ mod admission;
 mod approvals;
 mod catalog;
 mod files;
+pub(crate) mod job;
 mod ledger;
 pub mod processes;
 pub use admission::{Admission, Admitted, Dispatch, admit, authority};

@@ -416,6 +416,9 @@ fn finish_owned(
     row["version"] = json!(version.checked_add(1).ok_or_else(mismatch)?);
     row["updated_at"] = json!(req.now);
     row["error"] = diagnostic;
+    if measured {
+        row["output_performance"] = super::metrics::performance(db, &row, &actual)?;
+    }
     if db.execute(
         "UPDATE zeek_attempts SET status=?,version=version+1,updated_at=?,snapshot_json=?
          WHERE id=? AND run_id=? AND version=? AND status='running'",

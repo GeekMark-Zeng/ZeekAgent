@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::{conflict, field, runs::Run};
 use crate::{Call, Error, Result, emit, new_id};
 
-const COUNTS: [&str; 6] = [
+pub(super) const COUNTS: [&str; 6] = [
     "input_tokens",
     "output_tokens",
     "total_tokens",

@@ -2,6 +2,7 @@
 //! their actual source files. Only an already authorized request may write them.
 mod document;
 mod files;
+mod history;
 mod journal;
 mod resources;
 mod validation;
@@ -13,16 +14,24 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use files::{Change, Scope};
+pub(crate) use history::{import_history, relocate_profile};
+pub(crate) use resources::McpSessions;
 pub(crate) use resources::attach;
+#[cfg(windows)]
+pub use resources::install_mcp_sandbox;
+pub use resources::watch_mcp;
+pub use resources::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
 pub use resources::{
-    allowed_tools, bind_agent, bind_template, refresh_resources, selected_skills, skills,
+    allowed_tools, bind_agent, bind_mcp, bind_template, refresh_resources, selected_skills, skills,
     verify_selection,
 };
 pub(crate) use yaml::{encode as encode_yaml, parse as decode_yaml};
 pub const SCHEMA: &str = concat!(
     include_str!("schema.sql"),
     "\n",
-    include_str!("resources/schema.sql")
+    include_str!("resources/schema.sql"),
+    "\n",
+    include_str!("resources/mcp/schema.sql")
 );
 pub(crate) fn initialize(db: &Connection) -> Result<()> {
     db.execute_batch(SCHEMA)?;
@@ -44,6 +53,16 @@ pub const OPERATIONS: &[&str] = &[
     "patchSkill",
     "deleteSkill",
     "validateSkill",
+    "listMcpServers",
+    "getMcpServer",
+    "createMcpServer",
+    "patchMcpServer",
+    "deleteMcpServer",
+    "createMcpConnection",
+    "closeMcpConnection",
+    "listMcpConnections",
+    "listMcpTools",
+    "patchMcpTool",
 ];
 
 fn invalid(reason: &str) -> Error {
@@ -104,6 +123,7 @@ fn scopes(id: Option<&str>) -> BTreeSet<String> {
 
 pub async fn startup(store: &Store) -> Result<()> {
     journal::recover(store).await?;
+    resources::recover_mcp(store).await?;
     refresh(store, None).await
 }
 
@@ -170,9 +190,17 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
         return Err(Error::missing());
     }
     req.epoch = store.epoch().to_owned();
-    req.prepared = json!({"running_settings":req.prepared["running_settings"]});
-    if req.operation.contains("Agent") || req.operation.contains("Skill") {
-        return resources::dispatch(store, req, key).await;
+    req.prepared = json!({"running_settings":req.prepared["running_settings"],"service_limits":req.prepared["service_limits"]});
+    if req.operation.contains("Agent")
+        || req.operation.contains("Skill")
+        || req.operation.contains("Mcp")
+    {
+        let mcp = req.operation.contains("Mcp");
+        let result = resources::dispatch(store, req, key).await;
+        if mcp {
+            resources::prune_mcp(store, None).await?;
+        }
+        return result;
     }
     let id = req.parameter("workspace_id").map(str::to_owned);
     if req.operation.contains("Workspace") != id.is_some() {

@@ -6,7 +6,7 @@ import os
 import sqlite3
 import sys
 import tempfile
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -27,7 +27,9 @@ NOTE = "First committed attachment.\n" * 128
 ANSWER = "Keep the note as it is."
 
 
-async def capture(root: Path, *, answer: bool = True) -> Path:
+async def capture(
+    root: Path, *, answer: bool = True, finished: bool = False, state: str = ""
+) -> Path:
     profile = root / "profile"
     profile.mkdir()
     project = root / "project"
@@ -40,34 +42,100 @@ async def capture(root: Path, *, answer: bool = True) -> Path:
     }
     (profile / "config.yaml").write_text(json.dumps(configuration), encoding="utf-8")
     probe = ProviderProbe()
-    probe.outputs = [
-        tool_stream([("write_file", {"path": "note.txt", "content": NOTE})]),
-        tool_stream([("ask_user", {"prompt": "Keep the note?"})]).replace("call_0", "call_1"),
-    ]
-    app = create_app(
-        AppSettings(data_dir=profile), model_transport=httpx2.MockTransport(probe.handle)
+    probe.outputs = (
+        []
+        if finished
+        else [
+            tool_stream([("write_file", {"path": "note.txt", "content": NOTE})]),
+            tool_stream([("ask_user", {"prompt": "Keep the note?"})]).replace("call_0", "call_1"),
+        ]
     )
-    with patch.dict(os.environ, {"ZEEK_USER_HOME": str(root / "home")}):
+    original = root / "external.txt"
+    if state == "waiting_approval":
+        original.write_text("No permission yet.", "utf-8")
+        probe.outputs = [tool_stream([("read_file", {"path": str(original)})])]
+
+    async def respond(request):
+        if state == "paused":
+            return httpx2.Response(
+                400,
+                json={
+                    "error": {
+                        "message": "Input exceeds context window",
+                        "type": "invalid_request_error",
+                        "code": "context_length_exceeded",
+                        "param": "messages",
+                    }
+                },
+            )
+        return await probe.handle(request)
+
+    crash = nullcontext()
+    if state == "recovery_required":
+        from zeekagent.adapters.engines.langgraph.execution.internal.application.operations import (
+            OperationService,
+        )
+
+        save = OperationService.record_result
+
+        async def lost(self, lease, status, result):
+            if (
+                status == "succeeded"
+                and lease.operation.normalized_action.get("tool") == "write_file"
+            ):
+                raise OSError("Interrupted receipt")
+            return await save(self, lease, status, result)
+
+        crash = patch.object(OperationService, "record_result", lost)
+    app = create_app(AppSettings(data_dir=profile), model_transport=httpx2.MockTransport(respond))
+    with patch.dict(os.environ, {"ZEEK_USER_HOME": str(root / "home")}), crash:
         async with (
             app.router.lifespan_context(app),
             httpx.AsyncClient(
                 transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
             ) as client,
         ):
+            if state == "waiting_approval":
+                response = await client.post(
+                    "/api/v1/agents",
+                    headers={"Idempotency-Key": "reader"},
+                    json={
+                        "write_scope": {"scope": "user"},
+                        "definition": {
+                            "name": "zeekagent",
+                            "type": "main",
+                            "description": "Await human approval.",
+                            "permission": "full",
+                            "system_prompt": "Read the requested file.",
+                            "tools": ["read_file"],
+                        },
+                    },
+                )
+                assert response.status_code == 201
             session = (await writer_session(client, project, "author")).json()
-            response = await create_turn(
-                client, session["id"], "note", text="Write a note and ask whether to keep it."
-            )
+            request = "Say hello." if finished else "Write a note and ask whether to keep it."
+            response = await create_turn(client, session["id"], "note", text=request)
             assert response.status_code == 202
             run = await wait_status(
                 client,
                 response.json()["run_id"],
-                {"waiting_input", "failed", "succeeded", "recovery_required"},
+                {
+                    "waiting_input",
+                    "failed",
+                    "succeeded",
+                    "recovery_required",
+                    "paused",
+                    "waiting_approval",
+                },
             )
-            assert run["status"] == "waiting_input", (run["status"], run.get("reason"))
-            assert (project / "note.txt").read_text("utf-8") == NOTE
+            expected = state or ("succeeded" if finished else "waiting_input")
+            assert run["status"] == expected, (run["status"], run.get("reason"))
+            if expected in {"waiting_input", "recovery_required"}:
+                assert (project / "note.txt").read_text("utf-8") == NOTE
+            if state == "waiting_approval":
+                assert "No permission yet." not in json.dumps(probe.requests)
             # Simulate shutdown with an admitted input that no worker has claimed yet.
-            if answer:
+            if answer and expected == "waiting_input":
                 app.state.runs.claim = AsyncMock(return_value=None)
                 endpoint = f"/api/v1/runs/{run['id']}"
                 questions = (await client.get(endpoint + "/questions")).json()["items"]

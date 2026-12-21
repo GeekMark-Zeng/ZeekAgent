@@ -61,7 +61,7 @@ pub fn append_message(conn: &Connection, req: &Call, entry: NewMessage<'_>) -> R
     Ok(snapshot)
 }
 
-pub(super) fn text(message: &Value) -> Result<String> {
+pub(crate) fn text(message: &Value) -> Result<String> {
     let blocks = message["content_blocks"]
         .as_array()
         .ok_or_else(Error::unavailable)?;
@@ -77,7 +77,7 @@ pub(super) fn cjk(ch: char) -> bool {
     matches!(ch,'\u{3400}'..='\u{4dbf}'|'\u{4e00}'..='\u{9fff}')
 }
 
-pub(super) fn tokens(value: &str) -> Vec<String> {
+pub(crate) fn tokens(value: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut output = Vec::new();
     let mut emit = |token: String| {

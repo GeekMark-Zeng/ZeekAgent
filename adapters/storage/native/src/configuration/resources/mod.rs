@@ -2,10 +2,19 @@
 //! credentials, task permissions or exemptions from current tool authorization.
 mod agents;
 mod catalog;
+mod mcp;
 mod mutations;
 mod selection;
 mod skills;
 
+pub(super) use agents::identity as agent_identity;
+pub(crate) use mcp::McpSessions;
+pub use mcp::bind_mcp;
+#[cfg(windows)]
+pub use mcp::install_mcp_sandbox;
+pub use mcp::watch_mcp;
+pub use mcp::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
+pub(super) use mcp::{prune as prune_mcp, recover as recover_mcp};
 pub(crate) use selection::attach;
 pub use selection::{allowed_tools, selected_skills, verify_selection};
 
@@ -28,6 +37,9 @@ pub(super) const WRITES: &[&str] = &[
     "createSkill",
     "patchSkill",
     "deleteSkill",
+    "createMcpServer",
+    "patchMcpServer",
+    "deleteMcpServer",
 ];
 
 fn field<'a>(value: &'a Value, name: &str) -> Result<&'a str> {
@@ -104,7 +116,7 @@ fn builtin(kind: &str) -> Result<Entries> {
     if kind == "agent" {
         let main = agents::builtin()?;
         result.insert(main.id().to_owned(), main);
-    } else {
+    } else if kind == "skill" {
         skills::builtin(&mut result)?
     }
     Ok(result)
@@ -122,6 +134,14 @@ pub(super) fn initialize(db: &Connection) -> Result<()> {
 }
 
 fn delta(material: Entries, old: &Entries) -> Result<Vec<Entry>> {
+    let mut rebound = Entries::new();
+    for mut item in material.into_values() {
+        preserve_skill_identity(&mut item, old)?;
+        if rebound.insert(item.id().to_owned(), item).is_some() {
+            return Err(conflict());
+        }
+    }
+    let material = rebound;
     let now = utc_now();
     let mut changes = vec![];
     for previous in old
@@ -139,6 +159,28 @@ fn delta(material: Entries, old: &Entries) -> Result<Vec<Entry>> {
         }
     }
     Ok(changes)
+}
+
+/// Legacy skill IDs include the absolute source location. Relocating a signed
+/// profile preserves the resource ID only within the exact same source layer.
+fn preserve_skill_identity(item: &mut Entry, previous: &Entries) -> Result<()> {
+    if item.kind != "skill" || item.layer != "user_zeek" || previous.contains_key(item.id()) {
+        return Ok(());
+    }
+    let mut candidates = previous.values().filter(|p| {
+        p.kind == item.kind
+            && p.layer == item.layer
+            && p.owner == item.owner
+            && p.name == item.name
+            && p.relative_path == item.relative_path
+    });
+    if let Some(existing) = candidates.next() {
+        if candidates.next().is_some() {
+            return Err(conflict());
+        }
+        item.value["id"] = json!(existing.id());
+    }
+    Ok(())
 }
 
 fn discover(
@@ -167,6 +209,8 @@ fn discover(
         }
         if kind == "agent" {
             agents::scan(scope, &prior, &mut catalog)?;
+        } else if kind == "mcp" {
+            mcp::scan(scope, &prior, &mut catalog)?;
         } else {
             if scope.id.is_some() {
                 skills::scan(scope, "workspace_common", &mut catalog, &mut budget)?;
@@ -267,14 +311,20 @@ pub(super) fn publish(db: &Connection, req: &Call) -> Result<Reply> {
 }
 
 pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) -> Result<Reply> {
+    if req.operation.contains("Mcp") && !req.operation.contains("McpServer") {
+        return mcp::dispatch(store, req, key).await;
+    }
     if req.operation == "validateSkill" {
         return skills::validate(&req);
     }
-    let agent = req.operation.contains("Agent");
-    let kind = if agent { "agent" } else { "skill" };
-    let id = req
-        .parameter(if agent { "agent_id" } else { "skill_id" })
-        .map(str::to_owned);
+    let (kind, parameter) = if req.operation.contains("Agent") {
+        ("agent", "agent_id")
+    } else if req.operation.contains("McpServer") {
+        ("mcp", "server_id")
+    } else {
+        ("skill", "skill_id")
+    };
+    let id = req.parameter(parameter).map(str::to_owned);
     let (key, replayed) = super::replay(store, key).await?;
     if let Some(reply) = replayed {
         return Ok(reply);

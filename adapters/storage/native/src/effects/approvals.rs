@@ -107,6 +107,23 @@ pub(super) fn authorization(
     high_risk: bool,
     reusable: bool,
 ) -> Result<Authorization> {
+    authorization_for(db, req, super::Owner::Run(lease), op, high_risk, reusable)
+}
+
+pub(super) fn authorization_for(
+    db: &Connection,
+    req: &Call,
+    owner: super::Owner<'_>,
+    op: &Value,
+    high_risk: bool,
+    reusable: bool,
+) -> Result<Authorization> {
+    if op["run_id"] != json!(owner.run())
+        || op["job_id"] != json!(owner.job())
+        || op["generation"] != json!(owner.generation())
+    {
+        return Err(changed());
+    }
     let raw:Option<(String,Option<String>)>=db.prepare_cached(
         "SELECT snapshot_json,decision_json FROM zeek_approvals
          WHERE operation_id=? AND request_version=? AND status=json_extract(snapshot_json,'$.status')"
@@ -131,7 +148,7 @@ pub(super) fn authorization(
         return Ok(Authorization::Denied);
     }
     let mut scopes = vec!["none"];
-    if !high_risk && reusable {
+    if !high_risk && reusable && owner.run().is_some() {
         scopes.extend(["session", "workspace", "user"]);
         let mut stmt = db.prepare_cached(
             "SELECT id FROM zeek_grants WHERE fingerprint=?1 AND (
@@ -141,8 +158,8 @@ pub(super) fn authorization(
         let rows = stmt.query_map(
             params![
                 value(op, "action_digest")?,
-                lease.session_id,
-                lease.workspace_id
+                owner.session(),
+                owner.workspace()
             ],
             |r| r.get::<_, String>(0),
         )?;
@@ -161,13 +178,14 @@ pub(super) fn authorization(
     let id = new_id("approval");
     let record = json!({
         "id":id,"version":1,"created_at":req.now,"updated_at":req.now,"operation_id":op["id"],
-        "run_id":lease.run_id,"job_id":null,"generation":lease.generation,"request_version":op["version"],
+        "run_id":owner.run(),"job_id":owner.job(),"generation":owner.generation(),"request_version":op["version"],
         "action_digest":op["action_digest"],"normalized_action":op["normalized_action"],"target":op["target"],
         "high_risk":high_risk,"allowed_decisions":["approve","reject"],"allowed_grant_scopes":scopes,
         "status":"pending","expires_at":null
     });
-    db.execute("INSERT INTO zeek_approvals(id,version,operation_id,request_version,run_id,status,snapshot_json)
-        VALUES(?,1,?,?,?,'pending',?)",params![id,value(op,"id")?,op["version"].as_i64(),lease.run_id,record.to_string()])?;
+    db.execute("INSERT INTO zeek_approvals(id,version,operation_id,request_version,run_id,job_id,status,snapshot_json)
+        VALUES(?,1,?,?,?,?,'pending',?)",params![id,value(op,"id")?,op["version"].as_i64(),
+            owner.run(),owner.job(),record.to_string()])?;
     event(db, req, op, &record, "approval.request")?;
     Ok(Authorization::Pending(id))
 }

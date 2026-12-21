@@ -20,8 +20,8 @@ mod windows;
 pub use windows::{
     CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,
     ManifestEntry, Mutation, PreparedCommand, PreparedMutation, PreparedRead, PreparedSearch,
-    PreparedSnapshot, Sandbox, SearchQuery, SearchResult, SnapshotManifest, Workspace,
-    WorkspaceIdentity,
+    PreparedSnapshot, PreparedStdio, Sandbox, SearchQuery, SearchResult, SnapshotManifest,
+    StdioSession, Workspace, WorkspaceIdentity,
 };
 
 /// Registered by the trusted host. An executable alone gives no read access to sibling files.

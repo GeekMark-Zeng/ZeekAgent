@@ -198,6 +198,7 @@ pub fn prepare(
         execution::effective_permission(db, req, lease)? == PermissionLevel::WorkspaceReadonly;
     let (developer, observer) = validation_actor(db, lease, &request.invocation_id, only)?;
     execution::verify_current_capture(db, req, effects::Owner::Run(lease), &request.snapshot_id)?;
+    crate::delegations::require_published_capture(db, &request.snapshot_id)?;
     let raw: String = db
         .prepare_cached("SELECT snapshot_json FROM zeek_snapshots WHERE id=? AND workspace_id=?")?
         .query_row(params![request.snapshot_id, scope.workspace_id], |r| {

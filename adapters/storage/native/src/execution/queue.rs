@@ -31,6 +31,7 @@ CROSS JOIN active
 WHERE active.total<min(?1,(SELECT json_extract(body,'$.limits.concurrent_runs') FROM zeek_settings WHERE id=1))
 AND (json_type(r.snapshot_json,'$.execution_limit') IS NULL OR active.managed<?2)
 AND r.worker_owner IS NULL AND s.archived_at IS NULL AND s.deleted_at IS NULL
+AND NOT EXISTS (SELECT 1 FROM zeek_history_runs h WHERE h.run_id=r.id AND h.held=1)
 AND ((r.status='queued' AND k.run_id IS NULL AND s.active_run_id IS NULL AND t.status='queued' AND e.status='queued'
       AND NOT EXISTS (SELECT 1 FROM zeek_runs older JOIN zeek_turns earlier ON earlier.id=older.turn_id
           WHERE older.status='queued' AND older.session_id=s.id AND earlier.ordinal<t.ordinal))
@@ -192,6 +193,13 @@ pub(super) fn confirm_disposition(
     decision: &str,
     source_id: &str,
 ) -> Result<()> {
+    if matches!(decision, "verified" | "not_required")
+        && crate::delegations::unsettled(db, &run.id, run.generation)?
+    {
+        return Err(conflict(
+            "Resolve the outstanding delegated work before completing delivery.",
+        ));
+    }
     if decision == "verified" {
         crate::verification::require_pass(db, &run.id, source_id)?;
     }

@@ -5,6 +5,7 @@ mod files;
 mod inputs;
 mod process;
 mod review_host;
+mod task_host;
 #[cfg(test)]
 mod tests;
 pub(super) use inputs::Programs;
@@ -16,7 +17,7 @@ use tokio::runtime::Handle;
 use zeekagent_processes::{
     self as native, Authority, Executor, FileScope, Journal, StopToken, Worktree,
 };
-use zeekagent_storage::{artifacts, execution::CaptureStage, verification};
+use zeekagent_storage::{artifacts, delegations, execution::CaptureStage, verification};
 use zeekagent_tools::Request;
 
 struct Job {
@@ -29,6 +30,8 @@ struct Job {
 struct Target {
     tree: Worktree,
     config: execution::CopyTarget,
+    policy: FileScope,
+    actor: Option<Arc<Actor>>,
 }
 
 #[derive(Clone)]
@@ -51,6 +54,7 @@ struct Prepared {
 enum Engine {
     Native(native::Prepared),
     Browser(Box<zeekagent_browser::Prepared>),
+    Mcp(Box<zeekagent_storage::configuration::McpInvocation>),
 }
 
 impl Engine {
@@ -58,6 +62,7 @@ impl Engine {
         match self {
             Self::Native(plan) => plan.action(),
             Self::Browser(item) => item.action(),
+            Self::Mcp(item) => &item.proposal,
         }
     }
 }
@@ -104,33 +109,98 @@ fn reason(error: &native::Error) -> String {
     }
 }
 
-impl Job {
-    async fn target(&self, store: &Store) -> Result<Target> {
-        let owner = self.owner.clone();
-        let req = call(store, "prepareWorkspaceAction");
-        let config = store
-            .read(move |db| {
-                execution::capture_target(db, &req, Owner::Run(&owner), CaptureStage::Current)
-            })
-            .await?;
-        let tree = Worktree {
-            workspace_id: config.workspace_id.clone(),
-            root: config.root_path.clone(),
-            identity: serde_json::from_value(config.root_identity.clone())?,
-            denied: crate::copies::protected(store)?,
-            scope: scope(&self.owner)?,
-        };
-        Ok(Target { tree, config })
+#[derive(Clone)]
+struct Actor {
+    invocation: String,
+    key: String,
+    tool: String,
+    candidate: Option<String>,
+    private: Option<Arc<delegations::PrivateTree>>,
+}
+
+impl Actor {
+    fn scope(&self, db: &Connection, owner: &Lease) -> Result<FileScope> {
+        if self.candidate != delegations::candidate_task_id(db, &self.invocation)? {
+            return Err(invalid());
+        }
+        delegations::guard_keyed(db, owner, &self.invocation, &self.tool, &self.key)
     }
 }
 
-fn scope(owner: &Lease) -> Result<FileScope> {
+fn mandate(db: &Connection, owner: &Lease) -> Result<FileScope> {
     if !owner.run["execution_limit"].is_null() {
         return Err(denied(
             "The delegated mandate requires its own verified file scope.",
         ));
     }
-    Ok(FileScope::default())
+    delegations::constraints(db, owner)?
+        .restrict(FileScope::default())
+        .map_err(|_| denied("The current assignment no longer authorizes that file scope."))
+}
+
+impl Target {
+    fn open(
+        store: &Store,
+        config: execution::CopyTarget,
+        scope: FileScope,
+        policy: FileScope,
+        actor: Option<Arc<Actor>>,
+    ) -> Result<Self> {
+        let mut root = config.root_path.clone();
+        let mut identity = &config.root_identity;
+        if let Some(guard) = actor.as_deref() {
+            if guard.private.is_some() != guard.candidate.is_some() {
+                return Err(invalid());
+            }
+            if let Some(view) = guard.private.as_deref() {
+                root.clone_from(&view.path);
+                identity = &view.identity;
+            }
+        }
+        let tree = Worktree {
+            workspace_id: config.workspace_id.clone(),
+            root,
+            identity: serde_json::from_value(identity.clone())?,
+            denied: crate::copies::protected(store)?,
+            scope,
+        };
+        Ok(Self {
+            tree,
+            config,
+            policy,
+            actor,
+        })
+    }
+}
+
+impl Job {
+    async fn target(&self, store: &Store, name: &str) -> Result<Target> {
+        let owner = self.owner.clone();
+        let req = call(store, "prepareWorkspaceAction");
+        let mut actor = Actor {
+            invocation: self.invocation.clone(),
+            key: self.key.clone(),
+            tool: name.to_owned(),
+            candidate: None,
+            private: None,
+        };
+        let (config, scope, policy, mut actor) = store
+            .read(move |db| {
+                let config =
+                    execution::capture_target(db, &req, Owner::Run(&owner), CaptureStage::Current)?;
+                actor.candidate = delegations::candidate_task_id(db, &actor.invocation)?;
+                let scope = actor.scope(db, &owner)?;
+                let policy = mandate(db, &owner)?;
+                Ok((config, scope, policy, actor))
+            })
+            .await?;
+        if actor.candidate.is_some() {
+            actor.private = delegations::private_tree(store, self.owner.clone(), &actor.invocation)
+                .await?
+                .map(Arc::new);
+        }
+        Target::open(store, config, scope, policy, Some(Arc::new(actor)))
+    }
 }
 
 impl Runs {
@@ -171,8 +241,16 @@ impl Runs {
         request: Request,
         cancel: &Cancellation,
     ) -> Result<Progress> {
-        let target = job.target(&self.store).await?;
         let name = request.name.clone();
+        let target = match job.target(&self.store, &name).await {
+            Ok(target) => target,
+            Err(error) if matches!(error.status, 400 | 403 | 404 | 422) => {
+                return Ok(Progress::Skip(Observation::error(&name, &error.message)));
+            }
+            Err(error) => return Err(error),
+        };
+        // Hold the private directory through final OS completion.
+        let _private = target.actor.clone();
         let plan = match self.prepare_local(&job, target, request, cancel).await {
             Ok(Ok(item)) => item,
             Ok(Err(reply)) => return Ok(Progress::Skip(reply)),
@@ -182,7 +260,10 @@ impl Runs {
             Err(e) => return Err(e),
         };
         let req = call(&self.store, "admitWorkspaceAction");
-        let args = files::normalized(&plan.request);
+        let args = match &plan.plan {
+            Engine::Mcp(item) => item.arguments.clone(),
+            _ => files::normalized(&plan.request),
+        };
         let owner = job.owner.clone();
         let current = owner.clone();
         let admission = self
@@ -249,6 +330,24 @@ impl Runs {
         };
         let attempt = permit.attempt_id.clone();
         let result = match plan {
+            Engine::Mcp(invocation) => {
+                let req = call(&self.store, "callMcpTool");
+                use zeekagent_storage::configuration::invoke_mcp;
+                match invoke_mcp(
+                    &self.store,
+                    &req,
+                    &live.owner,
+                    *invocation,
+                    permit.grant,
+                    cancel,
+                )
+                .await
+                {
+                    Ok(value) => Ok(ResultKind::Body(json!({"result":value}))),
+                    Err(e) if e.code == "operation_result_unknown" => Ok(ResultKind::Unknown),
+                    Err(e) => Ok(ResultKind::Error(e.message)),
+                }
+            }
             Engine::Browser(active) => self.browser_task(live, *active, permit, cancel).await,
             Engine::Native(item) => self.native_task(live, item, permit, cancel, &name).await,
         };

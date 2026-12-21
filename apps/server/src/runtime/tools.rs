@@ -47,12 +47,14 @@ impl Runs {
                     && owner.workspace_id.is_some()
                     && owner.working_copy_id.is_some();
                 Ok(Access {
+                    extension_tools: zeekagent_storage::configuration::mcp_extensions(db,&owner)?,
                     allowed_tools: Some(zeekagent_storage::configuration::allowed_tools(
                         db,
                         &owner.configuration,
                     )?),
                     browser,
                     review: workspace,
+                    delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: command,
                     command,
                     single: owner.configuration["harness"]["mode"] == "sim",
@@ -81,9 +83,50 @@ impl Runs {
         let request = surface.resolve(&proposal);
         let single = frame.cursor.calls_remaining() == 1 && frame.cursor.tool_key().ends_with("/0");
         let answer = frame.cursor.step() == Step::AwaitAnswer;
+        #[cfg(windows)]
+        if let Ok(request) = &request
+            && crate::tasks::needs_scope(&request.name)
+            && let Some(question) = crate::tasks::resolve_scope(
+                self,
+                &self.store,
+                frame.owner.clone(),
+                &frame.invocation,
+                stop,
+            )
+            .await?
+        {
+            let result = Observation::error(&request.name, &question);
+            return self.observe(frame, proposal, result).await;
+        }
         let result = match request {
             Err(e) => Observation::error("unavailable", &e.to_string()),
             Ok(Request { name, arguments }) => match name.as_str() {
+                #[cfg(windows)]
+                operation if zeekagent_tools::COORDINATION.contains(&operation) => {
+                    match crate::tasks::coordinate(
+                        self,
+                        &self.store,
+                        frame.owner.clone(),
+                        zeekagent_storage::delegations::Command {
+                            parent: &frame.invocation,
+                            name: &name,
+                            arguments: &arguments,
+                            key: &frame.cursor.tool_key(),
+                        },
+                        stop,
+                    )
+                    .await
+                    {
+                        Ok(response) if response["error"].is_string() => {
+                            Observation::error(&name, response["error"].as_str().unwrap())
+                        }
+                        Ok(response) => Observation::success(&name, response),
+                        Err(error) if error.status < 500 => {
+                            Observation::error(&name, &error.message)
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
                 "search_tools" => match surface.search(&arguments) {
                     Ok((result, load)) => {
                         if let Some(key) = load {
@@ -179,6 +222,12 @@ impl Runs {
                     Observation::error(&name, "Submit a verification report in a separate turn.")
                 }
                 "read_artifact" => self.artifact(&frame.owner, &arguments).await?,
+                #[cfg(windows)]
+                dynamic if dynamic.starts_with("mcp_tool_") => {
+                    return self
+                        .workspace(frame, proposal, Request { name, arguments }, stop)
+                        .await;
+                }
                 #[cfg(windows)]
                 "list_directory" | "read_file" | "search_files" | "search_content"
                 | "write_file" | "edit_file" | "delete_file" | "run_validation" | "run_shell"

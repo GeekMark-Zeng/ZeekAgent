@@ -125,6 +125,7 @@ impl Runs {
         let (prepared, continuations) = self
             .store
             .write(move |db| {
+                delegations::verify_model(db, &owner, &actor)?;
                 let prior = context::actor_continuations(db, &req, &owner, &actor, &turns)?;
                 let prepared = inference::run::prepare_run(db, &req, owner, &actor, &record)?;
                 Ok((prepared, prior))
@@ -169,6 +170,19 @@ impl Runs {
             return Err(invalid());
         }
         if request.name == "read_artifact" {
+            let current = owner.clone();
+            let actor = invocation.to_string();
+            let artifact = request.arguments["artifact_id"]
+                .as_str()
+                .ok_or_else(invalid)?
+                .to_owned();
+            if !self
+                .store
+                .read(move |db| delegations::artifact_allowed(db, &current, &actor, &artifact))
+                .await?
+            {
+                return Ok(json!({"error":"The artifact is not part of this assignment."}));
+            }
             return Ok(self.artifact(&owner, &request.arguments).await?.value);
         }
         let job = Job {

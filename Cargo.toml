@@ -4,6 +4,7 @@ members = [
     "adapters/api/native",
     "adapters/browser/native",
     "adapters/credentials/native",
+    "adapters/mcp/native",
     "adapters/models/native",
     "adapters/processes/native",
     "adapters/sandbox/native",
@@ -14,6 +15,7 @@ members = [
     "apps/supervisor",
     "core/context/native",
     "core/coordination/native",
+    "core/delegation/native",
     "core/domain/native",
     "core/kernel/native",
     "core/models",
@@ -24,6 +26,7 @@ members = [
     "core/verification/native",
     "harnesses/minimal/native",
     "harnesses/standard/native",
+    "tooling/migration/native",
 ]
 
 [workspace.package]
@@ -51,6 +54,7 @@ url = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 zeekagent-domain = { path = "core/domain/native" }
 zeekagent-context = { path = "core/context/native" }
+zeekagent-coordination = { path = "core/coordination/native" }
 zeekagent-kernel = { path = "core/kernel/native" }
 zeekagent-tools = { path = "core/tools" }
 zeekagent-runtime = { path = "core/runtime" }
@@ -62,9 +66,10 @@ zeekagent-sandbox = { path = "adapters/sandbox/native" }
 zeekagent-processes = { path = "adapters/processes/native" }
 zeekagent-security = { path = "core/security/native" }
 zeekagent-verification = { path = "core/verification/native" }
+zeekagent-delegation = { path = "core/delegation/native" }
 zeekagent-credentials = { path = "adapters/credentials/native" }
+zeekagent-mcp = { path = "adapters/mcp/native" }
 zeekagent-models = { path = "adapters/models/native" }
 zeekagent-model-api = { path = "core/models" }
 zeekagent-storage = { path = "adapters/storage/native" }
 zeekagent-api = { path = "adapters/api/native" }
-zeekagent-coordination = { path = "core/coordination/native" }

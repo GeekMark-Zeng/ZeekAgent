@@ -1,0 +1,354 @@
+//! A single owner serializes requests on one connection. Discovery and tool
+//! execution are separate: a refreshed catalog never grants itself approval.
+use super::{Error, LIMIT, Result, digest};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    future::Future,
+    pin::Pin,
+};
+
+pub type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+
+pub trait Channel: Send {
+    fn send(&mut self, request: Value) -> Pending<'_, ()>;
+    fn receive(&mut self) -> Pending<'_, Value>;
+    fn negotiated(&mut self, _protocol: &'static str) {}
+    fn close(&mut self) -> Pending<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn abort(&mut self) -> Pending<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const NOTIFICATIONS: usize = 256;
+const MAX_PAGES: usize = 128;
+const SCHEMA_BYTES: usize = 256 * 1024;
+
+struct Validator {
+    input: jsonschema::Validator,
+    output: Option<jsonschema::Validator>,
+}
+
+pub struct Session {
+    channel: Box<dyn Channel>,
+    protocol: &'static str,
+    sequence: u64,
+    changed: bool,
+    tools: Vec<Value>,
+    digest: String,
+    schema: BTreeMap<String, Validator>,
+    max_tools: usize,
+}
+
+fn local(schema: &Value, depth: u32) -> bool {
+    if depth > 48 {
+        return false;
+    }
+    match schema {
+        Value::Object(fields) => fields.iter().all(|(key, value)| match key.as_str() {
+            "$id" | "$dynamicRef" | "$recursiveRef" => false,
+            "$schema" => depth == 0 && value == "https://json-schema.org/draft/2020-12/schema",
+            "$ref" => value.as_str().is_some_and(|v| v.starts_with("#/")),
+            _ => local(value, depth + 1),
+        }),
+        Value::Array(values) => values.iter().all(|v| local(v, depth + 1)),
+        _ => true,
+    }
+}
+
+pub fn model_schema(schema: &Value) -> Result<Value> {
+    if schema["type"] != "object" || !local(schema, 0) {
+        return Err(Error::Protocol);
+    }
+    if serde_json::to_vec(schema)
+        .map_err(|_| Error::Protocol)?
+        .len()
+        > SCHEMA_BYTES
+    {
+        return Err(Error::Limit);
+    }
+    let mut model = schema.clone();
+    model
+        .as_object_mut()
+        .ok_or(Error::Protocol)?
+        .remove("$schema");
+    Ok(model)
+}
+
+fn validator(schema: &Value) -> Result<jsonschema::Validator> {
+    let checked = model_schema(schema)?;
+    jsonschema::options()
+        .with_draft(jsonschema::Draft::Draft202012)
+        .build(&checked)
+        .map_err(|_| Error::Protocol)
+}
+
+fn message(value: &Value) -> Result<()> {
+    if value["jsonrpc"] != "2.0" || !value.is_object() {
+        return Err(Error::Protocol);
+    }
+    if serde_json::to_vec(value)
+        .map_err(|_| Error::Protocol)?
+        .len()
+        > LIMIT
+    {
+        return Err(Error::Limit);
+    }
+    Ok(())
+}
+
+fn normalize(tool: &Value) -> Result<(String, Value)> {
+    let name = tool["name"]
+        .as_str()
+        .filter(|v| !v.trim().is_empty() && v.len() <= 128 && !v.chars().any(char::is_control))
+        .ok_or(Error::Protocol)?;
+    if !tool["inputSchema"].is_object()
+        || !tool["outputSchema"].is_null() && !tool["outputSchema"].is_object()
+        || tool.get("description").is_some_and(|v| !v.is_string())
+        || tool.get("annotations").is_some_and(|v| !v.is_object())
+        || tool.get("_meta").is_some_and(|v| !v.is_object())
+    {
+        return Err(Error::Protocol);
+    }
+    let mut data = json!({"name":name,"input_schema":tool["inputSchema"],"output_schema":tool["outputSchema"],
+        "description":tool["description"].as_str().unwrap_or(""),
+        "annotations":tool.get("annotations").cloned().unwrap_or_else(||json!({}))});
+    // Unknown tool metadata affects the approval identity even when it is not
+    // offered to the model. Never interpret it as trusted policy.
+    data["definition_digest"] = json!(digest(tool)?);
+    Ok((name.into(), data))
+}
+
+impl Session {
+    pub async fn start(channel: Box<dyn Channel>, max_tools: usize) -> Result<Self> {
+        if max_tools == 0 {
+            return Err(Error::Limit);
+        }
+        let mut session = Self {
+            channel,
+            protocol: VERSIONS[0],
+            sequence: 0,
+            changed: true,
+            tools: vec![],
+            digest: String::new(),
+            schema: BTreeMap::new(),
+            max_tools,
+        };
+        let answer = session
+            .request(
+                "initialize",
+                json!({"protocolVersion":VERSIONS[0],"capabilities":{},
+            "clientInfo":{"name":"ZeekAgent","version":env!("CARGO_PKG_VERSION")}}),
+            )
+            .await?;
+        session.protocol = VERSIONS
+            .iter()
+            .copied()
+            .find(|v| answer["protocolVersion"] == *v)
+            .ok_or(Error::Unsupported)?;
+        if !answer["capabilities"]["tools"].is_object()
+            || !answer["serverInfo"]["name"].is_string()
+            || !answer["serverInfo"]["version"].is_string()
+        {
+            return Err(Error::Protocol);
+        }
+        session.channel.negotiated(session.protocol);
+        session
+            .channel
+            .send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+            .await?;
+        session.refresh().await?;
+        Ok(session)
+    }
+
+    pub fn tools(&self) -> &[Value] {
+        &self.tools
+    }
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+    pub fn protocol(&self) -> &'static str {
+        self.protocol
+    }
+    pub fn changed(&self) -> bool {
+        self.changed
+    }
+    pub async fn close(&mut self) -> Result<()> {
+        self.channel.close().await
+    }
+    pub async fn abort(&mut self) -> Result<()> {
+        self.channel.abort().await
+    }
+
+    async fn signal(&mut self, value: &Value) -> Result<()> {
+        let Some(method) = value["method"].as_str() else {
+            return Err(Error::Protocol);
+        };
+        if value.get("result").is_some()
+            || value.get("error").is_some()
+            || value
+                .get("params")
+                .is_some_and(|v| !v.is_object() && !v.is_array())
+        {
+            return Err(Error::Protocol);
+        }
+        if let Some(id) = value.get("id") {
+            if !id.is_string() && !id.is_i64() {
+                return Err(Error::Protocol);
+            }
+            let reply = if method == "ping" {
+                json!({"jsonrpc":"2.0","id":id,"result":{}})
+            } else {
+                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unsupported request"}})
+            };
+            self.channel.send(reply).await?;
+        } else if method == "notifications/tools/list_changed" {
+            self.changed = true;
+        } else if !method.starts_with("notifications/") {
+            return Err(Error::Protocol);
+        }
+        Ok(())
+    }
+
+    async fn request(&mut self, method: &str, params: Value) -> Result<Value> {
+        self.sequence = self.sequence.checked_add(1).ok_or(Error::Limit)?;
+        let outgoing = json!({"jsonrpc":"2.0","method":method,"id":self.sequence,"params":params});
+        message(&outgoing)?;
+        self.channel.send(outgoing).await?;
+        for _ in 0..NOTIFICATIONS {
+            let mut value = self.channel.receive().await?;
+            message(&value)?;
+            if value.get("method").is_some() {
+                self.signal(&value).await?;
+                continue;
+            }
+            if value["id"] != self.sequence
+                || value.get("result").is_some() == value.get("error").is_some()
+            {
+                return Err(Error::Protocol);
+            }
+            if let Some(error) = value.get("error") {
+                if !error["code"].is_i64() || !error["message"].is_string() {
+                    return Err(Error::Protocol);
+                }
+                return Err(Error::Rejected);
+            }
+            if !value["result"].is_object() {
+                return Err(Error::Protocol);
+            }
+            return Ok(value["result"].take());
+        }
+        Err(Error::Limit)
+    }
+
+    pub async fn refresh(&mut self) -> Result<bool> {
+        self.changed = false;
+        let mut definitions = BTreeMap::new();
+        let mut cursors = BTreeSet::new();
+        let mut params = json!({});
+        let mut size = 0usize;
+        for _ in 0..MAX_PAGES {
+            let answer = self.request("tools/list", params).await?;
+            if self.changed {
+                return Err(Error::Catalog);
+            }
+            for tool in answer["tools"].as_array().ok_or(Error::Protocol)? {
+                if definitions.len() >= self.max_tools {
+                    return Err(Error::Limit);
+                }
+                size = size
+                    .checked_add(serde_json::to_vec(tool).map_err(|_| Error::Protocol)?.len())
+                    .ok_or(Error::Limit)?;
+                if size > LIMIT {
+                    return Err(Error::Limit);
+                }
+                let (name, data) = normalize(tool)?;
+                if definitions.insert(name, data).is_some() {
+                    return Err(Error::Catalog);
+                }
+            }
+            if !answer["nextCursor"].is_null() {
+                let cursor = answer["nextCursor"]
+                    .as_str()
+                    .filter(|v| !v.is_empty() && v.len() <= 4096)
+                    .ok_or(Error::Protocol)?;
+                if !cursors.insert(cursor.to_string()) {
+                    return Err(Error::Catalog);
+                }
+                params = json!({"cursor":cursor});
+                continue;
+            }
+            let tools: Vec<_> = definitions.into_values().collect();
+            let revision = digest(&json!(tools))?;
+            if revision == self.digest {
+                return Ok(false);
+            }
+            let mut schema = BTreeMap::new();
+            for tool in &tools {
+                let input = validator(&tool["input_schema"])?;
+                let output = tool["output_schema"]
+                    .is_object()
+                    .then(|| validator(&tool["output_schema"]))
+                    .transpose()?;
+                schema.insert(
+                    tool["name"].as_str().ok_or(Error::Protocol)?.to_owned(),
+                    Validator { input, output },
+                );
+            }
+            self.digest = revision;
+            self.tools = tools;
+            self.schema = schema;
+            return Ok(true);
+        }
+        Err(Error::Limit)
+    }
+
+    pub fn accepts(&self, expected: &str, name: &str, arguments: &Value) -> Result<()> {
+        if self.changed || expected != self.digest {
+            return Err(Error::Catalog);
+        }
+        if !arguments.is_object()
+            || !self
+                .schema
+                .get(name)
+                .ok_or(Error::Catalog)?
+                .input
+                .is_valid(arguments)
+        {
+            return Err(Error::Rejected);
+        }
+        Ok(())
+    }
+
+    pub async fn invoke(&mut self, expected: &str, name: &str, arguments: Value) -> Result<Value> {
+        self.accepts(expected, name, &arguments)?;
+        let result = self
+            .request("tools/call", json!({"name":name,"arguments":arguments}))
+            .await?;
+        if result.get("isError").is_some_and(|v| !v.is_boolean()) {
+            return Err(Error::Protocol);
+        }
+        if result["isError"] == true {
+            return Err(Error::Rejected);
+        }
+        let content = result["content"].as_array().ok_or(Error::Protocol)?;
+        if content.iter().any(|item| match item["type"].as_str() {
+            Some("text") => !item["text"].is_string(),
+            Some("image" | "audio") => !item["data"].is_string() || !item["mimeType"].is_string(),
+            Some("resource_link") => !item["uri"].is_string(),
+            Some("resource") => !item["resource"]["uri"].is_string(),
+            _ => true,
+        }) {
+            return Err(Error::Protocol);
+        }
+        if let Some(check) = &self.schema.get(name).ok_or(Error::Protocol)?.output
+            && !check.is_valid(&result["structuredContent"])
+        {
+            return Err(Error::Protocol);
+        }
+        Ok(json!({"content":content,"structuredContent":result["structuredContent"]}))
+    }
+}

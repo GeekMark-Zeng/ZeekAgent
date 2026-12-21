@@ -110,7 +110,11 @@ fn resolve(value: &Value) -> Result<Value> {
     normalized(result)
 }
 
-pub(super) fn identity(name: &str, layer: &str, owner: Option<&str>) -> Result<String> {
+pub(in crate::configuration) fn identity(
+    name: &str,
+    layer: &str,
+    owner: Option<&str>,
+) -> Result<String> {
     let digest = digest(&json!({"name":name,"scope":layer,"workspace_id":owner}))?;
     Ok(format!("agent_{}", &digest[7..39]))
 }

@@ -4,6 +4,7 @@ mod catalog;
 mod credentials;
 mod files;
 mod jobs;
+mod legacy;
 mod migration;
 mod profile;
 mod references;
@@ -18,7 +19,9 @@ use crate::{Call, Error, Reply, RequestKey, Result, Store};
 pub use access::{load_binding, resolve_credential, verify_access};
 pub(crate) use files::{exported, synchronize};
 pub use jobs::{load_job_binding, publish_discovery};
+pub(crate) use legacy::restore_provider;
 pub(crate) use migration::{rewrites, stage_migration};
+pub(crate) use secrets::{McpCredential, verify_history_credentials};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 

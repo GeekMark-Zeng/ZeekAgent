@@ -5,6 +5,7 @@
 mod copies;
 mod review;
 mod runtime;
+mod tasks;
 mod workers;
 
 use std::{

@@ -90,9 +90,25 @@ struct WriteBoundary {
 pub struct FileScope {
     reads: Option<BTreeSet<PathTarget>>,
     writes: Vec<WriteBoundary>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    reserved: BTreeSet<String>,
 }
 
 impl FileScope {
+    /// Only absence of a read boundary admits a full-tree capture. An empty
+    /// selector set still means the actor cannot read any project file.
+    pub fn unrestricted_reads(&self) -> bool {
+        self.reads.is_none()
+    }
+
+    /// Reserve child-owned leaves without granting access to any new path.
+    /// Removing such a reservation requires rebuilding the parent authority.
+    pub fn deny_writes(mut self, owned: Vec<PathTarget>) -> Self {
+        self.reserved
+            .extend(owned.into_iter().map(|p| p.path.to_lowercase()));
+        self
+    }
+
     pub fn allows_input(&self, desired: &PathTarget) -> bool {
         self.reads.as_ref().is_none_or(|layer| {
             layer
@@ -160,6 +176,13 @@ impl FileScope {
             return false;
         }
         let folded = path.to_lowercase();
+        if self
+            .reserved
+            .iter()
+            .any(|other| *other == folded || below(&folded, other) || below(other, &folded))
+        {
+            return false;
+        }
         self.writes.iter().all(|layer| {
             !layer.denied.iter().any(|deny| {
                 &folded == deny || below(&folded, deny) || (recursive && below(deny, &folded))

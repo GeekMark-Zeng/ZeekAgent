@@ -4,6 +4,52 @@ use serde_json::{Value, json};
 use super::{conflict, field, transaction};
 use crate::{Call, Error, Result, emit, new_id, visible_job, visible_run};
 
+pub(super) fn supported(kind: &str) -> bool {
+    matches!(
+        kind,
+        "provider_test"
+            | "model_discovery"
+            | "working_copy"
+            | "session_title"
+            | "mcp_connection"
+            | "hyper_coordination"
+            | "hyper_conversation"
+            | "hyper_review"
+            | "hyper_experience"
+    )
+}
+
+pub(super) fn hyper_matches(
+    kind: &str,
+    payload: &Value,
+    run: Option<&str>,
+    result: Option<&Value>,
+) -> bool {
+    let keys: &[&str] = match kind {
+        "hyper_conversation" => &["turn_id"],
+        "hyper_coordination" => &["objective_id"],
+        "hyper_review" => &["objective_id", "review_id"],
+        "hyper_experience" => &["objective_id", "report_id"],
+        _ => return true,
+    };
+    if run.is_some()
+        || ["session_id", "run_id", "workspace_id", "working_copy_id"]
+            .iter()
+            .any(|k| !payload[*k].is_null() || result.is_some_and(|r| !r[*k].is_null()))
+    {
+        return false;
+    }
+    keys.iter().all(|&key| {
+        payload[key].as_str().is_some_and(|s| !s.trim().is_empty())
+            && result.is_none_or(|r| {
+                if kind == "hyper_experience" && key == "objective_id" && r.get(key).is_none() {
+                    return true;
+                }
+                r[key] == payload[key]
+            })
+    })
+}
+
 pub(super) fn event(db: &Connection, req: &Call, snapshot: &Value, payload: &Value) -> Result<()> {
     let id = field(snapshot, "id")?;
     super::copies::sync_job(db, req, snapshot, payload)?;
@@ -52,10 +98,8 @@ pub fn enqueue_job(
     transaction(db, req)?;
     if !payload.is_object()
         || !matches!(recovery_policy, "restart" | "reconcile")
-        || !matches!(
-            kind,
-            "provider_test" | "model_discovery" | "working_copy" | "session_title"
-        )
+        || !supported(kind)
+        || !hyper_matches(kind, &payload, run_id, None)
     {
         return Err(Error::invalid("Invalid job type or recovery policy."));
     }
@@ -73,6 +117,34 @@ pub fn enqueue_job(
         return Err(Error::invalid(
             "A model job requires a current provider binding.",
         ));
+    }
+    if kind == "mcp_connection" {
+        if recovery_policy != "restart"
+            || run_id.is_some()
+            || !payload["execution_context"].is_object()
+            || !payload["server"]["version"].as_u64().is_some_and(|v| v > 0)
+            || !payload["server"]["id"]
+                .as_str()
+                .is_some_and(|v| !v.is_empty())
+            || !payload["connection_id"]
+                .as_str()
+                .is_some_and(|v| !v.is_empty())
+            || !(payload["workspace_id"].is_null() || payload["workspace_id"].is_string())
+        {
+            return Err(Error::invalid(
+                "A connection job requires a pinned server and session.",
+            ));
+        }
+        let session = field(&payload, "session_id")?;
+        if !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_sessions WHERE id=? AND workspace_id IS ?
+             AND archived_at IS NULL AND deleted_at IS NULL",
+            )?
+            .exists(params![session, payload["workspace_id"].as_str()])?
+        {
+            return Err(Error::missing());
+        }
     }
     if let Some(run) = run_id {
         visible_run(db, run)?;

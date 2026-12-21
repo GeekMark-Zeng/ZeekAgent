@@ -9,11 +9,24 @@ use serde_json::{Value, json};
 use super::{copies::path_key, field, runs::Run, transaction};
 use crate::{Call, Error, Result, conversations::digest, effects, emit};
 
-fn eligible(op: &Value, copy: &str) -> bool {
+fn eligible(db: &Connection, op: &Value, copy: &str) -> Result<bool> {
     let action = &op["normalized_action"];
-    op["execution_context"]["working_copy_id"] == copy
+    if let Some(id) = op["invocation_id"].as_str() {
+        // A delegated candidate belongs to a private tree. Its publishing
+        // operation, if any, is separately recorded under the parent.
+        if !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_invocations WHERE id=? AND run_id=?
+             AND json_extract(snapshot_json,'$.kind')<>'subagent'",
+            )?
+            .exists([id, field(op, "run_id")?])?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(op["execution_context"]["working_copy_id"] == copy
         && action["kind"] != "external_file"
-        && action["task_candidate"] != true
+        && action["task_candidate"] != true)
 }
 
 fn direct(op: &Value) -> bool {
@@ -54,7 +67,7 @@ pub fn notify_changes(db: &Connection, req: &Call, operation: &Value) -> Result<
     let Some(copy) = operation["execution_context"]["working_copy_id"].as_str() else {
         return Ok(());
     };
-    if !eligible(operation, copy) {
+    if !eligible(db, operation, copy)? {
         return Ok(());
     }
     let Some((session,turn,workspace))=db.prepare_cached(
@@ -335,7 +348,7 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
         let mut published = HashSet::new();
         for row in q.query_map([&run.id, copy], |r| r.get::<_, String>(0))? {
             let op = effects::get(db, &row?)?;
-            if !eligible(&op, copy)
+            if !eligible(db, &op, copy)?
                 || op["target"]
                     .get("workspace_id")
                     .is_some_and(|v| v.as_str() != run.workspace.as_deref())
@@ -392,7 +405,19 @@ pub(super) fn pin(db: &Connection, run: &Run) -> Result<Option<String>> {
             OR json_array_length(snapshot_json,'$.normalized_action.changes')>0
             OR EXISTS(SELECT 1 FROM zeek_capture_links WHERE operation_id=zeek_operations.id)) LIMIT 1"
     )?.exists([&run.id,copy])?{return Ok(None);}
-    let mut data = record(db, run)?;
+    persist(db, run, record(db, run)?)
+}
+
+pub(super) fn pin_legacy(db: &Connection, run: &Run, files: Vec<Value>) -> Result<Option<String>> {
+    let files = Value::Array(files);
+    let key = revision(&run.id, &files, &json!(0), &json!(0))?;
+    let data = json!({"run_id":run.id,"session_id":run.session,"revision":key,
+        "total":files.as_array().map(Vec::len).unwrap_or(0),"files":files,
+        "next_offset":null,"unknown_operations":0,"active_operations":0});
+    persist(db, run, data)
+}
+
+fn persist(db: &Connection, run: &Run, mut data: Value) -> Result<Option<String>> {
     if data["total"] == 0 {
         return Ok(None);
     }

@@ -120,7 +120,7 @@ impl Entry {
         if let Some(prior) = prior {
             if prior.kind != self.kind
                 || prior.owner != self.owner
-                || prior.name != self.name
+                || self.kind != "mcp" && prior.name != self.name
                 || prior.layer != self.layer
             {
                 return Err(conflict());
@@ -156,11 +156,14 @@ impl Entry {
         if current.checked_add(1) != Some(self.version()) || self.id().is_empty() {
             return Err(conflict());
         }
+        if self.kind == "mcp" && current > 0 {
+            mcp::server_changed(db, req, self)?;
+        }
         let body = self.value.to_string();
         db.execute(
             "INSERT INTO zeek_config_resources(id,kind,owner,layer,name,relative_path,enabled_override,
              deleted,blocked,version,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)
-             ON CONFLICT(id) DO UPDATE SET relative_path=excluded.relative_path,
+             ON CONFLICT(id) DO UPDATE SET relative_path=excluded.relative_path,name=excluded.name,
              enabled_override=excluded.enabled_override,deleted=excluded.deleted,blocked=excluded.blocked,
              version=excluded.version,snapshot_json=excluded.snapshot_json",
             params![self.id(),self.kind,self.owner,self.layer,self.name,self.relative_path,self.enabled,
@@ -290,6 +293,9 @@ pub(super) fn page(
                 .optional()?;
             if let Some((raw, deleted, blocked)) = prior {
                 row.value = serde_json::from_str(&raw)?;
+                if kind == "mcp" {
+                    row.name = field(&row.value, "name")?.to_owned();
+                }
                 row.deleted = deleted;
                 row.blocked = blocked;
                 frozen.insert(id, row);

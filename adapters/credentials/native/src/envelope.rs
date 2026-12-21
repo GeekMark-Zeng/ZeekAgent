@@ -168,3 +168,82 @@ impl Master {
         Secret::new(value).map_err(|_| Error::Unavailable)
     }
 }
+
+const BACKUP_DOMAIN: &[u8] = b"ZeekAgent native backup key v1\0";
+
+impl Master {
+    /// Distinct binary envelopes keep recovery keys outside all provider
+    /// credential formats. The backup id is authenticated with the key.
+    pub fn wrap_backup(&self, id: &str, key: &[u8; 32]) -> Result<Vec<u8>> {
+        let name = id.strip_prefix("backup_").ok_or(Error::Invalid)?;
+        if name.len() != 32 || !name.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error::Invalid);
+        }
+        let mut data = Zeroizing::new(Vec::with_capacity(BACKUP_DOMAIN.len() + id.len() + 32));
+        data.extend_from_slice(BACKUP_DOMAIN);
+        data.extend_from_slice(id.as_bytes());
+        data.extend_from_slice(key);
+        Ok(self.0.encrypt(&data).into_bytes())
+    }
+
+    pub fn unwrap_backup(&self, id: &str, sealed: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
+        if sealed.len() > 1024
+            || !id
+                .strip_prefix("backup_")
+                .is_some_and(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err(Error::Unavailable);
+        }
+        let token = std::str::from_utf8(sealed).map_err(|_| Error::Unavailable)?;
+        let data = Zeroizing::new(self.0.decrypt(token).map_err(|_| Error::Unavailable)?);
+        let key = data
+            .strip_prefix(BACKUP_DOMAIN)
+            .and_then(|b| b.strip_prefix(id.as_bytes()))
+            .filter(|b| b.len() == 32)
+            .ok_or(Error::Unavailable)?;
+        let mut out = Zeroizing::new([0u8; 32]);
+        out.copy_from_slice(key);
+        Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod backups {
+    use super::*;
+    fn key() -> Master {
+        Master::from_encoded(&Fernet::generate_key()).unwrap()
+    }
+    const A: &str = "backup_aaaabbbbccccddddeeeeffff11112222";
+    const B: &str = "backup_0000bbbbccccddddeeeeffff11112222";
+
+    #[test]
+    fn a_recovery_envelope_cannot_authorize_another_backup() {
+        let master = key();
+        let sealed = master.wrap_backup(A, &[7; 32]).unwrap();
+        assert_eq!(&*master.unwrap_backup(A, &sealed).unwrap(), &[7; 32]);
+        assert!(master.unwrap_backup(B, &sealed).is_err());
+        assert!(key().unwrap_backup(A, &sealed).is_err());
+    }
+    #[test]
+    fn altered_recovery_data_is_not_decrypted() {
+        let master = key();
+        let mut sealed = master.wrap_backup(A, &[1; 32]).unwrap();
+        sealed[31] ^= 1;
+        assert!(master.unwrap_backup(A, &sealed).is_err());
+    }
+    #[test]
+    fn an_api_secret_cannot_act_as_the_key_for_a_backup() {
+        let master = key();
+        let user = Identity {
+            credential_id: A,
+            workspace_id: None,
+            kind: Kind::ProviderApiKey,
+        };
+        let sealed = master
+            .seal(user, &Secret::new(Value::String("text".into())).unwrap())
+            .unwrap();
+        assert!(master.unwrap_backup(A, &sealed).is_err());
+        let wrapped = master.wrap_backup(A, &[3; 32]).unwrap();
+        assert!(master.open(user, 1, &wrapped).is_err());
+    }
+}

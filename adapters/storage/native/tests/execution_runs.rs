@@ -6,12 +6,14 @@ mod artifacts;
 mod changes;
 #[path = "execution_runs/copies.rs"]
 mod copies;
-#[path = "execution_runs/permissions.rs"]
-mod permissions;
 #[path = "execution_runs/inputs.rs"]
 mod inputs;
 #[path = "execution_runs/journal.rs"]
 mod journal;
+#[path = "execution_runs/metrics.rs"]
+mod metrics;
+#[path = "execution_runs/permissions.rs"]
+mod permissions;
 #[path = "execution_runs/streams.rs"]
 mod streams;
 #[path = "execution_runs/titles.rs"]

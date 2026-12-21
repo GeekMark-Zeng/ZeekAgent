@@ -42,6 +42,13 @@ struct Readers {
 /// lock. A dropped request or cancelled shutdown cannot release it early.
 pub struct Store {
     writer: Writer,
+    pub(crate) view: ReadView,
+    pub(crate) mcp: crate::configuration::McpSessions,
+}
+
+/// Scope-limited history tools can hold a reader without starting a writer,
+/// a worker, or an event publisher in the candidate directory.
+pub(crate) struct ReadView {
     readers: Arc<Readers>,
     epoch: String,
     pub(crate) documents: Arc<crate::execution::ChangeDocuments>,
@@ -169,7 +176,7 @@ pub(crate) fn verify_layout(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<String> {
+pub(crate) fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<String> {
     if fresh {
         let mut key = [0; 32];
         getrandom::fill(&mut key).map_err(|_| Error::unavailable())?;
@@ -184,10 +191,12 @@ fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<Stri
         db.execute_batch(artifacts::SCHEMA)?;
         db.execute_batch(crate::conversations::SCHEMA)?;
         db.execute_batch(crate::execution::SCHEMA)?;
+        db.execute_batch(crate::history::SCHEMA)?;
         db.execute_batch(crate::providers::SCHEMA)?;
         db.execute_batch(crate::effects::SCHEMA)?;
         db.execute_batch(crate::inference::SCHEMA)?;
         db.execute_batch(crate::verification::SCHEMA)?;
+        db.execute_batch(crate::delegations::SCHEMA)?;
         settings::initialize(db, origins)?;
         crate::configuration::initialize(db)?;
     }
@@ -219,7 +228,11 @@ impl Store {
         )
         .await?;
         let init = writer
-            .transact(move |tx| initialize(tx, fresh, origins))
+            .transact(move |tx| {
+                let epoch = initialize(tx, fresh, origins)?;
+                crate::history::ready(tx)?;
+                Ok(epoch)
+            })
             .await;
         let epoch = match init {
             Ok(confirmed) => confirmed.value,
@@ -229,15 +242,43 @@ impl Store {
             }
         };
         Ok(Self {
-            epoch,
             writer,
+            view: ReadView::new(profile, epoch),
+            mcp: Default::default(),
+        })
+    }
+
+    pub fn epoch(&self) -> &str {
+        self.view.epoch()
+    }
+
+    pub fn directory(&self) -> &Path {
+        self.view.directory()
+    }
+
+    pub fn subscribe(&self) -> CommitSignal {
+        self.writer.subscribe()
+    }
+
+    pub async fn read<R: Send + 'static>(
+        &self,
+        op: impl FnOnce(&Connection) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        self.view.read(op).await
+    }
+}
+
+impl ReadView {
+    pub(crate) fn new(profile: Arc<Profile>, epoch: String) -> Self {
+        Self {
+            epoch,
             documents: Arc::default(),
             readers: Arc::new(Readers {
                 pool: Mutex::new(Vec::new()),
                 permits: Arc::new(Semaphore::new(READERS)),
                 profile,
             }),
-        })
+        }
     }
 
     pub fn epoch(&self) -> &str {
@@ -246,10 +287,6 @@ impl Store {
 
     pub fn directory(&self) -> &Path {
         &self.readers.profile.root
-    }
-
-    pub fn subscribe(&self) -> CommitSignal {
-        self.writer.subscribe()
     }
 
     /// Every read owns a short, consistent, physically read-only SQLite snapshot.
@@ -286,12 +323,14 @@ impl Store {
         .await
         .map_err(|_| Error::unavailable())?
     }
+}
 
+impl Store {
     pub async fn write<R: Send + 'static>(
         &self,
         op: impl FnOnce(&Transaction<'_>) -> Result<R> + Send + 'static,
     ) -> Result<R> {
-        let epoch = self.epoch.clone();
+        let epoch = self.view.epoch.clone();
         self.writer
             .transact(move |tx| {
                 verify_epoch(tx, &epoch)?;
@@ -340,15 +379,18 @@ impl Store {
     }
 
     pub async fn shutdown(self) -> Result<()> {
+        self.mcp.shutdown();
         self.writer.shutdown().await?;
         let _all = self
+            .view
             .readers
             .permits
             .clone()
             .acquire_many_owned(READERS as u32)
             .await
             .map_err(|_| Error::unavailable())?;
-        self.readers
+        self.view
+            .readers
             .pool
             .lock()
             .map_err(|_| Error::unavailable())?

@@ -26,6 +26,8 @@ pub fn response(reply: Reply) -> Result<Response> {
     } else {
         (status, Json(reply.body)).into_response()
     };
+    resp.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     if let Some(version) = reply.version {
         resp.headers_mut().insert(
             header::ETAG,
@@ -183,6 +185,19 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
         };
         spec.validate(&call.body)?;
     }
+    if write_epoch(&method, &call)
+        && call.body["database_epoch"]
+            .as_str()
+            .or_else(|| call.query.get("database_epoch").map(String::as_str))
+            != Some(call.epoch.as_str())
+    {
+        return Err(Error::new(
+            409,
+            "dependency_conflict",
+            "The coordination database changed.",
+        )
+        .details(json!({"reason":"database_epoch_changed"})));
+    }
     let identity = key
         .map(|v| RequestKey::new(method.as_str(), &path, &v, &call))
         .transpose()?;
@@ -200,6 +215,12 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
                 | "patchServiceSettings"
                 | "cancelJob"
                 | "stopProcess"
+                | "revokeGrant"
+                | "stopHyperTask"
+                | "stopHyperObjective"
+                | "updateHyperTaskExecutionSettings"
+                | "deleteHyperConversation"
+                | "updateHyperAgent"
         ) || zeekagent_storage::providers::OPERATIONS.contains(&call.operation.as_str()))
     {
         let reply = tokio::spawn(async move {
@@ -213,6 +234,10 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
         return response(reply);
     }
     response(invoke(app, call, identity, write).await?)
+}
+
+fn write_epoch(method: &Method, call: &Call) -> bool {
+    *method != Method::GET && call.operation.contains("Hyper")
 }
 
 async fn invoke(

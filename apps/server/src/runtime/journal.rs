@@ -120,8 +120,11 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                 invocation,
                 cursor,
             };
-            if frame.cursor.step() != Step::AwaitAnswer && frame.cursor.calls_remaining() == 0 {
-                boundary(db, &req, &mut frame)?;
+            if frame.cursor.step() == Step::AwaitAnswer
+                || frame.cursor.calls_remaining() > 0
+                || !boundary(db, &req, &mut frame)?
+            {
+                zeekagent_storage::delegations::track_inputs(db, &req, &frame.owner)?;
             }
             save(db, &req, &frame)?;
             Ok(frame)
@@ -142,6 +145,9 @@ pub fn boundary(db: &Connection, req: &Call, frame: &mut Frame) -> Result<bool> 
         frame.cursor.input_changed().map_err(|_| invalid())?;
     }
     frame.owner = Arc::new(input.lease);
+    if applied {
+        zeekagent_storage::delegations::track_inputs(db, req, &frame.owner)?;
+    }
     Ok(applied)
 }
 

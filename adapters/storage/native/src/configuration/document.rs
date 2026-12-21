@@ -22,7 +22,7 @@ pub(super) struct Revision {
     pub bytes: Option<Vec<u8>>,
 }
 
-fn selected(value: &Value, workspace: bool) -> Result<Value> {
+pub(super) fn selected(value: &Value, workspace: bool) -> Result<Value> {
     let mut subset = value.clone();
     let fields = subset
         .as_object_mut()
@@ -294,7 +294,9 @@ pub(super) fn publish(
     if previous.as_ref() == Some(&state) {
         return Ok(());
     }
-    if from_file && (previous.is_some() || revision.bytes.is_some()) {
+    if from_file && (previous.is_some() || revision.bytes.is_some()
+        || db.prepare_cached("SELECT 1 FROM zeek_providers WHERE workspace_id IS ? AND deleted=0 AND root<>''")?
+            .exists([source.id.as_deref()])?) {
         providers::synchronize(
             db,
             req,

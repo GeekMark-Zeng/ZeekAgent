@@ -52,6 +52,7 @@ fn current(db: &Connection, run: &str) -> Result<Option<Value>> {
          JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
          LEFT JOIN zeek_developments d ON d.id=json_extract(r.snapshot_json,'$.development_id')
          WHERE r.id=?1 AND v.permission_revision=s.permission_revision
+           AND NOT EXISTS (SELECT 1 FROM zeek_candidate_inputs WHERE snapshot_id=v.snapshot_id)
            AND v.policy_revision=coalesce(json_extract(c.snapshot_json,'$.verification_policy.revision'),0)
            AND (d.id IS NULL OR (d.session_id=r.session_id
                AND json_extract(d.snapshot_json,'$.verification_policy.revision')=v.policy_revision))

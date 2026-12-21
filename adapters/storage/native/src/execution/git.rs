@@ -162,7 +162,7 @@ pub async fn read_git(store: &Store, req: Call, runner: GitRunner) -> Result<Rep
         image.parent().ok_or_else(Error::unavailable)?.to_owned(),
     ];
     let start = registered.clone();
-    let body = comparison::project(store, Arc::new(req), move |docs, req| {
+    let body = comparison::project(&store.view, Arc::new(req), move |docs, req| {
         if workspaces::identity(&start.root).map_err(|_| changed())? != start.identity {
             return Err(changed());
         }

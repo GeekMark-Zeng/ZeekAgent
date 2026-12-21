@@ -100,6 +100,7 @@ impl Scope {
                      WHERE a.id=? AND a.run_id=? AND i.id=? AND i.generation=?
                        AND a.kind='model' AND a.status='running' AND i.status='running'"
                 )?.exists(params![attempt_id,lease.run_id,invocation_id,lease.generation])?{return Err(conflict());}
+                crate::delegations::verify_model(db, lease, invocation_id)?;
             }
         }
         Ok(())

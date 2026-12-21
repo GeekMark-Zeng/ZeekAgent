@@ -83,13 +83,21 @@ impl Run {
         let mut rows = query.query([id])?;
         let row = rows.next()?.ok_or_else(malformed)?;
         let snapshot: Value = serde_json::from_str(&row.get::<_, String>(9)?)?;
-        let config: Value = serde_json::from_str(&row.get::<_, String>(10)?)?;
-        if snapshot["config_digest"] != digest(&config)?
+        let raw: String = row.get(10)?;
+        let config: Value = serde_json::from_str(&raw)?;
+        let imported = snapshot["graph_version"] != "zeek-native-v1"
+            && crate::history::legacy_config(db, id, field(&snapshot, "config_digest")?, &raw)?;
+        if (!imported && snapshot["config_digest"] != digest(&config)?)
             || snapshot["development_id"] != config["development_id"]
         {
             return Err(malformed());
         }
-        let granted: PermissionLevel = serde_json::from_value(config["permission_level"].clone())?;
+        let granted: PermissionLevel = if imported {
+            // Legacy rows are view-only. Never infer a native write grant from old configuration.
+            PermissionLevel::WorkspaceReadonly
+        } else {
+            serde_json::from_value(config["permission_level"].clone())?
+        };
         let session: PermissionLevel = serde_json::from_value(Value::String(row.get(11)?))?;
         Ok(Self {
             id: id.to_owned(),
@@ -104,7 +112,7 @@ impl Run {
             generation: row.get(8)?,
             status: serde_json::from_value(snapshot["status"].clone())?,
             permission: granted.min(session),
-            enabled: row.get(12)?,
+            enabled: !imported && row.get(12)?,
             clock_epoch: row.get(13)?,
             clock_ns: row.get(14)?,
             snapshot,

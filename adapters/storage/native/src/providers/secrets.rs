@@ -7,6 +7,23 @@ use zeekagent_credentials::{
 use super::{changed, credentials::NewCredential, forbidden, workspace};
 use crate::{Error, Result};
 
+/// Activation-only check. Never called by history ingestion or startup.
+/// Avoid holding a write transaction while consulting the operating system.
+pub(crate) fn verify_history_credentials(db: &Connection) -> Result<()> {
+    if !db.is_autocommit() {
+        return Err(unavailable());
+    }
+    let ids = db
+        .prepare_cached("SELECT id FROM zeek_credentials WHERE revoked_at IS NULL ORDER BY id")?
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in ids {
+        let item = Credential::load(db, &id).map_err(|_| unavailable())?;
+        drop(item.open().map_err(|_| unavailable())?);
+    }
+    Ok(())
+}
+
 pub(super) fn unavailable() -> Error {
     Error::new(
         503,
@@ -46,6 +63,34 @@ pub(super) struct Credential {
     ciphertext: Option<Vec<u8>>,
     format: u64,
     initialized: bool,
+}
+
+/// Never expose the provider credential resolution path to tools.
+pub(crate) struct McpCredential(Credential);
+impl McpCredential {
+    pub fn require(
+        db: &Connection,
+        id: &str,
+        workspace: Option<&str>,
+        oauth: bool,
+    ) -> Result<Self> {
+        let expected = if oauth {
+            Kind::McpOauth
+        } else {
+            Kind::McpToken
+        };
+        let credential = Credential::require(db, id, expected, workspace)?;
+        if credential.workspace_id.as_deref() != workspace {
+            return Err(unavailable());
+        }
+        Ok(Self(credential))
+    }
+    pub fn revision(&self) -> u64 {
+        self.0.revision
+    }
+    pub fn open(self) -> Result<Secret> {
+        self.0.open()
+    }
 }
 
 impl Credential {

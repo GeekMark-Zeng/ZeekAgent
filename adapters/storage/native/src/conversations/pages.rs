@@ -21,6 +21,7 @@ struct Snapshot {
     catalog: i64,
     version: i64,
     membership: i64,
+    artifacts: i64,
 }
 
 pub(crate) struct Page {
@@ -108,12 +109,13 @@ impl Page {
                 (anchor, token.clone())
             }
             None => {
-                let (catalog, version, membership) = conn.query_row(
+                let (catalog, version, membership, artifacts) = conn.query_row(
                     "SELECT (SELECT coalesce(max(revision),0) FROM zeek_catalog_versions),
                         (SELECT coalesce(max(search_id),0) FROM zeek_message_versions),
-                        (SELECT coalesce(max(link_seq),0) FROM zeek_session_messages)",
+                        (SELECT coalesce(max(link_seq),0) FROM zeek_session_messages),
+                        (SELECT coalesce(max(rowid),0) FROM zeek_artifacts)",
                     [],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )?;
                 let anchor = Snapshot {
                     nonce: new_id("list"),
@@ -124,6 +126,7 @@ impl Page {
                     catalog,
                     version,
                     membership,
+                    artifacts,
                 };
                 let token = seal(conn, "list-snapshot", &serde_json::to_value(&anchor)?)?;
                 (anchor, token)
@@ -152,6 +155,10 @@ impl Page {
 
     pub fn membership(&self) -> i64 {
         self.snapshot.membership
+    }
+
+    pub fn artifacts(&self) -> i64 {
+        self.snapshot.artifacts
     }
 
     pub fn ordinal(&self) -> Result<i64> {

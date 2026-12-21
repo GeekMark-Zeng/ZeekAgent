@@ -38,7 +38,7 @@ fn busy() -> Error {
     .details(json!({"reason":"data_directory_busy"}))
 }
 
-fn require_single_link(path: &Path) -> Result<()> {
+pub(crate) fn require_single_link(path: &Path) -> Result<()> {
     let file = File::open(path).map_err(|_| incompatible())?;
     #[cfg(windows)]
     let links = winapi_util::file::information(&file)

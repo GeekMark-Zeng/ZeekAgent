@@ -104,6 +104,11 @@ pub(super) fn publish(db: &Connection, run: &Run, saved: &Value) -> Result<()> {
         "evidence_round":review["round"].as_u64().filter(|v|*v>0),"recorded_node_count":0,
         "recorded_nodes":[],"protected_by":[],"recoverable":true,"reason":null
     });
+    let mut info = info;
+    if let Some(total) = saved["nodes"]["total"].as_u64() {
+        info["recorded_node_count"] = json!(total);
+        info["recorded_nodes"] = saved["nodes"]["preview"].clone();
+    }
     db.prepare_cached(
         "INSERT INTO zeek_catalog_versions(kind,id,owner,relation,position,archived,deleted,body)
          VALUES('checkpoint',?1,?2,?3,?4,0,0,?5)",

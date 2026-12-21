@@ -133,5 +133,6 @@ pub(super) fn reconcile(db: &Connection, req: &Call, run: &mut Run) -> Result<bo
          WHERE run_id=?2 AND generation=?3 AND status='running'",
         params![req.now,run.id,run.generation]
     )?;
+    crate::delegations::recover(db, &run.id, run.generation)?;
     Ok(false)
 }

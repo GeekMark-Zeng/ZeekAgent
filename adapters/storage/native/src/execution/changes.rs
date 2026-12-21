@@ -14,7 +14,8 @@ use super::{
     runs::Run,
 };
 use crate::{
-    Call, Error, Reply, Result, Store, artifacts, conversations::require_session, visible_run,
+    Call, Error, Reply, Result, Store, artifacts, conversations::require_session, store::ReadView,
+    visible_run,
 };
 
 pub const CHANGE_READS: &[&str] = &["getRunChanges", "getSessionFileChanges", "getRunChangeDiff"];
@@ -118,6 +119,12 @@ fn endpoints(
     file: &Value,
 ) -> std::result::Result<Pair, &'static str> {
     const MISSING: &str = "snapshot_unavailable";
+    if file["omitted_reason"] == "snapshot_unavailable" {
+        return Err(MISSING);
+    }
+    if file["omitted_reason"] == "metadata_only" {
+        return Err("metadata_only");
+    }
     if file["continuous"] == false {
         return Err("intervening_changes");
     }
@@ -155,7 +162,7 @@ impl Access {
             .extend([&pair.0, &pair.1].into_iter().flatten().cloned());
     }
 
-    async fn verify(self, store: &Store) -> Result<()> {
+    async fn verify(self, store: &ReadView) -> Result<()> {
         store
             .read(move |db| {
                 visible_run(db, &self.run)?;
@@ -172,7 +179,7 @@ impl Access {
     }
 }
 
-async fn overview(store: &Store, req: Arc<Call>) -> Result<Value> {
+async fn overview(store: &ReadView, req: Arc<Call>) -> Result<Value> {
     let offset = comparison::offset(&req)?;
     let limit = requested(&req, "limit")
         .unwrap_or("200")
@@ -293,7 +300,7 @@ fn locate(db: &Connection, req: &Call, run: &Run, path: &str) -> Result<Value> {
         .ok_or_else(Error::missing)
 }
 
-async fn diff(store: &Store, req: Arc<Call>) -> Result<Value> {
+async fn diff(store: &ReadView, req: Arc<Call>) -> Result<Value> {
     let run_id = req.parameter("run_id").ok_or_else(Error::missing)?;
     let path = requested(&req, "path").ok_or_else(invalid)?;
     path_key(path).map_err(|_| invalid())?;
@@ -386,6 +393,10 @@ async fn diff(store: &Store, req: Arc<Call>) -> Result<Value> {
 }
 
 pub async fn read_changes(store: &Store, req: Call) -> Result<Reply> {
+    inspect_changes(&store.view, req).await
+}
+
+pub(crate) async fn inspect_changes(store: &ReadView, req: Call) -> Result<Reply> {
     if !req.epoch.is_empty() && req.epoch != store.epoch() {
         return Err(conflict());
     }

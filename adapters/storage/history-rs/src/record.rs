@@ -220,7 +220,15 @@ impl Record {
                 payload,
             } => {
                 payload.validate()?;
-                if payload.encoding != "msgpack" || payload.value["v"] != 4 {
+                // The pinned framework's empty_checkpoint() emits format 2.
+                // It can own standalone store data, never executable work.
+                let standalone = payload.value["v"] == 2
+                    && payload.value["pending_sends"]
+                        .as_array()
+                        .is_some_and(Vec::is_empty)
+                    && payload.value["channel_values"].get("run_id").is_none()
+                    && key.checkpoint_ns.is_empty();
+                if payload.encoding != "msgpack" || (payload.value["v"] != 4 && !standalone) {
                     return Err(Error::Format);
                 }
                 if !key.valid()

@@ -88,7 +88,12 @@ fn result(entry: Entry, create: bool) -> Result<Reply> {
         return Ok(Reply::empty(204));
     }
     let version = entry.version();
-    let path = format!("/api/v1/{}s/{}", entry.kind, entry.id());
+    let resource = if entry.kind == "mcp" {
+        "mcp-servers".into()
+    } else {
+        format!("{}s", entry.kind)
+    };
+    let path = format!("/api/v1/{resource}/{}", entry.id());
     Ok(Reply::json(if create { 201 } else { 200 }, entry.value)
         .version(version)
         .location(path))
@@ -132,6 +137,10 @@ fn plan(
     };
     if current.is_some_and(|item| item.value["source"]["writable"] != true) {
         return Err(forbidden());
+    }
+    if kind == "mcp" {
+        let old = current.cloned();
+        return mcp::prepare(scope, items, req, old);
     }
     let declaration = if delete {
         None
@@ -187,6 +196,7 @@ fn plan(
     } else {
         current.ok_or_else(Error::missing)?.clone()
     };
+    preserve_skill_identity(&mut entry, &items)?;
     if let Some(current) = current
         && current.id() != entry.id()
     {
@@ -226,6 +236,14 @@ pub(super) async fn write(
     owner: Option<String>,
 ) -> Result<Reply> {
     match req.operation.as_str() {
+        "createMcpServer" => {
+            if key.is_none() {
+                return Err(Error::invalid("An Idempotency-Key is required."));
+            }
+            validation::check("McpServerCreate", &req.body)?;
+        }
+        "patchMcpServer" => validation::check("McpServerPatch", &req.body)?,
+        "deleteMcpServer" => (),
         "createAgent" | "createSkill" => {
             if key.is_none() {
                 return Err(Error::invalid("An Idempotency-Key is required."));
@@ -251,7 +269,7 @@ pub(super) async fn write(
         _ => return Err(Error::missing()),
     }
     let root = store.directory().to_owned();
-    if req.operation.starts_with("patch") && req.body.get("definition").is_none() {
+    if kind != "mcp" && req.operation.starts_with("patch") && req.body.get("definition").is_none() {
         return store
             .write(move |db| {
                 Scope::load(db, &root, owner.as_deref(), true)?;

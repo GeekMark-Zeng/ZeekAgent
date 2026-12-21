@@ -1,0 +1,258 @@
+//! Offline maintenance. This program never starts a server or a task executor.
+#![forbid(unsafe_code)]
+use std::{
+    fs::File,
+    io::{BufReader, Read},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+use clap::{Parser, Subcommand};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use thiserror::Error;
+use zeekagent_history::{History, Manifest};
+use zeekagent_storage::history;
+
+#[derive(Parser)]
+#[command(version, about = "Verify and migrate a stopped ZeekAgent data copy")]
+struct Options {
+    #[command(subcommand)]
+    action: Command,
+}
+
+#[derive(clap::Args)]
+struct Protection {
+    /// Optional variable name beginning ZEEK_BACKUP_. Defaults to this user's system keyring.
+    #[arg(long, value_name = "NAME")]
+    key_env: Option<String>,
+}
+
+impl Protection {
+    fn load(self) -> Result<history::BackupKey, Error> {
+        match self.key_env {
+            Some(name) => history::BackupKey::environment(&name).map_err(|_| Error::Storage),
+            None => Ok(history::BackupKey::System),
+        }
+    }
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Seal a stopped native profile in a separate protected directory.
+    Backup {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[command(flatten)]
+        protection: Protection,
+    },
+    /// Open every protected block and check SQLite integrity without publishing a profile.
+    Validate {
+        #[arg(long)]
+        backup: PathBuf,
+        #[arg(long)]
+        backup_sha256: String,
+        #[command(flatten)]
+        protection: Protection,
+    },
+    /// Create a separate inactive candidate. Existing profiles are never replaced.
+    Restore {
+        #[arg(long)]
+        backup: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        backup_sha256: String,
+        #[command(flatten)]
+        protection: Protection,
+    },
+    /// Apply one already admitted answer. No new prompt, model call or external effect is sent.
+    ApplyAnswer {
+        #[arg(long)]
+        package: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        review_sha256: String,
+        #[arg(long)]
+        session_id: String,
+        #[arg(long)]
+        run_id: String,
+    },
+    /// Convert a sealed package into a new candidate. Never starts a writer on the original profile.
+    Import {
+        #[arg(long)]
+        package: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        manifest_sha256: String,
+    },
+    /// Print the candidate stage, aggregate counts, and blocking review codes only.
+    Status {
+        #[arg(long)]
+        target: PathBuf,
+    },
+    /// Verify all retained rows and objects against the separately reviewed candidate digest.
+    VerifyProfile {
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        review_sha256: String,
+    },
+    /// Authorize startup on a fully reviewed candidate. Cannot switch or delete the old installation.
+    Activate {
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        review_sha256: String,
+    },
+    /// Import a sealed checkpoint stream in isolation and verify every link.
+    VerifyCheckpoints {
+        #[arg(long)]
+        archive: PathBuf,
+        #[arg(long)]
+        manifest: PathBuf,
+        /// Digest received separately from the offline exporter.
+        #[arg(long)]
+        manifest_sha256: String,
+    },
+}
+
+#[derive(Debug, Error)]
+enum Error {
+    #[error("The candidate could not be verified or was not approved. Inspect its offline status.")]
+    Review,
+    #[error("The maintenance data is not a local, regular, immutable input.")]
+    Source,
+    #[error("The supplied manifest does not match the expected data.")]
+    Digest,
+    #[error("Unable to use protected scratch storage.")]
+    Storage,
+    #[error("The legacy checkpoint stream failed validation.")]
+    Checkpoint,
+}
+
+fn local_file(path: &Path) -> Result<File, Error> {
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(Error::Source);
+    }
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        if !matches!(path.components().next(),Some(Component::Prefix(c)) if matches!(c.kind(),Prefix::Disk(_)))
+            || path.components().any(|c| {
+                matches!(c,Component::Normal(s) if
+                s.to_str().is_none_or(|s|s.contains(':')||s.ends_with(['.',' '])))
+            })
+        {
+            return Err(Error::Source);
+        }
+    }
+    for parent in path.ancestors() {
+        let item = parent.symlink_metadata().map_err(|_| Error::Source)?;
+        if item.is_symlink() || (parent == path && !item.is_file()) {
+            return Err(Error::Source);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if item.file_attributes() & 0x400 != 0 {
+                return Err(Error::Source);
+            }
+        }
+    }
+    File::open(path).map_err(|_| Error::Source)
+}
+
+fn execute(command: Command) -> Result<Value, Error> {
+    match command {
+        Command::Backup {
+            source,
+            target,
+            protection,
+        } => history::backup(&source, &target, &protection.load()?).map_err(|_| Error::Review),
+        Command::Validate {
+            backup,
+            backup_sha256,
+            protection,
+        } => history::validate_backup(&backup, &backup_sha256, &protection.load()?)
+            .map_err(|_| Error::Review),
+        Command::Restore {
+            backup,
+            target,
+            backup_sha256,
+            protection,
+        } => history::restore(&backup, &target, &backup_sha256, &protection.load()?)
+            .map_err(|_| Error::Review),
+        Command::ApplyAnswer {
+            package,
+            target,
+            review_sha256,
+            session_id,
+            run_id,
+        } => history::apply_answer(&package, &target, &review_sha256, &session_id, &run_id)
+            .map_err(|_| Error::Review),
+        Command::Import {
+            package,
+            target,
+            manifest_sha256,
+        } => history::import(&package, &target, &manifest_sha256).map_err(|_| Error::Review),
+        Command::Status { target } => history::status(&target).map_err(|_| Error::Review),
+        Command::VerifyProfile {
+            target,
+            review_sha256,
+        } => {
+            let _view =
+                history::Inspection::open(&target, &review_sha256).map_err(|_| Error::Review)?;
+            Ok(json!({"review_sha256":review_sha256,"integrity":"verified"}))
+        }
+        Command::Activate {
+            target,
+            review_sha256,
+        } => history::activate(&target, &review_sha256).map_err(|_| Error::Review),
+        Command::VerifyCheckpoints {
+            archive,
+            manifest,
+            manifest_sha256,
+        } => {
+            let mut bytes = Vec::new();
+            local_file(&manifest)?
+                .take(65537)
+                .read_to_end(&mut bytes)
+                .map_err(|_| Error::Source)?;
+            if bytes.len() > 65536 || hex::encode(Sha256::digest(&bytes)) != manifest_sha256 {
+                return Err(Error::Digest);
+            }
+            let evidence: Manifest = serde_json::from_slice(&bytes).map_err(|_| Error::Digest)?;
+            let temp = tempfile::tempdir().map_err(|_| Error::Storage)?;
+            let db =
+                Connection::open(temp.path().join("check.sqlite3")).map_err(|_| Error::Storage)?;
+            let checked = History::import(db, evidence, BufReader::new(local_file(&archive)?))
+                .map_err(|_| Error::Checkpoint)?;
+            Ok(
+                json!({"verified":checked.manifest().counts,"source_sha256":checked.manifest().source_sha256}),
+            )
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    match execute(Options::parse().action) {
+        Ok(summary) => {
+            println!("{summary}");
+            ExitCode::SUCCESS
+        }
+        Err(reason) => {
+            eprintln!("{reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
