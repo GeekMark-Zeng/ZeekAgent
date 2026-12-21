@@ -192,16 +192,16 @@ impl Cursor {
         if result_digest.is_empty() {
             return Err(Error::Invalid);
         }
-        if !failed {
-            self.edited |= matches!(
-                canonical,
-                "write_file" | "edit_file" | "delete_file" | "run_shell"
-            );
-            self.observed |= matches!(
-                canonical,
-                "run_validation" | "run_browser" | "submit_verification"
-            );
-        }
+        // Non-zero exit does not roll back earlier changes. A failed check
+        // belongs to the review history just as much as a successful one.
+        self.edited |= matches!(
+            canonical,
+            "write_file" | "edit_file" | "delete_file" | "run_shell"
+        );
+        self.observed |= matches!(
+            canonical,
+            "run_validation" | "run_browser" | "submit_verification"
+        );
         self.expected.remove(0);
         self.tool_index = self.tool_index.checked_add(1).ok_or(Error::Invalid)?;
         self.step = if self.expected.is_empty() {

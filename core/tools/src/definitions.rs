@@ -64,7 +64,7 @@ pub(super) fn catalog() -> Vec<Entry> {
             "run_validation",
             "Validate a declared set of frozen inputs. Offline, write only in scratch.",
             command,
-            &["program", "argv"],
+            &["program", "argv", "input_paths"],
         ),
         Entry::new(
             "run_shell",

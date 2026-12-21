@@ -5,7 +5,7 @@
 mod definitions;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use zeekagent_model_api::{Parameter, ToolCall, ToolDefinition};
 
 #[derive(thiserror::Error, Debug, Eq, PartialEq)]
@@ -71,6 +71,67 @@ pub struct Surface {
     mode: Mode,
     available: BTreeSet<String>,
     selected: BTreeSet<String>,
+    extensions: Extensions,
+}
+
+/// Only schemas returned by the currently authorized executor are registered.
+/// A checkpoint may remember names, but never contains the definitions.
+#[derive(Clone, Default)]
+pub struct Extensions(BTreeMap<String, Arc<Entry>>);
+
+fn local_schema(value: &Value, depth: u16) -> bool {
+    if depth > 48 {
+        return false;
+    }
+    match value {
+        Value::Object(map) => map.iter().all(|(name, item)| match name.as_str() {
+            "$id" | "$schema" | "$dynamicRef" | "$recursiveRef" => false,
+            "$ref" => item.as_str().is_some_and(|uri| uri.starts_with("#/")),
+            _ => local_schema(item, depth + 1),
+        }),
+        Value::Array(items) => items.iter().all(|item| local_schema(item, depth + 1)),
+        _ => true,
+    }
+}
+
+impl Extensions {
+    pub fn add(&mut self, tool: ToolDefinition) -> Result<(), Invalid> {
+        let name = tool.name;
+        if name.is_empty()
+            || name.len() > 64
+            || Surface::reserved(&name)
+            || self.0.contains_key(&name)
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        {
+            return Err(Invalid::Unavailable);
+        }
+        let parameters = Value::Object(tool.parameters);
+        if parameters["type"] != "object"
+            || !local_schema(&parameters, 0)
+            || serde_json::to_vec(&parameters)
+                .map_err(|_| Invalid::Arguments)?
+                .len()
+                > 256 * 1024
+        {
+            return Err(Invalid::Arguments);
+        }
+        let validator = jsonschema::options()
+            .with_draft(jsonschema::Draft::Draft202012)
+            .build(&parameters)
+            .map_err(|_| Invalid::Arguments)?;
+        self.0.insert(
+            name.clone(),
+            Arc::new(Entry {
+                name,
+                description: tool.description,
+                parameters,
+                validator,
+            }),
+        );
+        Ok(())
+    }
 }
 
 pub struct Request {
@@ -89,7 +150,36 @@ fn alias(name: &str) -> &str {
 }
 impl Surface {
     pub fn reserved(name: &str) -> bool {
-        CATALOG.contains_key(name) || CATALOG.keys().any(|canonical| alias(canonical) == name)
+        CATALOG.contains_key(name)
+            || CATALOG.keys().any(|canonical| alias(canonical) == name)
+            || matches!(
+                name,
+                "delegate"
+                    | "spawn_agent"
+                    | "wait_agent"
+                    | "run_browser"
+                    | "report_to_coordinator"
+                    | "submit_verification"
+                    | "run_command"
+                    | "model_request"
+            )
+    }
+    pub fn with_extensions(mut self, extensions: &Extensions, loaded: &BTreeSet<String>) -> Self {
+        self.available.extend(extensions.0.keys().cloned());
+        self.selected.extend(
+            extensions
+                .0
+                .keys()
+                .filter(|name| loaded.contains(*name))
+                .cloned(),
+        );
+        self.extensions = extensions.clone();
+        self
+    }
+    fn entry(&self, name: &str) -> &Entry {
+        CATALOG
+            .get(name)
+            .unwrap_or_else(|| &self.extensions.0[name])
     }
 
     /// Only a registered executor may supply a capability. A checkpoint
@@ -106,6 +196,7 @@ impl Surface {
             mode,
             available,
             selected,
+            extensions: Default::default(),
         }
     }
     fn public<'a>(&self, name: &'a str) -> &'a str {
@@ -120,7 +211,7 @@ impl Surface {
         let mut tools = BTreeMap::<&str, ToolDefinition>::new();
         for name in &self.selected {
             let public = self.public(name);
-            let mut tool = CATALOG[name].to_model(public);
+            let mut tool = self.entry(name).to_model(public);
             if public == "read" {
                 tool.description="Select a file by path, folder by directory, or authorized artifact by artifact_id. Use only one available selector.".into();
                 if name == "list_directory" {
@@ -140,7 +231,11 @@ impl Surface {
                     .collect();
                 tool.description="Choose validation for an offline frozen test with input_paths. Workspace commands require explicit target workspace.".into();
                 tool.parameters["properties"]["target"] = json!({"type":"string","enum":modes});
-                tool.parameters["required"] = json!(["program", "argv"]);
+                tool.parameters["required"] = match modes.as_slice() {
+                    ["workspace"] => json!(["program", "argv", "target"]),
+                    ["validation"] => json!(["program", "argv", "input_paths"]),
+                    _ => json!(["program", "argv"]),
+                };
             }
             if let Some(prior) = tools.get_mut(public) {
                 prior.parameters["properties"]
@@ -206,7 +301,7 @@ impl Surface {
         if !self.selected.contains(name) {
             return Err(Invalid::Unavailable);
         }
-        if !CATALOG[name].validator.is_valid(&args) {
+        if !self.entry(name).validator.is_valid(&args) {
             return Err(Invalid::Arguments);
         }
         Ok(Request {
@@ -233,7 +328,7 @@ impl Surface {
             .available
             .iter()
             .filter(|name| {
-                let item = &CATALOG[*name];
+                let item = self.entry(name);
                 let haystack = format!(
                     "{} {} {}",
                     name,
@@ -263,13 +358,15 @@ impl Surface {
             .into_iter()
             .take(args["limit"].as_u64().unwrap_or(3) as usize)
         {
-            let entry = &CATALOG[name];
+            let entry = self.entry(name);
             let mut item =
                 json!({"name":name,"call_as":self.public(name),"description":entry.description});
             if args["include_schema"] == true && Some(name) == exact {
                 let mut selected = self.selected.clone();
                 selected.insert(name.clone());
-                let offered = Self::new(self.mode, self.available.clone(), selected).offered();
+                let offered = Self::new(self.mode, self.available.clone(), selected.clone())
+                    .with_extensions(&self.extensions, &selected)
+                    .offered();
                 let schema = offered
                     .into_iter()
                     .find(|x| x.name == self.public(name))

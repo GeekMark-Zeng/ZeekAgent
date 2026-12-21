@@ -18,7 +18,7 @@ pub struct Access {
     pub coordinator: bool,
     pub review: bool,
     pub delegate: bool,
-    pub extension_tools: BTreeSet<String>,
+    pub extension_tools: zeekagent_tools::Extensions,
 }
 
 impl Access {
@@ -62,17 +62,12 @@ impl Access {
                 available.insert(name.into());
             }
         }
-        available.extend(
-            self.extension_tools
-                .iter()
-                .filter(|name| !Surface::reserved(name))
-                .cloned(),
-        );
         if self.single {
             zeekagent_minimal::surface(available, &cursor.loaded)
         } else {
             zeekagent_standard::surface(available, &cursor.loaded)
         }
+        .with_extensions(&self.extension_tools, &cursor.loaded)
     }
 }
 

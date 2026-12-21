@@ -58,7 +58,7 @@ fn single_developer_uses_only_the_four_development_aliases_and_discovery() {
 fn no_ordinary_delegation_is_discoverable_in_single_mode() {
     let mut access = editable();
     access.delegate = true;
-    access.extension_tools.insert("delegate".into());
+    assert!(access.extension_tools.add(extension("delegate")).is_err());
     let surface = access.tools(&cursor());
     let info = surface.search(&json!({"query":"delegate"})).unwrap();
     assert!(info.0["items"].as_array().unwrap().is_empty());
@@ -82,8 +82,53 @@ fn loaded_write_aliases_are_not_permissions() {
 #[test]
 fn deny_extension_shadowing_of_a_revoked_builtin() {
     let mut access = reader();
-    access.extension_tools.insert("write_file".to_string());
+    assert!(access.extension_tools.add(extension("write_file")).is_err());
     assert!(!tools(&access, &cursor()).contains(&"write".to_string()));
+}
+
+fn extension(name: &str) -> zeekagent_model_api::ToolDefinition {
+    zeekagent_model_api::ToolDefinition {
+        name: name.into(),
+        description: "Search private project documentation".into(),
+        parameters:
+            json!({"type":"object","required":["topic"],"properties":{"topic":{"type":"string"}}})
+                .as_object()
+                .unwrap()
+                .clone(),
+        strict: zeekagent_model_api::Parameter::Omitted,
+    }
+}
+
+#[test]
+fn explicit_extension_discovery_is_revocable_after_checkpoint() {
+    let mut access = reader();
+    access
+        .extension_tools
+        .add(extension("project_docs"))
+        .unwrap();
+    let mut c = cursor();
+    let (info, name) = access
+        .tools(&c)
+        .search(&json!({"query":"project_docs","include_schema":true,"load":true}))
+        .unwrap();
+    assert_eq!(info["items"][0]["parameters"]["required"], json!(["topic"]));
+    c.loaded.insert(name.unwrap());
+    let tool = call("project_docs", json!({"topic":"version"}));
+    assert!(access.tools(&c).resolve(&tool).is_ok());
+    assert!(
+        access
+            .tools(&c)
+            .resolve(&call("project_docs", json!({})))
+            .is_err()
+    );
+    assert!(reader().tools(&c).resolve(&tool).is_err());
+}
+
+#[test]
+fn extension_schema_may_not_resolve_remote_resources() {
+    let mut tool = extension("remote");
+    tool.parameters["properties"]["topic"] = json!({"$ref":"https://example.invalid/schema"});
+    assert_eq!(reader().extension_tools.add(tool), Err(Invalid::Arguments));
 }
 
 #[test]
@@ -181,6 +226,58 @@ fn delivery_after_writes_always_waits_for_verification() {
     c.settled(&write, "write_file", false, "hash").unwrap();
     c.accepted(&response(vec![]), "final").unwrap();
     assert_eq!(c.step(), Step::Review);
+}
+
+#[test]
+fn unsuccessful_program_may_have_changed_the_checkout() {
+    let mut c = cursor();
+    let tool = call("run_shell", json!({"program":"node","argv":["build.js"]}));
+    c.accepted(&response(vec![tool.clone()]), "m").unwrap();
+    c.settled(&tool, "run_shell", true, "nonzero").unwrap();
+    c.accepted(&response(vec![]), "end").unwrap();
+    assert_eq!(c.step(), Step::Review);
+}
+
+#[test]
+fn failed_probe_cannot_become_an_unchecked_success() {
+    for name in ["run_validation", "run_browser"] {
+        let mut c = cursor();
+        let tool = call(name, json!({}));
+        c.accepted(&response(vec![tool.clone()]), "m").unwrap();
+        c.settled(&tool, name, true, "failed").unwrap();
+        c.accepted(&response(vec![]), "end").unwrap();
+        assert_eq!(c.step(), Step::Review);
+    }
+}
+
+#[test]
+fn offline_validation_requires_an_explicit_input_set() {
+    let surface = editable().tools(&cursor());
+    let missing = call("run", json!({"program":"node","argv":["test.js"]}));
+    assert!(matches!(surface.resolve(&missing), Err(Invalid::Arguments)));
+}
+
+#[test]
+fn workspace_only_run_cannot_omit_its_target_in_the_public_schema() {
+    let mut c = cursor();
+    c.loaded.insert("run_shell".into());
+    let access = Access {
+        validation: false,
+        command: true,
+        ..editable()
+    };
+    let action = access
+        .tools(&c)
+        .offered()
+        .into_iter()
+        .find(|v| v.name == "run")
+        .unwrap();
+    assert!(
+        action.parameters["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("target"))
+    );
 }
 
 #[test]
