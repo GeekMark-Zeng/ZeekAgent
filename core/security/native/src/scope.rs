@@ -29,7 +29,10 @@ fn validate(path: &str) -> Result<(), Denial> {
     if path.chars().count() > 4096
         || path.contains(['\\', '\0', ':', '*', '?'])
         || path.split('/').any(|part| {
-            part.is_empty() || part.ends_with([' ', '.']) || part.eq_ignore_ascii_case(".git")
+            part.is_empty()
+                || part.ends_with([' ', '.'])
+                || part.eq_ignore_ascii_case(".git")
+                || part.eq_ignore_ascii_case(".zeek")
         })
     {
         return Err(Denial::MissingTarget);

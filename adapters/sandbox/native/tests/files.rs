@@ -272,6 +272,24 @@ fn link_aliases_and_unapproved_metadata_are_unreadable() {
 }
 
 #[test]
+fn a_project_configuration_is_never_a_regular_file_tool_target() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join(".zeek")).unwrap();
+    fs::write(root.path().join(".zeek/config.yaml"), b"settings: {}").unwrap();
+    let scope = files(root.path());
+    assert!(
+        scope
+            .prepare_read(".zeek/config.yaml", text(1, None))
+            .is_err()
+    );
+    assert!(
+        scope
+            .prepare_mutation(".ZeEk/agents.yaml", write("untrusted"))
+            .is_err()
+    );
+}
+
+#[test]
 fn directory_results_and_direct_reads_respect_the_same_delegated_scope() {
     let root = tempfile::tempdir().unwrap();
     for name in ["allowed.md", "private.md"] {

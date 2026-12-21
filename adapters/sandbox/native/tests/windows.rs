@@ -412,6 +412,20 @@ fn a_readonly_validation_can_read_inputs_but_cannot_mutate_them() {
 }
 
 #[test]
+fn a_contained_command_cannot_change_the_workspace_configuration() {
+    let scene = fixture();
+    let root = scene.root.join(".zeek");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("config.yaml"), b"settings: {}").unwrap();
+    let program = r#"const fs=require('fs');
+        try{fs.writeFileSync('.zeek/config.yaml','wrong')}
+        catch(e){if(['EPERM','EACCES'].includes(e.code))process.exit(31);throw e;}"#;
+    let result = run(&scene.workspace, node(program));
+    assert_eq!(result.receipt.exit_code, 31);
+    assert_eq!(fs::read(root.join("config.yaml")).unwrap(), b"settings: {}");
+}
+
+#[test]
 fn workspace_permissions_do_not_allow_commands_to_write_git_metadata() {
     let f = fixture();
     fs::create_dir(f.root.join(".git")).unwrap();

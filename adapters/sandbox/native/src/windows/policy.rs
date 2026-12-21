@@ -285,6 +285,7 @@ impl PolicyFile {
         };
         let mut denied: Vec<PathBuf> = scope.denied.iter().map(|t| t.path.clone()).collect();
         denied.push(root.join(".git"));
+        denied.push(root.join(".zeek"));
         let startup_path = node_startup.as_ref().map(|_| startup.as_path());
         let config = json!({
             "version": "1.0.0",

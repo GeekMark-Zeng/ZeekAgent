@@ -91,6 +91,7 @@ impl Guard {
             if name == "."
                 || name.is_empty()
                 || name.eq_ignore_ascii_case(".git")
+                || name.eq_ignore_ascii_case(".zeek")
                 || name.contains('\\')
             {
                 return Err(Error::FileScope);

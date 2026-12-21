@@ -199,7 +199,7 @@ impl Workspace {
         let image = &self.backend.programs[&request.program];
         let line = policy::command(&image.binary.path, &request.arguments)?;
         let fixed = serde_json::to_vec(&(
-            "workspace-command-v1",
+            "workspace-command-v2",
             policy::MXC_SHA256,
             policy::NODE_STARTUP,
             &self.backend.windows,
