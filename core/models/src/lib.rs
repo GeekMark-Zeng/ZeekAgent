@@ -1,7 +1,15 @@
-//! Provider-independent model output. Only a settled completion can propose tool invocations.
+//! Provider-independent model requests and output. Only a settled completion can propose tool invocations.
 //! The runtime checks ownership, policy, schema and current grants before issuing any effect.
 
 #![forbid(unsafe_code)]
+
+mod profile;
+mod request;
+
+pub use profile::{CapabilitySource, ModelProfile, Protocol, WindowKind};
+pub use request::{
+    Content, Message, ModelRequest, OutputFormat, Parameter, ToolChoice, ToolDefinition,
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -18,7 +26,8 @@ pub enum ModelEvent {
     ToolCallCompleted { call_id: String },
 }
 
-/// Counts as reported. No field is inferred from another, including an omitted cache count.
+/// Observed counts only. Protocols with disjoint input and output categories may
+/// combine the complete pair. Missing components are never estimated.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
     pub input_tokens: Option<u64>,

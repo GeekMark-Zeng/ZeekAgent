@@ -1,0 +1,8 @@
+[package]
+name = "zeekagent-minimal"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+zeekagent-tools.workspace = true

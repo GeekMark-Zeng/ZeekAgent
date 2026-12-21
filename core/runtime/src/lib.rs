@@ -1,0 +1,8 @@
+//! Pure single-agent control. The host supplies trusted observations, performs
+//! all I/O, and persists state and the corresponding effect in one transaction.
+#![forbid(unsafe_code)]
+
+mod input;
+mod state;
+pub use input::{Access, Input, Intent};
+pub use state::{Cursor, Error, FORMAT, Step, Transition};

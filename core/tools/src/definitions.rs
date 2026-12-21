@@ -1,0 +1,110 @@
+use super::Entry;
+use serde_json::json;
+
+pub(super) fn catalog() -> Vec<Entry> {
+    let path = json!({"type":"string","minLength":1,"maxLength":4096});
+    let digest = json!({"type":"string","pattern":"^sha256:[a-f0-9]{64}$"});
+    let limit = json!({"type":"integer","minimum":1,"maximum":1000});
+    let flag = json!({"type":"boolean"});
+    let offset = json!({"type":"integer","minimum":0});
+    let text = json!({"type":"string"});
+    let query = json!({"type":"string","minLength":1,"maxLength":2048});
+    let command = json!({
+        "program":{"type":"string","minLength":1,"maxLength":128},
+        "argv":{"type":"array","items":text},"cwd":path,
+        "timeout_seconds":{"type":"integer","minimum":1,"maximum":3600},
+        "input_paths":{"type":"array","minItems":1,"items":path,"uniqueItems":true}
+    });
+    let mut shell = command.clone();
+    shell["write_paths"] = json!({"type":"array","items":path,"uniqueItems":true});
+    let edit = json!({
+        "type":"object","properties":{"old_text":{"type":"string","minLength":1},
+        "new_text":text,"replace_all":flag},"additionalProperties":false,"required":["old_text","new_text"]
+    });
+    vec![
+        Entry::new(
+            "read_file",
+            "Read UTF-8 from one-based lines. Use base64 with byte offsets for binary files.",
+            json!({"path":path,"start_line":{"type":"integer","minimum":1},
+                "max_lines":{"type":"integer","minimum":1,"maximum":2000},"offset":offset,"expected_digest":digest,
+                "max_bytes":{"type":"integer","minimum":1,"maximum":32768},"encoding":{"type":"string","enum":["utf-8","base64"]}}),
+            &["path"],
+        ),
+        Entry::new(
+            "list_directory",
+            "List direct entries. Use . for the root.",
+            json!({"path":path,"limit":limit}),
+            &["path"],
+        ),
+        Entry::new(
+            "read_artifact",
+            "Read an authorized artifact by ID and offset without replaying a command.",
+            json!({"artifact_id":path,"offset":offset,"max_bytes":{"type":"integer","minimum":1,"maximum":32768}}),
+            &["artifact_id"],
+        ),
+        Entry::new(
+            "write_file",
+            "Create a file. For replacement supply the latest whole-file expected_digest.",
+            json!({"path":path,"content":text,"encoding":{"type":"string","enum":["utf-8","base64"]},"expected_digest":digest}),
+            &["path", "content"],
+        ),
+        Entry::new(
+            "edit_file",
+            "Apply ordered exact edits against the whole-file digest. Each old_text must match once unless replace_all.",
+            json!({"path":path,"edits":{"type":"array","items":edit,"minItems":1},"expected_digest":digest}),
+            &["path", "edits", "expected_digest"],
+        ),
+        Entry::new(
+            "delete_file",
+            "Delete one regular file at the confirmed version.",
+            json!({"path":path,"expected_digest":digest}),
+            &["path", "expected_digest"],
+        ),
+        Entry::new(
+            "run_validation",
+            "Validate a declared set of frozen inputs. Offline, write only in scratch.",
+            command,
+            &["program", "argv"],
+        ),
+        Entry::new(
+            "run_shell",
+            "Run an authorized program with explicit arguments in this workspace.",
+            shell,
+            &["program", "argv"],
+        ),
+        Entry::new(
+            "search_files",
+            "Find files using a single positive path pattern.",
+            json!({"pattern":query,"path":path,"limit":limit}),
+            &["pattern"],
+        ),
+        Entry::new(
+            "search_content",
+            "Find matching text and line numbers in authorized files.",
+            json!({"pattern":query,"path":path,"limit":limit,"regex":flag,"case_sensitive":flag}),
+            &["pattern"],
+        ),
+        Entry::new(
+            "search_tools",
+            "Find permitted tools. Load one exact name with load=true for the next turn.",
+            json!({"query":{"type":"string","minLength":1,"maxLength":160},"load":flag,
+                "include_schema":flag,"limit":{"type":"integer","minimum":1,"maximum":5}}),
+            &["query"],
+        ),
+        Entry::new(
+            "ask_user",
+            "Ask for missing information and wait for the answer.",
+            json!({"prompt":{"type":"string","minLength":1,"maxLength":4000},
+                "options":{"type":"array","maxItems":20,"items":{"type":"string","minLength":1,"maxLength":200}}}),
+            &["prompt"],
+        ),
+        Entry::new(
+            "manage_context",
+            "Call alone. Inspect, pin, summarize, release or recall settled groups by revision. Summaries are not proof.",
+            json!({"action":{"type":"string","enum":["inspect","pin","unpin","summarize","archive","restore","release","recall"]},
+                "revision":{"type":"string","maxLength":96},"groups":{"type":"array","maxItems":16,"items":path},
+                "summary":{"type":"string","maxLength":1200},"offset":{"type":"integer","minimum":0,"maximum":100000}}),
+            &["action"],
+        ),
+    ]
+}

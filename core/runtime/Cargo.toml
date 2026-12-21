@@ -1,0 +1,16 @@
+[package]
+name = "zeekagent-runtime"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zeekagent-context.workspace = true
+zeekagent-tools.workspace = true
+zeekagent-model-api.workspace = true
+zeekagent-minimal.workspace = true
+zeekagent-standard.workspace = true
