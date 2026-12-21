@@ -1,0 +1,168 @@
+//! Profile admission runs before SQLite can create a WAL or touch an old service database.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use rusqlite::{Connection, OpenFlags};
+use serde_json::json;
+
+use crate::{Error, Result};
+
+pub(crate) const APP_ID: i64 = 0x5a414732;
+pub(crate) const REVISION: i64 = 1;
+const FILENAME: &str = "native.sqlite3";
+
+pub(crate) struct Profile {
+    pub root: PathBuf,
+    pub file: PathBuf,
+    pub fresh: bool,
+    _lock: File,
+}
+
+fn incompatible() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "Use a separate native profile or perform offline migration.",
+    )
+    .details(json!({"reason":"database_incompatible"}))
+}
+
+fn busy() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "Another service owns this data directory.",
+    )
+    .details(json!({"reason":"data_directory_busy"}))
+}
+
+fn require_single_link(path: &Path) -> Result<()> {
+    let file = File::open(path).map_err(|_| incompatible())?;
+    #[cfg(windows)]
+    let links = winapi_util::file::information(&file)
+        .map_err(|_| incompatible())?
+        .number_of_links();
+    #[cfg(unix)]
+    let links = {
+        use std::os::unix::fs::MetadataExt;
+        file.metadata().map_err(|_| incompatible())?.nlink()
+    };
+    #[cfg(not(any(unix, windows)))]
+    let links = 0;
+    if links != 1 {
+        return Err(incompatible());
+    }
+    Ok(())
+}
+
+pub(crate) fn plain(path: &Path, directory: bool) -> Result<bool> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err(Error::unavailable()),
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return Err(incompatible());
+        }
+    }
+    if meta.is_symlink()
+        || (if directory {
+            !meta.is_dir()
+        } else {
+            !meta.is_file()
+        })
+    {
+        return Err(incompatible());
+    }
+    Ok(true)
+}
+
+impl Profile {
+    pub fn claim(root: PathBuf) -> Result<Self> {
+        if !root.is_absolute() || root.parent().is_none() {
+            return Err(incompatible());
+        }
+        if !plain(&root, true)? {
+            fs::create_dir_all(&root).map_err(|_| Error::unavailable())?;
+        }
+        let root = fs::canonicalize(&root).map_err(|_| Error::unavailable())?;
+        if root.parent().is_none() || !plain(&root, true)? {
+            return Err(incompatible());
+        }
+        let file = root.join(FILENAME);
+        let fresh = !plain(&file, false)?;
+        Self::validate_paths(&root, fresh)?;
+        let path = root.join("service.lock");
+        plain(&path, false)?;
+        let mut options = OpenOptions::new();
+        options.create(true).read(true).write(true).truncate(false);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            options.share_mode(0).custom_flags(0x00200000);
+        }
+        let lock = options.open(path).map_err(|err| {
+            if matches!(err.raw_os_error(), Some(32 | 33)) {
+                busy()
+            } else {
+                Error::unavailable()
+            }
+        })?;
+        lock.try_lock().map_err(|_| busy())?;
+        Self::validate_paths(&root, fresh)?;
+        if !fresh {
+            let db = Self::reader(&file).map_err(|_| incompatible())?;
+            let (app, version) = db.query_row(
+                "SELECT application_id,user_version FROM pragma_application_id,pragma_user_version",
+                [],
+                |r| Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?)),
+            ).map_err(|_| incompatible())?;
+            if (app, version) != (APP_ID, REVISION) {
+                return Err(incompatible());
+            }
+            crate::store::verify_layout(&db).map_err(|_| incompatible())?;
+        }
+        Ok(Self {
+            root,
+            file,
+            fresh,
+            _lock: lock,
+        })
+    }
+
+    fn validate_paths(root: &Path, fresh: bool) -> Result<()> {
+        for path in fs::read_dir(root).map_err(|_| Error::unavailable())? {
+            let entry = path.map_err(|_| Error::unavailable())?;
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if name == "service.lock" {
+                continue;
+            }
+            if fresh || name.starts_with("zeek.db") || name.contains("restore") {
+                return Err(incompatible());
+            }
+            if name.starts_with(FILENAME) {
+                plain(&entry.path(), false)?;
+                require_single_link(&entry.path())?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn reader(path: &Path) -> Result<Connection> {
+        let db = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+                | OpenFlags::SQLITE_OPEN_NO_MUTEX
+                | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
+        db.pragma_update(None, "query_only", true)?;
+        db.pragma_update(None, "trusted_schema", false)?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        Ok(db)
+    }
+}

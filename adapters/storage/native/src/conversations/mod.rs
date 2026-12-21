@@ -1,0 +1,252 @@
+//! Session admission and snapshot-consistent history. The API owner validates
+//! contracts and binds this call to a single database transaction.
+mod admission;
+mod catalog;
+mod development;
+mod jobs;
+mod messages;
+mod pages;
+mod search;
+mod sessions;
+mod snapshot;
+mod workspaces;
+
+pub use messages::{NewMessage, append_message};
+
+use rusqlite::{Connection, OptionalExtension};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::{Call, Error, Reply, Result, emit};
+
+pub const SCHEMA: &str = concat!(
+    include_str!("schema.sql"),
+    "\n",
+    include_str!("catalog.sql")
+);
+
+pub const OPERATIONS: &[&str] = &[
+    "createWorkspace",
+    "getWorkspace",
+    "patchWorkspace",
+    "listWorkspaces",
+    "getWorkspaceAvailability",
+    "createSessionFromMessage",
+    "getSession",
+    "patchSession",
+    "listSessions",
+    "getSessionTitleJob",
+    "getWorkingCopy",
+    "listMessages",
+    "searchMessages",
+    "getMessage",
+    "createTurn",
+    "listTurns",
+    "getTurn",
+    "listSessionRuns",
+    "listTurnRuns",
+    "listSessionDevelopments",
+    "getRunSnapshot",
+];
+
+/// This runs outside the write transaction. It never accepts a caller's
+/// assertions about directory identity, model bindings or ownership.
+pub fn prepare(conn: &Connection, req: &mut Call) -> Result<()> {
+    req.prepared = match req.operation.as_str() {
+        "createWorkspace" => workspaces::inspect(nonempty(&req.body, "root_path")?)?,
+        "getWorkspaceAvailability" => workspaces::availability(conn, req)?,
+        "createSessionFromMessage" | "createTurn" => admission::prepare(conn, req)?,
+        "patchSession" => sessions::prepare_patch(conn, req)?,
+        _ => Value::Null,
+    };
+    Ok(())
+}
+
+pub fn handle(conn: &Connection, req: &Call) -> Result<Reply> {
+    require_transaction(conn)?;
+    match req.operation.as_str() {
+        "createWorkspace" => workspaces::create(conn, req),
+        "getWorkspace" => versioned(current(conn, "workspace", parameter(req, "workspace_id")?)?),
+        "getWorkspaceAvailability" => workspaces::verified_availability(conn, req),
+        "patchWorkspace" => workspaces::patch(conn, req),
+        "createSessionFromMessage" | "createTurn" => admission::admit(conn, req),
+        "getSession" => versioned(current(conn, "session", parameter(req, "session_id")?)?),
+        "patchSession" => sessions::patch(conn, req),
+        "getWorkingCopy" => jobs::copy(conn, req),
+        "getSessionTitleJob" => jobs::title(conn, req),
+        "getMessage" => messages::get(conn, req),
+        "getTurn" => versioned(current(conn, "turn", parameter(req, "turn_id")?)?),
+        "getRunSnapshot" => snapshot::get(conn, req),
+        "listMessages" => messages::list(conn, req),
+        "searchMessages" => search::page(conn, req),
+        "listWorkspaces"
+        | "listSessions"
+        | "listTurns"
+        | "listSessionRuns"
+        | "listTurnRuns"
+        | "listSessionDevelopments" => catalog::list(conn, req),
+        _ => Err(Error::missing()),
+    }
+}
+
+fn require_transaction(conn: &Connection) -> Result<()> {
+    if conn.is_autocommit() {
+        return Err(Error::new(
+            500,
+            "internal_error",
+            "Conversation operations require an owned database transaction.",
+        ));
+    }
+    Ok(())
+}
+
+fn invalid(message: &str) -> Error {
+    Error::new(422, "invalid_request", message)
+}
+
+fn unavailable(message: &str) -> Error {
+    Error::new(503, "dependency_unavailable", message)
+}
+
+fn conflict(message: &str) -> Error {
+    Error::new(409, "dependency_conflict", message)
+}
+
+fn nonempty<'a>(obj: &'a Value, field: &str) -> Result<&'a str> {
+    obj[field]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| invalid("A required string is missing."))
+}
+
+fn parameter<'a>(req: &'a Call, name: &str) -> Result<&'a str> {
+    req.parameter(name)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| invalid("Missing resource ID."))
+}
+
+fn fields<'a>(body: &'a Value, allowed: &[&str]) -> Result<&'a serde_json::Map<String, Value>> {
+    body.as_object()
+        .filter(|m| !m.is_empty() && m.keys().all(|k| allowed.contains(&k.as_str())))
+        .ok_or_else(|| invalid("Supply a nonempty object of supported fields."))
+}
+
+fn version(resource: &Value) -> Result<i64> {
+    resource["version"].as_i64().ok_or_else(Error::unavailable)
+}
+
+fn checked_version(req: &Call, resource: &Value) -> Result<i64> {
+    let expected = req
+        .version
+        .ok_or_else(|| Error::new(428, "version_required", "An If-Match version is required."))?;
+    if expected != version(resource)? {
+        return Err(Error::new(
+            412,
+            "version_conflict",
+            "The resource version changed.",
+        ));
+    }
+    Ok(expected)
+}
+
+fn versioned(resource: Value) -> Result<Reply> {
+    let version = version(&resource)?;
+    Ok(Reply::json(200, resource).version(version))
+}
+
+pub(super) fn digest(value: &Value) -> Result<String> {
+    let mut canonical = value.clone();
+    canonical.sort_all_objects();
+    let mut hasher = Sha256::new();
+    serde_json::to_writer(&mut hasher, &canonical)?;
+    Ok(format!("sha256:{}", hex::encode(hasher.finalize())))
+}
+
+fn configuration(conn: &Connection, req: &Call, kind: &str, resource: &Value) -> Result<()> {
+    let scope = if kind == "session" {
+        json!({"session_id":resource["id"]})
+    } else {
+        json!({})
+    };
+    emit(
+        conn,
+        req,
+        "configuration.changed",
+        json!({
+            "resource_kind":kind, "resource_id":resource["id"],
+            "version":resource["version"], "config_digest":digest(resource)?,
+        }),
+        scope,
+    )?;
+    Ok(())
+}
+
+fn public(kind: &str, body: String) -> Result<Value> {
+    let mut value: Value = serde_json::from_str(&body)?;
+    if kind == "workspace" {
+        let map = value.as_object_mut().ok_or_else(Error::unavailable)?;
+        if map["description"] == "" {
+            map.remove("description");
+        }
+        if map["aliases"].as_array().is_some_and(Vec::is_empty) {
+            map.remove("aliases");
+        }
+        if map["modified_at"].is_null() {
+            map.remove("modified_at");
+        }
+    }
+    Ok(value)
+}
+
+fn current(conn: &Connection, kind: &str, id: &str) -> Result<Value> {
+    let raw: String = conn.query_row(
+        "SELECT body FROM zeek_catalog_versions WHERE kind=? AND id=? AND superseded IS NULL AND deleted=0",
+        [kind,id], |row| row.get(0)
+    ).optional()?.ok_or_else(Error::missing)?;
+    let resource = public(kind, raw)?;
+    match kind {
+        "session" => {
+            if let Some(ws) = resource["workspace_id"].as_str() {
+                require_workspace(conn, ws, false)?;
+            }
+        }
+        "turn" | "run" | "development" => {
+            require_session(conn, nonempty(&resource, "session_id")?, false)?;
+        }
+        _ => {}
+    }
+    Ok(resource)
+}
+
+fn require_workspace(conn: &Connection, id: &str, writable: bool) -> Result<()> {
+    let archived: bool = conn
+        .query_row(
+            "SELECT archived_at IS NOT NULL FROM zeek_workspaces WHERE id=? AND deleted_at IS NULL",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or_else(Error::missing)?;
+    if writable && archived {
+        return Err(conflict("Restore the workspace before starting new work."));
+    }
+    Ok(())
+}
+
+pub(super) fn require_session(conn: &Connection, id: &str, writable: bool) -> Result<()> {
+    let (workspace,archived): (Option<String>,bool) = conn.query_row(
+        "SELECT workspace_id, archived_at IS NOT NULL FROM zeek_sessions WHERE id=? AND deleted_at IS NULL",
+        [id], |row| Ok((row.get(0)?,row.get(1)?))
+    ).optional()?.ok_or_else(Error::missing)?;
+    if writable && archived {
+        return Err(Error::new(
+            403,
+            "permission_denied",
+            "Restore the session before starting new work.",
+        ));
+    }
+    if let Some(ws) = workspace {
+        require_workspace(conn, &ws, writable)?;
+    }
+    Ok(())
+}

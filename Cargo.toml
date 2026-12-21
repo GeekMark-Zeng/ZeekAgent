@@ -1,10 +1,15 @@
 [workspace]
 resolver = "3"
 members = [
+    "adapters/api/native",
     "adapters/models/native",
     "adapters/sandbox/native",
     "adapters/storage/history-rs",
     "adapters/storage/native",
+    "apps/cli",
+    "apps/server",
+    "apps/supervisor",
+    "core/domain/native",
     "core/models",
     "core/security/native",
 ]
@@ -15,12 +20,23 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+futures-util = "0.3"
 hex = "0.4"
+hmac = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "gzip"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
+time = { version = "0.3", features = ["serde", "parsing", "formatting"] }
 tokio = { version = "1", features = ["full"] }
+url = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
+zeekagent-domain = { path = "core/domain/native" }
+zeekagent-storage = { path = "adapters/storage/native" }
+zeekagent-api = { path = "adapters/api/native" }

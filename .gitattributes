@@ -13,4 +13,8 @@ docs/**/*.png binary
 *.mjs text eol=lf
 *.cjs text eol=lf
 *.json text eol=lf
+*.rs text eol=lf
+*.sql text eol=lf
+Cargo.toml text eol=lf
+Cargo.lock text eol=lf
 apps/desktop/** text=auto eol=lf

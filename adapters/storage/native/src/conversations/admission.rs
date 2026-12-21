@@ -1,0 +1,444 @@
+//! Atomic first-message admission and later turns. No model or filesystem
+//! operation runs while a write transaction is held.
+
+use std::collections::HashSet;
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+
+use super::{
+    NewMessage, append_message, conflict, current, development, digest, fields, invalid, jobs,
+    nonempty, parameter, require_session, sessions, unavailable, workspaces,
+};
+use crate::{Call, Error, Reply, Result, artifacts, emit, new_id, settings};
+
+fn input(body: &Value, first: bool) -> Result<Value> {
+    let mut data = body["input"].clone();
+    fields(
+        &data,
+        &[
+            "content_blocks",
+            "attachments",
+            "mentioned_agents",
+            "selected_skill_ids",
+        ],
+    )?;
+    for name in ["attachments", "mentioned_agents", "selected_skill_ids"] {
+        if let Some(raw) = data.get(name) {
+            let ids = raw
+                .as_array()
+                .ok_or_else(|| invalid("Resource references must be arrays."))?;
+            let mut seen = HashSet::new();
+            for item in ids {
+                let id = item
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| invalid("Invalid resource ID."))?;
+                if !seen.insert(id) {
+                    return Err(invalid("Repeated input reference."));
+                }
+            }
+            if name == "selected_skill_ids" && ids.is_empty() {
+                data.as_object_mut()
+                    .ok_or_else(Error::unavailable)?
+                    .remove(name);
+            }
+        } else if name != "selected_skill_ids" {
+            data[name] = json!([]);
+        }
+    }
+    let mut meaningful = data["attachments"]
+        .as_array()
+        .is_some_and(|values| !values.is_empty());
+    for block in data["content_blocks"]
+        .as_array_mut()
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| invalid("Supply at least one content block."))?
+    {
+        match block["type"].as_str() {
+            Some("text") => {
+                fields(block, &["type", "text"])?;
+                meaningful |= !nonempty(block, "text")?.trim().is_empty();
+            }
+            Some("image") => {
+                fields(block, &["type", "artifact_id", "detail"])?;
+                nonempty(block, "artifact_id")?;
+                if block.get("detail").is_none() {
+                    block["detail"] = json!("auto");
+                }
+                if !matches!(block["detail"].as_str(), Some("auto" | "low" | "high")) {
+                    return Err(invalid("Invalid image detail."));
+                }
+                meaningful = true;
+            }
+            _ => return Err(invalid("Unknown input block.")),
+        }
+    }
+    if first && !meaningful {
+        return Err(invalid(
+            "The first message must contain text or an attachment.",
+        ));
+    }
+    Ok(data)
+}
+
+fn check_artifact(conn: &Connection, id: &str, session: Option<&str>, image: bool) -> Result<()> {
+    let item = artifacts::get(conn, id)?;
+    let origin = &item["origin"];
+    if item["status"] != "ready"
+        || origin["purpose"] != "message"
+        || origin["kind"] != "upload"
+        || (!origin["session_id"].is_null() && origin["session_id"].as_str() != session)
+    {
+        return Err(Error::new(
+            403,
+            "permission_denied",
+            "The attachment is not available to this message.",
+        ));
+    }
+    if image
+        && !item["media_type"]
+            .as_str()
+            .is_some_and(|v| v.starts_with("image/"))
+    {
+        return Err(invalid("An image block requires an image attachment."));
+    }
+    Ok(())
+}
+
+fn check_references(conn: &Connection, data: &Value, session: Option<&str>) -> Result<()> {
+    for block in data["content_blocks"]
+        .as_array()
+        .ok_or_else(Error::unavailable)?
+    {
+        if block["type"] == "image" {
+            check_artifact(conn, nonempty(block, "artifact_id")?, session, true)?;
+        }
+    }
+    for id in data["attachments"]
+        .as_array()
+        .ok_or_else(Error::unavailable)?
+    {
+        check_artifact(
+            conn,
+            id.as_str().ok_or_else(Error::unavailable)?,
+            session,
+            false,
+        )?;
+    }
+    Ok(())
+}
+
+fn configuration(
+    conn: &Connection,
+    req: &Call,
+    session: &Value,
+    workspace: Option<&str>,
+) -> Result<Value> {
+    let requested = req.body["model_ref"]
+        .as_str()
+        .or_else(|| session["model_ref"].as_str());
+    let model = settings::resolve_model(conn, workspace, requested)?;
+    let (scope, revision, binding): (String, i64, String) = conn.query_row(
+        "SELECT scope,version,binding_json FROM zeek_model_bindings
+         WHERE model_ref=?1 AND scope IN ('',?2) ORDER BY scope<>'' DESC LIMIT 1",
+        params![model, workspace],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let local: Option<(i64, String)> = conn
+        .query_row(
+            "SELECT version,body FROM zeek_workspace_settings WHERE workspace_id=?",
+            [workspace],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let local_version = local.as_ref().map(|(version, _)| *version);
+    let ws: Value = local
+        .map(|(_, raw)| serde_json::from_str(&raw))
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let global = settings::read(conn)?;
+    let (mode, source) = if let Some(v) = req.body["harness_mode"].as_str() {
+        (v, "draft")
+    } else if let Some(v) = ws["harness_mode"].as_str() {
+        (v, "workspace")
+    } else if let Some(v) = global["harness_mode"].as_str() {
+        (v, "user")
+    } else {
+        ("standard", "default")
+    };
+    if !matches!(mode, "sim" | "standard") {
+        return Err(invalid("Unknown harness mode."));
+    }
+    let level = sessions::permission(session.get("permission_level"))?;
+    let execution = nonempty(session, "execution_mode")?;
+    if !matches!(execution, "trusted_local" | "isolated") {
+        return Err(invalid("Invalid execution mode."));
+    }
+    // Freeze the binding's identity and version. The credential contents are
+    // resolved by the authorized model transport at execution time.
+    Ok(json!({
+        "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
+        "model_revision":revision,"model_binding_digest":digest(&serde_json::from_str(&binding)?)?,
+        "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
+        "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
+        "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
+        "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
+        "available_harness_modes":global["available_harness_modes"],
+        "harness":{"mode":mode,"version":if mode=="sim"{2}else{1},"source":source}
+    }))
+}
+
+fn admission_request<'a>(conn: &Connection, req: &'a Call) -> Result<(Option<&'a str>, Value)> {
+    if req.operation == "createSessionFromMessage" {
+        fields(
+            &req.body,
+            &[
+                "workspace_id",
+                "input",
+                "verification_strategy",
+                "harness_mode",
+                "execution_mode",
+                "model_ref",
+                "reasoning_effort",
+                "permission_level",
+            ],
+        )?;
+        if req.body.get("workspace_id").is_none()
+            || !matches!(req.body["workspace_id"], Value::String(_) | Value::Null)
+        {
+            return Err(invalid("Supply the workspace ID or explicit null."));
+        }
+        Ok((None, req.body.clone()))
+    } else {
+        fields(
+            &req.body,
+            &[
+                "input",
+                "model_ref",
+                "busy_action",
+                "development_action",
+                "development_id",
+                "verification_policy_target",
+                "verification_strategy",
+                "harness_mode",
+            ],
+        )?;
+        let id = parameter(req, "session_id")?;
+        require_session(conn, id, true)?;
+        Ok((Some(id), current(conn, "session", id)?))
+    }
+}
+
+pub(super) fn prepare(conn: &Connection, req: &Call) -> Result<Value> {
+    let (session_id, session) = admission_request(conn, req)?;
+    let data = input(&req.body, session_id.is_none())?;
+    let workspace = session["workspace_id"].as_str();
+    let probe = workspace
+        .map(|id| workspaces::probe(conn, id, true))
+        .transpose()?;
+    check_references(conn, &data, session_id)?;
+    let frozen = configuration(conn, req, &session, workspace)?;
+    Ok(json!({
+        "workspace":probe, "session_version":session["version"], "config":frozen
+    }))
+}
+
+fn check_busy(conn: &Connection, req: &Call, session: &Value) -> Result<()> {
+    match req.body["busy_action"].as_str().unwrap_or("queue") {
+        "queue" => return Ok(()),
+        "reject" => {}
+        _ => return Err(invalid("Invalid busy action.")),
+    }
+    let id = nonempty(session, "id")?;
+    let queued:Option<String>=conn.query_row(
+        "SELECT id FROM zeek_runs WHERE session_id=? AND status='queued' ORDER BY created_at,id LIMIT 1",
+        [id],|r|r.get(0)
+    ).optional()?;
+    if queued.is_some() || !session["active_run_id"].is_null() {
+        return Err(Error::new(
+            409,
+            "session_busy",
+            "The session already has active or queued work.",
+        )
+        .details(json!({"active_run_id":session["active_run_id"],"queued_run_id":queued})));
+    }
+    Ok(())
+}
+
+fn record_turn(
+    conn: &Connection,
+    req: &Call,
+    session: &str,
+    turn: &str,
+    run: &str,
+    data: &Value,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO zeek_turns(id,version,created_at,updated_at,session_id,ordinal,status,input_json,effective_run_id)
+         SELECT ?1,1,?2,?2,?3,coalesce(max(ordinal),0)+1,'queued',?4,?5 FROM zeek_turns WHERE session_id=?3",
+        params![turn,req.now,session,data.to_string(),run]
+    )?;
+    let mut blocks = Vec::new();
+    for source in data["content_blocks"]
+        .as_array()
+        .ok_or_else(Error::unavailable)?
+    {
+        let details = if source["type"] == "image" {
+            json!({"detail":source["detail"]})
+        } else {
+            Value::Null
+        };
+        blocks.push(json!({
+            "type":source["type"],"block_id":new_id("block"),"text":source["text"],
+            "artifact_id":source["artifact_id"],"tool_call_id":null,"tool_name":null,"data":details
+        }));
+    }
+    append_message(
+        conn,
+        req,
+        NewMessage {
+            session_id: session,
+            turn_id: Some(turn),
+            invocation_id: None,
+            attempt_id: None,
+            role: "user",
+            agent_name: None,
+            status: "completed",
+            blocks,
+            source_ids: Vec::new(),
+        },
+    )?;
+    Ok(())
+}
+
+fn enqueue_run(
+    conn: &Connection,
+    req: &Call,
+    session: &str,
+    turn: &str,
+    run: &str,
+    config: &Value,
+) -> Result<Value> {
+    let thread = new_id("thread");
+    let config_id = new_id("config");
+    let checksum = digest(config)?;
+    let graph = "zeek-native-v1";
+    let snapshot = json!({
+        "id":run,"version":1,"created_at":req.now,"updated_at":req.now,"session_id":session,
+        "turn_id":turn,"thread_id":thread,"status":"queued","generation":1,"workflow_version_id":null,
+        "development_id":config["development_id"],"config_digest":checksum,"graph_version":graph,
+        "harness_mode":config["harness"]["mode"],"harness_mode_source":config["harness"]["source"],
+        "elapsed_ms":0,"checkpoint_ref":null,"checkpoint_sync":"unverified",
+        "pending_input_ids":[],"pending_approval_ids":[],"origin_run_id":null,"retry_of_run_id":null,
+        "usage":{"estimated":false,"source":"unavailable","input_tokens":null,
+            "output_tokens":null,"total_tokens":null,"cost_amount":null,"currency":null},"phases":[]
+    });
+    conn.execute(
+        "INSERT INTO zeek_config_snapshots(id,digest,snapshot_json,created_at) VALUES(?,?,?,?)",
+        params![config_id, checksum, config.to_string(), req.now],
+    )?;
+    conn.execute(
+        "INSERT INTO zeek_graph_threads(thread_id,session_id,graph_version,config_digest,status)
+         VALUES(?,?,?,?,'queued')",
+        params![thread, session, graph, checksum],
+    )?;
+    conn.execute(
+        "INSERT INTO zeek_runs(id,version,created_at,updated_at,session_id,turn_id,thread_id,config_snapshot_id,
+            generation,status,snapshot_json) VALUES(?1,1,?2,?2,?3,?4,?5,?6,1,'queued',?7)",
+        params![run,req.now,session,turn,thread,config_id,snapshot.to_string()]
+    )?;
+    emit(
+        conn,
+        req,
+        "run.created",
+        json!({"status":"queued","version":1}),
+        json!({"session_id":session,"turn_id":turn,"run_id":run,"generation":1}),
+    )?;
+    Ok(json!({
+        "turn_id":turn,"run_id":run,"status":"queued","generation":1,"version":1,
+        "links":{"run":format!("/api/v1/runs/{run}"),"events":format!("/api/v1/events?run_id={run}")}
+    }))
+}
+
+pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
+    let (existing, seed) = admission_request(conn, req)?;
+    let workspace = seed["workspace_id"].as_str();
+    let data = input(&req.body, existing.is_none())?;
+    if let Some(id) = workspace {
+        workspaces::check_probe(conn, id, &req.prepared["workspace"], true)?;
+    }
+    check_references(conn, &data, existing)?;
+    let mut frozen = configuration(conn, req, &seed, workspace)?;
+    if req.prepared["config"] != frozen || req.prepared["session_version"] != seed["version"] {
+        return Err(conflict(
+            "The session or execution settings changed during admission.",
+        ));
+    }
+    let text = data["content_blocks"]
+        .as_array()
+        .ok_or_else(Error::unavailable)?
+        .iter()
+        .filter_map(|block| block["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let session = if existing.is_none() {
+        let mut title = text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(80)
+            .collect::<String>();
+        if title.is_empty() {
+            title = "Image or attachment conversation".into();
+        }
+        sessions::insert(conn, req, &title)?
+    } else {
+        check_busy(conn, req, &seed)?;
+        seed
+    };
+    let id = nonempty(&session, "id")?;
+    let run = new_id("run");
+    let turn = new_id("turn");
+    let assignment = development::route(conn, req, id, &run, &frozen, &text)?;
+    if ["selected_skill_ids", "mentioned_agents"]
+        .iter()
+        .any(|key| data[key].as_array().is_some_and(|v| !v.is_empty()))
+    {
+        return Err(unavailable(
+            "Explicit skills and specialists require a verified execution binding.",
+        ));
+    }
+    frozen["development_id"] = json!(assignment.id);
+    frozen["development_epoch"] = json!(assignment.epoch);
+    frozen["harness"] = assignment.harness;
+    frozen["verification_policy"] = assignment.policy;
+    frozen["working_copy_id"] = session["working_copy_id"].clone();
+    frozen["workspace_identity"] = req.prepared["workspace"]["identity"].clone();
+    record_turn(conn, req, id, &turn, &run, &data)?;
+    let mut accepted = enqueue_run(conn, req, id, &turn, &run, &frozen)?;
+    if assignment.selected {
+        accepted["harness_selection_applied"] = json!(true);
+    }
+    if existing.is_some() {
+        return Ok(Reply::json(202, accepted)
+            .version(1)
+            .location(format!("/api/v1/runs/{run}")));
+    }
+    let job = jobs::enqueue(
+        conn,
+        req,
+        "session_title",
+        Some(&run),
+        json!({
+            "request":req.body,"session_id":id,"configuration":frozen
+        }),
+    )?;
+    Ok(Reply::json(
+        201,
+        json!({"session":session,"run":accepted,"title_job_id":job}),
+    )
+    .version(1)
+    .location(format!("/api/v1/sessions/{id}")))
+}

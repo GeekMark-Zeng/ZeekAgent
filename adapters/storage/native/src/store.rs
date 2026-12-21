@@ -1,0 +1,332 @@
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
+
+use crate::profile::{APP_ID, Profile, REVISION};
+use crate::{
+    Call, CommitSignal, Error, Reply, Result, Writer, artifacts, events, new_id, settings, utc_now,
+};
+
+const SCHEMA: &str = r#"
+CREATE TABLE native_profile (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    epoch TEXT UNIQUE NOT NULL,
+    signing_key BLOB NOT NULL CHECK(length(signing_key)=32),
+    retention_floor INTEGER NOT NULL DEFAULT 0 CHECK(retention_floor>=0)
+) STRICT;
+CREATE TABLE zeek_idempotency (
+    method TEXT NOT NULL,
+    normalized_path TEXT NOT NULL,
+    key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL CHECK(json_valid(response_json)),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(method, normalized_path, key)
+) STRICT;
+"#;
+
+const READERS: usize = 8;
+
+struct Readers {
+    pool: Mutex<Vec<Connection>>,
+    permits: Arc<Semaphore>,
+    profile: Arc<Profile>,
+}
+
+/// The writer and every active read hold a separate reference to the profile
+/// lock. A dropped request or cancelled shutdown cannot release it early.
+pub struct Store {
+    writer: Writer,
+    readers: Arc<Readers>,
+    epoch: String,
+}
+
+pub struct RequestKey {
+    method: String,
+    path: String,
+    value: String,
+    digest: String,
+}
+
+impl RequestKey {
+    pub fn new(method: &str, path: &str, key: &str, call: &Call) -> Result<Self> {
+        if key.trim().is_empty() || key.chars().count() > 200 {
+            return Err(Error::invalid("A valid Idempotency-Key is required."));
+        }
+        let mut headers = json!({});
+        if let Some(version) = call.version {
+            headers["if-match"] = Value::String(format!("\"{version}\""));
+        }
+        let semantics = serde_json::to_vec(&json!({"body": call.body, "headers": headers}))?;
+        Ok(Self {
+            method: method.to_ascii_uppercase(),
+            path: path.trim_end_matches('/').to_owned(),
+            value: key.to_owned(),
+            digest: hex::encode(Sha256::digest(semantics)),
+        })
+    }
+
+    fn saved(&self, conn: &Connection) -> Result<Option<Reply>> {
+        let record = conn
+            .prepare_cached(
+                "SELECT request_hash,response_json FROM zeek_idempotency
+             WHERE method=? AND normalized_path=? AND key=?",
+            )?
+            .query_row(params![self.method, self.path, self.value], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .optional()?;
+        let Some((digest, result)) = record else {
+            return Ok(None);
+        };
+        if digest != self.digest {
+            return Err(Error::new(
+                409,
+                "idempotency_conflict",
+                "This idempotency key was already used for a different request.",
+            ));
+        }
+        let outcome: Reply = serde_json::from_str(&result)?;
+        if outcome.body["deleted_resource"] == true {
+            return Err(Error::new(
+                410,
+                "resource_not_found",
+                "The resource for this request was deleted.",
+            ));
+        }
+        Ok(Some(outcome))
+    }
+
+    fn save(&self, conn: &Connection, result: &Reply) -> Result<()> {
+        conn.prepare_cached(
+            "INSERT INTO zeek_idempotency(method,normalized_path,key,request_hash,response_json,created_at)
+             VALUES(?,?,?,?,?,?)"
+        )?.execute(params![
+            self.method,self.path,self.value,self.digest,serde_json::to_string(result)?,utc_now()
+        ])?;
+        Ok(())
+    }
+}
+
+fn current_epoch(conn: &Connection) -> Result<String> {
+    Ok(
+        conn.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
+            r.get(0)
+        })?,
+    )
+}
+
+fn verify_epoch(conn: &Connection, expected: &str) -> Result<()> {
+    if current_epoch(conn)? != expected {
+        return Err(Error::new(
+            409,
+            "dependency_conflict",
+            "The database has been restored. Reload the resource.",
+        )
+        .details(json!({"reason":"database_epoch_changed"})));
+    }
+    Ok(())
+}
+
+pub(crate) fn verify_layout(db: &Connection) -> Result<()> {
+    fn catalog(conn: &Connection) -> Result<Vec<(String, String)>> {
+        let mut rows=conn.prepare(
+            "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*' ORDER BY name"
+        )?;
+        Ok(rows
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+    let memory = Connection::open_in_memory()?;
+    initialize(&memory, true, vec![])?;
+    if catalog(db)? != catalog(&memory)? {
+        return Err(Error::unavailable());
+    }
+    Ok(())
+}
+
+fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<String> {
+    if fresh {
+        let mut key = [0; 32];
+        getrandom::fill(&mut key).map_err(|_| Error::unavailable())?;
+        db.pragma_update(None, "application_id", APP_ID)?;
+        db.pragma_update(None, "user_version", REVISION)?;
+        db.execute_batch(SCHEMA)?;
+        db.execute(
+            "INSERT INTO native_profile(id,epoch,signing_key) VALUES(1,?,?)",
+            params![new_id("epoch"), key],
+        )?;
+        db.execute_batch(events::SCHEMA)?;
+        db.execute_batch(artifacts::SCHEMA)?;
+        db.execute_batch(crate::conversations::SCHEMA)?;
+        settings::initialize(db, origins)?;
+    }
+    if db.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? != "ok"
+        || db.prepare("PRAGMA foreign_key_check")?.exists([])?
+    {
+        return Err(Error::unavailable());
+    }
+    current_epoch(db)
+}
+
+impl Store {
+    pub async fn open(path: PathBuf) -> Result<Self> {
+        Self::open_with_origins(path, vec![]).await
+    }
+
+    pub async fn open_with_origins(path: PathBuf, origins: Vec<String>) -> Result<Self> {
+        let profile = Arc::new(
+            tokio::task::spawn_blocking(move || Profile::claim(path))
+                .await
+                .map_err(|_| Error::unavailable())??,
+        );
+        let fresh = profile.fresh;
+        let writer = Writer::open_owned(
+            profile.file.clone(),
+            256,
+            Duration::from_secs(5),
+            Arc::clone(&profile),
+        )
+        .await?;
+        let init = writer
+            .transact(move |tx| initialize(tx, fresh, origins))
+            .await;
+        let epoch = match init {
+            Ok(confirmed) => confirmed.value,
+            Err(err) => {
+                writer.shutdown().await?;
+                return Err(err);
+            }
+        };
+        Ok(Self {
+            epoch,
+            writer,
+            readers: Arc::new(Readers {
+                pool: Mutex::new(Vec::new()),
+                permits: Arc::new(Semaphore::new(READERS)),
+                profile,
+            }),
+        })
+    }
+
+    pub fn epoch(&self) -> &str {
+        &self.epoch
+    }
+
+    pub fn directory(&self) -> &Path {
+        &self.readers.profile.root
+    }
+
+    pub fn subscribe(&self) -> CommitSignal {
+        self.writer.subscribe()
+    }
+
+    /// Every read owns a short, consistent, physically read-only SQLite snapshot.
+    pub async fn read<R: Send + 'static>(
+        &self,
+        op: impl FnOnce(&Connection) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        let readers = Arc::clone(&self.readers);
+        let permit = readers
+            .permits
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| Error::unavailable())?;
+        let epoch = self.epoch.clone();
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            let idle = readers.pool.lock().map_err(|_| Error::unavailable())?.pop();
+            let mut db = match idle {
+                Some(db) => db,
+                None => Profile::reader(&readers.profile.file)?,
+            };
+            let snapshot = db.transaction()?;
+            verify_epoch(&snapshot, &epoch)?;
+            let result = op(&snapshot);
+            snapshot.commit()?;
+            readers
+                .pool
+                .lock()
+                .map_err(|_| Error::unavailable())?
+                .push(db);
+            result
+        })
+        .await
+        .map_err(|_| Error::unavailable())?
+    }
+
+    pub async fn write<R: Send + 'static>(
+        &self,
+        op: impl FnOnce(&Transaction<'_>) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        let epoch = self.epoch.clone();
+        self.writer
+            .transact(move |tx| {
+                verify_epoch(tx, &epoch)?;
+                op(tx)
+            })
+            .await
+            .map(|committed| committed.value)
+    }
+
+    /// Replays must precede preparations that might depend on a file which has since moved.
+    /// Recheck under the write lock so concurrent requests cannot both publish a result.
+    pub async fn mutate(
+        &self,
+        mut call: Call,
+        key: RequestKey,
+        prepare: impl FnOnce(&Connection, &mut Call) -> Result<()> + Send + 'static,
+        apply: impl FnOnce(&Connection, &Call) -> Result<Reply> + Send + 'static,
+    ) -> Result<Reply> {
+        let admitted = self
+            .read(move |conn| {
+                if !call.epoch.is_empty() {
+                    verify_epoch(conn, &call.epoch)?;
+                }
+                if let Some(result) = key.saved(conn)? {
+                    return Ok(Err(result));
+                }
+                call.epoch = current_epoch(conn)?;
+                prepare(conn, &mut call)?;
+                Ok(Ok((key, call)))
+            })
+            .await?;
+        let (key, mut call) = match admitted {
+            Ok(pending) => pending,
+            Err(result) => return Ok(result),
+        };
+        self.write(move |tx| {
+            if let Some(result) = key.saved(tx)? {
+                return Ok(result);
+            }
+            call.now = utc_now();
+            let result = apply(tx, &call)?;
+            key.save(tx, &result)?;
+            Ok(result)
+        })
+        .await
+    }
+
+    pub async fn shutdown(self) -> Result<()> {
+        self.writer.shutdown().await?;
+        let _all = self
+            .readers
+            .permits
+            .clone()
+            .acquire_many_owned(READERS as u32)
+            .await
+            .map_err(|_| Error::unavailable())?;
+        self.readers
+            .pool
+            .lock()
+            .map_err(|_| Error::unavailable())?
+            .clear();
+        Ok(())
+    }
+}

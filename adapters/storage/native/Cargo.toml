@@ -5,9 +5,23 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64.workspace = true
+getrandom = "0.4"
+hex.workspace = true
+hmac.workspace = true
 rusqlite.workspace = true
-thiserror.workspace = true
-tokio.workspace = true
-
-[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+unicode-casefold = "0.2"
+unicode-general-category = "1"
+unicode-normalization = "0.1"
+uuid.workspace = true
+zeekagent-domain.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"

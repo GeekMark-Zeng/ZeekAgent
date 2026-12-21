@@ -1,0 +1,225 @@
+//! Loopback HTTP and event transport for the native service.
+#![forbid(unsafe_code)]
+
+mod access;
+mod catalog;
+mod files;
+mod stream;
+mod transport;
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::{Router, extract::DefaultBodyLimit};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+use zeekagent_domain::{Call, Reply};
+use zeekagent_storage::{
+    Error, Result, Store, artifacts,
+    rusqlite::{Connection, OptionalExtension},
+    settings,
+};
+
+use catalog::Catalog;
+use transport::{fail, response};
+use zeekagent_storage::conversations;
+
+const BASE_ROUTES: &[&str] = &[
+    "getHealth",
+    "getCapabilities",
+    "getServiceSettings",
+    "patchServiceSettings",
+    "streamEvents",
+    "getRun",
+    "getJob",
+    "uploadArtifact",
+    "getArtifact",
+    "getArtifactContent",
+];
+
+fn registered() -> [&'static [&'static str]; 2] {
+    [BASE_ROUTES, conversations::OPERATIONS]
+}
+
+/// Generated from the same set as the live dispatcher. This reports route
+/// registration, leaving behavioral checks to the differential test runner.
+pub fn registered_surface() -> Result<Value> {
+    Ok(Catalog::load(&registered())?.surface)
+}
+
+pub struct Server {
+    address: SocketAddr,
+    app: Arc<App>,
+    listener: TcpListener,
+    released: tokio::sync::oneshot::Receiver<()>,
+}
+
+struct App {
+    address: SocketAddr,
+    origins: Vec<String>,
+    catalog: Catalog,
+    store: Arc<Store>,
+    running: Value,
+    stop: watch::Sender<bool>,
+    // Dropped after the store reference, including on detached HTTP connection tasks.
+    _release: tokio::sync::oneshot::Sender<()>,
+}
+
+impl Server {
+    pub async fn bind(address: SocketAddr, data: PathBuf, origins: Vec<String>) -> Result<Self> {
+        if !address.ip().is_loopback() || !origins.iter().all(|s| access::valid_origin(s)) {
+            return Err(Error::invalid(
+                "Expected a local listener and exact local origins.",
+            ));
+        }
+        let listener = TcpListener::bind(address)
+            .await
+            .map_err(|_| Error::unavailable())?;
+        let address = listener.local_addr().map_err(|_| Error::unavailable())?;
+        let catalog = tokio::task::spawn_blocking(|| Catalog::load(&registered()))
+            .await
+            .map_err(|_| Error::unavailable())??;
+        let store = Store::open_with_origins(data, origins.clone()).await?;
+        let running = store.read(settings::read).await?;
+        let origins = if origins.is_empty() {
+            serde_json::from_value::<Vec<String>>(running["allowed_origins"].clone())?
+        } else {
+            origins
+        };
+        if !origins.iter().all(|s| access::valid_origin(s)) {
+            return Err(Error::invalid("Invalid stored browser origins."));
+        }
+        let (stop, _) = watch::channel(false);
+        let (release, released) = tokio::sync::oneshot::channel();
+        let app = Arc::new(App {
+            address,
+            origins,
+            store: Arc::new(store),
+            catalog,
+            running,
+            stop,
+            _release: release,
+        });
+        Ok(Self {
+            address,
+            app,
+            listener,
+            released,
+        })
+    }
+
+    pub fn address(&self) -> SocketAddr {
+        self.address
+    }
+
+    pub async fn serve(self, shutdown: impl Future<Output = ()> + Send + 'static) -> Result<()> {
+        let app = self.app;
+        let router = Router::new()
+            .fallback(transport::handle)
+            .layer(DefaultBodyLimit::max(artifacts::UPLOAD_LIMIT))
+            .with_state(app.clone());
+        let signal = app.stop.clone();
+        let result = axum::serve(
+            self.listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            signal.send_replace(true);
+        })
+        .await;
+        // Axum may have observed the last connection closing while its task
+        // still owns the router. Wait for the actual final borrower to drop.
+        let store = app.store.clone();
+        drop(app);
+        let _ = self.released.await;
+        let store = Arc::try_unwrap(store).map_err(|_| Error::outstanding())?;
+        store.shutdown().await?;
+        result.map_err(|_| Error::unavailable())
+    }
+}
+
+fn prepare(db: &Connection, call: &mut Call, profile: &std::path::Path) -> Result<()> {
+    if conversations::OPERATIONS.contains(&call.operation.as_str()) {
+        conversations::prepare(db, call)?;
+        let path = match call.operation.as_str() {
+            "createWorkspace" => call.prepared["path"].as_str(),
+            "patchSession" => call.prepared["root_path"].as_str(),
+            "createSessionFromMessage" | "createTurn" => {
+                call.prepared["workspace"]["root_path"].as_str()
+            }
+            _ => None,
+        };
+        if let Some(root) = path {
+            let root = std::fs::canonicalize(root).map_err(|_| Error::unavailable())?;
+            let image = std::env::current_exe()
+                .and_then(std::fs::canonicalize)
+                .map_err(|_| Error::unavailable())?;
+            let bin = image.parent().ok_or_else(Error::unavailable)?;
+            if root.starts_with(profile) || profile.starts_with(&root) || root.starts_with(bin) {
+                return Err(Error::new(
+                    403,
+                    "permission_denied",
+                    "A service directory is not a workspace.",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn snapshot(db: &Connection, call: &Call) -> Result<Reply> {
+    let (sql, key) = if call.operation == "getRun" {
+        let id = call.parameter("run_id").ok_or_else(Error::missing)?;
+        zeekagent_storage::visible_run(db, id)?;
+        ("SELECT snapshot_json,version FROM zeek_runs WHERE id=?", id)
+    } else {
+        let id = call.parameter("job_id").ok_or_else(Error::missing)?;
+        zeekagent_storage::visible_job(db, id)?;
+        ("SELECT snapshot_json,version FROM zeek_jobs WHERE id=?", id)
+    };
+    let (raw, version) = db
+        .query_row(sql, [key], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))
+        .optional()?
+        .ok_or_else(Error::missing)?;
+    Ok(Reply::json(200, serde_json::from_str(&raw)?).version(version))
+}
+
+impl App {
+    fn apply(&self, db: &Connection, call: &Call) -> Result<Reply> {
+        match call.operation.as_str() {
+            "getHealth" => Ok(Reply::json(
+                200,
+                json!({
+                    "status":"ok", "service_version":env!("CARGO_PKG_VERSION"),"storage":"ready","diagnostics":[]
+                }),
+            )),
+            "getCapabilities" => Ok(Reply::json(
+                200,
+                json!({
+                    "api_version":"v1","openapi_version":"3.1.0","workflow_node_types":[],
+                    "execution_backends":[],"pty":false,"client_authentication":"none",
+                    "limits":self.running["limits"],"implemented_operations":self.catalog.implemented,
+                    "diagnostics":[{"code":"implementation_in_progress","severity":"info","path":null,"details":{},
+                        "message":"Only the listed operations are implemented in this release."}]
+                }),
+            )),
+            "getServiceSettings" | "patchServiceSettings" => {
+                settings::handle(db, call, &self.running)
+            }
+            "getRun" | "getJob" => snapshot(db, call),
+            "getArtifact" => {
+                let row = artifacts::get(
+                    db,
+                    call.parameter("artifact_id").ok_or_else(Error::missing)?,
+                )?;
+                let version = row["version"].as_i64().ok_or_else(Error::unavailable)?;
+                Ok(Reply::json(200, row).version(version))
+            }
+            op if conversations::OPERATIONS.contains(&op) => conversations::handle(db, call),
+            _ => Err(Error::missing()),
+        }
+    }
+}

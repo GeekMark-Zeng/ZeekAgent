@@ -77,6 +77,7 @@ fn connect(path: &Path, busy: Duration) -> Result<Connection, DatabaseError> {
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE
             | OpenFlags::SQLITE_OPEN_CREATE
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW
             | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     db.busy_timeout(busy)?;
@@ -97,6 +98,15 @@ impl Writer {
         capacity: usize,
         busy: Duration,
     ) -> Result<Self, DatabaseError> {
+        Self::open_owned(path, capacity, busy, ()).await
+    }
+
+    pub(crate) async fn open_owned(
+        path: PathBuf,
+        capacity: usize,
+        busy: Duration,
+        owner: impl Send + 'static,
+    ) -> Result<Self, DatabaseError> {
         if capacity == 0
             || capacity > tokio::sync::Semaphore::MAX_PERMITS
             || busy.as_millis() > i32::MAX as u128
@@ -109,6 +119,7 @@ impl Writer {
         let worker = thread::Builder::new()
             .name("zeekagent-sqlite".into())
             .spawn(move || {
+                let _owner = owner;
                 let mut db = match connect(&path, busy) {
                     Ok(db) => db,
                     Err(err) => {

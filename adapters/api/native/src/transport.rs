@@ -1,0 +1,222 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::{
+    Json,
+    body::to_bytes,
+    extract::{ConnectInfo, Request, State},
+    http::{HeaderValue, Method, StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use serde_json::{Value, json};
+use zeekagent_domain::{Call, Reply, new_id, parse_version, strict_json};
+use zeekagent_storage::{Error, RequestKey, Result, artifacts::UPLOAD_LIMIT};
+
+use super::{App, access, files, stream};
+
+pub fn fail(err: Error, id: &str) -> Response {
+    let code = StatusCode::from_u16(err.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (code, Json(err.wire(id))).into_response()
+}
+
+pub fn response(reply: Reply) -> Result<Response> {
+    let status = StatusCode::from_u16(reply.status).map_err(|_| Error::unavailable())?;
+    let mut resp = if status == StatusCode::NO_CONTENT {
+        status.into_response()
+    } else {
+        (status, Json(reply.body)).into_response()
+    };
+    if let Some(version) = reply.version {
+        resp.headers_mut().insert(
+            header::ETAG,
+            HeaderValue::from_str(&format!("\"{version}\"")).map_err(|_| Error::unavailable())?,
+        );
+    }
+    if let Some(location) = reply.location {
+        resp.headers_mut().insert(
+            header::LOCATION,
+            HeaderValue::from_str(&location).map_err(|_| Error::unavailable())?,
+        );
+    }
+    Ok(resp)
+}
+
+pub async fn handle(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    request: Request,
+) -> Response {
+    let id = new_id("req");
+    let check = access::check(peer, app.address.port(), request.headers(), &app.origins);
+    let origin = check
+        .is_ok()
+        .then(|| request.headers().get(header::ORIGIN).cloned())
+        .flatten();
+    let reply = match check {
+        Ok(()) => dispatch(app, request, &id).await,
+        Err(error) => Err(error),
+    };
+    let mut result = reply.unwrap_or_else(|err| fail(err, &id));
+    access::decorate(result.headers_mut(), &id, origin);
+    result
+}
+
+fn limits(data: &Value) -> Result<()> {
+    let mut stack = vec![(data, 0)];
+    let mut count = 0;
+    while let Some((item, depth)) = stack.pop() {
+        count += 1;
+        if depth > 64 || count > 100_000 {
+            return Err(Error::new(
+                413,
+                "payload_too_large",
+                "JSON structure is too large.",
+            ));
+        }
+        match item {
+            Value::Array(items) => stack.extend(items.iter().map(|item| (item, depth + 1))),
+            Value::Object(items) => stack.extend(items.values().map(|item| (item, depth + 1))),
+            _ => (),
+        }
+    }
+    Ok(())
+}
+
+fn parse_json(bytes: &[u8]) -> Result<Value> {
+    let invalid = || Error::invalid("The request body is not valid JSON.");
+    let raw = std::str::from_utf8(bytes).map_err(|_| invalid())?;
+    let value = strict_json(raw).map_err(|_| invalid())?;
+    limits(&value)?;
+    Ok(value)
+}
+
+async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response> {
+    let headers = request.headers();
+    let path = request.uri().path().to_string();
+    let method = request.method().clone();
+    if method == Method::OPTIONS && headers.contains_key(header::ACCESS_CONTROL_REQUEST_METHOD) {
+        return access::preflight(headers);
+    }
+    if *app.stop.borrow() {
+        return Err(Error::unavailable());
+    }
+    if method == Method::GET {
+        match path.as_str() {
+            "/readyz" => {
+                app.store.read(|_| Ok(())).await?;
+                return response(Reply::json(200, json!({"status":"ready"})));
+            }
+            "/openapi.json" => return Ok(Json(&app.catalog.openapi).into_response()),
+            _ => (),
+        }
+    }
+    let (spec, mut call) = app.catalog.resolve(&path, method.as_str())?;
+    spec.parameters(&mut call, request.uri().query().unwrap_or(""))?;
+    call.epoch = app.store.epoch().into();
+    if call.operation == "streamEvents" {
+        return stream::start(
+            app,
+            call,
+            access::one(headers, "last-event-id")?.map(str::to_owned),
+        )
+        .await;
+    }
+    if call.operation == "getArtifactContent" {
+        let artifact = call
+            .parameter("artifact_id")
+            .ok_or_else(Error::missing)?
+            .to_owned();
+        return files::download(&app.store, artifact, headers, id).await;
+    }
+    if spec.versioned {
+        let raw = access::one(headers, "if-match")?
+            .ok_or_else(|| Error::new(428, "version_required", "If-Match is required."))?;
+        call.version = Some(
+            parse_version(raw)
+                .ok_or_else(|| Error::invalid("If-Match must be a strong resource ETag."))?,
+        );
+    }
+    let key = if spec.idempotent {
+        let value = access::one(headers, "idempotency-key")?
+            .filter(|v| !v.trim().is_empty() && v.chars().count() <= 200)
+            .ok_or_else(|| Error::invalid("A valid Idempotency-Key is required."))?;
+        Some(value.to_owned())
+    } else {
+        None
+    };
+    if matches!(method, Method::POST | Method::PUT | Method::PATCH) {
+        let mime = access::one(headers, "content-type")?
+            .unwrap_or_default()
+            .split(';')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if call.operation == "uploadArtifact" && mime == "multipart/form-data" {
+            return files::upload(
+                &app.store,
+                request,
+                key.as_deref().ok_or_else(Error::unavailable)?,
+            )
+            .await;
+        }
+        if mime != "application/json" || call.operation == "uploadArtifact" {
+            return Err(Error::new(
+                415,
+                "unsupported_media_type",
+                "Unsupported request body type.",
+            ));
+        }
+        let bytes = to_bytes(request.into_body(), UPLOAD_LIMIT)
+            .await
+            .map_err(|_| Error::new(413, "payload_too_large", "The request is too large."))?;
+        call.body = if bytes.len() > 64 * 1024 {
+            tokio::task::spawn_blocking(move || parse_json(&bytes))
+                .await
+                .map_err(|_| Error::unavailable())??
+        } else {
+            parse_json(&bytes)?
+        };
+        spec.validate(&call.body)?;
+    }
+    let identity = key
+        .map(|v| RequestKey::new(method.as_str(), &path, &v, &call))
+        .transpose()?;
+    response(invoke(app, call, identity, method != Method::GET).await?)
+}
+
+async fn invoke(
+    app: Arc<App>,
+    mut call: Call,
+    key: Option<RequestKey>,
+    write: bool,
+) -> Result<Reply> {
+    let service = Arc::clone(&app);
+    let profile = app.store.directory().to_owned();
+    if let Some(key) = key {
+        app.store
+            .mutate(
+                call,
+                key,
+                move |db, call| super::prepare(db, call, &profile),
+                move |db, call| service.apply(db, call),
+            )
+            .await
+    } else if write {
+        let call = app
+            .store
+            .read(move |db| {
+                super::prepare(db, &mut call, &profile)?;
+                Ok(call)
+            })
+            .await?;
+        app.store.write(move |db| service.apply(db, &call)).await
+    } else {
+        app.store
+            .read(move |db| {
+                super::prepare(db, &mut call, &profile)?;
+                service.apply(db, &call)
+            })
+            .await
+    }
+}
