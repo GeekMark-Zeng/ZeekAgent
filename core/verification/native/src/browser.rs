@@ -122,6 +122,7 @@ fn artifacts_issued(step: &Value, artifacts: &BTreeMap<String, String>) -> bool 
 
 pub struct BrowserProof<'a> {
     calls: &'a [Value],
+    labelled: BTreeMap<usize, &'a str>,
     asserted: BTreeSet<usize>,
     taps: BTreeSet<usize>,
     widths: Vec<Option<u64>>,
@@ -170,6 +171,7 @@ impl<'a> BrowserProof<'a> {
         }
         let mut proof = Self {
             calls,
+            labelled: BTreeMap::new(),
             asserted: BTreeSet::new(),
             taps: BTreeSet::new(),
             widths: Vec::with_capacity(calls.len()),
@@ -289,6 +291,13 @@ impl<'a> BrowserProof<'a> {
             }
             if assertion(action) {
                 proof.asserted.insert(idx);
+                if let Some(label) = call["requirement"]
+                    .as_str()
+                    .filter(|s| !s.trim().is_empty())
+                    && step["requirement"] == label
+                {
+                    proof.labelled.insert(idx, label);
+                }
             }
             proof.widths.push(view.map(|(width, _)| width));
         }
@@ -297,6 +306,15 @@ impl<'a> BrowserProof<'a> {
 
     pub fn assertion(&self, index: usize) -> bool {
         self.asserted.contains(&index)
+    }
+
+    pub(crate) fn matching_steps<'b>(
+        &'b self,
+        source: &'b str,
+    ) -> impl Iterator<Item = usize> + 'b {
+        self.labelled
+            .iter()
+            .filter_map(move |(&idx, &text)| (source == text).then_some(idx))
     }
 
     fn start(&self, index: usize) -> usize {

@@ -3,6 +3,8 @@ use zeekagent_verification::*;
 
 #[path = "verifier/benchmark.rs"]
 mod benchmark;
+#[path = "verifier/browser_claims.rs"]
+mod browser_claims;
 #[path = "verifier/command.rs"]
 mod command;
 #[path = "verifier/finalization.rs"]

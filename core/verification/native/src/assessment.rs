@@ -187,12 +187,42 @@ impl Assessment {
 }
 
 fn grouped<'a>(
+    plan: &Plan,
     index: &Index<'a>,
     row: &mut Item,
     value: &Value,
 ) -> (BTreeMap<String, BTreeSet<usize>>, BTreeMap<Witness, u8>) {
     let mut browser = BTreeMap::<String, BTreeSet<usize>>::new();
     let mut launches = BTreeMap::new();
+    // A process reference may point to a directly labelled assertion. It is
+    // usable only if the issued call and the authenticated, successful step
+    // agree on one unique original passage. Never fill a supplied scenario.
+    if value["scenario"].is_null()
+        && plan
+            .passages
+            .iter()
+            .filter(|p| p.text == row.requirement)
+            .count()
+            == 1
+    {
+        let mut matching = Vec::new();
+        for id in &row.process_ids {
+            if let Ok(execution) = index.get(id)
+                && let Proof::Browser(proof) = &execution.proof
+            {
+                for step in proof.matching_steps(&row.requirement) {
+                    matching.push((id.clone(), step));
+                }
+            }
+        }
+        if let [(id, step)] = matching.as_slice() {
+            browser.entry(id.clone()).or_default().insert(*step);
+            row.assertions.insert(Witness::Browser {
+                process_id: id.clone(),
+                step: *step,
+            });
+        }
+    }
     for reference in value["scenario"]["assertions"]
         .as_array()
         .into_iter()
@@ -386,7 +416,7 @@ impl Evidence<'_, '_> {
         {
             row.issue(Issue::Read);
         }
-        let (browser, launches) = grouped(self.index, row, value);
+        let (browser, launches) = grouped(plan, self.index, row, value);
         if row.assertions.is_empty()
             && (criterion.is_some()
                 || policy.is_some()
