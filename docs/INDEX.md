@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-21
+reviewed: 2026-12-22
 ---
 
 # Documentation index
@@ -15,7 +15,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent handbook](README.md) | current | 2026-12-21 | 46504c65644b |
+| [ZeekAgent handbook](README.md) | current | 2026-12-22 | 1c12eee09e7e |
 | [Maintain the handbook](STRUCTURE.md) | current | 2026-12-19 | 4c41cc283a19 |
 
 ## architecture
@@ -82,7 +82,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-21 | fcaa001703fb |
+| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-22 | 6adae149933e |
 | [Scope decisions](roadmap/decisions.md) | current | 2026-12-19 | 3148c4d3067d |
 
 ## verification
@@ -91,4 +91,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-20 | ac6517cc1ef0 |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | e4b8adc26ef6 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

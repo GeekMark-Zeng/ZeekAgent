@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-21
+reviewed: 2026-12-22
 ---
 
 # 文档索引
@@ -15,7 +15,7 @@ reviewed: 2026-12-21
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-21 | 002d5340b739 |
+| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-22 | 755085a061a8 |
 | [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-19 | 77755a124a5b |
 
 ## architecture
@@ -82,7 +82,7 @@ reviewed: 2026-12-21
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-21 | 21e2adcceb9f |
+| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-22 | 25b932c07870 |
 | [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-19 | dbe56b8b07cd |
 
 ## verification
@@ -91,4 +91,5 @@ reviewed: 2026-12-21
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-20 | c4ef5d794ed9 |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | 8795d355c56e |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

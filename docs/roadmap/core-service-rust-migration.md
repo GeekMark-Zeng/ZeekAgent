@@ -1,13 +1,13 @@
 ---
 status: planned
-reviewed: 2026-12-21
+reviewed: 2026-12-22
 ---
 
 # CoreService 2.0 migration plan for Rust
 
 [简体中文](core-service-rust-migration.zh-CN.md) · [Handbook](../README.md) · [Architecture and decisions R01–R08](../architecture/core-service-rust.md)
 
-**Demonstrate recovery, isolation and behavioral compatibility before deciding to replace the production service.** This proposal leaves the current startup procedure, database revision and [recorded scope decisions](decisions.md) in force. All Rust performance figures are proposed targets.
+**Demonstrate recovery, isolation and behavioral compatibility before deciding to replace the production service.** See the [implementation and verification record](../verification/rust-port.md). This plan leaves the current startup procedure, database revision and [recorded scope decisions](decisions.md) in force. The Rust performance figures below are proposed targets.
 
 ## Phases and dependencies
 
