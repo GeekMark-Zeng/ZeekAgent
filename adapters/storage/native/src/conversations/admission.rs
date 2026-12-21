@@ -7,12 +7,12 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
 use super::{
-    NewMessage, append_message, conflict, current, development, digest, fields, invalid, jobs,
-    nonempty, parameter, require_session, sessions, unavailable, workspaces,
+    NewMessage, append_message, conflict, current, development, digest, fields, invalid, nonempty,
+    parameter, require_session, sessions, unavailable, workspaces,
 };
 use crate::{Call, Error, Reply, Result, artifacts, emit, new_id, settings};
 
-fn input(body: &Value, first: bool) -> Result<Value> {
+pub(crate) fn input(body: &Value, first: bool) -> Result<Value> {
     let mut data = body["input"].clone();
     fields(
         &data,
@@ -106,7 +106,11 @@ fn check_artifact(conn: &Connection, id: &str, session: Option<&str>, image: boo
     Ok(())
 }
 
-fn check_references(conn: &Connection, data: &Value, session: Option<&str>) -> Result<()> {
+pub(crate) fn check_references(
+    conn: &Connection,
+    data: &Value,
+    session: Option<&str>,
+) -> Result<()> {
     for block in data["content_blocks"]
         .as_array()
         .ok_or_else(Error::unavailable)?
@@ -145,6 +149,20 @@ fn configuration(
         params![model, workspace],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
+    let index: Value = serde_json::from_str(&binding)?;
+    let selected = crate::providers::load_binding(conn, workspace, &model)?;
+    let provider = selected.source();
+    if index["provider_resource_id"] != provider.id
+        || index["model_ref"] != model
+        || index["version"] != provider.version
+        || u64::try_from(revision).ok() != Some(provider.version)
+        || provider.workspace_id.as_deref().unwrap_or_default() != scope
+    {
+        return Err(conflict(
+            "The selected model binding changed. Refresh and retry.",
+        ));
+    }
+    let fingerprint = format!("sha256:{}", hex::encode(selected.fingerprint()));
     let local: Option<(i64, String)> = conn
         .query_row(
             "SELECT version,body FROM zeek_workspace_settings WHERE workspace_id=?",
@@ -179,7 +197,7 @@ fn configuration(
     // resolved by the authorized model transport at execution time.
     Ok(json!({
         "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
-        "model_revision":revision,"model_binding_digest":digest(&serde_json::from_str(&binding)?)?,
+        "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
         "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
         "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
         "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
@@ -426,18 +444,19 @@ pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
             .version(1)
             .location(format!("/api/v1/runs/{run}")));
     }
-    let job = jobs::enqueue(
+    let title_job = crate::execution::enqueue_job(
         conn,
         req,
         "session_title",
-        Some(&run),
         json!({
-            "request":req.body,"session_id":id,"configuration":frozen
+            "request":req.body,"session_id":id,"workspace_id":session["workspace_id"],"configuration":frozen
         }),
+        "restart",
+        Some(&run),
     )?;
     Ok(Reply::json(
         201,
-        json!({"session":session,"run":accepted,"title_job_id":job}),
+        json!({"session":session,"run":accepted,"title_job_id":title_job["job_id"]}),
     )
     .version(1)
     .location(format!("/api/v1/sessions/{id}")))

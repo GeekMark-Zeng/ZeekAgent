@@ -4,9 +4,13 @@
 pub mod artifacts;
 pub mod conversations;
 mod cursor;
+pub mod effects;
 mod error;
 pub mod events;
+pub mod inference;
+pub mod execution;
 mod profile;
+pub mod providers;
 pub mod settings;
 
 pub fn visible_run(db: &rusqlite::Connection, id: &str) -> Result<()> {

@@ -71,7 +71,7 @@ impl RequestKey {
         })
     }
 
-    fn saved(&self, conn: &Connection) -> Result<Option<Reply>> {
+    pub(crate) fn saved(&self, conn: &Connection) -> Result<Option<Reply>> {
         let record = conn
             .prepare_cached(
                 "SELECT request_hash,response_json FROM zeek_idempotency
@@ -164,6 +164,10 @@ fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<Stri
         db.execute_batch(events::SCHEMA)?;
         db.execute_batch(artifacts::SCHEMA)?;
         db.execute_batch(crate::conversations::SCHEMA)?;
+        db.execute_batch(crate::execution::SCHEMA)?;
+        db.execute_batch(crate::providers::SCHEMA)?;
+        db.execute_batch(crate::effects::SCHEMA)?;
+        db.execute_batch(crate::inference::SCHEMA)?;
         settings::initialize(db, origins)?;
     }
     if db.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? != "ok"

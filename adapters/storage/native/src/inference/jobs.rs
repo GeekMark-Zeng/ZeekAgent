@@ -1,0 +1,253 @@
+use super::*;
+use crate::Store;
+use std::time::Duration;
+use zeekagent_models::client::{Cancellation, Client, ClientOptions, Failure, RequestError};
+
+pub const PROVIDER_JOBS: &[&str] = &["provider_test", "model_discovery"];
+
+fn finish_failure(
+    db: &Connection,
+    req: &Call,
+    lease: &JobLease,
+    unknown: bool,
+    reason: &str,
+) -> Result<Value> {
+    let (status, code) = if unknown {
+        ("recovery_required", "operation_result_unknown")
+    } else {
+        ("failed", "model_failed")
+    };
+    execution::complete_job(
+        db,
+        req,
+        lease,
+        status,
+        Value::Null,
+        vec![json!({
+            "severity":"error","code":code,"message":reason,"details":{}
+        })],
+    )
+}
+
+fn setup(
+    db: &Connection,
+    req: &Call,
+    scope: &Scope,
+    lease: &JobLease,
+) -> Result<(Binding, Purpose, Invocation)> {
+    scope.verify(db, req)?;
+    let target = providers::load_job_binding(db, &lease.payload)?;
+    let purpose = match (lease.kind.as_str(), lease.payload["test_kind"].as_str()) {
+        ("provider_test", Some("chat")) => Purpose::Inference,
+        ("provider_test", Some("embedding")) => Purpose::Embedding,
+        ("model_discovery", None) => Purpose::Discovery,
+        _ => return Err(conflict()),
+    };
+    let invocation = scope.register(db, req, &target, purpose)?;
+    Ok((target, purpose, invocation))
+}
+
+struct ResultSet {
+    receipts: Vec<Receipt>,
+    result: Value,
+}
+
+fn discovery_diagnostics(models: &[Value]) -> Vec<Value> {
+    let fields = [
+        "context_window_tokens",
+        "max_output_tokens",
+        "vision",
+        "tool_calling",
+        "structured_output",
+    ];
+    let unknown = models
+        .iter()
+        .filter(|model| fields.iter().any(|key| model[*key].is_null()))
+        .count();
+    if unknown == 0 {
+        return Vec::new();
+    }
+    vec![json!({
+        "code":"model_capabilities_incomplete","severity":"info","details":{"model_count":unknown},
+        "message":"Create explicit execution profiles for discovered models with unknown capabilities."
+    })]
+}
+
+async fn request(
+    gate: gate::Gate,
+    cancel: &Cancellation,
+    timeout: Duration,
+) -> std::result::Result<ResultSet, RequestError> {
+    let purpose = gate.purpose;
+    let invocation = gate.invocation.clone();
+    let provider = gate.binding.source().id.clone();
+    let client = Client::open(
+        gate.binding.clone(),
+        gate,
+        ClientOptions {
+            timeout,
+            ..Default::default()
+        },
+    )?;
+    if purpose == Purpose::Discovery {
+        let listing = client.discover(&invocation, cancel).await?;
+        Ok(ResultSet {
+            receipts: listing.receipts,
+            result: json!({"kind":"model_discovery","provider_id":provider,
+            "models":listing.models,"diagnostics":discovery_diagnostics(&listing.models)}),
+        })
+    } else {
+        let embedding = purpose == Purpose::Embedding;
+        let probe = client.test(&invocation, embedding, cancel).await?;
+        Ok(ResultSet {
+            receipts: probe.receipts,
+            result: json!({"kind":"provider_test","provider_id":provider,
+            "test_kind":if embedding{"embedding"}else{"chat"},"valid":probe.valid,
+            "usage":usage(&probe.usage),"diagnostics":probe.diagnostics}),
+        })
+    }
+}
+
+fn message(error: &RequestError) -> &'static str {
+    match error.reason {
+        _ if error.outcome == Outcome::Unknown => {
+            "Model request outcome unknown. Reconcile it before retrying."
+        }
+        Failure::Http(401 | 403) => "The provider rejected this credential or model permission.",
+        Failure::Http(429) => "The provider is rate limiting this request.",
+        Failure::Http(404) => "The configured endpoint or model was not found.",
+        Failure::Authority(_) => {
+            "The current provider, credential or scope does not authorize this request."
+        }
+        Failure::Config(_) => "The provider configuration cannot perform this operation.",
+        Failure::Cancelled => "The operation was cancelled.",
+        Failure::Protocol(_) | Failure::InvalidResponse => {
+            "The model response did not satisfy the provider protocol."
+        }
+        _ => "The model operation failed.",
+    }
+}
+
+/// The result, discovery list and job become visible together, after the last lease check.
+pub async fn execute_job(
+    store: Arc<Store>,
+    lease: JobLease,
+    cancel: Cancellation,
+) -> Result<Value> {
+    if !PROVIDER_JOBS.contains(&lease.kind.as_str()) {
+        return Err(conflict());
+    }
+    let lease = Arc::new(lease);
+    let scope = Scope::Job(lease.clone());
+    let job = lease.clone();
+    let initial = scope.clone();
+    let prepared = store
+        .write(move |db| {
+            let mut req = Call::new("prepareModelJob");
+            req.epoch = job.epoch.clone();
+            setup(db, &req, &initial, &job)
+        })
+        .await;
+    let (binding, purpose, inv) = match prepared {
+        Ok(v) => v,
+        Err(e) if e.status < 500 => {
+            return store
+                .write(move |db| {
+                    let mut req = Call::new("rejectModelJob");
+                    req.epoch = lease.epoch.clone();
+                    finish_failure(
+                        db,
+                        &req,
+                        &lease,
+                        false,
+                        "The requested model is no longer available in this scope.",
+                    )
+                })
+                .await;
+        }
+        Err(e) => return Err(e),
+    };
+    let pending = gate::Received::default();
+    let gate = gate::Gate {
+        pending: pending.clone(),
+        store: store.clone(),
+        scope: scope.clone(),
+        binding: binding.clone(),
+        purpose,
+        invocation: inv.clone(),
+    };
+    let seconds = lease.payload["timeout_seconds"]
+        .as_u64()
+        .filter(|v| *v > 0)
+        .unwrap_or(20);
+    let limit = Duration::from_secs(if purpose == Purpose::Discovery {
+        seconds
+    } else {
+        seconds.min(20)
+    });
+    let work = request(gate, &cancel, limit);
+    tokio::pin!(work);
+    // Stop the entire multi-request probe. Preserve its admission transaction
+    // and let the transport report whether the last request could have arrived.
+    let (reply, expired) = tokio::select! {
+        biased;
+        item=&mut work=>(item,false),
+        _=tokio::time::sleep(limit),if purpose!=Purpose::Discovery=>{
+            cancel.cancel();
+            (work.await,true)
+        }
+    };
+    store
+        .write(move |db| {
+            let mut req = Call::new("settleModelJob");
+            req.epoch = lease.epoch.clone();
+            match reply {
+                Ok(out) => {
+                    pending.verify(db,&inv,&out.receipts)?;
+                    effects::settle(
+                        db,
+                        &req,
+                        scope.owner(),
+                        &inv.operation_id,
+                        effects::Outcome::Succeeded,
+                        json!({"exchanges":out.receipts.len()}),
+                    )?;
+                    if providers::load_job_binding(db, &lease.payload).is_err() {
+                        return finish_failure(
+                            db,
+                            &req,
+                            &lease,
+                            false,
+                            "The provider changed before the result was delivered.",
+                        );
+                    }
+                    if purpose == Purpose::Discovery {
+                        providers::publish_discovery(
+                            db,
+                            &lease.job_id,
+                            &lease.payload,
+                            &out.result,
+                        )?;
+                    }
+                    execution::complete_job(db, &req, &lease, "succeeded", out.result, vec![])
+                }
+                Err(e) => {
+                    pending.flush(db,&inv)?;
+                    let unknown = failure(db, &req, &scope, &inv, e.outcome)?;
+                    if purpose!=Purpose::Discovery && (expired || e.reason==Failure::Timeout){
+                        let report=json!({
+                            "kind":"provider_test","test_kind":lease.payload["test_kind"],
+                            "provider_id":lease.payload["provider_id"],"valid":false,"usage":usage(&Usage::default()),
+                            "diagnostics":[{"severity":"error","code":"provider_test_timeout",
+                                "message":"The model availability test timed out.",
+                                "details":{"timeout_seconds":limit.as_secs()}}]
+                        });
+                        let status=if unknown{"recovery_required"}else{"succeeded"};
+                        return execution::complete_job(db,&req,&lease,status,report,vec![]);
+                    }
+                    finish_failure(db, &req, &lease, unknown, message(&e))
+                }
+            }
+        })
+        .await
+}

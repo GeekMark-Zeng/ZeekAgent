@@ -1,0 +1,173 @@
+//! Checkpoints and their active pointer commit together. A continuation
+//! must prove the complete ancestry and the immutable configuration again.
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+use std::collections::HashSet;
+
+use super::{Lease, Status, conflict, field, runs::Run};
+use crate::{Call, Error, Result, conversations::digest, new_id};
+
+const FORMAT: &str = "zeekagent.checkpoint.v1";
+const RUNTIME: &str = "zeekagent.runtime.v1";
+
+fn broken() -> Error {
+    conflict("The checkpoint chain cannot be verified. Reconcile the interrupted run.")
+}
+
+fn reference(run: &Run, id: &str) -> Value {
+    json!({"thread_id":run.thread,"checkpoint_ns":"","checkpoint_id":id,
+        "graph_version":run.snapshot["graph_version"],"config_digest":run.snapshot["config_digest"]})
+}
+
+pub(super) fn read(db: &Connection, run: &Run, full: bool) -> Result<Option<Value>> {
+    let mut next = run.snapshot["checkpoint_ref"].clone();
+    if next.is_null() {
+        if run.snapshot["checkpoint_sync"] != "unverified"
+            || db
+                .prepare_cached("SELECT 1 FROM zeek_run_checkpoints WHERE run_id=?")?
+                .exists([&run.id])?
+        {
+            return Err(broken());
+        }
+        return Ok(None);
+    }
+    if run.snapshot["checkpoint_sync"] != "confirmed" {
+        return Err(broken());
+    }
+    let mut seen = HashSet::new();
+    let mut expected = None;
+    let mut generation = run.generation;
+    let mut head = None;
+    let mut level = None;
+    let mut stmt=db.prepare_cached(
+        "SELECT snapshot_json,digest,generation,parent_id
+         FROM zeek_run_checkpoints WHERE checkpoint_id=? AND run_id=? AND thread_id=? AND config_digest=?"
+    )?;
+    loop {
+        let id = field(&next, "checkpoint_id")?;
+        if reference(run, id) != next || !seen.insert(id.to_owned()) {
+            return Err(broken());
+        }
+        let (raw, hash, source, parent): (String, String, i64, Option<String>) = stmt
+            .query_row(
+                params![
+                    id,
+                    run.id,
+                    run.thread,
+                    field(&run.snapshot, "config_digest")?
+                ],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?
+            .ok_or_else(broken)?;
+        let mut record: Value = serde_json::from_str(&raw)?;
+        let step = record["step"]
+            .as_i64()
+            .filter(|s| *s >= 0)
+            .ok_or_else(broken)?;
+        if source > generation
+            || record["generation"] != source
+            || record["format"] != FORMAT
+            || record["reference"] != next
+            || record["run_id"] != run.id
+            || record["session_id"] != run.session
+            || record["turn_id"] != run.turn
+            || record["state"]["format"] != RUNTIME
+            || level.is_some_and(|n| n != step)
+            || expected.as_ref().is_some_and(|v| v != &hash)
+            || digest(&record)? != hash
+        {
+            return Err(broken());
+        }
+        next = record["parent"]["reference"].clone();
+        generation = source;
+        expected = record["parent"]["digest"].as_str().map(str::to_owned);
+        if parent.as_deref() != next["checkpoint_id"].as_str()
+            || parent.is_some() != expected.is_some()
+            || (step == 0) != parent.is_none()
+            || (parent.is_none() && !record["parent"].is_null())
+        {
+            return Err(broken());
+        }
+        if head.is_none() {
+            record["digest"] = json!(hash);
+            head = Some(record);
+        }
+        if !full || parent.is_none() {
+            break;
+        }
+        level = Some(step - 1);
+    }
+    Ok(head)
+}
+
+pub fn checkpoint(db: &Connection, lease: &Lease) -> Result<Option<Value>> {
+    let mut req = Call::new("readCheckpoint");
+    req.epoch = lease.epoch.clone();
+    let run = Run::leased(db, &req, lease)?;
+    read(db, &run, true)
+}
+
+pub fn save_checkpoint(db: &Connection, req: &Call, lease: &Lease, state: Value) -> Result<Value> {
+    let mut run = Run::leased(db, req, lease)?;
+    if run.status != Status::Running || state["format"] != RUNTIME {
+        return Err(conflict(
+            "Only the current runtime can save this checkpoint.",
+        ));
+    }
+    let previous = read(db, &run, false)?;
+    if let Some(latest) = &previous
+        && latest["generation"] == run.generation
+        && latest["state"] == state
+        && latest["pending_input_ids"] == run.snapshot["pending_input_ids"]
+        && latest["pending_approval_ids"] == run.snapshot["pending_approval_ids"]
+    {
+        return Ok(previous.expect("present checkpoint"));
+    }
+    let id = new_id("checkpoint");
+    let step = if let Some(prior) = &previous {
+        prior["step"]
+            .as_i64()
+            .and_then(|s| s.checked_add(1))
+            .ok_or_else(broken)?
+    } else {
+        0
+    };
+    let parent = previous
+        .as_ref()
+        .map(|prior| json!({"reference":prior["reference"],"digest":prior["digest"]}));
+    let reference = reference(&run, &id);
+    let mut record = json!({
+        "format":FORMAT,"reference":reference,"parent":parent,"step":step,"run_id":run.id,
+        "session_id":run.session,"turn_id":run.turn,"generation":run.generation,"created_at":req.now,
+        "pending_input_ids":run.snapshot["pending_input_ids"],
+        "pending_approval_ids":run.snapshot["pending_approval_ids"]
+    });
+    record["state"] = state;
+    let hash = digest(&record)?;
+    db.execute(
+        "INSERT INTO zeek_run_checkpoints(checkpoint_id,run_id,generation,thread_id,parent_id,config_digest,
+             digest,created_at,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)",
+        params![id,run.id,run.generation,run.thread,run.snapshot["checkpoint_ref"]["checkpoint_id"].as_str(),
+             field(&run.snapshot,"config_digest")?,hash,req.now,record.to_string()]
+    )?;
+    run.snapshot["checkpoint_ref"] = reference.clone();
+    run.snapshot["checkpoint_sync"] = json!("confirmed");
+    run.save(db, req)?;
+    run.event(
+        db,
+        req,
+        "checkpoint.confirmed",
+        json!({"checkpoint_ref":reference,"superstep":step}),
+    )?;
+    record["digest"] = json!(hash);
+    Ok(record)
+}
+
+pub(super) fn confirmed(db: &Connection, run: &Run) -> Result<Value> {
+    let current = read(db, run, true)?.ok_or_else(broken)?;
+    if current["generation"] != run.generation {
+        return Err(broken());
+    }
+    Ok(current)
+}

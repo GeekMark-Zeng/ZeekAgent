@@ -1,15 +1,15 @@
 //! Session admission and snapshot-consistent history. The API owner validates
 //! contracts and binds this call to a single database transaction.
-mod admission;
-mod catalog;
+pub(crate) mod admission;
+pub(crate) mod catalog;
 mod development;
 mod jobs;
-mod messages;
-mod pages;
+pub(crate) mod messages;
+pub(crate) mod pages;
 mod search;
 mod sessions;
 mod snapshot;
-mod workspaces;
+pub(crate) mod workspaces;
 
 pub use messages::{NewMessage, append_message};
 
@@ -154,7 +154,7 @@ fn versioned(resource: Value) -> Result<Reply> {
     Ok(Reply::json(200, resource).version(version))
 }
 
-pub(super) fn digest(value: &Value) -> Result<String> {
+pub(crate) fn digest(value: &Value) -> Result<String> {
     let mut canonical = value.clone();
     canonical.sort_all_objects();
     let mut hasher = Sha256::new();
@@ -162,7 +162,12 @@ pub(super) fn digest(value: &Value) -> Result<String> {
     Ok(format!("sha256:{}", hex::encode(hasher.finalize())))
 }
 
-fn configuration(conn: &Connection, req: &Call, kind: &str, resource: &Value) -> Result<()> {
+pub(crate) fn configuration(
+    conn: &Connection,
+    req: &Call,
+    kind: &str,
+    resource: &Value,
+) -> Result<()> {
     let scope = if kind == "session" {
         json!({"session_id":resource["id"]})
     } else {
@@ -198,7 +203,7 @@ fn public(kind: &str, body: String) -> Result<Value> {
     Ok(value)
 }
 
-fn current(conn: &Connection, kind: &str, id: &str) -> Result<Value> {
+pub(crate) fn current(conn: &Connection, kind: &str, id: &str) -> Result<Value> {
     let raw: String = conn.query_row(
         "SELECT body FROM zeek_catalog_versions WHERE kind=? AND id=? AND superseded IS NULL AND deleted=0",
         [kind,id], |row| row.get(0)

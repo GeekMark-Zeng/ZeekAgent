@@ -1,6 +1,10 @@
 //! Standalone local service entry.
 #![forbid(unsafe_code)]
 
+#[cfg(windows)]
+mod copies;
+mod workers;
+
 use std::{
     io::{BufRead, Read, Write},
     net::{IpAddr, SocketAddr},
@@ -126,6 +130,7 @@ async fn start(options: Options) -> Result<()> {
         browser,
     )
     .await?;
+    let workers = workers::open(server.resources()).await?;
     announce(
         "STUDIO_CORE_READY",
         json!({
@@ -133,13 +138,16 @@ async fn start(options: Options) -> Result<()> {
         }),
     )?;
     server
-        .serve(async move {
-            if let Some(rx) = managed {
-                let _ = rx.await;
-            } else {
-                let _ = tokio::signal::ctrl_c().await;
-            }
-        })
+        .serve_with(
+            async move {
+                if let Some(rx) = managed {
+                    let _ = rx.await;
+                } else {
+                    let _ = tokio::signal::ctrl_c().await;
+                }
+            },
+            workers,
+        )
         .await
 }
 

@@ -1,0 +1,215 @@
+//! Transport authorization and reconciliation. The scheduler holds the model
+//! semaphore, never the SQLite writer, while waiting for the provider.
+pub mod context;
+mod gate;
+mod jobs;
+pub mod run;
+
+use std::sync::Arc;
+
+use crate::{
+    Call, Error, Result,
+    effects::{self, Owner},
+    execution, providers,
+};
+use rusqlite::{Connection, params};
+use serde_json::{Value, json};
+use zeekagent_kernel::{JobLease, Lease};
+use zeekagent_models::{
+    Binding, Usage,
+    client::{Invocation, Outcome, Purpose, Receipt},
+};
+
+pub use jobs::{PROVIDER_JOBS, execute_job};
+
+pub const SCHEMA: &str = include_str!("schema.sql");
+
+fn conflict() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "The model selection, request or executor changed.",
+    )
+}
+
+/// Metadata available to user interfaces. Unknown measurements remain absent.
+pub fn usage(raw: &Usage) -> Value {
+    let mut value = json!({"estimated":false,"source":"unavailable"});
+    for (key, count) in [
+        ("input_tokens", raw.input_tokens),
+        ("output_tokens", raw.output_tokens),
+        ("total_tokens", raw.total_tokens),
+        ("cache_read_tokens", raw.cache_read_tokens),
+        ("cache_creation_tokens", raw.cache_write_tokens),
+        ("reasoning_tokens", raw.reasoning_tokens),
+    ] {
+        if let Some(n) = count {
+            value[key] = json!(n);
+            value["source"] = json!("provider");
+        }
+    }
+    value
+}
+
+#[derive(Clone)]
+enum Scope {
+    Job(Arc<JobLease>),
+    Run {
+        lease: Arc<Lease>,
+        attempt_id: String,
+        invocation_id: String,
+    },
+}
+
+impl Scope {
+    fn owner(&self) -> Owner<'_> {
+        match self {
+            Self::Job(l) => Owner::Job(l),
+            Self::Run { lease, .. } => Owner::Run(lease),
+        }
+    }
+    fn invocation(&self, op: &str) -> Result<Invocation> {
+        let (session, generation) = match self {
+            Self::Job(lease) => (lease.job_id.clone(), lease.attempt),
+            Self::Run { lease, .. } => (lease.session_id.clone(), lease.generation),
+        };
+        Ok(Invocation {
+            session_id: Some(session),
+            workspace_id: self.owner().workspace().map(String::from),
+            operation_id: op.into(),
+            generation: generation.try_into().map_err(|_| conflict())?,
+        })
+    }
+    fn verify(&self, db: &Connection, req: &Call) -> Result<()> {
+        match self {
+            Self::Job(l) => {
+                execution::validate_job_lease(db, req, l)?;
+            }
+            Self::Run {
+                lease,
+                invocation_id,
+                attempt_id,
+            } => {
+                self.owner().validate(db, req, false)?;
+                if !db.prepare_cached(
+                    "SELECT 1 FROM zeek_attempts a JOIN zeek_invocations i ON i.id=a.invocation_id
+                     WHERE a.id=? AND a.run_id=? AND i.id=? AND i.generation=?
+                       AND a.kind='model' AND a.status='running' AND i.status='running'"
+                )?.exists(params![attempt_id,lease.run_id,invocation_id,lease.generation])?{return Err(conflict());}
+            }
+        }
+        Ok(())
+    }
+    fn register(
+        &self,
+        db: &Connection,
+        req: &Call,
+        binding: &Binding,
+        purpose: Purpose,
+    ) -> Result<Invocation> {
+        self.verify(db, req)?;
+        let (key, invocation, context) = match self {
+            Self::Job(_) => (
+                "provider/job".to_string(),
+                None,
+                json!({"mode":"trusted_local"}),
+            ),
+            Self::Run {
+                lease,
+                attempt_id,
+                invocation_id,
+            } => (
+                format!("model/{attempt_id}"),
+                Some(invocation_id.as_str()),
+                json!({"mode":lease.configuration["execution_mode"],"working_copy_id":lease.working_copy_id}),
+            ),
+        };
+        let op = effects::register(
+            db,
+            req,
+            self.owner(),
+            effects::Plan {
+                key: &key,
+                invocation,
+                action: json!({"tool":"model_request","purpose":purpose,"model_ref":binding.model_ref()}),
+                target: json!({"provider_id":binding.source().id,"provider_version":binding.source().version,
+                "binding_digest":format!("sha256:{}",hex::encode(binding.fingerprint()))}),
+                context,
+                permission_epoch: 0,
+            },
+        )?;
+        if op["status"] != "not_started" {
+            return Err(Error::outstanding());
+        }
+        self.invocation(op["id"].as_str().ok_or_else(conflict)?)
+    }
+}
+
+/// Commit the receipt under the exact admitted request. A later request can
+/// neither overwrite it nor count tokens from an earlier provider exchange.
+fn save(db: &Connection, inv: &Invocation, receipts: &[Receipt]) -> Result<()> {
+    if receipts.is_empty() {
+        return Err(conflict());
+    }
+    let mut insert=db.prepare_cached(
+        "UPDATE zeek_model_requests SET receipt_json=?
+         WHERE operation_id=? AND ordinal=? AND provider_id=? AND provider_version=? AND request_digest=?
+           AND purpose=? AND receipt_json IS NULL"
+    )?;
+    for r in receipts {
+        if r.operation_id != inv.operation_id
+            || r.generation != inv.generation
+            || r.response_digest.is_empty()
+            || insert.execute(params![
+                serde_json::to_string(r)?,
+                r.operation_id,
+                r.ordinal,
+                r.provider_id,
+                r.provider_version,
+                r.request_digest,
+                purpose_name(r.purpose)
+            ])? != 1
+        {
+            return Err(conflict());
+        }
+    }
+    Ok(())
+}
+
+fn purpose_name(p: Purpose) -> &'static str {
+    match p {
+        Purpose::Inference => "inference",
+        Purpose::Discovery => "discovery",
+        Purpose::Embedding => "embedding",
+    }
+}
+
+fn failure(
+    db: &Connection,
+    req: &Call,
+    scope: &Scope,
+    inv: &Invocation,
+    reason: Outcome,
+) -> Result<bool> {
+    let row = effects::get(db, &inv.operation_id)?;
+    if row["status"] == "not_started" && reason == Outcome::NotSent {
+        return Ok(false);
+    }
+    if row["status"] != "running" {
+        return Err(Error::outstanding());
+    }
+    let uncertain = reason == Outcome::Unknown;
+    effects::settle(
+        db,
+        req,
+        scope.owner(),
+        &inv.operation_id,
+        if uncertain {
+            effects::Outcome::Unknown
+        } else {
+            effects::Outcome::Failed
+        },
+        json!({"confirmed":!uncertain}),
+    )?;
+    Ok(uncertain)
+}

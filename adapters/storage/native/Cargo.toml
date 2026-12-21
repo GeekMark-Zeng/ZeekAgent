@@ -9,6 +9,7 @@ base64.workspace = true
 getrandom = "0.4"
 hex.workspace = true
 hmac.workspace = true
+jsonschema = { version = "0.37", default-features = false }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -21,7 +22,14 @@ unicode-casefold = "0.2"
 unicode-general-category = "1"
 unicode-normalization = "0.1"
 uuid.workspace = true
+zeroize = "1"
 zeekagent-domain.workspace = true
+zeekagent-kernel.workspace = true
+zeekagent-context.workspace = true
+zeekagent-credentials.workspace = true
+zeekagent-models.workspace = true
+zeekagent-model-api.workspace = true
+zeekagent-security.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = "0.1"

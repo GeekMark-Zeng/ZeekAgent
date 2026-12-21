@@ -1,0 +1,201 @@
+use super::*;
+use crate::Store;
+use std::sync::Mutex;
+use zeekagent_models::client::{Access, Authority, Denied, Material};
+
+type GateResult<T> = std::result::Result<T, Denied>;
+
+/// Only the service can construct this gate. All model-facing requests are
+/// typed, with neither caller-provided destinations nor arbitrary headers.
+pub(super) struct Gate {
+    pub store: Arc<Store>,
+    pub scope: Scope,
+    pub binding: Binding,
+    pub invocation: Invocation,
+    pub purpose: Purpose,
+    pub pending: Received,
+}
+
+/// Each transport issues one request at a time. Save the previous response
+/// alongside the next admission or final disposition, including decode errors.
+#[derive(Default, Clone)]
+pub(super) struct Received(Arc<Mutex<Option<Receipt>>>);
+
+impl Received {
+    pub fn flush(&self, db: &Connection, inv: &Invocation) -> Result<()> {
+        let entry = self.0.lock().map_err(|_| Error::unavailable())?;
+        if let Some(r) = entry.as_ref() {
+            save(db, inv, std::slice::from_ref(r))?;
+        }
+        Ok(())
+    }
+    pub fn verify(&self, db: &Connection, inv: &Invocation, reported: &[Receipt]) -> Result<()> {
+        self.flush(db, inv)?;
+        if reported.is_empty() || db.prepare_cached(
+            "SELECT 1 FROM zeek_model_requests WHERE operation_id=? AND receipt_json IS NULL"
+        )?.exists([&inv.operation_id])?{return Err(conflict());}
+        let mut lookup=db.prepare_cached(
+            "SELECT 1 FROM zeek_model_requests WHERE operation_id=? AND ordinal=? AND receipt_json=?"
+        )?;
+        for item in reported {
+            if !lookup.exists(params![
+                inv.operation_id,
+                item.ordinal,
+                serde_json::to_string(item)?
+            ])? {
+                return Err(conflict());
+            }
+        }
+        Ok(())
+    }
+}
+
+fn refused(e: Error) -> Denied {
+    match (e.status, e.code.as_str()) {
+        (409, "idempotency_conflict") => Denied::Duplicate,
+        (403, _) | (404, _) => Denied::Scope,
+        (409, _) | (412, _) => Denied::Changed,
+        _ => Denied::Storage,
+    }
+}
+
+impl Gate {
+    fn routes(&self, ordinal: u32) -> impl Iterator<Item = &Binding> {
+        let routed =
+            self.binding.definition().route().protocol == zeekagent_models::Protocol::KalibrRouter;
+        let leaf = routed && (128..=131).contains(&(ordinal & 255));
+        let policy = !routed || ordinal <= 3;
+        policy
+            .then_some(&self.binding)
+            .into_iter()
+            .chain(self.binding.dependencies().values().filter(move |_| leaf))
+    }
+
+    fn validate(&self, a: &Access<'_>) -> GateResult<()> {
+        if a.invocation.operation_id != self.invocation.operation_id
+            || a.invocation.generation != self.invocation.generation
+            || a.invocation.session_id != self.invocation.session_id
+            || a.invocation.workspace_id != self.invocation.workspace_id
+            || !self
+                .routes(a.ordinal)
+                .any(|allowed| a.binding.fingerprint() == allowed.fingerprint())
+            || a.purpose != self.purpose
+            || a.proxy.is_some()
+        {
+            return Err(Denied::Scope);
+        }
+        Ok(())
+    }
+}
+
+impl Authority for Gate {
+    fn observe(&self, r: &Receipt) -> GateResult<()> {
+        if r.operation_id != self.invocation.operation_id
+            || r.generation != self.invocation.generation
+            || !self.routes(r.ordinal).any(|allowed| {
+                r.provider_id == allowed.source().id
+                    && r.provider_version == allowed.source().version
+            })
+            || r.purpose != self.purpose
+        {
+            return Err(Denied::Changed);
+        }
+        let mut item = self.pending.0.lock().map_err(|_| Denied::Storage)?;
+        if item.is_some() {
+            return Err(Denied::Duplicate);
+        }
+        *item = Some(r.clone());
+        Ok(())
+    }
+    async fn resolve(&self, a: &Access<'_>) -> GateResult<Material> {
+        self.validate(a)?;
+        let scope = self.scope.clone();
+        let mut req = Call::new("resolveModelAccess");
+        req.epoch = self.store.epoch().to_owned();
+        self.store
+            .read(move |db| scope.verify(db, &req))
+            .await
+            .map_err(refused)?;
+        providers::resolve_credential(&self.store, a)
+            .await
+            .map_err(|e| match e.status {
+                403 | 404 => Denied::Scope,
+                409 => Denied::Changed,
+                _ => Denied::CredentialUnavailable,
+            })
+    }
+
+    async fn admit(&self, a: &Access<'_>, revision: u64) -> GateResult<()> {
+        self.validate(a)?;
+        let scope = self.scope.clone();
+        let binding = a.binding.clone();
+        let root = self.binding.clone();
+        let inv = self.invocation.clone();
+        let ordinal = a.ordinal;
+        let method = a.method;
+        let purpose = a.purpose;
+        let digest = format!("sha256:{}", hex::encode(a.request_digest));
+        let epoch = self.store.epoch().to_owned();
+        let pending = self.pending.clone();
+        self.store.write(move|db|{
+            let mut req=Call::new("admitModelAccess");
+            req.epoch=epoch;
+            scope.verify(db,&req)?;
+            if root.fingerprint()!=binding.fingerprint(){
+                let model=root.model_ref().ok_or_else(conflict)?;
+                if providers::load_binding(db,inv.workspace_id.as_deref(),&model)?.fingerprint()!=root.fingerprint(){
+                    return Err(conflict());
+                }
+            }
+            providers::verify_access(db,&binding,inv.workspace_id.as_deref(),purpose,revision)?;
+            pending.flush(db,&inv)?;
+            let owner=scope.owner();
+            let current=effects::get(db,&inv.operation_id)?;
+            if current["target"]["binding_digest"]!=format!("sha256:{}",hex::encode(root.fingerprint()))
+                ||current["normalized_action"]["purpose"]!=purpose_name(purpose)
+                ||current["run_id"]!=json!(owner.run())||current["job_id"]!=json!(owner.job())
+                ||current["generation"]!=json!(owner.generation()){return Err(conflict());}
+            if ordinal==0{
+                if current["status"]!="not_started"{return Err(duplicate());}
+                effects::start(db,&req,owner,&current)?;
+            }else{
+                if current["status"]!="running" || !db.prepare_cached(
+                    "SELECT 1 FROM zeek_model_requests r JOIN zeek_operations o ON r.operation_id=o.id
+                     WHERE o.id=? AND o.claim_token=? AND r.ordinal=0"
+                )?.exists(params![inv.operation_id,owner.token()])? {return Err(conflict());}
+                if root.fingerprint()!=binding.fingerprint() && !db.prepare_cached(
+                    "SELECT 1 FROM zeek_model_requests WHERE operation_id=? AND ordinal=?
+                     AND provider_id=? AND provider_version=? AND receipt_json IS NOT NULL"
+                )?.exists(params![inv.operation_id,(ordinal&255)-128,root.source().id,root.source().version])?{
+                    return Err(conflict());
+                }
+                if db.prepare_cached(
+                    "SELECT 1 FROM zeek_model_requests WHERE operation_id=? AND provider_id=?
+                     AND (provider_version<>? OR credential_revision<>?)"
+                )?.exists(params![inv.operation_id,binding.source().id,binding.source().version,revision])?{
+                    return Err(conflict());
+                }
+                if ordinal>=256 && !db.prepare_cached(
+                    "SELECT 1 FROM zeek_model_requests WHERE operation_id=? AND ordinal=? AND provider_id=?"
+                )?.exists(params![inv.operation_id,ordinal&255,binding.source().id])?{return Err(conflict());}
+            }
+            if db.prepare_cached(
+                "INSERT INTO zeek_model_requests(operation_id,ordinal,provider_id,provider_version,
+                     request_digest,credential_revision,purpose,method,admitted_at)
+                 VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(operation_id,ordinal) DO NOTHING"
+            )?.execute(params![inv.operation_id,ordinal,binding.source().id,binding.source().version,digest,revision,
+                purpose_name(purpose),method,req.now])?!=1{return Err(duplicate());}
+            Ok(())
+        }).await.map_err(refused)?;
+        *self.pending.0.lock().map_err(|_| Denied::Storage)? = None;
+        Ok(())
+    }
+}
+
+fn duplicate() -> Error {
+    Error::new(
+        409,
+        "idempotency_conflict",
+        "A model request was already admitted.",
+    )
+}

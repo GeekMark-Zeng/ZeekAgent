@@ -26,7 +26,7 @@ use zeekagent_storage::{
 
 use catalog::Catalog;
 use transport::{fail, response};
-use zeekagent_storage::conversations;
+use zeekagent_storage::{conversations, effects, execution, providers};
 
 const BASE_ROUTES: &[&str] = &[
     "getHealth",
@@ -41,8 +41,14 @@ const BASE_ROUTES: &[&str] = &[
     "getArtifactContent",
 ];
 
-fn registered() -> [&'static [&'static str]; 2] {
-    [BASE_ROUTES, conversations::OPERATIONS]
+fn registered() -> [&'static [&'static str]; 5] {
+    [
+        BASE_ROUTES,
+        conversations::OPERATIONS,
+        providers::OPERATIONS,
+        effects::OPERATIONS,
+        execution::OPERATIONS,
+    ]
 }
 
 /// Generated from the same set as the live dispatcher. This reports route
@@ -285,6 +291,8 @@ impl App {
                 Ok(Reply::json(200, row).version(version))
             }
             op if conversations::OPERATIONS.contains(&op) => conversations::handle(db, call),
+            op if execution::OPERATIONS.contains(&op) => execution::handle(db, call),
+            op if effects::OPERATIONS.contains(&op) => effects::handle(db, call),
             _ => Err(Error::missing()),
         }
     }

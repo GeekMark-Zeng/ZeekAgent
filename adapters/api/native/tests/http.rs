@@ -285,15 +285,20 @@ async fn missing_model_keeps_the_new_session_out_of_the_list() {
 }
 
 async fn with_model() -> (TempDir, Live) {
-    let root = tempfile::tempdir().unwrap();
-    let store = Store::open(root.path().join("db")).await.unwrap();
-    store.write(|db|{
-        db.execute("INSERT INTO zeek_model_bindings VALUES('','offline/model',1,1,'{}')",[])?;
-        db.execute("UPDATE zeek_settings SET body=json_set(body,'$.default_model_ref','offline/model')",[])?;
-        Ok(())
-    }).await.unwrap();
-    store.shutdown().await.unwrap();
-    let api = Live::start(root.path()).await;
+    let (root, api) = fixture().await;
+    let provider = json!({
+        "definition":{"name":"offline","protocol":"openai_chat","base_url":"http://127.0.0.1:1/v1",
+            "model_profiles":[{"name":"model","context_window_tokens":16384,"max_output_tokens":4096,
+                "vision":false,"tool_calling":true,"structured_output":false}]},
+        "enabled":true,"write_scope":{"scope":"user"}
+    });
+    read(api.post("/providers", "add-route").json(&provider), 201).await;
+    read(
+        api.settings("\"1\"", "choose-model")
+            .json(&json!({"default_model_ref":"offline/model"})),
+        200,
+    )
+    .await;
     (root, api)
 }
 

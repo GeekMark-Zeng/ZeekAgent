@@ -1,0 +1,284 @@
+//! A run's model call cannot be re-bound to a different provider, attempt,
+//! turn or credential. User-visible output follows the validated terminal event.
+use super::*;
+use crate::{
+    Store,
+    execution::{AttemptSpec, begin_attempt, finish_attempt},
+};
+use std::sync::Arc;
+use tokio::sync::mpsc::Sender;
+use zeekagent_models::{
+    Completion, ModelEvent, ModelRequest, ModelResponse,
+    client::{Cancellation, Client, ClientOptions, Continuation, Exchange, Failure, RequestError},
+};
+
+/// Unforgeable within the application. This is a one-use outbound capability.
+/// The request body and the client never enter the public operation.
+pub struct Prepared {
+    scope: Scope,
+    binding: Binding,
+    invocation: Invocation,
+}
+
+pub struct Pending {
+    call: Prepared,
+    received: gate::Received,
+    response: std::result::Result<Exchange, RequestError>,
+}
+
+pub enum Reply {
+    Completed(Box<ModelResponse>),
+    Failed { diagnostic: Value, uncertain: bool },
+}
+
+pub fn run_binding(db: &Connection, lease: &Lease) -> Result<Binding> {
+    let model_ref = lease.configuration["model_ref"]
+        .as_str()
+        .ok_or_else(conflict)?;
+    let binding = providers::load_binding(db, lease.workspace_id.as_deref(), model_ref)?;
+    if lease.configuration["model_source_id"] != binding.source().id
+        || lease.configuration["model_revision"] != binding.source().version
+        || lease.configuration["model_binding_digest"]
+            != format!("sha256:{}", hex::encode(binding.fingerprint()))
+    {
+        return Err(conflict());
+    }
+    Ok(binding)
+}
+
+pub fn prepare_run(
+    db: &Connection,
+    req: &Call,
+    lease: Arc<Lease>,
+    invocation_id: &str,
+    key: &str,
+) -> Result<Prepared> {
+    execution::validate_lease(db, req, &lease)?;
+    let binding = run_binding(db, &lease)?;
+    let model_ref = lease.configuration["model_ref"]
+        .as_str()
+        .ok_or_else(conflict)?;
+    let registration = begin_attempt(
+        db,
+        req,
+        &lease,
+        &AttemptSpec::model(invocation_id, key, model_ref),
+    )?;
+    if !registration.created && registration.snapshot["status"] != "running" {
+        return Err(Error::outstanding());
+    }
+    let attempt_id = registration.snapshot["id"]
+        .as_str()
+        .ok_or_else(conflict)?
+        .into();
+    let scope = Scope::Run {
+        lease,
+        attempt_id,
+        invocation_id: invocation_id.into(),
+    };
+    let invocation = scope.register(db, req, &binding, Purpose::Inference)?;
+    Ok(Prepared {
+        scope,
+        binding,
+        invocation,
+    })
+}
+
+impl Prepared {
+    pub fn attempt_id(&self) -> &str {
+        match &self.scope {
+            Scope::Run { attempt_id, .. } => attempt_id,
+            Scope::Job(_) => unreachable!(),
+        }
+    }
+
+    pub fn model(&self) -> &Binding {
+        &self.binding
+    }
+
+    pub async fn generate(
+        self,
+        store: Arc<Store>,
+        request: &ModelRequest,
+        continuation: &[&Continuation],
+        events: Option<&Sender<ModelEvent>>,
+        cancel: &Cancellation,
+    ) -> Pending {
+        let received = gate::Received::default();
+        let gate = gate::Gate {
+            store,
+            scope: self.scope.clone(),
+            binding: self.binding.clone(),
+            invocation: self.invocation.clone(),
+            purpose: Purpose::Inference,
+            pending: received.clone(),
+        };
+        let response = match Client::open(self.binding.clone(), gate, ClientOptions::default()) {
+            Ok(transport) => {
+                transport
+                    .generate(&self.invocation, request, continuation, events, cancel)
+                    .await
+            }
+            Err(e) => Err(e),
+        };
+        Pending {
+            call: self,
+            received,
+            response,
+        }
+    }
+}
+
+fn failed(why: &str, code: &str) -> Value {
+    json!({"severity":"error","code":code,"message":why,"details":{}})
+}
+
+fn error_detail(e: &RequestError) -> Value {
+    if e.outcome == Outcome::Unknown {
+        return failed(
+            "Reconcile the model request before continuing.",
+            "operation_result_unknown",
+        );
+    }
+    let (code, why) = match e.reason {
+        Failure::Cancelled => ("cancelled", "The request was cancelled."),
+        Failure::Http(401 | 403) => (
+            "credential_unavailable",
+            "Verify the model permission and credential.",
+        ),
+        Failure::Http(429) => ("rate_limited", "The provider is rate limiting requests."),
+        Failure::Authority(_) => (
+            "permission_denied",
+            "The model binding or authorization changed.",
+        ),
+        Failure::Protocol(_) | Failure::InvalidResponse => {
+            ("invalid_model_output", "The response was invalid.")
+        }
+        _ => (
+            "model_failed",
+            "The selected model could not complete the request.",
+        ),
+    };
+    failed(why, code)
+}
+
+impl Pending {
+    pub fn attempt_id(&self) -> &str {
+        self.call.attempt_id()
+    }
+
+    /// The caller commits message, usage, next action and checkpoint together
+    /// with this settlement. No response fragment can create tool authority.
+    pub fn settle(self, db: &Connection, req: &Call) -> Result<Reply> {
+        let attempt = self.call.attempt_id();
+        let scope = &self.call.scope;
+        let inv = &self.call.invocation;
+        let Scope::Run { lease, .. } = scope else {
+            return Err(conflict());
+        };
+        scope.owner().validate(db, req, true)?;
+        let (error, uncertain, measured) = match self.response {
+            Ok(exchange) => {
+                self.received
+                    .verify(db, inv, std::slice::from_ref(&exchange.receipt))?;
+                let measured = usage(&exchange.response.usage);
+                let complete = matches!(exchange.response.completion, Completion::Completed { .. });
+                effects::settle(
+                    db,
+                    req,
+                    scope.owner(),
+                    &inv.operation_id,
+                    effects::Outcome::Succeeded,
+                    json!({"completed":complete,"response_digest":exchange.receipt.response_digest,
+                        "actual_model_ref":exchange.actual_model_ref}),
+                )?;
+                let error = if execution::validate_lease(db, req, lease).is_err()
+                    || run_binding(db, lease).is_err()
+                {
+                    failed(
+                        "The execution authority changed during the request.",
+                        "permission_denied",
+                    )
+                } else {
+                    match &exchange.response.completion {
+                        Completion::Completed { .. } => {
+                            if let Some(ref value) = exchange.continuation {
+                                let key = context::profile_key(db)?;
+                                let sealed = value
+                                    .seal_for_checkpoint(
+                                        &self.call.binding,
+                                        inv,
+                                        exchange.response.tool_calls(),
+                                        &key,
+                                    )
+                                    .map_err(|_| conflict())?;
+                                db.execute(
+                                    "INSERT INTO zeek_provider_continuations
+                                    (attempt_id,run_id,operation_id,generation,sealed) VALUES(?,?,?,?,?)",
+                                    params![attempt,lease.run_id,inv.operation_id,inv.generation,sealed]
+                                )?;
+                            }
+                            finish_attempt(
+                                db,
+                                req,
+                                lease,
+                                attempt,
+                                "succeeded",
+                                Some(measured),
+                                None,
+                            )?;
+                            return Ok(Reply::Completed(Box::new(exchange.response)));
+                        }
+                        Completion::Incomplete { reason } => {
+                            let mut failure = failed(
+                                "The model response is incomplete.",
+                                "incomplete_model_output",
+                            );
+                            // Only controlled protocol labels are suitable for a public diagnostic.
+                            if let Some(reason) = reason.as_deref().filter(|s| {
+                                matches!(
+                                    *s,
+                                    "length"
+                                        | "max_output_tokens"
+                                        | "max_tokens"
+                                        | "refusal"
+                                        | "empty_output"
+                                        | "content_filter"
+                                        | "MAX_TOKENS"
+                                        | "safety"
+                                        | "SAFETY"
+                                )
+                            }) {
+                                failure["details"] = json!({"reason":reason});
+                            }
+                            failure
+                        }
+                        Completion::Failed { .. } => failed(
+                            "The model did not supply a valid response.",
+                            "invalid_model_output",
+                        ),
+                    }
+                };
+                (error, false, Some(measured))
+            }
+            Err(e) => {
+                self.received.flush(db, inv)?;
+                let uncertain = failure(db, req, scope, inv, e.outcome)?;
+                (error_detail(&e), uncertain, None)
+            }
+        };
+        finish_attempt(
+            db,
+            req,
+            lease,
+            attempt,
+            "failed",
+            measured,
+            Some(error.clone()),
+        )?;
+        Ok(Reply::Failed {
+            diagnostic: error,
+            uncertain,
+        })
+    }
+}

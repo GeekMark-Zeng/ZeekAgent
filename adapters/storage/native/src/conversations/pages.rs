@@ -23,7 +23,7 @@ struct Snapshot {
     membership: i64,
 }
 
-pub(super) struct Page {
+pub(crate) struct Page {
     snapshot: Snapshot,
     token: String,
     pub position: String,
@@ -52,7 +52,7 @@ fn decoded<T: serde::de::DeserializeOwned>(
     serde_json::from_value(data).map_err(|_| expired())
 }
 
-pub(super) fn flag(req: &Call, name: &str) -> Result<Option<bool>> {
+pub(crate) fn flag(req: &Call, name: &str) -> Result<Option<bool>> {
     let Some(raw) = req.query.get(name) else {
         return Ok(None);
     };

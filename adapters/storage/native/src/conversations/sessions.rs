@@ -80,15 +80,7 @@ fn check_new_binding(conn: &Connection, req: &Call, before: &Value, workspace: &
         ));
     }
     let id = nonempty(before, "id")?;
-    let blocked: bool = conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM zeek_runs WHERE session_id=?1
-            AND status NOT IN ('succeeded','failed','cancelled'))
-            OR EXISTS(SELECT 1 FROM zeek_jobs WHERE json_extract(payload_json,'$.session_id')=?1
-            AND status NOT IN ('succeeded','failed','cancelled'))",
-        [id],
-        |r| r.get(0),
-    )?;
-    if blocked || !before["active_run_id"].is_null() {
+    if !before["active_run_id"].is_null() || crate::execution::session_has_blockers(conn, id)? {
         return Err(conflict(
             "Settle active work and uncertain effects before selecting a workspace.",
         ));

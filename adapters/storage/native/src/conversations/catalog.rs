@@ -23,7 +23,7 @@ fn developments(conn: &Connection, req: &Call) -> Result<Reply> {
     Ok(Reply::json(200, json!({"items":items})))
 }
 
-pub(super) fn list(conn: &Connection, req: &Call) -> Result<Reply> {
+pub(crate) fn list(conn: &Connection, req: &Call) -> Result<Reply> {
     let mut archived = None;
     let mut deleted = false;
     let mut owner = None;
@@ -62,6 +62,17 @@ pub(super) fn list(conn: &Connection, req: &Call) -> Result<Reply> {
             "run"
         }
         "listSessionDevelopments" => return developments(conn, req),
+        "listAttempts" | "listInvocations" | "listRunInputs" | "listRunQuestions" => {
+            let run = parameter(req, "run_id")?;
+            crate::visible_run(conn, run)?;
+            owner = Some(run);
+            match req.operation.as_str() {
+                "listAttempts" => "attempt",
+                "listInvocations" => "invocation",
+                "listRunInputs" => "input",
+                _ => "question",
+            }
+        }
         _ => return Err(Error::missing()),
     };
     let page = Page::start(

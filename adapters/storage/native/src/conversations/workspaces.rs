@@ -135,7 +135,7 @@ fn index_aliases(conn: &Connection, owner: &str, aliases: &[String]) -> Result<(
 }
 
 #[cfg(windows)]
-fn identity(root: &Path) -> io::Result<Value> {
+pub(crate) fn identity(root: &Path) -> io::Result<Value> {
     let handle = winapi_util::Handle::from_path_any(root)?;
     let meta = handle.as_file().metadata()?;
     if !meta.is_dir() {
@@ -146,7 +146,7 @@ fn identity(root: &Path) -> io::Result<Value> {
 }
 
 #[cfg(unix)]
-fn identity(root: &Path) -> io::Result<Value> {
+pub(crate) fn identity(root: &Path) -> io::Result<Value> {
     use std::os::unix::fs::MetadataExt;
     let meta = root.metadata()?;
     if !meta.is_dir() {

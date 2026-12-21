@@ -1,0 +1,274 @@
+use std::collections::BTreeMap;
+
+use rusqlite::{Connection, params};
+use serde_json::Value;
+use zeekagent_credentials::Kind;
+use zeekagent_models::{
+    Binding, Protocol, ProviderDefinition, ProviderSource,
+    catalog::AuthScheme,
+    client::{Access, Material, Purpose},
+};
+
+use super::{
+    activation, changed, conflict, forbidden, invalid, secrets::Credential, unsupported, workspace,
+};
+use crate::{Error, Result, Store};
+
+pub(super) fn selector(value: &str) -> Result<String> {
+    let mut output = Vec::with_capacity(value.len());
+    let mut input = value.bytes();
+    while let Some(byte) = input.next() {
+        if byte != b'%' {
+            output.push(byte);
+            continue;
+        }
+        let mut digit = || {
+            input
+                .next()
+                .and_then(|v| (v as char).to_digit(16))
+                .ok_or_else(|| invalid("Invalid encoded provider reference."))
+        };
+        output.push((digit()? * 16 + digit()?) as u8);
+    }
+    String::from_utf8(output).map_err(|_| invalid("Invalid encoded provider reference."))
+}
+
+/// Resolve the provider before looking at the profile. A disabled or incomplete workspace
+/// override cannot fall back to a like-named provider outside the workspace.
+fn resolve(
+    db: &Connection,
+    owner: Option<&str>,
+    key: &str,
+    selected: Option<&str>,
+    allow_wrapper: bool,
+) -> Result<Binding> {
+    let mut query = db.prepare_cached(
+        "SELECT id,version,workspace_id,entry_json,activation_digest,snapshot_json
+         FROM zeek_providers
+         WHERE deleted=0 AND (workspace_id IS NULL OR workspace_id=?1)
+           AND (id=?2 OR source_key=?2 OR json_extract(entry_json,'$.id')=?2)
+         ORDER BY workspace_id IS NOT NULL",
+    )?;
+    let mut rows = query.query(params![owner, key])?;
+    let mut found = None;
+    while let Some(row) = rows.next()? {
+        let workspace_id: Option<String> = row.get(2)?;
+        if matches!(&found,Some((ProviderSource{workspace_id:ws,..},_,_,_)) if ws == &workspace_id)
+        {
+            return Err(conflict("The provider reference is ambiguous."));
+        }
+        found = Some((
+            ProviderSource {
+                id: row.get(0)?,
+                version: row.get(1)?,
+                workspace_id,
+            },
+            row.get::<_, String>(3)?,
+            row.get::<_, Option<String>>(4)?,
+            row.get::<_, String>(5)?,
+        ));
+    }
+    let (source, entry, digest, snapshot) = found.ok_or_else(Error::missing)?;
+    let entry: Value = serde_json::from_str(&entry)?;
+    let snapshot: Value = serde_json::from_str(&snapshot)?;
+    let raw = &entry["definition"];
+    if snapshot["id"] != source.id
+        || snapshot["version"] != source.version
+        || snapshot["source"]["scope_id"].as_str() != source.workspace_id.as_deref()
+        || snapshot["definition"] != *raw
+    {
+        return Err(changed());
+    }
+    let definition =
+        ProviderDefinition::parse(raw).map_err(|_| invalid("Invalid provider configuration."))?;
+    if let Some(reason) = definition.restriction() {
+        return Err(unsupported(reason.message()));
+    }
+    if source.workspace_id.is_some()
+        && digest != Some(activation(raw, source.workspace_id.as_deref()))
+    {
+        return Err(forbidden(
+            "Enable this workspace provider explicitly for this target and credential.",
+        ));
+    }
+    if entry["enabled"] != true || snapshot["enabled"] != true {
+        return Err(Error::new(
+            503,
+            "dependency_unavailable",
+            "Enable the selected provider first.",
+        )
+        .details(serde_json::json!({"reason":"provider_disabled"})));
+    }
+    if !allow_wrapper
+        && matches!(
+            definition.route().protocol,
+            Protocol::Spendguard | Protocol::KalibrRouter
+        )
+    {
+        return Err(conflict("Nested model wrappers are not supported."));
+    }
+    let name = selected
+        .map(|reference| {
+            reference
+                .split_once('/')
+                .map(|v| v.1)
+                .ok_or_else(|| invalid("Use provider/model for a model reference."))
+        })
+        .transpose()?;
+    let frozen = Binding::freeze(definition, source, name).map_err(|_| Error::missing())?;
+    let Some(reference) = selected else {
+        return Ok(frozen);
+    };
+    let mut dependencies = BTreeMap::new();
+    if let Some(paths) = raw["kalibr"]["paths"].as_object() {
+        for (label, target) in paths {
+            let path = target.as_str().ok_or_else(changed)?;
+            dependencies.insert(label.clone(), load_model(db, owner, path, false)?);
+        }
+    } else if let Some(target) = raw["spendguard"]["model_ref"].as_str() {
+        dependencies.insert("inner".into(), load_model(db, owner, target, false)?);
+    }
+    frozen
+        .selected(reference, dependencies)
+        .map_err(|_| unsupported("The model wrapper exceeds its target capabilities."))
+}
+
+fn load_model(
+    db: &Connection,
+    owner: Option<&str>,
+    reference: &str,
+    wrappers: bool,
+) -> Result<Binding> {
+    let (key, _) = reference
+        .split_once('/')
+        .filter(|(key, name)| !key.is_empty() && !name.is_empty())
+        .ok_or_else(|| invalid("Use provider/model for a model reference."))?;
+    resolve(db, owner, &selector(key)?, Some(reference), wrappers)
+}
+
+pub fn load_binding(db: &Connection, owner: Option<&str>, reference: &str) -> Result<Binding> {
+    workspace(db, owner, true)?;
+    load_model(db, owner, reference, true)
+}
+
+pub(super) fn load_provider(db: &Connection, owner: Option<&str>, id: &str) -> Result<Binding> {
+    workspace(db, owner, true)?;
+    let target = resolve(db, owner, id, None, true)?;
+    if target.source().id != id || target.source().workspace_id.as_deref() != owner {
+        return Err(forbidden("The provider belongs to another source."));
+    }
+    Ok(target)
+}
+
+fn target(binding: &Binding, purpose: Purpose) -> Result<(Option<&str>, AuthScheme)> {
+    let def = binding.definition();
+    match purpose {
+        Purpose::Embedding => {
+            let profile = def
+                .embedding()
+                .ok_or_else(|| unsupported("No configured embedding profile."))?;
+            Ok((
+                profile.credential_ref.as_deref(),
+                AuthScheme::AuthorizationBearer,
+            ))
+        }
+        Purpose::Inference if binding.model().is_none() => Err(changed()),
+        Purpose::Discovery if !super::jobs::discoverable(binding) => {
+            Err(unsupported("Discovery requires separate access."))
+        }
+        Purpose::Inference | Purpose::Discovery => Ok((def.credential_ref(), def.route().auth)),
+    }
+}
+
+pub(super) fn validate_credentials(
+    db: &Connection,
+    binding: &Binding,
+    purpose: Purpose,
+) -> Result<()> {
+    let (reference, _) = target(binding, purpose)?;
+    if let Some(id) = reference {
+        Credential::require(
+            db,
+            id,
+            Kind::ProviderApiKey,
+            binding.source().workspace_id.as_deref(),
+        )?;
+    }
+    for child in binding.dependencies().values() {
+        validate_credentials(db, child, Purpose::Inference)?;
+    }
+    Ok(())
+}
+
+fn authorized(
+    db: &Connection,
+    binding: &Binding,
+    owner: Option<&str>,
+    purpose: Purpose,
+) -> Result<Option<Credential>> {
+    let current = if let Some(reference) = binding.model_ref() {
+        load_binding(db, owner, &reference)?
+    } else {
+        load_provider(db, owner, &binding.source().id)?
+    };
+    if current.fingerprint() != binding.fingerprint() {
+        return Err(changed());
+    }
+    let (reference, _) = target(&current, purpose)?;
+    reference
+        .map(|id| {
+            Credential::require(
+                db,
+                id,
+                Kind::ProviderApiKey,
+                current.source().workspace_id.as_deref(),
+            )
+        })
+        .transpose()
+}
+
+/// Recheck in the caller's admission transaction immediately before recording the attempt.
+pub fn verify_access(
+    db: &Connection,
+    binding: &Binding,
+    workspace_id: Option<&str>,
+    purpose: Purpose,
+    credential_revision: u64,
+) -> Result<()> {
+    match authorized(db, binding, workspace_id, purpose)? {
+        Some(record) => record.check_revision(credential_revision),
+        None if credential_revision == 0 => Ok(()),
+        None => Err(changed()),
+    }
+}
+
+/// Resolve outside the write transaction. A separately admitted attempt must still
+/// compare the current provider, generation, run policy and credential revision.
+pub async fn resolve_credential(store: &Store, access: &Access<'_>) -> Result<Material> {
+    let binding = access.binding.clone();
+    let purpose = access.purpose;
+    if target(&binding, purpose)? != (access.credential_ref, access.auth) {
+        return Err(forbidden(
+            "The request does not match its credential binding.",
+        ));
+    }
+    let owner = access.invocation.workspace_id.clone();
+    let record = store
+        .read(move |db| authorized(db, &binding, owner.as_deref(), purpose))
+        .await?;
+    let Some(record) = record else {
+        if purpose == Purpose::Embedding {
+            return Ok(Material::anonymous());
+        }
+        return super::profile::resolve(access.binding).await;
+    };
+    tokio::task::spawn_blocking(move || {
+        let token = record
+            .open()?
+            .into_token()
+            .map_err(super::secrets::credential_error)?;
+        Ok(Material::protected(token, record.revision))
+    })
+    .await
+    .map_err(|_| Error::unavailable())?
+}

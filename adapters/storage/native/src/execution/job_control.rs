@@ -1,0 +1,157 @@
+use rusqlite::{Connection, params};
+use serde_json::{Value, json};
+
+use super::{
+    JobLease,
+    approvals::{self, Owner},
+    conflict, field,
+    job_workers::{Record, live, record},
+    jobs::event,
+    transaction,
+};
+use crate::{Call, Error, Reply, Result, effects};
+
+fn release(db: &Connection, req: &Call, mut row: Record, status: &str) -> Result<Value> {
+    let id = field(&row.snapshot, "id")?.to_owned();
+    row.snapshot["version"] = json!(row.version.checked_add(1).ok_or_else(Error::unavailable)?);
+    row.snapshot["updated_at"] = json!(req.now);
+    row.snapshot["status"] = json!(status);
+    if db.execute(
+        "UPDATE zeek_jobs SET status=?,version=version+1,worker_token=NULL,updated_at=?,snapshot_json=?
+         WHERE id=? AND version=? AND worker_token IS ?",
+        params![status,req.now,row.snapshot.to_string(),id,row.version,row.token]
+    )?!=1{return Err(conflict("The job changed during handoff."));}
+    event(db, req, &row.snapshot, &row.payload)?;
+    Ok(row.snapshot)
+}
+
+pub fn wait_job_approval(
+    db: &Connection,
+    req: &Call,
+    lease: &JobLease,
+    ids: &[String],
+) -> Result<Value> {
+    let mut row = live(db, req, lease)?;
+    if row.snapshot["status"] != "running" {
+        return Err(conflict("Only an active worker may wait for an approval."));
+    }
+    effects::ensure_settled(db, None, Some(&lease.job_id))?;
+    approvals::check(
+        db,
+        Owner {
+            run: None,
+            job: Some(&lease.job_id),
+            generation: None,
+        },
+        ids,
+        true,
+    )?;
+    row.snapshot["approval_ids"] = json!(ids);
+    release(db, req, row, "waiting_approval")
+}
+
+pub fn resume_approved_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
+    transaction(db, req)?;
+    let mut row = record(db, id)?;
+    if row.snapshot["status"] != "waiting_approval" {
+        return Ok(());
+    }
+    let ids: Vec<String> = serde_json::from_value(row.snapshot["approval_ids"].clone())?;
+    let owner = Owner {
+        run: None,
+        job: Some(id),
+        generation: None,
+    };
+    if !approvals::check(db, owner, &ids, false)? {
+        return Ok(());
+    }
+    effects::ensure_settled(db, None, Some(id))?;
+    row.snapshot["approval_ids"] = json!([]);
+    release(db, req, row, "queued")?;
+    Ok(())
+}
+
+fn can_retry(db: &Connection, id: &str) -> Result<bool> {
+    Ok(!db.prepare_cached(
+        "SELECT 1 FROM zeek_operations WHERE job_id=?1 AND status NOT IN ('succeeded','not_started')
+         UNION ALL SELECT 1 FROM zeek_processes WHERE job_id=?1 AND status NOT IN ('exited','failed')
+         UNION ALL SELECT 1 FROM zeek_approvals WHERE job_id=?1 AND status='pending' LIMIT 1"
+    )?.exists([id])?)
+}
+
+/// Only the startup owner may recover every active job. A model operation
+/// that left the process requires its original receipt before any restart.
+pub fn recover_jobs(db: &Connection, req: &Call) -> Result<Vec<Value>> {
+    transaction(db, req)?;
+    let mut stmt = db.prepare_cached(
+        "SELECT id FROM zeek_jobs WHERE status IN ('running','cancelling') ORDER BY ordinal",
+    )?;
+    let ids = stmt
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut updated = Vec::with_capacity(ids.len());
+    for id in ids {
+        let mut row = record(db, &id)?;
+        let status = if can_retry(db, &id)? {
+            if row.snapshot["status"] == "cancelling" {
+                "cancelled"
+            } else if row.policy == "restart" {
+                "queued"
+            } else {
+                "recovery_required"
+            }
+        } else {
+            "recovery_required"
+        };
+        row.snapshot["diagnostics"] = json!([{
+            "code":"job_interrupted","message":"The previous worker stopped before confirming its result.",
+            "severity":"warning"
+        }]);
+        updated.push(release(db, req, row, status)?);
+    }
+    Ok(updated)
+}
+
+pub(super) fn resume(db: &Connection, req: &Call) -> Result<Reply> {
+    transaction(db, req)?;
+    let id = req.parameter("job_id").ok_or_else(Error::missing)?;
+    let mut row = record(db, id)?;
+    let version = req
+        .version
+        .ok_or_else(|| Error::new(428, "version_required", "An If-Match version is required."))?;
+    if req.body["expected_version"] != version {
+        return Err(Error::new(
+            422,
+            "invalid_request",
+            "If-Match and expected_version must agree.",
+        ));
+    }
+    if row.version != version {
+        return Err(Error::new(
+            412,
+            "version_conflict",
+            "The job version changed.",
+        ));
+    }
+    if !matches!(
+        row.snapshot["status"].as_str(),
+        Some("recovery_required" | "failed")
+    ) {
+        return Err(conflict("Only interrupted or failed jobs can be resumed."));
+    }
+    if !can_retry(db, id)? {
+        return Err(Error::new(
+            409,
+            "operation_result_unknown",
+            "Reconcile unknown operations before resuming.",
+        ));
+    }
+    row.snapshot["diagnostics"] = json!([]);
+    release(db, req, row, "queued")?;
+    let location = format!("/api/v1/jobs/{id}");
+    Ok(Reply::json(
+        202,
+        json!({"job_id":id,"status":"queued","links":{"job":location}}),
+    )
+    .location(location))
+}

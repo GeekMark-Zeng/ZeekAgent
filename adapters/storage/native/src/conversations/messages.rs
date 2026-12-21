@@ -113,7 +113,7 @@ pub(super) fn tokens(value: &str) -> Vec<String> {
 
 /// Append immutable, addressable versions. Maintenance must invalidate any
 /// outstanding snapshot before collecting an unreferenced version.
-pub(super) fn save_version(conn: &Connection, snapshot: &Value) -> Result<()> {
+pub(crate) fn save_version(conn: &Connection, snapshot: &Value) -> Result<()> {
     let terms = tokens(&text(snapshot)?);
     let search_id: i64 = conn.query_row(
         "INSERT INTO zeek_message_versions(message_id,version,snapshot_json,token_count)

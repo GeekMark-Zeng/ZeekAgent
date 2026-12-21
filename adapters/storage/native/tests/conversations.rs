@@ -14,11 +14,16 @@ type Checked = Result<(), Error>;
 async fn run_test(test: impl AsyncFnOnce(Api<'_>, &Path) -> Checked) {
     let root = tempfile::tempdir().unwrap();
     let store = Store::open(root.path().join("profile")).await.unwrap();
-    store.write(|tx|{
-        tx.execute(
-            "INSERT INTO zeek_model_bindings(scope,model_ref,version,enabled,binding_json)
-             VALUES('','test/test-model',1,1,'{}')",[],
-        )?;
+    let mut register = Call::new("createProvider");
+    register.epoch = store.epoch().to_owned();
+    register.body = json!({
+        "write_scope":{"scope":"user"},"enabled":true,
+        "definition":{"name":"test","protocol":"openai_chat","base_url":"http://127.0.0.1:9999/v1",
+            "model_profiles":[{"name":"test-model","vision":false,"tool_calling":true,
+                "structured_output":false,"context_window_tokens":32000,"max_output_tokens":4096}]}
+    });
+    store.write(move |tx|{
+        zeekagent_storage::providers::handle(tx,&register)?;
         tx.execute("UPDATE zeek_settings SET body=json_set(body,'$.default_model_ref','test/test-model') WHERE id=1",[])?;
         Ok(())
     }).await.unwrap();
@@ -276,6 +281,14 @@ async fn concurrent_first_turns_create_one_owned_record_set() {
 #[tokio::test]
 async fn title_job_failure_during_admission_rolls_back_all_rows_and_events() {
     run_test(async |api, _| {
+        let events = api
+            .0
+            .read(|db| {
+                Ok(db.query_row("SELECT count(*) FROM zeek_events", [], |r| {
+                    r.get::<_, i64>(0)
+                })?)
+            })
+            .await?;
         api.0
             .write(|db| {
                 db.execute_batch(
@@ -309,10 +322,48 @@ async fn title_job_failure_during_admission_rolls_back_all_rows_and_events() {
                 Ok(counts)
             })
             .await?;
-        assert_eq!(counts, vec![0; 8]);
+        assert_eq!(counts, vec![0, 0, 0, 0, events, 0, 0, 0]);
         Ok(())
     })
     .await
+}
+
+#[tokio::test]
+async fn provider_index_is_not_execution_authority() {
+    run_test(async |api, _| {
+        api.0
+            .write(|db| {
+                db.execute("UPDATE zeek_model_bindings SET binding_json='{}'", [])?;
+                Ok(())
+            })
+            .await?;
+        assert!(api.post(fresh("Invalid owner"), "owner").await.is_err());
+        assert_eq!(
+            api.read(Call::new("listSessions")).await?["items"],
+            json!([])
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn provider_admission_freezes_the_selected_route_fingerprint() {
+    run_test(async |api,_|{
+        let first=api.post(fresh("Bound"),"owner").await?.body;
+        let id=first["run"]["run_id"].as_str().unwrap().to_owned();
+        api.0.read(move |db|{
+            let raw:String=db.query_row(
+                "SELECT c.snapshot_json FROM zeek_config_snapshots c JOIN zeek_runs r ON r.config_snapshot_id=c.id
+                 WHERE r.id=?", [&id],|r|r.get(0)
+            )?;
+            let frozen:Value=serde_json::from_str(&raw)?;
+            let binding=zeekagent_storage::providers::load_binding(db,None,"test/test-model")?;
+            assert_eq!(frozen["model_binding_digest"],format!("sha256:{}",hex::encode(binding.fingerprint())));
+            assert_eq!(frozen["model_source_id"],binding.source().id);
+            Ok(())
+        }).await
+    }).await
 }
 
 #[tokio::test]
@@ -452,6 +503,33 @@ async fn scope_an_unbound_busy_session_cannot_gain_file_access() {
         Ok(())
     })
     .await
+}
+
+#[tokio::test]
+async fn scope_terminal_labels_do_not_clear_unresolved_file_access() {
+    run_test(async |api,root|{
+        let ws=api.workspace(root,"workspace",json!([])).await?.body;
+        let first=api.post(fresh("Projectless"),"initial").await?.body;
+        let session=id(&first["session"]);
+        let edit=||request("patchSession","session_id",session,json!({"workspace_id":ws["id"]}));
+        api.0.write(|db|{
+            db.execute_batch(
+                "UPDATE zeek_runs SET status='failed',snapshot_json=json_set(snapshot_json,'$.status','failed');
+                 UPDATE zeek_jobs SET status='failed',snapshot_json=json_set(snapshot_json,'$.status','failed');
+                 INSERT INTO zeek_operations(id,version,created_at,updated_at,owner_key,logical_key,run_id,
+                    generation,status,snapshot_json)
+                 SELECT 'interrupted',1,created_at,updated_at,'run:'||id,'first',id,1,'unknown','{}' FROM zeek_runs;"
+            )?;
+            Ok(())
+        }).await?;
+        assert_eq!(api.patch(edit(),1).await.unwrap_err().status,409);
+        api.0.write(|db|{
+            db.execute("UPDATE zeek_operations SET status='failed'",[])?;
+            Ok(())
+        }).await?;
+        assert_eq!(api.patch(edit(),1).await?.body["workspace_id"],ws["id"]);
+        Ok(())
+    }).await
 }
 
 #[tokio::test]

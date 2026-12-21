@@ -1,45 +1,8 @@
 use rusqlite::{Connection, OptionalExtension, params};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{nonempty, parameter, require_session, versioned};
-use crate::{Call, Error, Reply, Result, emit, new_id};
-
-pub(super) fn enqueue(
-    conn: &Connection,
-    req: &Call,
-    kind: &str,
-    run_id: Option<&str>,
-    payload: Value,
-) -> Result<String> {
-    let id = new_id("job");
-    let snapshot = json!({
-        "id":id,"version":1,"created_at":req.now,"updated_at":req.now,
-        "kind":kind,"status":"queued","run_id":run_id,"attempts":0,
-        "result":null,"artifact_ids":[],"approval_ids":[],"diagnostics":[]
-    });
-    conn.execute(
-        "INSERT INTO zeek_jobs(id,version,created_at,updated_at,ordinal,kind,status,run_id,attempts,
-            recovery_policy,payload_json,snapshot_json)
-         SELECT ?1,1,?2,?2,coalesce(max(ordinal),0)+1,?3,'queued',?4,0,'restart',?5,?6 FROM zeek_jobs",
-        params![id,req.now,kind,run_id,payload.to_string(),snapshot.to_string()]
-    )?;
-    let mut fact = json!({
-        "job_id":id,"kind":kind,"attempts":0,"updated_at":req.now,"version":1,"status":"queued","result_url":null
-    });
-    if let Some(copy) = payload.get("working_copy_id") {
-        fact["working_copy_id"] = copy.clone();
-    }
-    emit(
-        conn,
-        req,
-        "job.status",
-        fact,
-        json!({
-            "session_id":nonempty(&payload,"session_id")?,"job_id":id,"run_id":run_id
-        }),
-    )?;
-    Ok(id)
-}
+use crate::{Call, Error, Reply, Result, execution::enqueue_job, new_id};
 
 pub(super) fn allocate_copy(
     conn: &Connection,
@@ -54,13 +17,15 @@ pub(super) fn allocate_copy(
     )?;
     let id = new_id("copy");
     let base = new_id("snapshot");
-    let job = enqueue(
+    let admission = enqueue_job(
         conn,
         req,
         "working_copy",
+        json!({"session_id":session,"workspace_id":workspace,"working_copy_id":id}),
+        "restart",
         None,
-        json!({"session_id":session,"working_copy_id":id}),
     )?;
+    let job = nonempty(&admission, "job_id")?;
     let copy = json!({
         "id":id,"version":1,"created_at":req.now,"updated_at":req.now,
         "workspace_id":workspace,"session_id":session,"root_path":root,"storage_mode":"workspace",

@@ -5,6 +5,7 @@ members = [
     "adapters/browser/native",
     "adapters/credentials/native",
     "adapters/models/native",
+    "adapters/processes/native",
     "adapters/sandbox/native",
     "adapters/storage/history-rs",
     "adapters/storage/native",
@@ -47,13 +48,19 @@ tokio = { version = "1", features = ["full"] }
 url = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 zeekagent-domain = { path = "core/domain/native" }
-zeekagent-storage = { path = "adapters/storage/native" }
-zeekagent-api = { path = "adapters/api/native" }
-zeekagent-browser = { path = "adapters/browser/native" }
-zeekagent-sandbox = { path = "adapters/sandbox/native" }
-zeekagent-security = { path = "core/security/native" }
 zeekagent-context = { path = "core/context/native" }
+zeekagent-kernel = { path = "core/kernel/native" }
 zeekagent-tools = { path = "core/tools" }
+zeekagent-runtime = { path = "core/runtime" }
 zeekagent-minimal = { path = "harnesses/minimal/native" }
 zeekagent-standard = { path = "harnesses/standard/native" }
+zeekagent-scheduler = { path = "core/scheduler" }
+zeekagent-browser = { path = "adapters/browser/native" }
+zeekagent-sandbox = { path = "adapters/sandbox/native" }
+zeekagent-processes = { path = "adapters/processes/native" }
+zeekagent-security = { path = "core/security/native" }
+zeekagent-credentials = { path = "adapters/credentials/native" }
+zeekagent-models = { path = "adapters/models/native" }
 zeekagent-model-api = { path = "core/models" }
+zeekagent-storage = { path = "adapters/storage/native" }
+zeekagent-api = { path = "adapters/api/native" }

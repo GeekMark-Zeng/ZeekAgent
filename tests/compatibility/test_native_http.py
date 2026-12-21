@@ -2,17 +2,13 @@
 
 import json
 import os
-import secrets
 import subprocess
-import sys
-from contextlib import contextmanager
-from pathlib import Path
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.contracts import assert_design_schema
+from tests.compatibility.native_service import API, BIN, SUFFIX, native_client
 from zeekagent.config import AppSettings
 from zeekagent.service.bootstrap import create_app
 
@@ -20,48 +16,6 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("ZEEK_NATIVE_HTTP") != "1",
     reason="Build the native server and CLI in the selected Cargo profile first.",
 )
-
-ROOT = Path(__file__).parents[2]
-API = "/api/v1"
-SUFFIX = ".exe" if sys.platform == "win32" else ""
-BIN = ROOT / "target" / ("release" if os.environ.get("ZEEK_RELEASE") == "1" else "debug")
-
-
-@contextmanager
-def native_client(directory: Path):
-    nonce = secrets.token_hex(16)
-    with subprocess.Popen(
-        [
-            BIN / f"zeekagent-server{SUFFIX}",
-            "--data-dir",
-            directory,
-            "--port",
-            "0",
-            "--nonce",
-            nonce,
-        ],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-    ) as server:
-        try:
-            server.stdin.write(f"browser_pair {secrets.token_hex(32)}\n")
-            server.stdin.flush()
-            header, raw = server.stdout.readline(4096).split(" ", 1)
-            assert header == "STUDIO_CORE_READY"
-            notice = json.loads(raw)
-            assert notice["nonce"] == nonce and notice["pid"] == server.pid
-            assert notice["endpoint"].startswith("http://127.0.0.1:")
-            with httpx.Client(base_url=notice["endpoint"], trust_env=False, timeout=8) as client:
-                yield client
-            server.stdin.write("shutdown\n")
-            server.stdin.flush()
-            assert server.wait(10) == 0
-        finally:
-            if server.poll() is None:
-                server.kill()
-                server.wait(5)
 
 
 @pytest.fixture

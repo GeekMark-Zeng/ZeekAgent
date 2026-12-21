@@ -195,6 +195,10 @@ async fn invoke(
     key: Option<RequestKey>,
     write: bool,
 ) -> Result<Reply> {
+    if zeekagent_storage::providers::OPERATIONS.contains(&call.operation.as_str()) {
+        call.prepared = json!({"service_limits":app.running["limits"]});
+        return zeekagent_storage::providers::dispatch(&app.store, call, key).await;
+    }
     let service = Arc::clone(&app);
     let profile = app.store.directory().to_owned();
     if let Some(key) = key {

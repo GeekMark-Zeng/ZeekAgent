@@ -1,0 +1,125 @@
+//! Execution journals share the store's single transaction owner. No I/O
+//! other than SQLite is performed while a worker claims or settles work.
+mod approvals;
+mod checkpoints;
+mod control;
+mod copies;
+mod inputs;
+mod job_control;
+mod job_workers;
+mod jobs;
+mod journal;
+mod queue;
+mod runs;
+mod streams;
+mod usage;
+
+pub use checkpoints::{checkpoint, save_checkpoint};
+pub use control::{apply, recover, recover_worker, resume_approved};
+pub use copies::{
+    CaptureStage, CopyReceiver, CopyTarget, PreparedCopy, capture_target, complete_capture,
+    complete_copy, copy_target, prepare_copy,
+};
+pub use inputs::{Boundary, boundary};
+pub use job_control::{recover_jobs, resume_approved_job, wait_job_approval};
+pub use job_workers::{claim_job, complete_job, complete_title, job_ready, validate_job_lease};
+pub use jobs::enqueue_job;
+pub use journal::{
+    AttemptSpec, InvocationSpec, Registered, begin_attempt, begin_invocation, finish_attempt,
+    finish_invocation, get_attempt, get_invocation,
+};
+pub use queue::{claim, has_ready, record_disposition};
+pub use runs::{effective_permission, validate_lease};
+pub use streams::{
+    Delta, append_delta, append_deltas, complete_assistant, finish_message, publish_message,
+};
+pub use zeekagent_kernel::{Action, JobLease, Lease, Limits, Outcome, Phase, PhaseState, Status};
+
+use crate::{Call, Error, Result};
+use rusqlite::Connection;
+use serde_json::Value;
+
+pub const SCHEMA: &str = include_str!("schema.sql");
+pub const OPERATIONS: &[&str] = &[
+    "resumeJob",
+    "submitRunInput",
+    "cancelRun",
+    "resumeRun",
+    "getInvocation",
+    "listAttempts",
+    "listInvocations",
+    "listRunQuestions",
+    "listRunInputs",
+];
+
+pub fn handle(db: &Connection, req: &Call) -> Result<crate::Reply> {
+    match req.operation.as_str() {
+        "resumeJob" => job_control::resume(db, req),
+        "submitRunInput" => inputs::submit(db, req),
+        "cancelRun" => control::cancel(db, req),
+        "resumeRun" => control::resume(db, req),
+        "getInvocation" => {
+            let body = get_invocation(
+                db,
+                req.parameter("invocation_id").ok_or_else(Error::missing)?,
+            )?;
+            let version = body["version"].as_i64().ok_or_else(Error::unavailable)?;
+            Ok(crate::Reply::json(200, body).version(version))
+        }
+        "listAttempts" | "listInvocations" | "listRunQuestions" | "listRunInputs" => {
+            crate::conversations::catalog::list(db, req)
+        }
+        _ => Err(Error::missing()),
+    }
+}
+
+fn conflict(reason: &str) -> Error {
+    Error::new(409, "dependency_conflict", reason)
+}
+
+fn transaction(db: &Connection, req: &Call) -> Result<()> {
+    if db.is_autocommit() {
+        return Err(Error::new(
+            500,
+            "internal_error",
+            "Execution requires an owned transaction.",
+        ));
+    }
+    if req.epoch.is_empty()
+        || !db
+            .prepare_cached("SELECT 1 FROM native_profile WHERE id=1 AND epoch=?")?
+            .exists([&req.epoch])?
+    {
+        return Err(conflict("The database epoch changed."));
+    }
+    Ok(())
+}
+
+fn field<'a>(item: &'a Value, key: &str) -> Result<&'a str> {
+    item[key]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .ok_or_else(Error::unavailable)
+}
+
+/// A finished status does not discharge interrupted effects. Use the
+/// ownership graph for decisions that would widen access or remove data.
+pub fn session_has_blockers(db: &Connection, session: &str) -> Result<bool> {
+    Ok(db.prepare_cached(
+        "WITH owned_runs AS MATERIALIZED (SELECT id FROM zeek_runs WHERE session_id=?1),
+              owned_jobs AS MATERIALIZED (SELECT id FROM zeek_jobs
+                 WHERE json_extract(payload_json,'$.session_id')=?1 OR run_id IN owned_runs)
+         SELECT 1 FROM zeek_runs WHERE id IN owned_runs AND status NOT IN ('succeeded','failed','cancelled')
+         UNION ALL SELECT 1 FROM zeek_jobs WHERE id IN owned_jobs AND status NOT IN ('succeeded','failed','cancelled')
+         UNION ALL SELECT 1 FROM zeek_operations WHERE (run_id IN owned_runs OR job_id IN owned_jobs)
+             AND status IN ('running','unknown')
+         UNION ALL SELECT 1 FROM zeek_processes WHERE (run_id IN owned_runs OR job_id IN owned_jobs)
+             AND status NOT IN ('exited','failed')
+         UNION ALL SELECT 1 FROM zeek_approvals WHERE (run_id IN owned_runs OR job_id IN owned_jobs)
+             AND status='pending'
+         UNION ALL SELECT 1 FROM zeek_invocations WHERE run_id IN owned_runs
+             AND status NOT IN ('succeeded','failed','cancelled')
+         UNION ALL SELECT 1 FROM zeek_attempts WHERE run_id IN owned_runs AND status='running'
+         LIMIT 1"
+    )?.exists([session])?)
+}

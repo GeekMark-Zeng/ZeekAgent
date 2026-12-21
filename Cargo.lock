@@ -3128,6 +3128,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeekagent-processes"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "zeekagent-sandbox",
+ "zeekagent-security",
+]
+
+[[package]]
 name = "zeekagent-runtime"
 version = "0.1.0"
 dependencies = [
@@ -3181,9 +3195,14 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "hex",
+ "reqwest",
  "serde_json",
+ "tempfile",
  "tokio",
  "zeekagent-api",
+ "zeekagent-models",
+ "zeekagent-processes",
+ "zeekagent-scheduler",
  "zeekagent-storage",
  "zeroize",
 ]
@@ -3203,6 +3222,7 @@ dependencies = [
  "getrandom 0.4.4",
  "hex",
  "hmac 0.12.1",
+ "jsonschema",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3216,7 +3236,14 @@ dependencies = [
  "unicode-normalization",
  "uuid",
  "winapi-util",
+ "zeekagent-context",
+ "zeekagent-credentials",
  "zeekagent-domain",
+ "zeekagent-kernel",
+ "zeekagent-model-api",
+ "zeekagent-models",
+ "zeekagent-security",
+ "zeroize",
 ]
 
 [[package]]

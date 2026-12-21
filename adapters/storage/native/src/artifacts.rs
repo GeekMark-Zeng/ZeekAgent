@@ -10,7 +10,12 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{Call, Error, Reply, RequestKey, Result, Store, emit, new_id, profile::plain};
+use crate::{
+    Call, Error, Reply, RequestKey, Result, Store,
+    effects::{self, Owner},
+    emit, new_id,
+    profile::plain,
+};
 
 pub(crate) const SCHEMA: &str = r#"
 CREATE TABLE zeek_artifacts(
@@ -40,6 +45,27 @@ pub fn get(conn: &Connection, id: &str) -> Result<Value> {
 }
 
 fn check_owner(conn: &Connection, meta: &Value, writable: bool) -> Result<()> {
+    if let Some(run) = meta["run_id"].as_str() {
+        crate::visible_run(conn, run)?;
+        if !conn
+            .prepare_cached("SELECT 1 FROM zeek_runs WHERE id=? AND session_id=?")?
+            .exists(params![run, meta["session_id"].as_str()])?
+        {
+            return Err(Error::missing());
+        }
+    }
+    if let Some(job) = meta["job_id"].as_str() {
+        crate::visible_job(conn, job)?;
+    }
+    if let Some(id) = meta["operation_id"].as_str() {
+        let operation = effects::get(conn, id)?;
+        if operation["run_id"] != meta["run_id"]
+            || operation["job_id"] != meta["job_id"]
+            || (!meta["generation"].is_null() && operation["generation"] != meta["generation"])
+        {
+            return Err(Error::missing());
+        }
+    }
     match meta.get("session_id") {
         None | Some(Value::Null) => Ok(()),
         Some(Value::String(session)) => {
@@ -116,14 +142,26 @@ fn blob_path(directory: &Path, hash: &str) -> Result<PathBuf> {
     Ok(root.join(name))
 }
 
-fn read_blob(file: &Path, hash: &str, size: u64) -> Result<Vec<u8>> {
-    if size > UPLOAD_LIMIT as u64 || !plain(file, false)? {
+pub(crate) fn load_blob(
+    directory: &Path,
+    hash: &str,
+    size: u64,
+    max_bytes: u64,
+) -> Result<Vec<u8>> {
+    let file = blob_path(directory, hash)?;
+    if size > max_bytes || !plain(&file, false)? {
         return Err(Error::unavailable());
     }
     let handle = File::open(file).map_err(|_| Error::unavailable())?;
-    let mut bytes = Vec::with_capacity(size as usize);
+    if handle.metadata().map_err(|_| Error::unavailable())?.len() != size {
+        return Err(Error::unavailable());
+    }
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(size.try_into().map_err(|_| Error::unavailable())?)
+        .map_err(|_| Error::unavailable())?;
     handle
-        .take(size + 1)
+        .take(size.checked_add(1).ok_or_else(Error::unavailable)?)
         .read_to_end(&mut bytes)
         .map_err(|_| Error::unavailable())?;
     if bytes.len() as u64 != size || digest(&bytes) != hash {
@@ -132,7 +170,19 @@ fn read_blob(file: &Path, hash: &str, size: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn prepare_blob(dir: &Path, hash: &str, data: &[u8]) -> Result<()> {
+pub(crate) fn store_blob(dir: &Path, hash: &str, data: &[u8], max_bytes: u64) -> Result<()> {
+    if data.len() as u64 > max_bytes {
+        return Err(Error::new(
+            413,
+            "payload_too_large",
+            "The object exceeds its authorized size.",
+        ));
+    }
+    if digest(data) != hash {
+        return Err(Error::invalid(
+            "The object does not match its declared digest.",
+        ));
+    }
     let file = blob_path(dir, hash)?;
     let root = file.parent().ok_or_else(Error::unavailable)?;
     if !plain(root, true)? {
@@ -159,23 +209,25 @@ fn prepare_blob(dir: &Path, hash: &str, data: &[u8]) -> Result<()> {
             Err(_) => return Err(Error::unavailable()),
         }
     }
-    read_blob(&file, hash, data.len() as u64)?;
+    load_blob(dir, hash, data.len() as u64, max_bytes)?;
     Ok(())
 }
 
 pub async fn download(store: &Store, id: String) -> Result<(Value, Vec<u8>)> {
     let initial = id.clone();
     let metadata = store.read(move |db| get(db, &initial)).await?;
-    let file = blob_path(
-        store.directory(),
-        metadata["digest"].as_str().ok_or_else(Error::unavailable)?,
-    )?;
+    let directory = store.directory().to_owned();
     let (metadata, data) = tokio::task::spawn_blocking(move || {
         let hash = metadata["digest"].as_str().ok_or_else(Error::unavailable)?;
         let size = metadata["byte_length"]
             .as_u64()
             .ok_or_else(Error::unavailable)?;
-        let data = read_blob(&file, hash, size)?;
+        let limit = if metadata["origin"]["kind"] == "upload" {
+            UPLOAD_LIMIT as u64
+        } else {
+            size
+        };
+        let data = load_blob(&directory, hash, size, limit)?;
         Ok::<_, Error>((metadata, data))
     })
     .await
@@ -222,10 +274,11 @@ pub async fn upload(
             identity,
             move |conn, req| {
                 check_owner(conn, &req.body, true)?;
-                prepare_blob(
+                store_blob(
                     &folder,
                     req.body["digest"].as_str().ok_or_else(Error::unavailable)?,
                     &data,
+                    UPLOAD_LIMIT as u64,
                 )
             },
             publish,
@@ -258,4 +311,173 @@ fn publish(db: &Connection, req: &Call) -> Result<Reply> {
         json!({"session_id":b["session_id"]}),
     )?;
     Ok(Reply::json(201, published).version(1).location(location))
+}
+
+/// An opaque, privately prepared output. The public origin is constructed
+/// inside the transaction from the matching job or run and operation.
+pub struct PreparedOutput {
+    id: String,
+    epoch: String,
+    owner_key: String,
+    token: String,
+    operation_id: String,
+    digest: String,
+    size: u64,
+    filename: Option<String>,
+    media_type: String,
+}
+
+impl PreparedOutput {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+    pub fn byte_length(&self) -> u64 {
+        self.size
+    }
+}
+
+/// Prepare immutable bytes outside the writer. A prepared object does not
+/// confer permission to publish, and cannot be submitted over HTTP.
+pub fn prepare_output(
+    store: &Store,
+    owner: Owner<'_>,
+    operation_id: &str,
+    file_name: &str,
+    declared: &str,
+    data: &[u8],
+    max_bytes: u64,
+) -> Result<PreparedOutput> {
+    let epoch = match owner {
+        Owner::Run(l) => &l.epoch,
+        Owner::Job(l) => &l.epoch,
+    };
+    if store.epoch() != epoch || operation_id.trim().is_empty() || owner.token().is_empty() {
+        return Err(Error::invalid("Invalid operation owner."));
+    }
+    if data.len() as u64 > max_bytes {
+        return Err(Error::new(
+            413,
+            "payload_too_large",
+            "The output is too large.",
+        ));
+    }
+    let declared = declared
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let kind = media_type(data, &declared, "evidence")?.to_owned();
+    let hash = digest(data);
+    store_blob(store.directory(), &hash, data, max_bytes)?;
+    Ok(PreparedOutput {
+        id: new_id("artifact"),
+        epoch: epoch.to_owned(),
+        owner_key: owner.key(),
+        token: owner.token().to_owned(),
+        operation_id: operation_id.to_owned(),
+        digest: hash,
+        size: data.len() as u64,
+        filename: filename(file_name),
+        media_type: kind,
+    })
+}
+
+pub fn attach(
+    db: &Connection,
+    req: &Call,
+    owner: Owner<'_>,
+    output: &PreparedOutput,
+    mut origin: Value,
+) -> Result<Value> {
+    owner.validate(db, req, false)?;
+    let invalid = || {
+        Error::new(
+            409,
+            "dependency_conflict",
+            "The output does not match its operation.",
+        )
+    };
+    if req.epoch != output.epoch || owner.token() != output.token || owner.key() != output.owner_key
+    {
+        return Err(invalid());
+    }
+    let op = effects::get(db, &output.operation_id)?;
+    if op["run_id"] != json!(owner.run())
+        || op["job_id"] != json!(owner.job())
+        || op["generation"] != json!(owner.generation())
+        || !matches!(
+            op["status"].as_str(),
+            Some("running" | "succeeded" | "failed")
+        )
+    {
+        return Err(invalid());
+    }
+    let object = origin.as_object_mut().ok_or_else(invalid)?;
+    for (key, actual) in [
+        ("session_id", json!(owner.session())),
+        ("run_id", json!(owner.run())),
+        ("job_id", json!(owner.job())),
+        ("generation", json!(owner.generation())),
+        ("operation_id", json!(output.operation_id)),
+    ] {
+        if object.get(key).is_some_and(|v| *v != actual) {
+            return Err(invalid());
+        }
+        object.insert(key.to_owned(), actual);
+    }
+    object.entry("kind").or_insert(json!("tool"));
+    object.entry("purpose").or_insert(json!("evidence"));
+    if origin["kind"] == "upload" || !origin["kind"].is_string() {
+        return Err(invalid());
+    }
+    check_owner(db, &origin, true)?;
+    let id = &output.id;
+    // Claim receipts and output identities are committed together. A
+    // completed operation may replay only the original prepared object.
+    if !db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_operations WHERE id=?1 AND status='running' AND claim_token=?2
+         UNION ALL SELECT 1 FROM zeek_artifacts WHERE id=?3 LIMIT 1",
+        )?
+        .exists(params![output.operation_id, output.token, id])?
+    {
+        return Err(invalid());
+    }
+    let published = json!({
+        "id":id,"version":1,"created_at":req.now,"updated_at":req.now,"digest":output.digest,
+        "media_type":output.media_type,"byte_length":output.size,"filename":output.filename,
+        "status":"ready","content_url":format!("/api/v1/artifacts/{id}/content"),"origin":origin
+    });
+    if db.execute(
+        "INSERT INTO zeek_artifacts(id,snapshot_json) VALUES(?,?) ON CONFLICT(id) DO NOTHING",
+        params![id, published.to_string()],
+    )? == 0
+    {
+        let previous = get(db, id)?;
+        if previous["origin"] != origin
+            || previous["digest"] != output.digest
+            || previous["byte_length"] != output.size
+            || previous["media_type"] != output.media_type
+            || previous["filename"] != json!(output.filename)
+        {
+            return Err(invalid());
+        }
+        return Ok(previous);
+    }
+    emit(
+        db,
+        req,
+        "artifact.created",
+        json!({
+            "artifact_id":id,"digest":output.digest,"media_type":output.media_type,"byte_length":output.size
+        }),
+        json!({
+            "session_id":owner.session(),"job_id":owner.job(),"run_id":owner.run(),"generation":owner.generation()
+        }),
+    )?;
+    Ok(published)
 }
