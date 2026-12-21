@@ -49,3 +49,16 @@ cargo test --locked -p zeekagent-sandbox -p zeekagent-security -p zeekagent-mode
 ~~~
 
 Stop candidate entry points and verify process cleanup. Preserve unresolved operations and failure material. The incumbent keeps its original directory. Never promote a prototype database or overwrite later writes with a stale backup.
+
+## B · Native service and storage
+
+At `b11e448` the Windows supervisor, server and CLI use native binaries. The supervisor checks its child, loopback endpoint and nonce. A profile has one writer and up to eight readers. Transactions bind request identities, responses and events. A lost notice can be recovered from the durable stream. An expired cursor returns HTTP 410 and a snapshot link. The profile refuses a legacy database or an incompatible schema. Stop the candidate to release ownership. A standalone external service remains independent of a client exit.
+
+The [HTTP comparison](../../tests/compatibility/test_native_http.py) passed 11 cases including artifacts, workspace registration, replay after a path disappears, settings and events. Isolated integration passed 82 checks across HTTP (16), conversations (38), storage isolation (6), writer (8) and supervisor (14). Repairs covered shutdown with active readers, inconsistent settings events, URL normalization, profile aliases, missing resource ownership and event scope. All 31 registered method, path and operation ID triples matched the 243-operation reference. This measures registration. Complete behavior, crash testing and remaining routes are tracked separately. Sending a message at this point persists a queued run. The execution engine is a later dependency.
+
+| 481 messages, pages of 50 | Legacy first page P50 / P95 | Rust release first page P50 / P95 | Legacy / Rust full traversal |
+| --- | ---: | ---: | ---: |
+| History | 11.16 / 18.08 ms | 1.20 / 1.54 ms | 40.38 / 14.21 ms |
+| Search | 39.22 / 51.25 ms | 4.30 / 6.78 ms | 55.74 / 40.94 ms |
+
+Each first-page sample has 24 serial observations. Complete pagination covers ten pages. These isolated reads exclude Studio painting and concurrent workers. They cannot substitute for the 24-execution workload. Use `cargo build --locked -p zeekagent-server -p zeekagent`, then run the HTTP comparison with pytest. Use `zeekagent-server --surface` to inspect registered operations. Keep external models disabled.
