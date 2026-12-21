@@ -256,9 +256,12 @@ def _references(db: sqlite3.Connection, assets: Path) -> Iterator[SnapshotBlob]:
             yield SnapshotBlob(digest=saved.digest, byte_length=saved.byte_length)
         elif saved.status != "unavailable":
             raise ValueError("A preparing artifact requires reconciliation")
+    manifests: set[str] = set()
     for (raw,) in db.execute("SELECT snapshot_json FROM zeek_snapshots"):
         manifest = SnapshotBlob.model_validate(read_json(raw)["manifest"])
         yield manifest
+        if manifest.digest in manifests:
+            continue
         path = checked_file(assets / "blobs" / manifest.digest[7:])
         if path.stat().st_size > MAX_PAYLOAD:
             raise ValueError("The file manifest exceeds the supported size")
@@ -269,6 +272,7 @@ def _references(db: sqlite3.Connection, assets: Path) -> Iterator[SnapshotBlob]:
             or "sha256:" + hashlib.sha256(data).hexdigest() != manifest.digest
         ):
             raise ValueError("The snapshot manifest is not canonical")
+        manifests.add(manifest.digest)
         for file in files.files:
             yield SnapshotBlob(digest=file.digest, byte_length=file.byte_length)
 
@@ -340,9 +344,16 @@ def files(db: sqlite3.Connection, assets: Path, output: Path) -> dict[str, dict[
                 raise ValueError("Object digest changed during export")
         entries[name] = {"size": size, "sha256": digest}
 
+    # Keep checking every logical reference, but open each content-addressed
+    # object only once. A previously verified object never authorizes another size.
     for item in _references(db, assets):
         digest = item.digest[7:]
-        add(assets / "blobs" / digest, item.byte_length, digest, "blobs/" + digest)
+        name = "blobs/" + digest
+        if name in entries:
+            if entries[name]["size"] != item.byte_length:
+                raise ValueError("Inconsistent duplicate object size")
+            continue
+        add(assets / "blobs" / digest, item.byte_length, digest, name)
     for path in _config_files(assets):
         checked_file(path)
         size = path.stat().st_size
