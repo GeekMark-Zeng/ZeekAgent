@@ -3,9 +3,9 @@ use crate::Store;
 use std::time::Duration;
 use zeekagent_models::client::{Cancellation, Client, ClientOptions, Failure, RequestError};
 
-pub const PROVIDER_JOBS: &[&str] = &["provider_test", "model_discovery"];
+pub const PROVIDER_JOBS: &[&str] = &["provider_test", "model_discovery", "session_title"];
 
-fn finish_failure(
+pub(super) fn finish_failure(
     db: &Connection,
     req: &Call,
     lease: &JobLease,
@@ -108,7 +108,7 @@ async fn request(
     }
 }
 
-fn message(error: &RequestError) -> &'static str {
+pub(super) fn message(error: &RequestError) -> &'static str {
     match error.reason {
         _ if error.outcome == Outcome::Unknown => {
             "Model request outcome unknown. Reconcile it before retrying."
@@ -136,6 +136,9 @@ pub async fn execute_job(
 ) -> Result<Value> {
     if !PROVIDER_JOBS.contains(&lease.kind.as_str()) {
         return Err(conflict());
+    }
+    if lease.kind == "session_title" {
+        return super::title::execute(store, lease, cancel).await;
     }
     let lease = Arc::new(lease);
     let scope = Scope::Job(lease.clone());
@@ -212,7 +215,8 @@ pub async fn execute_job(
                         effects::Outcome::Succeeded,
                         json!({"exchanges":out.receipts.len()}),
                     )?;
-                    if providers::load_job_binding(db, &lease.payload).is_err() {
+                    if providers::load_job_binding(db, &lease.payload).is_err()
+                        || !gate::authorized_at_delivery(db,&inv,&binding,purpose)? {
                         return finish_failure(
                             db,
                             &req,

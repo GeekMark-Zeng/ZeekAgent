@@ -8,7 +8,8 @@ mod request;
 
 pub use profile::{CapabilitySource, ModelProfile, Protocol, WindowKind};
 pub use request::{
-    Content, Message, ModelRequest, OutputFormat, Parameter, ToolChoice, ToolDefinition,
+    Content, ImageDetail, Message, ModelRequest, OutputFormat, Parameter, ToolChoice,
+    ToolDefinition,
 };
 
 use serde::{Deserialize, Serialize};

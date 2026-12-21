@@ -1,9 +1,14 @@
 //! One authorization-bound model view per execution. History is never
 //! reconstructed from a global text search or from another caller's transcript.
 use super::*;
+use crate::{Store, artifacts};
 use rusqlite::OptionalExtension;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use zeekagent_context::{Owner as ContextOwner, Source, State, View};
-use zeekagent_models::{Message, ToolCall, client::Continuation};
+use zeekagent_models::{
+    Content, ImageDetail, Message, ModelProfile, ToolCall, client::Continuation,
+};
 use zeroize::Zeroizing;
 
 pub(super) fn profile_key(db: &Connection) -> Result<Zeroizing<[u8; 32]>> {
@@ -17,10 +22,141 @@ pub(super) fn profile_key(db: &Connection) -> Result<Zeroizing<[u8; 32]>> {
 
 pub struct WorkingView {
     pub view: View,
-    pub continuations: Vec<Continuation>,
+    continuations: Vec<(String, Continuation)>,
     pub pending: Vec<ToolCall>,
     pub input: Vec<String>,
     pub latest_user: Option<Value>,
+}
+
+impl WorkingView {
+    /// Compression may remove an entire issued exchange. Its opaque state must not
+    /// constrain the surviving messages or be routed to a different leaf model.
+    pub fn continuations(&self, source_ids: &[String]) -> Vec<&Continuation> {
+        if self.continuations.is_empty() {
+            return vec![];
+        }
+        let selected = source_ids.iter().collect::<BTreeSet<_>>();
+        self.continuations
+            .iter()
+            .filter_map(|(id, value)| selected.contains(id).then_some(value))
+            .collect()
+    }
+}
+
+#[derive(Default)]
+struct Images {
+    metadata: BTreeMap<(String, usize), Value>,
+    wire_bytes: u64,
+}
+
+impl Images {
+    fn stage(
+        &mut self,
+        model: &ModelProfile,
+        source: &str,
+        index: usize,
+        block: &Value,
+        meta: Value,
+    ) -> Result<Content> {
+        let media = meta["media_type"].as_str().ok_or_else(conflict)?;
+        if !model.vision
+            || !matches!(
+                media,
+                "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+            )
+            || !model.image_media_types.is_empty()
+                && !model.image_media_types.iter().any(|t| t == media)
+        {
+            return Err(Error::new(
+                422,
+                "model_capability_unsupported",
+                "The selected model does not accept this image.",
+            ));
+        }
+        let detail = match block["data"].get("detail") {
+            None => ImageDetail::Auto,
+            Some(value) => match value.as_str() {
+                Some("auto") => ImageDetail::Auto,
+                Some("high") => ImageDetail::High,
+                Some("low") => ImageDetail::Low,
+                _ => return Err(conflict()),
+            },
+        };
+        let size = meta["byte_length"]
+            .as_u64()
+            .filter(|size| *size > 0)
+            .ok_or_else(conflict)?;
+        self.wire_bytes = self
+            .wire_bytes
+            .saturating_add(size.div_ceil(3).saturating_mul(4));
+        if self.wire_bytes > artifacts::UPLOAD_LIMIT as u64 {
+            return Err(Error::new(
+                413,
+                "payload_too_large",
+                "The encoded images exceed the projection limit.",
+            ));
+        }
+        let media_type = media.to_owned();
+        if self
+            .metadata
+            .insert((source.to_owned(), index), meta)
+            .is_some()
+        {
+            return Err(conflict());
+        }
+        // Private placeholder. A View cannot be constructed until all images are verified.
+        Ok(Content::Image {
+            media_type,
+            bytes: vec![],
+            detail,
+        })
+    }
+
+    fn hydrate(&self, dir: &Path, groups: &mut [(Vec<Source>, bool)]) -> Result<()> {
+        let mut loaded = 0;
+        for source in groups.iter_mut().flat_map(|(items, _)| items.iter_mut()) {
+            if let Message::User(content) = &mut source.message {
+                for (index, part) in content.iter_mut().enumerate() {
+                    if let Content::Image { bytes, .. } = part {
+                        let meta = self
+                            .metadata
+                            .get(&(source.message_id.clone(), index))
+                            .ok_or_else(conflict)?;
+                        *bytes = artifacts::load_blob(
+                            dir,
+                            meta["digest"].as_str().ok_or_else(conflict)?,
+                            meta["byte_length"].as_u64().ok_or_else(conflict)?,
+                            artifacts::UPLOAD_LIMIT as u64,
+                        )?;
+                        loaded += 1;
+                    }
+                }
+            }
+        }
+        if loaded != self.metadata.len() {
+            return Err(conflict());
+        }
+        Ok(())
+    }
+}
+
+struct Plan {
+    owner: ContextOwner,
+    history: WorkingView,
+    groups: Vec<(Vec<Source>, bool)>,
+    images: Images,
+}
+
+impl Plan {
+    fn finish(mut self) -> Result<WorkingView> {
+        for (items, editable) in self.groups {
+            self.history
+                .view
+                .add(items, editable)
+                .map_err(|_| conflict())?;
+        }
+        Ok(self.history)
+    }
 }
 
 fn resume(
@@ -95,7 +231,24 @@ pub fn calls(blocks: &[Value]) -> Result<Vec<ToolCall>> {
 /// Selection is based on turn order, not append order. If a second turn is
 /// queued while the first is running, its input must not reach the first model.
 const HISTORY:&str="
-    SELECT v.snapshot_json,m.turn_id=?3,m.role,m.invocation_id,m.attempt_id,m.id,v.version
+    SELECT v.snapshot_json,m.turn_id=?3,m.role,m.invocation_id,m.attempt_id,m.id,v.version,
+       CASE WHEN m.role='user' AND m.owner_session_id=?1 AND t.session_id=?1
+             AND l.inherited_from IS NULL AND l.frozen_version IS NULL
+             AND m.source_ids=json_extract(v.snapshot_json,'$.source_ids')
+             AND m.turn_id=json_extract(v.snapshot_json,'$.turn_id')
+        THEN CASE
+          WHEN m.source_ids='[]' AND json_array_length(t.input_json,'$.attachments')>0
+            AND NOT EXISTS(SELECT 1 FROM zeek_session_messages x JOIN zeek_messages y ON y.id=x.message_id
+                 WHERE x.session_id=?1 AND x.ordinal<l.ordinal AND y.turn_id=m.turn_id AND y.role='user')
+          THEN t.input_json
+          WHEN json_array_length(m.source_ids)=1
+          THEN (SELECT json_extract(i.snapshot_json,'$.input') FROM zeek_run_inputs i
+             JOIN zeek_runs r ON r.id=i.run_id AND r.turn_id=m.turn_id AND r.session_id=?1
+             WHERE i.id=json_extract(m.source_ids,'$[0]') AND i.status='applied'
+               AND i.id=json_extract(i.snapshot_json,'$.id') AND i.run_id=json_extract(i.snapshot_json,'$.run_id')
+               AND i.status=json_extract(i.snapshot_json,'$.status')
+               AND json_array_length(i.snapshot_json,'$.input.attachments')>0)
+        END END
     FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
     JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=coalesce(l.frozen_version,m.version)
     JOIN zeek_turns t ON t.id=m.turn_id JOIN zeek_turns active ON active.id=?3 AND active.session_id=?1
@@ -107,15 +260,99 @@ const HISTORY:&str="
           AND NOT EXISTS(SELECT 1 FROM zeek_invocations i WHERE i.id=m.invocation_id AND i.parent_id IS NOT NULL)))
     ORDER BY l.ordinal";
 
-pub fn working_view(
-    db: &Connection,
-    req: &Call,
-    lease: &Lease,
+/// Earlier snapshots stored attachment IDs only in the original input.
+/// Re-associate them only with an unchanged source from the same turn.
+fn historical_attachments(blocks: &[Value], input: Option<String>) -> Result<Vec<Value>> {
+    let Some(input) = input else {
+        return Ok(vec![]);
+    };
+    if blocks.iter().any(|b| b["type"] == "artifact") {
+        return Ok(vec![]);
+    }
+    let input: Value = serde_json::from_str(&input)?;
+    let source = input["content_blocks"].as_array().ok_or_else(conflict)?;
+    if source.len() != blocks.len()
+        || source.iter().zip(blocks).any(|(a, b)| {
+            a["type"] != b["type"] || a["text"] != b["text"] || a["artifact_id"] != b["artifact_id"]
+        })
+    {
+        return Ok(vec![]);
+    }
+    let mut existing = blocks
+        .iter()
+        .filter_map(|b| b["artifact_id"].as_str())
+        .collect::<BTreeSet<_>>();
+    let mut restored = vec![];
+    for reference in input["attachments"].as_array().ok_or_else(conflict)? {
+        let id = reference.as_str().ok_or_else(conflict)?;
+        if existing.insert(id) {
+            restored.push(json!({"type":"artifact","artifact_id":id}));
+        }
+    }
+    Ok(restored)
+}
+
+/// File reads never hold a SQLite snapshot. Revalidate the frozen source and
+/// authority before making the assembled input available to the worker.
+pub async fn working_view(
+    store: &Store,
+    lease: Arc<Lease>,
     invocation: &str,
     state: State,
 ) -> Result<WorkingView> {
-    execution::validate_lease(db, req, lease)?;
-    let binding = run::run_binding(db, lease)?;
+    let invocation = invocation.to_owned();
+    let mut req = Call::new("projectModelContext");
+    req.epoch = store.epoch().to_owned();
+    let (mut plan, lease, req) = store
+        .read(move |db| {
+            let plan = prepare(db, &req, &lease, &invocation, state)?;
+            Ok((plan, lease, req))
+        })
+        .await?;
+    if plan.images.metadata.is_empty() {
+        return plan.finish();
+    }
+    let directory = store.directory().to_path_buf();
+    let plan = tokio::task::spawn_blocking(move || {
+        plan.images.hydrate(&directory, &mut plan.groups)?;
+        Ok::<_, Error>(plan)
+    })
+    .await
+    .map_err(|_| Error::unavailable())??;
+    store
+        .read(move |db| {
+            if owner(db, &req, &lease, &plan.owner.invocation_id)? != plan.owner {
+                return Err(conflict());
+            }
+            let mut check = db.prepare_cached(
+                "SELECT 1 FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
+             WHERE l.session_id=? AND l.context_epoch=? AND l.message_id=? AND m.status='completed'
+               AND coalesce(l.frozen_version,m.version)=?",
+            )?;
+            for source in plan.groups.iter().flat_map(|(items, _)| items).filter(|s| {
+                matches!(&s.message,
+            Message::User(parts) if parts.iter().any(|p|matches!(p,Content::Image{..})))
+            }) {
+                if !check.exists(params![
+                    lease.session_id,
+                    source.context_epoch,
+                    source.message_id,
+                    source.version
+                ])? {
+                    return Err(conflict());
+                }
+            }
+            for meta in plan.images.metadata.values() {
+                if artifacts::get(db, meta["id"].as_str().ok_or_else(conflict)?)? != *meta {
+                    return Err(conflict());
+                }
+            }
+            plan.finish()
+        })
+        .await
+}
+
+fn owner(db: &Connection, req: &Call, lease: &Lease, invocation: &str) -> Result<ContextOwner> {
     let epoch = lease.configuration["context_epoch"]
         .as_u64()
         .ok_or_else(conflict)?;
@@ -130,7 +367,7 @@ pub fn working_view(
         execution::effective_permission(db, req, lease)?,
         lease.run["execution_limit"]
     ]))?;
-    let owner = ContextOwner {
+    Ok(ContextOwner {
         session_id: lease.session_id.clone(),
         turn_id: lease.turn_id.clone(),
         run_id: lease.run_id.clone(),
@@ -138,8 +375,23 @@ pub fn working_view(
         invocation_id: invocation.into(),
         context_epoch: epoch,
         access_revision,
-    };
-    let mut view = View::new(owner, state).map_err(|_| conflict())?;
+    })
+}
+
+fn prepare(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    invocation: &str,
+    state: State,
+) -> Result<Plan> {
+    let owner = owner(db, req, lease, invocation)?;
+    let epoch = owner.context_epoch;
+    let binding = run::run_binding(db, lease)?;
+    let view = View::new(owner.clone(), state).map_err(|_| conflict())?;
+    let mut images = Images::default();
+    let mut groups = Vec::new();
+    let mut delayed = Vec::new();
     let mut q = db.prepare_cached(HISTORY)?;
     let mut rows = q.query(params![lease.session_id, epoch, lease.turn_id, invocation])?;
     let mut pending: Vec<ToolCall> = Vec::new();
@@ -162,6 +414,9 @@ pub fn working_view(
             return Err(conflict());
         }
         let blocks = raw["content_blocks"].as_array().ok_or_else(conflict)?;
+        if raw["content_digest"] != crate::conversations::digest(&raw["content_blocks"])? {
+            return Err(conflict());
+        }
         let text = blocks
             .iter()
             .filter(|b| b["type"] == "text")
@@ -183,7 +438,8 @@ pub fn working_view(
                     latest_user = Some(raw.clone());
                 }
                 let mut content = vec![];
-                for block in blocks {
+                let legacy = historical_attachments(blocks, row.get(7)?)?;
+                for block in blocks.iter().chain(&legacy) {
                     match block["type"].as_str() {
                         Some("text") => content.push(zeekagent_models::Content::Text(
                             block["text"].as_str().ok_or_else(conflict)?.to_string(),
@@ -195,8 +451,20 @@ pub fn working_view(
                                 .as_str()
                                 .is_some_and(|v| v != lease.session_id)
                                 || meta["status"] != "ready"
+                                || meta["origin"]["kind"] != "upload"
+                                || meta["origin"]["purpose"] != "message"
                             {
                                 return Err(conflict());
+                            }
+                            if block["type"] == "image" {
+                                content.push(images.stage(
+                                    binding.model().ok_or_else(conflict)?,
+                                    &id,
+                                    content.len(),
+                                    block,
+                                    meta,
+                                )?);
+                                continue;
                             }
                             content.push(zeekagent_models::Content::Text(
                                 json!({"kind":"attachment","id":ref_id,
@@ -208,8 +476,12 @@ pub fn working_view(
                     }
                 }
                 if !content.is_empty() {
-                    view.add(vec![original(Message::User(content))], false)
-                        .map_err(|_| conflict())?;
+                    let group = (vec![original(Message::User(content))], false);
+                    if pending.is_empty() {
+                        groups.push(group)
+                    } else {
+                        delayed.push(group)
+                    }
                 }
             }
             "assistant" => {
@@ -223,7 +495,7 @@ pub fn working_view(
                 if !tool_calls.is_empty() {
                     let attempt: String = row.get(4)?;
                     if let Some(saved) = resume(db, lease, &binding, &attempt, &tool_calls)? {
-                        continuations.push(saved);
+                        continuations.push((id.clone(), saved));
                     }
                     removable = tool_calls.iter().all(|call| {
                         editable(&call.name)
@@ -240,7 +512,7 @@ pub fn working_view(
                     calls: tool_calls,
                 });
                 if pending.is_empty() {
-                    view.add(vec![assistant], !active).map_err(|_| conflict())?;
+                    groups.push((vec![assistant], !active));
                 } else {
                     batch.push(assistant);
                 }
@@ -263,8 +535,8 @@ pub fn working_view(
                     failed: item["data"]["failed"] == true,
                 }));
                 if pending.is_empty() {
-                    view.add(std::mem::take(&mut batch), removable)
-                        .map_err(|_| conflict())?;
+                    groups.push((std::mem::take(&mut batch), removable));
+                    groups.append(&mut delayed);
                 }
             }
             _ => return Err(conflict()),
@@ -273,11 +545,19 @@ pub fn working_view(
     if latest_user.is_none() {
         return Err(conflict());
     }
-    Ok(WorkingView {
-        view,
-        continuations,
-        pending,
-        input,
-        latest_user,
+    // Keep steering and answers visible to the worker while a proposal is unfinished.
+    // No model request is issued in this state. A settled replay orders the tool first.
+    groups.append(&mut delayed);
+    Ok(Plan {
+        owner,
+        images,
+        groups,
+        history: WorkingView {
+            view,
+            continuations,
+            pending,
+            input,
+            latest_user,
+        },
     })
 }

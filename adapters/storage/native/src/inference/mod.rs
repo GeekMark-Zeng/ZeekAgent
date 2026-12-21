@@ -4,6 +4,7 @@ pub mod context;
 mod gate;
 mod jobs;
 pub mod run;
+mod title;
 
 use std::sync::Arc;
 
@@ -84,6 +85,9 @@ impl Scope {
         match self {
             Self::Job(l) => {
                 execution::validate_job_lease(db, req, l)?;
+                if l.kind == "session_title" {
+                    title::binding(db, l)?;
+                }
             }
             Self::Run {
                 lease,

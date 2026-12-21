@@ -14,11 +14,26 @@ fn openai_blocks(parts: &[Content], responses: bool) -> Value {
                 Content::Text(t) => {
                     json!({"type":if responses {"input_text"}else{"text"},"text":t})
                 }
-                Content::Image { media_type, bytes } if responses => {
-                    json!({"type":"input_image","image_url":image_url(media_type,bytes)})
-                }
-                Content::Image { media_type, bytes } => {
-                    json!({"type":"image_url","image_url":{"url":image_url(media_type,bytes)}})
+                Content::Image {
+                    media_type,
+                    bytes,
+                    detail,
+                } => {
+                    let url = image_url(media_type, bytes);
+                    let mut item = if responses {
+                        json!({"type":"input_image","image_url":url})
+                    } else {
+                        json!({"type":"image_url","image_url":{"url":url}})
+                    };
+                    if let Some(quality) = detail.explicit() {
+                        let target = if responses {
+                            &mut item
+                        } else {
+                            &mut item["image_url"]
+                        };
+                        target["detail"] = json!(quality);
+                    }
+                    item
                 }
             })
             .collect(),
@@ -214,7 +229,7 @@ impl Blocks {
     fn content(self, blocks: &[Content]) -> Vec<Value> {
         blocks.iter().map(|c|match c {
             Content::Text(t)=>self.text(t),
-            Content::Image{media_type,bytes}=>match self{
+            Content::Image{media_type,bytes,..}=>match self{
                 Self::Gemini=>json!({"inlineData":{"mimeType":media_type,"data":STANDARD.encode(bytes)}}),
                 Self::Bedrock=>json!({"image":{"format":media_type.trim_start_matches("image/"),"source":{"bytes":STANDARD.encode(bytes)}}}),
                 Self::Anthropic=>json!({"type":"image","source":{"type":"base64","media_type":media_type,"data":STANDARD.encode(bytes)}}),

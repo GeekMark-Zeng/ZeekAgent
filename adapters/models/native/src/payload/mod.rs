@@ -166,7 +166,9 @@ fn validate(
             return Err(ConfigError::Definition);
         }
         for part in parts {
-            if let Content::Image { media_type, bytes } = part
+            if let Content::Image {
+                media_type, bytes, ..
+            } = part
                 && (!profile.vision
                     || bytes.is_empty()
                     || !matches!(

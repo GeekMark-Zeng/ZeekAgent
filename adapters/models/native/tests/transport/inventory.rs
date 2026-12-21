@@ -11,6 +11,7 @@ fn request() -> ModelRequest {
     req.messages.push(Message::User(vec![
         "Image".into(),
         Content::Image {
+            detail: Default::default(),
             media_type: "image/png".into(),
             bytes: vec![0],
         },

@@ -8,7 +8,9 @@ fn parts(items: &[Content]) -> Vec<Value> {
         .iter()
         .map(|item| match item {
             Content::Text(text) => json!({"type":"TEXT","text":text}),
-            Content::Image { media_type, bytes } => {
+            Content::Image {
+                media_type, bytes, ..
+            } => {
                 json!({"type":"IMAGE","imageUrl":{"url":image_url(media_type,bytes)}})
             }
         })

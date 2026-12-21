@@ -181,6 +181,7 @@ async fn bedrock_binary_http_drives_native_signed_requests_with_schema_and_opaqu
     let mut request = ModelRequest::chat(vec![Message::User(vec![
         "Describe".into(),
         Content::Image {
+            detail: Default::default(),
             media_type: "image/png".into(),
             bytes: vec![0],
         },
@@ -282,6 +283,7 @@ async fn oci_generic_and_deployment_use_their_distinct_signed_requests_and_prese
         let mut input = ModelRequest::chat(vec![Message::User(vec![
             "Describe".into(),
             Content::Image {
+                detail: Default::default(),
                 media_type: "image/png".into(),
                 bytes: vec![0],
             },

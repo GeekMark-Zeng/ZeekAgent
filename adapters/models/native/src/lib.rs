@@ -17,9 +17,9 @@ pub use responses::ResponsesDecoder;
 pub use sse::StreamLimits;
 pub use streams::StreamDecoder;
 pub use zeekagent_model_api::{
-    CapabilitySource, Completion, Content, Message, ModelEvent, ModelProfile, ModelRequest,
-    ModelResponse, OutputFormat, Parameter, Protocol, ToolCall, ToolChoice, ToolDefinition, Usage,
-    WindowKind,
+    CapabilitySource, Completion, Content, ImageDetail, Message, ModelEvent, ModelProfile,
+    ModelRequest, ModelResponse, OutputFormat, Parameter, Protocol, ToolCall, ToolChoice,
+    ToolDefinition, Usage, WindowKind,
 };
 
 /// Stable diagnostics. Do not include provider payloads, tool arguments, cookies or credentials.

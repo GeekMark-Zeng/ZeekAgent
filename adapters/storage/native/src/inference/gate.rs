@@ -59,6 +59,53 @@ fn refused(e: Error) -> Denied {
     }
 }
 
+/// A completed network exchange remains billable after revocation. Its payload
+/// may be published only if the exact credentials that authorized its requests
+/// are still live. Polls and repeated checks share the same authorization tuple.
+pub(super) fn authorized_at_delivery(
+    db: &Connection,
+    inv: &Invocation,
+    binding: &Binding,
+    purpose: Purpose,
+) -> Result<bool> {
+    let mut stmt = db.prepare_cached(
+        "SELECT DISTINCT provider_id,provider_version,credential_revision,purpose
+         FROM zeek_model_requests WHERE operation_id=? AND receipt_json IS NOT NULL",
+    )?;
+    let mut rows = stmt.query([&inv.operation_id])?;
+    let mut root = false;
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let version: u64 = row.get(1)?;
+        let revision: u64 = row.get(2)?;
+        if row.get::<_, String>(3)? != purpose_name(purpose) {
+            return Err(conflict());
+        }
+        let current = std::iter::once(binding)
+            .chain(binding.dependencies().values())
+            .find(|model| model.source().id == id && model.source().version == version)
+            .ok_or_else(conflict)?;
+        root |= current.source().id == binding.source().id;
+        if let Err(error) =
+            providers::verify_access(db, current, inv.workspace_id.as_deref(), purpose, revision)
+        {
+            if error.status < 500
+                || matches!(
+                    error.code.as_str(),
+                    "credential_unavailable" | "dependency_unavailable"
+                )
+            {
+                return Ok(false);
+            }
+            return Err(error);
+        }
+    }
+    if !root {
+        return Err(conflict());
+    }
+    Ok(true)
+}
+
 impl Gate {
     fn routes(&self, ordinal: u32) -> impl Iterator<Item = &Binding> {
         let routed =

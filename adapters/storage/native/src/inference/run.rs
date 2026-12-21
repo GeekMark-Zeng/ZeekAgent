@@ -193,7 +193,7 @@ impl Pending {
                         "actual_model_ref":exchange.actual_model_ref}),
                 )?;
                 let error = if execution::validate_lease(db, req, lease).is_err()
-                    || run_binding(db, lease).is_err()
+                    || !gate::authorized_at_delivery(db,inv,&self.call.binding,Purpose::Inference)?
                 {
                     failed(
                         "The execution authority changed during the request.",

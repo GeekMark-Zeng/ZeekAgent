@@ -161,6 +161,7 @@ fn a_browser_receipt_remains_an_image_in_the_responses_tool_result() {
             content: vec![
                 Content::from("saved"),
                 Content::Image {
+                    detail: Default::default(),
                     media_type: "image/png".into(),
                     bytes: vec![0],
                 },

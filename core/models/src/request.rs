@@ -14,6 +14,24 @@ pub enum Parameter<T> {
     Value(T),
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum ImageDetail {
+    #[default]
+    Auto,
+    Low,
+    High,
+}
+
+impl ImageDetail {
+    pub fn explicit(self) -> Option<&'static str> {
+        match self {
+            Self::Auto => None,
+            Self::Low => Some("low"),
+            Self::High => Some("high"),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum Content {
     Text(String),
@@ -21,6 +39,7 @@ pub enum Content {
     Image {
         media_type: String,
         bytes: Vec<u8>,
+        detail: ImageDetail,
     },
 }
 
