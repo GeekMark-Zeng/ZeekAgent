@@ -53,6 +53,8 @@ class ProviderCapabilities:
                 "json_mode": self.json_mode,
                 "native_schema": self.native_schema and declared.get("structured_output") is True,
                 "forced_tools": self.forced_tools,
+                "requires_object_variants": self.protocol
+                in {"anthropic_messages", "anthropic_vertex"},
             }
         }
 

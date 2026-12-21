@@ -22,6 +22,7 @@ from zeekagent.domain.agent_reports import AgentReport, require_completion_answe
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.ports.api.threads import joined_thread
 
+from .conditional_schema import object_variants
 from .model_contract_diagnostics import (
     observe_output_contract,
 )
@@ -89,14 +90,15 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
         self.prefer_tool = prefer_tool
         self.repair_locally = repair_locally
         self.job_result_tool = job_result_tool
-        self._provider_strategy: ProviderStrategy[Any] | None = None
+        self._provider_strategies: dict[bool, ProviderStrategy[Any] | None] = {}
 
-    def _prepare_provider_strategy(self) -> ProviderStrategy[Any]:
+    def _prepare_provider_strategy(self, variants: bool) -> ProviderStrategy[Any] | None:
         # LangChain checks this optional integration even for native Anthropic output.
         # Complete its cold import off the service loop before binding the actual model.
         with suppress(ImportError):
             importlib.import_module("langchain_openai.chat_models.base")
-        return ProviderStrategy(self.schema, strict=True)
+        schema = object_variants(self.schema) if variants else self.schema
+        return ProviderStrategy(schema, strict=True) if schema is not None else None
 
     async def awrap_model_call(
         self,
@@ -130,9 +132,24 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
         if prefer_tool and profile.get("tool_calling") is True:
             strategy: Any = ToolStrategy(self.schema, handle_errors=False)
         elif profile.get("structured_output") is True:
-            if self._provider_strategy is None:
-                self._provider_strategy = await joined_thread(self._prepare_provider_strategy)
-            strategy = self._provider_strategy
+            variants = (
+                isinstance(capabilities, dict)
+                and capabilities.get("requires_object_variants") is True
+            )
+            if variants not in self._provider_strategies:
+                self._provider_strategies[variants] = await joined_thread(
+                    self._prepare_provider_strategy, variants
+                )
+            strategy = self._provider_strategies[variants]
+            if strategy is None:
+                return await validated_json(
+                    request,
+                    handler,
+                    self.schema,
+                    json_mode=False,
+                    report_recovery=not self.repair_locally,
+                    validate=self.result_schema.validate,
+                )
         elif profile.get("tool_calling") is True:
             strategy = ToolStrategy(self.schema, handle_errors=False)
         else:
