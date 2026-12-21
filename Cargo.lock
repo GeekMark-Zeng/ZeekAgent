@@ -2575,6 +2575,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeekagent-kernel"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "zeekagent-domain",
+]
+
+[[package]]
 name = "zeekagent-model-api"
 version = "0.1.0"
 dependencies = [

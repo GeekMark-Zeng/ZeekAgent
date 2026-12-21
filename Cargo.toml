@@ -11,6 +11,7 @@ members = [
     "apps/server",
     "apps/supervisor",
     "core/domain/native",
+    "core/kernel/native",
     "core/models",
     "core/security/native",
 ]
