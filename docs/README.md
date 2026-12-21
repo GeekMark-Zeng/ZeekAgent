@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-21
 ---
 
 # ZeekAgent handbook
@@ -24,6 +24,7 @@ reviewed: 2026-12-19
 
 - [Repository map](overview/project-structure.md) → [Build Studio](guides/studio-development.md) or [run CoreService alone](guides/core-service.md).
 - [System boundaries](architecture/system.md) → [Execution and context](architecture/execution.md) → [Verification](architecture/verification.md).
+- Planned CoreService 2.0 · [Rust architecture](architecture/core-service-rust.md) → [Phases, acceptance and rollback](roadmap/core-service-rust-migration.md).
 - [Storage and recovery](guides/recovery.md) · [Development files](guides/development-artifacts.md) · [Test matrix](verification/README.md).
 - [HTTP API](reference/api/api-reference.md) · [Events](reference/api/api-events.md) · [Desktop bridge](reference/studio-ipc.md).
 - [Decisions](roadmap/decisions.md) · [Third-party dependencies](reference/third-party.md) · [Maintain the handbook](STRUCTURE.md).

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-21
 ---
 
 # ZeekAgent 手册
@@ -24,6 +24,7 @@ reviewed: 2026-12-19
 
 - [仓库地图](overview/project-structure.zh-CN.md) → [构建桌面端](guides/studio-development.zh-CN.md)或[单独运行服务](guides/core-service.zh-CN.md)。
 - [系统边界](architecture/system.zh-CN.md) → [执行与上下文](architecture/execution.zh-CN.md) → [验收机制](architecture/verification.zh-CN.md)。
+- CoreService 2.0 规划 · [Rust 架构设计](architecture/core-service-rust.zh-CN.md) → [分阶段实施、验收与回退](roadmap/core-service-rust-migration.zh-CN.md)。
 - [存储与恢复](guides/recovery.zh-CN.md) · [开发产物](guides/development-artifacts.zh-CN.md) · [测试矩阵](verification/README.zh-CN.md)。
 - [HTTP 接口](reference/api/api-reference.zh-CN.md) · [事件流](reference/api/api-events.zh-CN.md) · [桌面桥接](reference/studio-ipc.zh-CN.md)。
 - [路线决策](roadmap/decisions.zh-CN.md) · [第三方依赖](reference/third-party.zh-CN.md) · [维护手册](STRUCTURE.zh-CN.md)。

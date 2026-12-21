@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 文档索引
@@ -15,13 +15,14 @@ reviewed: 2026-12-20
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-19 | 53bae2f5538b |
+| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-21 | 002d5340b739 |
 | [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-19 | 77755a124a5b |
 
 ## architecture
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
+| [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 计划 | 2026-12-21 | bdf8859b3a8b |
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-20 | 0ede8027f7e6 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 9734d27c89a6 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
@@ -81,6 +82,7 @@ reviewed: 2026-12-20
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
+| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-21 | 21e2adcceb9f |
 | [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-19 | dbe56b8b07cd |
 
 ## verification

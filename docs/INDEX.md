@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # Documentation index
@@ -15,13 +15,14 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent handbook](README.md) | current | 2026-12-19 | a781cdb3ef72 |
+| [ZeekAgent handbook](README.md) | current | 2026-12-21 | 46504c65644b |
 | [Maintain the handbook](STRUCTURE.md) | current | 2026-12-19 | 4c41cc283a19 |
 
 ## architecture
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
+| [CoreService 2.0 architecture for a Rust implementation](architecture/core-service-rust.md) | planned | 2026-12-21 | c196015c8d1f |
 | [Execution and context](architecture/execution.md) | current | 2026-12-20 | 6e55359630df |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | 458813738c85 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
@@ -81,6 +82,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
+| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-21 | fcaa001703fb |
 | [Scope decisions](roadmap/decisions.md) | current | 2026-12-19 | 3148c4d3067d |
 
 ## verification
