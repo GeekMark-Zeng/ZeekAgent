@@ -65,6 +65,7 @@ class Bridge:
         self.tool = None
         self.next = elicitation()
         self.suspend_at = None
+        self.modern = False
         self.sent = Event()
         self.release = Event()
 
@@ -89,6 +90,22 @@ class Bridge:
     def mcp(self, method, path, message):
         assert method == "POST" and path == "/v1"
         match message["method"]:
+            case "server/discover":
+                if self.modern:
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": message["id"],
+                        "result": {
+                            "supportedVersions": ["2026-07-28"],
+                            "capabilities": {"tools": {}},
+                            "resultType": "complete",
+                        },
+                    }
+                return {
+                    "jsonrpc": "2.0",
+                    "id": message["id"],
+                    "error": {"code": -32601, "message": "Method not found"},
+                }
             case "initialize":
                 out = {
                     "capabilities": {"tools": {}},
@@ -645,3 +662,14 @@ def test_unbound_mode_never_launches_a_local_mcp_process(tmp_path):
         )
         assert result.status_code == 403
         assert resource(b.client, "/mcp-servers/" + server["id"] + "/connections")["items"] == []
+
+
+def test_an_answer_cannot_cross_to_an_incompatible_protocol_after_reconnect(tmp_path):
+    with sample(tmp_path) as b:
+        question = b.pending(b.start())
+        b.restart()
+        b.modern = True
+        b.connect()
+        waiting = resource(b.client, b.path)
+        assert b.answer(waiting, question, accepted()).status_code in {403, 409, 412}
+        assert len(b.rounds) == 1

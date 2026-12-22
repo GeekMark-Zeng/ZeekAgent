@@ -119,11 +119,17 @@ async fn incoming(listener: &TcpListener) -> (BufReader<tokio::net::TcpStream>, 
     (stream, body)
 }
 async fn simulate(listener: TcpListener, additional: &[&str]) {
-    let first = ["initialize", "notifications/initialized", "tools/list"];
+    let first = [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+    ];
     for &method in first.iter().chain(additional) {
         let (mut stream, body) = incoming(&listener).await;
         assert_eq!(body["method"], method);
         let (status,payload)=match method{
+            "server/discover"=>("200 OK",json!({"jsonrpc":"2.0","id":body["id"],"error":{"code":-32601,"message":"Method not found"}}).to_string()),
             "initialize"=>("200 OK",json!({"jsonrpc":"2.0","id":body["id"],"result":{
                 "capabilities":{"tools":{}},"protocolVersion":"2025-06-18","serverInfo":{"name":"test","version":"1"}}}).to_string()),
             "tools/list"=>("200 OK",json!({"jsonrpc":"2.0","id":body["id"],"result":{"tools":[
@@ -360,6 +366,10 @@ async fn session_authorization_owns_a_real_readonly_mcp_process_until_close() {
                 lines.on('line', input=>{
                     const n=JSON.parse(input);
                     if(!n.id)return;
+                    if(n.method==='server/discover'){
+                        console.log(JSON.stringify({jsonrpc:'2.0',id:n.id,error:{code:-32601,message:'Method not found'}}));
+                        return;
+                    }
                     let denied=false;
                     try{fs.writeFileSync('unexpected','not allowed');}catch{denied=true;}
                     const result=n.method==='initialize'?{

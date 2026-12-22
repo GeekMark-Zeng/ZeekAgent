@@ -34,6 +34,9 @@ struct Transport(StdioSession);
 
 #[cfg(windows)]
 impl Channel for Transport {
+    fn discover_first(&self) -> bool {
+        true
+    }
     fn abort(&mut self) -> Pending<'_, ()> {
         Box::pin(async move {
             self.0

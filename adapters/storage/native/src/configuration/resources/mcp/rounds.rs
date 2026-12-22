@@ -34,7 +34,7 @@ pub(crate) fn check_answer(
         JOIN zeek_jobs j ON j.id=c.job_id AND j.status='succeeded'
         JOIN zeek_mcp_tools t ON c.server_id=t.server_id AND c.server_version=t.server_version
         JOIN zeek_approvals a ON a.id=? AND a.status='approved' AND a.operation_id=?
-        WHERE c.session_id=? AND c.id=? AND c.status='ready'
+        WHERE c.session_id=? AND c.id=? AND c.status='ready' AND json_extract(c.snapshot_json,'$.protocol_version')=?
         AND t.id=? AND t.version=? AND t.deleted=0 AND json_extract(t.snapshot_json,'$.enabled')=1
         AND json_extract(t.snapshot_json,'$.catalog_approved')=1 AND c.catalog_digest=? AND c.server_version=?
         AND EXISTS (SELECT 1 FROM zeek_operations z JOIN zeek_approvals g ON g.operation_id=z.id
@@ -43,6 +43,7 @@ pub(crate) fn check_answer(
                 AND json_extract(g.snapshot_json,'$.action_digest')=json_extract(z.snapshot_json,'$.action_digest'))"
         )?.query_row(params![
             action["approval_id"].as_str(),parent["id"].as_str(),session,target["connection_id"].as_str(),
+            target["protocol_version"].as_str(),
             target["tool_id"].as_str(),
             target["tool_version"].as_i64(),target["catalog_digest"].as_str(),target["server_version"].as_i64()
         ],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;

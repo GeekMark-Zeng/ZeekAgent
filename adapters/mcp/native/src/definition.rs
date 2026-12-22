@@ -265,8 +265,11 @@ fn http(value: Value) -> Result<Value> {
                     | "upgrade"
                     | "mcp-session-id"
                     | "mcp-protocol-version"
+                    | "mcp-method"
+                    | "mcp-name"
                     | "proxy-authorization"
             )
+            || name.starts_with("mcp-param-")
             || protected && (!matches!(config.auth, Auth::None) || !auth_reference(v))
         {
             return Err(Error::Definition);

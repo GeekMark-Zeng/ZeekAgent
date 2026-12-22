@@ -77,3 +77,12 @@ fn stdio_environment_uses_explicit_unambiguous_references() {
         assert!(config(json!({"command":"host","execution_mode":"isolated","env":env})).is_err());
     }
 }
+
+#[test]
+fn custom_headers_cannot_override_the_discovery_or_tool_identity() {
+    for name in ["Mcp-Method", "MCP-NAME", "mcp-param-picked"] {
+        let value =
+            json!({"url":"https://example.test/mcp","headers":{name:"chosen-outside-approval"}});
+        assert!(matches!(config(value), Err(Error::Definition)));
+    }
+}

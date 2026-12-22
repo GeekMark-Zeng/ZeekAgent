@@ -1,5 +1,6 @@
 //! Only contact the endpoint named by the reviewed configuration. Pin DNS for
 //! the lifetime of this session. Never follow redirects or retry tool POSTs.
+use super::protocol::discovery::{self, DISCOVER, MODERN};
 use super::{Channel, Definition, Error, LIMIT, Pending, Result, definition::endpoint};
 use reqwest::{
     Client, RequestBuilder, Response, StatusCode,
@@ -249,8 +250,24 @@ impl Http {
         if expects && (!self.legacy && self.events.is_some() || self.reply.is_some()) {
             return Err(Error::Protocol);
         }
-        let response = self
-            .bind(self.client.post(self.target.clone()))
+        let method = message["method"].as_str();
+        let discover = method == Some(DISCOVER);
+        let mut request = self.bind(self.client.post(self.target.clone()));
+        if discover {
+            if self.session.is_some() || self.protocol.is_some() || self.legacy {
+                return Err(Error::Protocol);
+            }
+            request = request.header("mcp-protocol-version", MODERN);
+        }
+        if discover || self.protocol == Some(MODERN) {
+            let method = method.ok_or(Error::Protocol)?;
+            request = request.header("mcp-method", method);
+            if method == "tools/call" {
+                let name = message["params"]["name"].as_str().ok_or(Error::Protocol)?;
+                request = request.header("mcp-name", discovery::name_header(name)?);
+            }
+        }
+        let response = request
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::ACCEPT, "application/json, text/event-stream")
             .json(&message)
@@ -262,6 +279,18 @@ impl Http {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
         ) {
             return Err(Error::Rejected);
+        }
+        if discover
+            && response.status() == StatusCode::BAD_REQUEST
+            && media(&response) == "application/json"
+            && !response.headers().contains_key("mcp-session-id")
+        {
+            let data = read(response).await?;
+            if data.get("error").is_none() {
+                return Err(Error::Transport);
+            }
+            self.reply = Some(data);
+            return Ok(());
         }
         if !response.status().is_success() {
             return Err(Error::Transport);
@@ -304,6 +333,9 @@ impl Http {
 }
 
 impl Channel for Http {
+    fn discover_first(&self) -> bool {
+        !self.legacy
+    }
     fn rotate_bearer(&mut self, token: &str) -> Result<()> {
         if self.target.scheme() != "https" || token.is_empty() {
             return Err(Error::Authority);

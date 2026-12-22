@@ -2,6 +2,8 @@
 //! execution are separate: a refreshed catalog never grants itself approval.
 use super::{Error, LIMIT, Result, digest, elicitation};
 use serde_json::{Value, json};
+pub(super) mod discovery;
+use discovery::MODERN;
 use std::{
     collections::{BTreeMap, BTreeSet},
     future::Future,
@@ -11,6 +13,10 @@ use std::{
 pub type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 pub trait Channel: Send {
+    /// Classic SSE and embedded handshake-only transports keep their existing protocol.
+    fn discover_first(&self) -> bool {
+        false
+    }
     fn rotate_bearer(&mut self, _token: &str) -> Result<()> {
         Err(Error::Unsupported)
     }
@@ -63,7 +69,11 @@ fn local(schema: &Value, depth: u32) -> bool {
 }
 
 pub fn model_schema(schema: &Value) -> Result<Value> {
-    if schema["type"] != "object" || !local(schema, 0) {
+    checked_schema(schema, true)
+}
+
+fn checked_schema(schema: &Value, object_only: bool) -> Result<Value> {
+    if !schema.is_object() || object_only && schema["type"] != "object" || !local(schema, 0) {
         return Err(Error::Protocol);
     }
     if serde_json::to_vec(schema)
@@ -81,8 +91,8 @@ pub fn model_schema(schema: &Value) -> Result<Value> {
     Ok(model)
 }
 
-fn validator(schema: &Value) -> Result<jsonschema::Validator> {
-    let checked = model_schema(schema)?;
+fn validator(schema: &Value, object_only: bool) -> Result<jsonschema::Validator> {
+    let checked = checked_schema(schema, object_only)?;
     jsonschema::options()
         .with_draft(jsonschema::Draft::Draft202012)
         .build(&checked)
@@ -140,6 +150,10 @@ impl Session {
             schema: BTreeMap::new(),
             max_tools,
         };
+        if session.discover().await? {
+            session.refresh().await?;
+            return Ok(session);
+        }
         let answer = session
             .request(
                 "initialize",
@@ -219,8 +233,11 @@ impl Session {
         Ok(())
     }
 
-    async fn request(&mut self, method: &str, params: Value) -> Result<Value> {
+    async fn request(&mut self, method: &str, mut params: Value) -> Result<Value> {
         self.sequence = self.sequence.checked_add(1).ok_or(Error::Limit)?;
+        if self.protocol == MODERN {
+            discovery::stamp(&mut params);
+        }
         let outgoing = json!({"jsonrpc":"2.0","method":method,"id":self.sequence,"params":params});
         message(&outgoing)?;
         self.channel.send(outgoing).await?;
@@ -228,6 +245,9 @@ impl Session {
             let mut value = self.channel.receive().await?;
             message(&value)?;
             if value.get("method").is_some() {
+                if self.protocol == MODERN && value.get("id").is_some() {
+                    return Err(Error::Unsupported);
+                }
                 self.signal(&value).await?;
                 continue;
             }
@@ -294,10 +314,10 @@ impl Session {
             }
             let mut schema = BTreeMap::new();
             for tool in &tools {
-                let input = validator(&tool["input_schema"])?;
+                let input = validator(&tool["input_schema"], true)?;
                 let output = tool["output_schema"]
                     .is_object()
-                    .then(|| validator(&tool["output_schema"]))
+                    .then(|| validator(&tool["output_schema"], self.protocol != MODERN))
                     .transpose()?;
                 schema.insert(
                     tool["name"].as_str().ok_or(Error::Protocol)?.to_owned(),
@@ -382,7 +402,11 @@ pub fn terminal(result: &Value, schema: &Value) -> Result<Value> {
     if elicitation::parse(result)?.is_some() {
         return Err(Error::Protocol);
     }
-    let check = (!schema.is_null()).then(|| validator(schema)).transpose()?;
+    // The output schema here was pinned after the corresponding version's
+    // discovery rules. Replay validates the actual JSON value against it.
+    let check = (!schema.is_null())
+        .then(|| validator(schema, false))
+        .transpose()?;
     terminal_inner(result, check.as_ref())
 }
 
@@ -407,7 +431,9 @@ fn terminal_inner(result: &Value, check: Option<&jsonschema::Validator>) -> Resu
     }
     let structured = elicitation::pair(result, "structuredContent", "structured_content")?;
     if let Some(check) = check
-        && !check.is_valid(structured)
+        && ((result.get("structuredContent").is_none()
+            && result.get("structured_content").is_none())
+            || !check.is_valid(structured))
     {
         return Err(Error::Protocol);
     }

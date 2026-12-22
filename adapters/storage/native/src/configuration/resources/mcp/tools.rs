@@ -119,6 +119,7 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
             checked.insert(server_id.to_owned());
         }
         let target = json!({"server_id":server_id,"server_version":server["version"],"connection_id":connection["id"],
+            "protocol_version":connection["protocol_version"],
             "connection_version":connection["version"],"connection_job_id":connection["job_id"],"workspace_id":workspace,
             "session_id":lease.session_id,"catalog_digest":catalog,"qualified_name":tool["qualified_name"],
             "tool_name":tool["name"],"tool_id":name,"tool_version":tool["version"],
