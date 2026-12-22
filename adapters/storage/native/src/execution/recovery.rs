@@ -9,20 +9,30 @@ use super::{Action, Status, checkpoints, conflict, journal, runs::Run, streams};
 use crate::{Call, Result, conversations::digest};
 
 pub(super) fn watermark(db: &Connection, run: &Run) -> Result<String> {
+    journal_position(db, run, None)
+}
+
+/// For a crashed, unreceipted MCP round only, compare the saved position to
+/// the exact pre-POST journal. No unrelated advancement can be ignored.
+pub(super) fn journal_position(
+    db: &Connection,
+    run: &Run,
+    interrupted: Option<(&str, &str)>,
+) -> Result<String> {
     // Keep payloads and private provider state out of this comparison.
     // An unstarted approval proposal has not crossed the effect boundary.
     let raw:String=db.prepare_cached(
         "SELECT json_object(
             'attempts',(SELECT json_group_array(json_array(id,version,status) ORDER BY ordinal)
-                        FROM zeek_attempts WHERE run_id=?1),
+                        FROM zeek_attempts WHERE run_id=?1 AND id IS NOT ?2),
             'effects',(SELECT json_group_array(json_array(id,version,status) ORDER BY id)
-                        FROM zeek_operations WHERE run_id=?1 AND status<>'not_started'),
+                        FROM zeek_operations WHERE run_id=?1 AND status<>'not_started' AND id IS NOT ?3),
             'messages',(SELECT json_group_array(json_array(m.id,m.version,m.status,m.content_digest) ORDER BY a.ordinal)
                         FROM zeek_attempts a JOIN zeek_message_streams s ON s.attempt_id=a.id
                         JOIN zeek_messages m ON m.id=s.message_id WHERE a.run_id=?1),
             'inputs',(SELECT json_group_array(id ORDER BY id) FROM zeek_run_inputs
                       WHERE run_id=?1 AND status='applied'))"
-    )?.query_row([&run.id],|row|row.get(0))?;
+    )?.query_row(params![run.id,interrupted.map(|v|v.0),interrupted.map(|v|v.1)],|row|row.get(0))?;
     digest(&Value::String(raw))
 }
 
@@ -123,6 +133,11 @@ fn pause(db: &Connection, req: &Call, run: &mut Run) -> Result<bool> {
 pub(super) fn reconcile(db: &Connection, req: &Call, run: &mut Run) -> Result<bool> {
     if pause(db, req, run)? {
         return Ok(true);
+    }
+    if checkpoints::McpCheckpoint::interrupt(db, req, run)? {
+        // The run still transitions to recovery_required. Its one pending
+        // invocation can resume only after a typed receipt and explicit user action.
+        return Ok(false);
     }
     // Seal lost local attempts in reverse order, retaining the last committed
     // prefix and unavailable usage. No external receipt is inferred here.

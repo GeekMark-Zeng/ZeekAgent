@@ -164,10 +164,7 @@ pub fn prepare_mcp(
     if !matched.is_empty() {
         return Err(conflict());
     }
-    let fingerprint = digest(
-        &json!({"target":row.target,"arguments":args,"context":row.context,
-        "permission_revision":row.revision}),
-    )?;
+    let fingerprint = effects::mcp::request_digest(&row.target, args, &row.context, row.revision)?;
     let proposal = ProposedAction {
         workspace_id: lease.workspace_id.clone().ok_or_else(forbidden)?,
         tool: name.into(),
@@ -258,6 +255,32 @@ pub async fn invoke_mcp(
     grant: AuthorizedAction,
     stop: &Cancellation,
 ) -> Result<Value> {
+    invoke(
+        store,
+        req,
+        lease,
+        invocation,
+        grant,
+        stop,
+        Interaction::Direct,
+    )
+    .await
+}
+
+pub(super) enum Interaction {
+    Direct,
+    Round(Option<zeekagent_mcp::elicitation::Answer>),
+}
+
+pub(super) async fn invoke(
+    store: &Store,
+    req: &Call,
+    lease: &Lease,
+    invocation: McpInvocation,
+    grant: AuthorizedAction,
+    stop: &Cancellation,
+    resumed: Interaction,
+) -> Result<Value> {
     if req.epoch != store.epoch() || lease.epoch != store.epoch() || stop.cancelled() {
         return Err(forbidden());
     }
@@ -326,7 +349,13 @@ pub async fn invoke_mcp(
         biased;
         _=stop.wait()=>return Err(Error::outstanding()),
         _=live.closing.wait()=>return Err(Error::outstanding()),
-        data=tokio::time::timeout_at(deadline,session.invoke(expected,name,invocation.arguments.clone()))=>
+        data=tokio::time::timeout_at(deadline,async {
+            if let Interaction::Round(answer)=resumed{
+                session.invoke_round(expected,name,invocation.arguments.clone(),answer.as_ref()).await
+            }else{
+                session.invoke(expected,name,invocation.arguments.clone()).await
+            }
+        })=>
             data.map_err(|_|Error::outstanding())?,
     };
     let result = match result {

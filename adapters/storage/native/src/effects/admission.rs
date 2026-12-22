@@ -154,6 +154,7 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
         return Err(changed());
     }
     let op = super::get(db, operation)?;
+    super::mcp::require_parent(db, req, lease, &op)?;
     super::repository::current(db, lease, &op)?;
     let key: String = db
         .prepare_cached("SELECT logical_key FROM zeek_operations WHERE id=?")?
@@ -179,6 +180,26 @@ pub fn admit(
     req: &Call,
     lease: &Lease,
     dispatch: Dispatch<'_>,
+) -> Result<Admission> {
+    admit_inner(db, req, lease, dispatch, None)
+}
+
+pub(crate) fn admit_mcp_round(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    dispatch: Dispatch<'_>,
+    round: &super::mcp::Round,
+) -> Result<Admission> {
+    admit_inner(db, req, lease, dispatch, Some(round))
+}
+
+fn admit_inner(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    dispatch: Dispatch<'_>,
+    round: Option<&super::mcp::Round>,
 ) -> Result<Admission> {
     let owner = Owner::Run(lease);
     owner.validate(db, req, false)?;
@@ -230,19 +251,37 @@ pub fn admit(
     {
         action["workspace_observation"] = json!(true);
     }
-    let op = register(
-        db,
-        req,
-        owner,
-        Plan {
-            key: dispatch.key,
-            invocation: Some(dispatch.invocation),
-            action,
-            target: dispatch.target,
-            context: dispatch.context,
-            permission_epoch: dispatch.permission_revision,
-        },
-    )?;
+    if round.is_some() {
+        if !matches!(
+            p.effect,
+            Effect::Mcp {
+                read_only: false,
+                target_authorized: false
+            }
+        ) || !p.tool.starts_with("mcp_tool_")
+            || !p.high_risk
+            || read_only
+            || dispatch.reusable
+            || actor["kind"] != "main_agent"
+            || !actor["parent_id"].is_null()
+        {
+            return Err(changed());
+        }
+        action["kind"] = json!("mcp_tool");
+        action["tool_id"] = json!(p.tool);
+    }
+    let mut plan = Plan {
+        key: dispatch.key,
+        invocation: Some(dispatch.invocation),
+        action,
+        target: dispatch.target,
+        context: dispatch.context,
+        permission_epoch: dispatch.permission_revision,
+    };
+    if let Some(round) = round {
+        round.logical_target(&mut plan)?;
+    }
+    let op = register(db, req, owner, plan)?;
     let op_id = op["id"].as_str().ok_or_else(changed)?;
     if op["status"] != "not_started" {
         return Err(Error::outstanding());
@@ -278,6 +317,41 @@ pub fn admit(
                 .map_err(|_| changed())?
         }
     };
+    let attempt_key;
+    let (op, grant, key) = if let Some(round) = round {
+        let ticket = approval.take().ok_or_else(changed)?;
+        let (key, child) = round.register(db, req, lease, dispatch.key, &op, &ticket)?;
+        if op["target"] != child["target"] {
+            match approvals::authorization(db, req, lease, &child, true, false)? {
+                approvals::Authorization::Once(id) => approval = Some(id),
+                approvals::Authorization::Pending(id) => return Ok(Admission::Waiting(id)),
+                _ => {
+                    return Ok(Admission::Denied(
+                        "The reconnected MCP request was not approved.".into(),
+                    ));
+                }
+            }
+        }
+        let auth = issue(
+            db,
+            req,
+            lease,
+            child["id"].as_str().ok_or_else(changed)?,
+            dispatch.permission_revision,
+            false,
+        )?;
+        let Decision::Ask(challenge) = auth.decide(p) else {
+            return Err(changed());
+        };
+        let permit = challenge
+            .approve_once(&auth.binding, p.fingerprint)
+            .map_err(|_| changed())?;
+        attempt_key = key;
+        (child, permit, attempt_key.as_str())
+    } else {
+        (op, grant, dispatch.key)
+    };
+    let op_id = op["id"].as_str().ok_or_else(changed)?;
     let repository_write =
         p.effect == Effect::GitProposal && op["target"]["phase"] != "read_remote_head";
     if repository_write
@@ -297,12 +371,8 @@ pub fn admit(
             ));
         }
     }
-    let registration = execution::begin_attempt(
-        db,
-        req,
-        lease,
-        &AttemptSpec::tool(dispatch.invocation, dispatch.key),
-    )?;
+    let registration =
+        execution::begin_attempt(db, req, lease, &AttemptSpec::tool(dispatch.invocation, key))?;
     if !registration.created {
         return Err(Error::outstanding());
     }

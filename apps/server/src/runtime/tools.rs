@@ -118,6 +118,10 @@ impl Runs {
         }
         let surface = access.tools(&frame.cursor);
         let request = frame.cursor.resolve_tool(&surface, &proposal);
+        #[cfg(windows)]
+        if proposal.name.starts_with("mcp_tool_") {
+            frame = self.mcp_input_boundary(frame).await?;
+        }
         let single = frame.cursor.calls_remaining() == 1 && frame.cursor.tool_key().ends_with("/0");
         let answer = frame.cursor.step() == Step::AwaitAnswer;
         #[cfg(windows)]
@@ -401,7 +405,7 @@ impl Runs {
                 #[cfg(windows)]
                 dynamic if dynamic.starts_with("mcp_tool_") => {
                     return self
-                        .workspace(frame, proposal, Request { name, arguments }, stop)
+                        .mcp_tool(frame, proposal, Request { name, arguments }, stop)
                         .await;
                 }
                 #[cfg(windows)]

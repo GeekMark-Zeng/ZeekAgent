@@ -3,6 +3,7 @@
 mod browser;
 mod files;
 mod inputs;
+mod mcp;
 mod process;
 mod removal;
 mod repository;

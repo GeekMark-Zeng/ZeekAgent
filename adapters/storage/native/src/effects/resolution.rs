@@ -1,6 +1,6 @@
 //! Human reconciliation records an observed result. It cannot mint a model
 //! response, an execution receipt, an approval or a verification pass.
-use super::{conflict, ledger};
+use super::{conflict, ledger, mcp::reconciliation as mcp};
 use crate::{Call, Error, Reply, Result, artifacts, emit, new_id};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
@@ -66,22 +66,31 @@ pub fn prepare_resolution(db: &Connection, req: &mut Call, profile: &Path) -> Re
         .filter(|v| !v.is_empty())
         .ok_or_else(|| Error::invalid("Supply reconciliation evidence."))?;
     let mut verified = BTreeMap::new();
-    for id in ids {
-        let id = id.as_str().ok_or_else(Error::missing)?;
+    let selected = mcp::selected(&op, req)?;
+    let mut receipt = None;
+    for id in ids
+        .iter()
+        .map(Value::as_str)
+        .chain(selected.as_deref().map(Some))
+    {
+        let id = id.ok_or_else(Error::missing)?;
         if verified.contains_key(id) {
             continue;
         }
         let doc = metadata(db, &op, id)?;
         let size = doc["byte_length"].as_u64().ok_or_else(Error::missing)?;
-        artifacts::load_blob(
+        let bytes = artifacts::load_blob(
             profile,
             doc["digest"].as_str().ok_or_else(Error::missing)?,
             size,
             size,
         )?;
+        if selected.as_deref() == Some(id) {
+            receipt = Some(mcp::verify(db, &op, &req.body["result"], &doc, &bytes)?);
+        }
         verified.insert(id, doc);
     }
-    req.prepared = json!({"operation":op,"artifacts":verified});
+    req.prepared = json!({"operation":op,"artifacts":verified,"mcp_receipt":receipt});
     Ok(())
 }
 
@@ -147,6 +156,9 @@ fn result(db: &Connection, req: &Call, op: &Value, status: &str) -> Result<Value
     let adapter = op["normalized_action"]["adapter"]
         .as_str()
         .unwrap_or_default();
+    if op["normalized_action"]["kind"] == "mcp_round" && status == "succeeded" {
+        return mcp::result(db, req, op);
+    }
     // An interrupted native proposal may already have mutated a repository,
     // removed part of a tree or consumed a search credit. A note can close
     // the incident, but cannot mint a receipt or reinstate a spent permit.
@@ -249,7 +261,15 @@ pub(super) fn resolve(db: &Connection, req: &Call) -> Result<Reply> {
             [artifact, &id],
         )?;
     }
+    let pending = if op["normalized_action"]["kind"] == "mcp_round" && status == "succeeded" {
+        Some(crate::execution::McpCheckpoint::capture(db, req, &op)?)
+    } else {
+        None
+    };
     let updated = ledger::update(db, req, op, status, value, None)?;
+    if let Some(pending) = pending {
+        pending.finish(db, req, &updated)?;
+    }
     if updated["normalized_action"]["kind"] == "git"
         && let Some(job) = updated["job_id"].as_str()
     {

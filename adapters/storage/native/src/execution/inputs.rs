@@ -53,6 +53,9 @@ pub(super) fn ask(
         }
         schema(inner)?;
     }
+    if (reason == "mcp_elicitation") != input_schema.get("x-zeek-mcp-resume-schema").is_some() {
+        return Err(invalid("Missing MCP decision binding."));
+    }
     let id = new_id("question");
     let question = json!({
        "id":id,"version":1,"created_at":req.now,"updated_at":req.now,
@@ -82,9 +85,9 @@ fn answer(
     input: &str,
     data: &Value,
 ) -> Result<()> {
-    let (status,request):(String,String)=db.query_row(
-        "SELECT status,input_schema FROM zeek_run_questions WHERE id=? AND run_id=? AND generation=?",
-        params![question,run.id,run.generation],|r|Ok((r.get(0)?,r.get(1)?))
+    let (status,request,reason):(String,String,String)=db.query_row(
+        "SELECT status,input_schema,reason FROM zeek_run_questions WHERE id=? AND run_id=? AND generation=?",
+        params![question,run.id,run.generation],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))
     ).optional()?.ok_or_else(Error::missing)?;
     if status != "pending" {
         return Err(conflict(
@@ -96,6 +99,17 @@ fn answer(
         return Err(invalid(
             "The answer does not match the question input schema.",
         ));
+    }
+    if reason == "mcp_elicitation" {
+        zeekagent_mcp::elicitation::validate_answer(&request, data)
+            .map_err(|_| invalid("The MCP answer does not satisfy the requested fields."))?;
+        crate::configuration::mcp_rounds::check_answer(
+            db,
+            &run.id,
+            run.generation,
+            &run.session,
+            &request,
+        )?;
     }
     if let Some(inner) = request.get("x-zeek-workflow-resume-schema") {
         let rejected =
@@ -278,12 +292,17 @@ pub(super) fn materialize(db: &Connection, req: &Call, run: &Run, item: &Value) 
     admission::check_references(db, data, Some(&run.session))?;
     let mut blocks = admission::message_blocks(data)?;
     if let Some(question) = item["question_id"].as_str() {
-        let (prompt,spec):(String,String)=db.query_row(
-            "SELECT prompt,input_schema FROM zeek_run_questions WHERE run_id=? AND id=? AND input_id=?",
-            params![run.id,question,field(item,"id")?],|r|Ok((r.get(0)?,r.get(1)?))
+        let (prompt,spec,reason):(String,String,String)=db.query_row(
+            "SELECT prompt,input_schema,reason FROM zeek_run_questions WHERE run_id=? AND id=? AND input_id=?",
+            params![run.id,question,field(item,"id")?],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))
         )?;
         if !schema(&serde_json::from_str(&spec)?)?.is_valid(data) {
             return Err(conflict("The answer does not match the stored question."));
+        }
+        if reason == "mcp_elicitation" {
+            // The response belongs solely to this MCP round. It is not a
+            // new instruction, memory source, or input for another model.
+            return Ok(());
         }
         if let Some(text) = blocks.iter_mut().find(|block| block["type"] == "text") {
             text["data"] = json!({"kind":"question_answer","question_id":question,"prompt":prompt});

@@ -25,6 +25,7 @@ pub(crate) use resources::installations::cancel_installation;
 pub(crate) use resources::installations::history::verify_plugins_at;
 pub use resources::installations::installation_job;
 pub(crate) use resources::installations::{capture_package, decode_package};
+pub use resources::mcp_rounds;
 pub(crate) use resources::request_close_session;
 pub(crate) use resources::transfer::{export_workspace, import_workspace, preview_import};
 pub use resources::watch_mcp;

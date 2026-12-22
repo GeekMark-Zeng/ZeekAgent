@@ -9,6 +9,8 @@ use crate::{Call, Error, Result, conversations::digest, new_id};
 
 const FORMAT: &str = "zeekagent.checkpoint.v1";
 const RUNTIME: &str = "zeekagent.runtime.v1";
+mod mcp;
+pub(crate) use mcp::McpCheckpoint;
 
 fn broken() -> Error {
     conflict("The checkpoint chain cannot be verified. Reconcile the interrupted run.")

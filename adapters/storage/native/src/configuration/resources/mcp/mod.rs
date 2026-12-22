@@ -7,6 +7,7 @@ mod catalogue;
 mod connections;
 pub(super) mod oauth;
 pub(in crate::configuration) use oauth::recover as recover_oauth;
+pub mod rounds;
 mod runtime;
 mod stdio;
 mod tools;

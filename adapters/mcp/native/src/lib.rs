@@ -2,12 +2,13 @@
 //! Parsing a declaration or discovering a tool does not grant execution.
 #![forbid(unsafe_code)]
 mod definition;
+pub mod elicitation;
 mod http;
 pub mod oauth;
 mod protocol;
 pub use definition::{Definition, Servers, parse, reference, render};
 pub use http::{PreparedHttp, references};
-pub use protocol::{Channel, Pending, Session, model_schema};
+pub use protocol::{Channel, Pending, Session, model_schema, terminal};
 
 pub const LIMIT: usize = 4 * 1024 * 1024;
 

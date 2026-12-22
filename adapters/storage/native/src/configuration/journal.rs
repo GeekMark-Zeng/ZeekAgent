@@ -39,9 +39,9 @@ struct Batch {
     changes: Vec<Change>,
 }
 
-fn derive(profile: &[u8; 32], salt: &[u8]) -> Result<aead::LessSafeKey> {
+fn derive(profile: &[u8; 32], salt: &[u8], domain: &[u8]) -> Result<aead::LessSafeKey> {
     let secret = hkdf::Salt::new(hkdf::HKDF_SHA256, salt).extract(profile);
-    let label = [DOMAIN];
+    let label = [domain];
     let bytes = secret
         .expand(&label, &aead::AES_256_GCM)
         .map_err(|_| Error::unavailable())?;
@@ -61,36 +61,57 @@ fn nonce(value: &[u8]) -> Result<aead::Nonce> {
     aead::Nonce::try_assume_unique_for_key(value).map_err(|_| Error::unavailable())
 }
 
+pub(super) fn seal_record(
+    key: &[u8; 32],
+    domain: &[u8],
+    identity: &[u8],
+    payload: &impl Serialize,
+) -> Result<Vec<u8>> {
+    let mut head = [0; HEADER];
+    SystemRandom::new()
+        .fill(&mut head)
+        .map_err(|_| Error::unavailable())?;
+    let mut bytes = Zeroizing::new(serde_json::to_vec(payload)?);
+    derive(key, &head[..SALT], domain)?
+        .seal_in_place_append_tag(
+            nonce(&head[SALT..])?,
+            aead::Aad::from(identity),
+            &mut *bytes,
+        )
+        .map_err(|_| Error::unavailable())?;
+    let mut output = head.to_vec();
+    output.extend_from_slice(&bytes);
+    Ok(output)
+}
+
+pub(super) fn open_record<T: serde::de::DeserializeOwned>(
+    key: &[u8; 32],
+    domain: &[u8],
+    identity: &[u8],
+    bytes: Vec<u8>,
+) -> Result<T> {
+    let mut storage = Zeroizing::new(bytes);
+    let (head, ciphertext) = storage
+        .split_at_mut_checked(HEADER)
+        .ok_or_else(Error::unavailable)?;
+    let data = derive(key, &head[..SALT], domain)?
+        .open_in_place(nonce(&head[SALT..])?, aead::Aad::from(identity), ciphertext)
+        .map_err(|_| Error::unavailable())?;
+    Ok(serde_json::from_slice(data)?)
+}
+
 impl Batch {
     fn seal(&self, key: &[u8; 32]) -> Result<Vec<u8>> {
-        let mut head = [0; HEADER];
-        SystemRandom::new()
-            .fill(&mut head)
-            .map_err(|_| Error::unavailable())?;
-        let mut bytes = Zeroizing::new(serde_json::to_vec(self)?);
-        let identity = serde_json::to_vec(&(&self.id, &self.epoch))?;
-        derive(key, &head[..SALT])?
-            .seal_in_place_append_tag(
-                nonce(&head[SALT..])?,
-                aead::Aad::from(identity),
-                &mut *bytes,
-            )
-            .map_err(|_| Error::unavailable())?;
-        let mut output = head.to_vec();
-        output.extend_from_slice(&bytes);
-        Ok(output)
+        seal_record(
+            key,
+            DOMAIN,
+            &serde_json::to_vec(&(&self.id, &self.epoch))?,
+            self,
+        )
     }
 
     fn open(id: &str, epoch: &str, key: &[u8; 32], bytes: Vec<u8>) -> Result<Self> {
-        let mut storage = Zeroizing::new(bytes);
-        let (head, ciphertext) = storage
-            .split_at_mut_checked(HEADER)
-            .ok_or_else(Error::unavailable)?;
-        let identity = serde_json::to_vec(&(id, epoch))?;
-        let data = derive(key, &head[..SALT])?
-            .open_in_place(nonce(&head[SALT..])?, aead::Aad::from(identity), ciphertext)
-            .map_err(|_| Error::unavailable())?;
-        let batch: Self = serde_json::from_slice(data)?;
+        let batch: Self = open_record(key, DOMAIN, &serde_json::to_vec(&(id, epoch))?, bytes)?;
         if batch.epoch != epoch || batch.id != id || batch.changes.is_empty() {
             return Err(conflict());
         }

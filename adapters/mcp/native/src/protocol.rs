@@ -1,6 +1,6 @@
 //! A single owner serializes requests on one connection. Discovery and tool
 //! execution are separate: a refreshed catalog never grants itself approval.
-use super::{Error, LIMIT, Result, digest};
+use super::{Error, LIMIT, Result, digest, elicitation};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -330,31 +330,86 @@ impl Session {
     }
 
     pub async fn invoke(&mut self, expected: &str, name: &str, arguments: Value) -> Result<Value> {
-        self.accepts(expected, name, &arguments)?;
-        let result = self
-            .request("tools/call", json!({"name":name,"arguments":arguments}))
-            .await?;
-        if result.get("isError").is_some_and(|v| !v.is_boolean()) {
-            return Err(Error::Protocol);
-        }
-        if result["isError"] == true {
-            return Err(Error::Rejected);
-        }
-        let content = result["content"].as_array().ok_or(Error::Protocol)?;
-        if content.iter().any(|item| match item["type"].as_str() {
-            Some("text") => !item["text"].is_string(),
-            Some("image" | "audio") => !item["data"].is_string() || !item["mimeType"].is_string(),
-            Some("resource_link") => !item["uri"].is_string(),
-            Some("resource") => !item["resource"]["uri"].is_string(),
-            _ => true,
-        }) {
-            return Err(Error::Protocol);
-        }
-        if let Some(check) = &self.schema.get(name).ok_or(Error::Protocol)?.output
-            && !check.is_valid(&result["structuredContent"])
-        {
-            return Err(Error::Protocol);
-        }
-        Ok(json!({"content":content,"structuredContent":result["structuredContent"]}))
+        self.invoke_inner(expected, name, arguments, None, false)
+            .await
     }
+
+    pub async fn invoke_round(
+        &mut self,
+        expected: &str,
+        name: &str,
+        arguments: Value,
+        answer: Option<&elicitation::Answer>,
+    ) -> Result<Value> {
+        self.invoke_inner(expected, name, arguments, answer, true)
+            .await
+    }
+
+    async fn invoke_inner(
+        &mut self,
+        expected: &str,
+        name: &str,
+        arguments: Value,
+        answer: Option<&elicitation::Answer>,
+        interactive: bool,
+    ) -> Result<Value> {
+        self.accepts(expected, name, &arguments)?;
+        let mut params = json!({"name":name,"arguments":arguments});
+        if let Some(prior) = answer {
+            prior.add_to(&mut params);
+        }
+        let result = self.request("tools/call", params).await?;
+        if elicitation::parse(&result)?.is_some() {
+            return if interactive {
+                Ok(result)
+            } else {
+                Err(Error::Unsupported)
+            };
+        }
+        let check = self
+            .schema
+            .get(name)
+            .ok_or(Error::Protocol)?
+            .output
+            .as_ref();
+        terminal_inner(&result, check)
+    }
+}
+
+/// Reconciliation accepts the SDK's field names as well as the wire aliases.
+/// A terminal receipt and a request for input are mutually exclusive.
+pub fn terminal(result: &Value, schema: &Value) -> Result<Value> {
+    if elicitation::parse(result)?.is_some() {
+        return Err(Error::Protocol);
+    }
+    let check = (!schema.is_null()).then(|| validator(schema)).transpose()?;
+    terminal_inner(result, check.as_ref())
+}
+
+fn terminal_inner(result: &Value, check: Option<&jsonschema::Validator>) -> Result<Value> {
+    let failed = elicitation::pair(result, "isError", "is_error")?;
+    if (result.get("isError").is_some() || result.get("is_error").is_some()) && !failed.is_boolean()
+    {
+        return Err(Error::Protocol);
+    }
+    if failed == true {
+        return Err(Error::Rejected);
+    }
+    let content = result["content"].as_array().ok_or(Error::Protocol)?;
+    if content.iter().any(|item| match item["type"].as_str() {
+        Some("text") => !item["text"].is_string(),
+        Some("image" | "audio") => !item["data"].is_string() || !item["mimeType"].is_string(),
+        Some("resource_link") => !item["uri"].is_string(),
+        Some("resource") => !item["resource"]["uri"].is_string(),
+        _ => true,
+    }) {
+        return Err(Error::Protocol);
+    }
+    let structured = elicitation::pair(result, "structuredContent", "structured_content")?;
+    if let Some(check) = check
+        && !check.is_valid(structured)
+    {
+        return Err(Error::Protocol);
+    }
+    Ok(json!({"content":content,"structuredContent":structured}))
 }

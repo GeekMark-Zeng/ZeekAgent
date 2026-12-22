@@ -18,6 +18,7 @@ pub use mcp::install_address;
 #[cfg(windows)]
 pub use mcp::install_mcp_sandbox;
 pub(crate) use mcp::request_close_session;
+pub use mcp::rounds as mcp_rounds;
 pub use mcp::watch_mcp;
 pub use mcp::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
 pub(super) use mcp::{prune as prune_mcp, recover as recover_mcp};

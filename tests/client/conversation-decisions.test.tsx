@@ -234,3 +234,75 @@ it("submits a suggested answer without making the user type it again", async () 
     ),
   );
 });
+
+it("requires an explicit MCP confirmation to expose and submit a form value", async () => {
+  const object = (properties: Record<string, unknown>) => ({
+    type: "object",
+    required: Object.keys(properties),
+    additionalProperties: false,
+    properties,
+  });
+  const decision = {
+    discriminator: { propertyName: "action" },
+    oneOf: [
+      { ...object({ action: { const: "decline" } }), title: "Reject" },
+      { ...object({ action: { const: "cancel" } }), title: "Cancel" },
+      {
+        ...object({
+          action: { const: "accept" },
+          content: object({ value: { type: "string", minLength: 1 } }),
+        }),
+        title: "Confirm",
+      },
+    ],
+  };
+  show(
+    <QuestionCard
+      run={{ id: "run", generation: 3, version: 5 }}
+      question={{
+        id: "form",
+        prompt: "Choose a label.",
+        input_schema: {
+          "x-zeek-mcp-round": "round",
+          "x-zeek-mcp-resume-schema": object({
+            responses: object({ label: decision }),
+          }),
+        },
+      }}
+    />,
+  );
+  expect(screen.queryByRole("textbox")).toBeNull();
+  const picker = screen.getByRole("button", { name: "Label" });
+  expect(picker.textContent).toContain("Reject");
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole("option", { name: "Confirm" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Value" }), {
+    target: { value: "amber" },
+  });
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "submitRunInput",
+      expect.objectContaining({
+        path: { run_id: "run" },
+        body: expect.objectContaining({
+          question_id: "form",
+          expected_generation: 3,
+          input: expect.objectContaining({
+            content_blocks: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  responses: {
+                    label: { action: "accept", content: { value: "amber" } },
+                  },
+                }),
+              },
+            ],
+          }),
+        }),
+      }),
+    ),
+  );
+});
