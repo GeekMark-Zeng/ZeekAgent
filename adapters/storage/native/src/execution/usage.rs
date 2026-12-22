@@ -1,6 +1,6 @@
 //! Fold one unique attempt at a time. Missing provider counts and costs
 //! remain unknown; cached and reasoning tokens are subsets, not extra use.
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
 use super::{conflict, field, runs::Run};
@@ -148,6 +148,7 @@ pub(super) fn record(
     let mut scope = run.scope();
     scope["invocation_id"] = json!(target);
     scope["attempt_id"] = json!(attempt_id);
+    observe_context(db, req, &scope, &actual)?;
     emit(
         db,
         req,
@@ -156,6 +157,48 @@ pub(super) fn record(
             "usage_record_id":id,"usage":actual,"cumulative":false,"model_ref":attempt["model_ref"]
         }),
         scope,
+    )?;
+    Ok(())
+}
+
+// Attach the provider's measurement to the captured input, without
+// replacing the original estimate or reviving a cleared context.
+fn observe_context(db: &Connection, req: &Call, scope: &Value, usage: &Value) -> Result<()> {
+    let attempt = field(scope, "attempt_id")?;
+    let actor = field(scope, "invocation_id")?;
+    let session = field(scope, "session_id")?;
+    let version: Option<i64> = db
+        .prepare_cached(
+            "UPDATE zeek_sessions SET context_revision=context_revision+1
+         WHERE id=?1 AND deleted_at IS NULL AND context_epoch=(
+           SELECT context_epoch FROM zeek_contexts
+           WHERE session_id=?1 AND invocation_id=?2 AND attempt_id=?3)
+         RETURNING context_revision",
+        )?
+        .query_row([session, actor, attempt], |r| r.get(0))
+        .optional()?;
+    let Some(version) = version else {
+        return Ok(());
+    };
+    let id: String = db
+        .prepare_cached(
+            "UPDATE zeek_contexts SET version=?1, snapshot_json=json_set(
+            snapshot_json,'$.version',?1,'$.updated_at',?2,'$.usage',json(?3))
+         WHERE attempt_id=?4 AND version=json_extract(snapshot_json,'$.version')
+           AND id=json_extract(snapshot_json,'$.id') RETURNING id",
+        )?
+        .query_row(params![version, req.now, usage.to_string(), attempt], |r| {
+            r.get(0)
+        })?;
+    emit(
+        db,
+        req,
+        "context.changed",
+        json!({
+            "context_id":id, "version":version, "reason":"usage_observed",
+            "tokens_after":usage["input_tokens"]
+        }),
+        scope.clone(),
     )?;
     Ok(())
 }

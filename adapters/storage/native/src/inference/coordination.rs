@@ -44,7 +44,7 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
         .write(move |db| {
             let req = call(&original, "prepareCoordinator");
             execution::validate_job_lease(db, &req, &original)?;
-            let (binding, request) = hyper::jobs::prepare(db, &original)?;
+            let (binding, request) = hyper::jobs::prepare(db, &req, &original)?;
             let key = match original.payload.get("restart_after") {
                 Some(id) => format!("provider/reactivate/{}", id.as_str().ok_or_else(conflict)?),
                 None => "provider/job".to_owned(),

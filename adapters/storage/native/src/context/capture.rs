@@ -205,6 +205,19 @@ impl Capture {
         db.execute("INSERT INTO zeek_context_costs(context_id,system_tokens,tool_tokens,conversation_tokens,window_kind)
             VALUES(?,?,?,?,?)",params![id,self.system,self.tools,self.history,
             serde_json::to_value(profile.context_window_kind)?.as_str()])?;
+        emit(
+            db,
+            req,
+            "context.changed",
+            json!({
+                "context_id":id, "version":v, "reason":"model_input_observed",
+                "source_message_ids":context["message_ids"], "memory_ids":context["memory_ids"]
+            }),
+            json!({
+                "session_id":lease.session_id, "turn_id":lease.turn_id, "run_id":lease.run_id,
+                "generation":lease.generation, "invocation_id":actor, "attempt_id":attempt
+            }),
+        )?;
         Ok(())
     }
 }

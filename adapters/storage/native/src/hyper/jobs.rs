@@ -152,12 +152,16 @@ const CHAT: &str = concat!(
 
 /// Use the same selection to prepare the request and its source references.
 /// Admission and delivery independently recheck that selection.
-pub(crate) fn prepare(db: &Connection, job: &JobLease) -> Result<(Binding, ModelRequest)> {
+pub(crate) fn prepare(
+    db: &Connection,
+    req: &Call,
+    job: &JobLease,
+) -> Result<(Binding, ModelRequest)> {
     let (model, preferences) = selection(db, job)?;
-    Ok((model, request(db, job, &preferences)?))
+    Ok((model, request(db, req, job, &preferences)?))
 }
 
-fn request(db: &Connection, job: &JobLease, prefs: &[Value]) -> Result<ModelRequest> {
+fn request(db: &Connection, req: &Call, job: &JobLease, prefs: &[Value]) -> Result<ModelRequest> {
     if job.kind == "hyper_review" {
         if job.payload["synthesis"].is_string() {
             return synthesis::request(db, job);
@@ -234,7 +238,7 @@ fn request(db: &Connection, job: &JobLease, prefs: &[Value]) -> Result<ModelRequ
                 sources.push(context::user_source(&id, rev, &s, 2048)?)
             }
             sources.extend(crate::memory::preference_sources(prefs)?);
-            context::record(db, job, goal, field(p, "input_id")?, sources)?;
+            context::record(db, req, job, goal, field(p, "input_id")?, sources)?;
         }
     }
     if chat {
@@ -331,7 +335,7 @@ fn complete_chat(
                 }
             }
             sources.extend(crate::memory::preference_sources(prefs)?);
-            context::record(db, job, &id, field(&input, "input_id")?, sources)?;
+            context::record(db, req, job, &id, field(&input, "input_id")?, sources)?;
             planning::record(db, req, job, &input, plan)?;
             ("delegated", Some(id))
         }

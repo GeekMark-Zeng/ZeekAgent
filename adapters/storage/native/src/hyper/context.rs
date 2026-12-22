@@ -21,6 +21,7 @@ pub(super) fn user_source(id: &str, rev: i64, text: &str, cut: usize) -> Result<
 
 pub(super) fn record(
     db: &Connection,
+    req: &Call,
     job: &JobLease,
     goal: &str,
     input: &str,
@@ -35,18 +36,18 @@ pub(super) fn record(
         "endpoint_ref":format!("sha256:{}",hex::encode(binding.fingerprint())),
         "input_revision":info["input_revision"],"context_epoch":info["context_epoch"],
         "control_epoch":info["control_epoch"],"requirements_revision":info["requirements_revision"],
-        "source_count":sources.len(),"prepared_at":crate::utc_now()});
+        "source_count":sources.len(),"prepared_at":req.now});
     // A conversation creates its first instruction and receipt together on
     // publication. A restarted model attempt does not imply a prior input.
     // The pending-turn check and UNIQUE(job_id) still permit only one.
     match job.kind.as_str() {
-        "hyper_conversation" => return save(db, goal, &row, &sources),
+        "hyper_conversation" => (),
         "hyper_coordination" if p["input_id"] == input && p["objective_id"] == goal => {}
         _ => return Err(conflict("coordination_context_changed")),
     }
     // Direct plans already own an input. Retain the original time and ID
     // on resume only when all selected sources and bindings still match.
-    if job.attempt > 1 {
+    if job.kind == "hyper_coordination" && job.attempt > 1 {
         let saved = db
             .prepare_cached(
                 "SELECT details_json FROM zeek_hyper_receipts
@@ -78,7 +79,17 @@ pub(super) fn record(
             return Err(conflict("coordination_context_changed"));
         }
     }
-    save(db, goal, &row, &sources)
+    save(db, goal, &row, &sources)?;
+    emit(
+        db,
+        req,
+        "hyper.context.recorded",
+        json!({
+            "objective_id":goal, "decision_id":input, "context_epoch":row["context_epoch"]
+        }),
+        json!({"job_id":job.job_id}),
+    )?;
+    Ok(())
 }
 
 fn save(db: &Connection, goal: &str, decision: &Value, sources: &[Value]) -> Result<()> {
