@@ -11,6 +11,7 @@ mod evidence;
 pub mod module;
 mod policy;
 mod prepare;
+mod provenance;
 mod record;
 mod resolve;
 mod steps;

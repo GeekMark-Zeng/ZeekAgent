@@ -328,7 +328,11 @@ impl CopyReceiver {
         let mut metadata = json!({
             "manifest":{"digest":self.manifest_digest,"byte_length":self.manifest.len()},
             "kind":"snapshot","head":null,"diagnostic":null,"captured_at":time,
-            "root_identity":self.target.root_identity
+            "root_identity":self.target.root_identity,
+            "capture_config_digest":zeekagent_verification::digest(&json!([
+                "working-copy-capture/1",self.target.workspace_id,self.target.session_id,
+                self.target.working_copy_id,self.target.root_identity,self.target.settings
+            ]))
         });
         #[cfg(windows)]
         {

@@ -41,18 +41,25 @@ pub(super) fn block(reason: &str) -> Value {
            "affected_paths":[],"acceptance_items":[]})
 }
 
-pub(super) fn request(surface: &Surface, view: &Materialized) -> ModelRequest {
+pub(super) fn request(
+    surface: &Surface,
+    view: &Materialized,
+    initial: Option<Value>,
+) -> ModelRequest {
     let plan = view.plan();
     let sources=plan.passages.iter().enumerate().map(|(index,source)|json!({
         "label":format!("p{}",index+1),"criterion_id":source.criterion_id(),"requirement":source.text,
         "requires_execution":source.requires_execution,
     })).collect::<Vec<_>>();
-    let description = json!({
+    let mut description = json!({
         "assigned":sources,"checks":plan.criteria,"coverage":plan.coverage,
         "changed_files":plan.changed_paths,"current_execution":view.available(),
         "entry":plan.cli_entry,"post_recovery_write":plan.post_recovery_write,
         "policy":plan.strategy,
     });
+    if let Some(start) = initial {
+        description["task_start"] = start;
+    }
     let procedure = if plan.requires_process {
         concat!(
             "Verify behavior on the frozen inputs. Reuse valid named tests or real browser assertions. ",

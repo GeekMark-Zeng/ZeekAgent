@@ -148,7 +148,10 @@ async fn ask(
     cancel: &Cancellation,
 ) -> Result<Value> {
     let tools = prompt::allowed(host, &lease, view);
-    let request = prompt::request(&tools, view);
+    let initial = view
+        .task_start(store, call(store, "initialObservation"), lease.clone())
+        .await?;
+    let request = prompt::request(&tools, view, initial);
     let journal = journal::Journal::new(store, lease, actor.into(), context(view), cancel);
     inspect(host, tools, request, journal).await
 }
@@ -187,7 +190,7 @@ pub(crate) async fn module(
         // a generated explanation of the command output.
         return Ok(Value::Null);
     }
-    let mut request = prompt::request(&tools, view);
+    let mut request = prompt::request(&tools, view, None);
     if let Some(approved) = work.instructions() {
         request.messages.insert(0, Message::System(approved.into()));
     }

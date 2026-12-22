@@ -27,7 +27,7 @@ fn json(bytes: &[u8]) -> Result<Value> {
     zeekagent_domain::strict_json(s).map_err(|_| conflict())
 }
 
-fn manifest(dir: &Path, referee: &Value) -> Result<Manifest> {
+pub(super) fn manifest(dir: &Path, referee: &Value) -> Result<Manifest> {
     let bytes = load(dir, referee, OBJECT_LIMIT)?;
     let input: Value = json(&bytes)?;
     if input["schema_version"] != 1 {
@@ -182,7 +182,7 @@ pub struct Materialized {
     key: String,
     revision: u64,
     plan: Plan,
-    facts: Facts,
+    pub(super) facts: Facts,
 }
 
 impl Materialized {

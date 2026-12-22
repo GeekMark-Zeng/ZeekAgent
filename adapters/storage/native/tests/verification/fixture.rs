@@ -41,6 +41,14 @@ async fn publish(store: &Store, op: &str, body: Value) -> Result<Value> {
 }
 
 async fn capture(store: &Store, lease: Option<Arc<Lease>>) -> Result<(String, String)> {
+    capture_with_dirs(store, lease, &[]).await
+}
+
+async fn capture_with_dirs(
+    store: &Store,
+    lease: Option<Arc<Lease>>,
+    dirs: &[&str],
+) -> Result<(String, String)> {
     let req = command(store, "target");
     let grant = lease.clone();
     let (job, target) = store
@@ -59,7 +67,7 @@ async fn capture(store: &Store, lease: Option<Arc<Lease>>) -> Result<(String, St
         .await?;
     let id = target.snapshot_id.clone();
     let settings = digest(&target.settings);
-    let manifest = json!({"schema_version":1,"directories":[],"files":[
+    let manifest = json!({"schema_version":1,"directories":dirs,"files":[
         {"path":SOURCE,"byte_length":BODY.len(),"executable":false,"digest":bytes_digest(BODY.as_bytes())}
     ]});
     let hash = digest(&manifest);
@@ -86,11 +94,24 @@ async fn with_workspace(
     permission: &str,
     check: impl AsyncFnOnce(&Trial) -> Result<()>,
 ) {
+    with_workspace_dirs(goal, mode, permission, &[], check).await
+}
+
+async fn with_workspace_dirs(
+    goal: bool,
+    mode: &str,
+    permission: &str,
+    dirs: &[&str],
+    check: impl AsyncFnOnce(&Trial) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
     let project = temp.path().join("project");
     std::fs::create_dir(&project).unwrap();
     std::fs::write(project.join(SOURCE), BODY).unwrap();
+    for path in dirs {
+        std::fs::create_dir_all(project.join(path)).unwrap();
+    }
     let mut req = command(&store, "createProvider");
     req.body = json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{"name":"fixture",
          "protocol":"openai_chat","base_url":"http://127.0.0.1:9999/v1",
@@ -109,7 +130,7 @@ async fn with_workspace(
          "verification_strategy":if goal{"goal"}else{"standard"},"harness_mode":mode,
          "input":{"content_blocks":[{"type":"text","text":QUESTION}]}
     })).await.unwrap();
-    capture(&store, None).await.unwrap();
+    capture_with_dirs(&store, None, dirs).await.unwrap();
     let req = command(&store, "lease");
     let (lease, parent) = store
         .write(move |db| {
@@ -128,7 +149,12 @@ async fn with_workspace(
         })
         .await
         .unwrap();
-    let (snapshot, config) = capture(&store, Some(lease.clone())).await.unwrap();
+    let (snapshot, config) = if dirs.is_empty() {
+        capture(&store, Some(lease.clone())).await
+    } else {
+        capture_with_dirs(&store, Some(lease.clone()), dirs).await
+    }
+    .unwrap();
     let fixture = Trial {
         store,
         lease,
