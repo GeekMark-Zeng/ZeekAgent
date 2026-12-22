@@ -5,6 +5,9 @@ use tokio::{
 };
 use zeekagent_models::client::Cancellation;
 
+#[path = "extraction.rs"]
+mod extraction_contract;
+
 async fn claim(store: &Arc<Store>) -> Result<execution::JobLease> {
     let req = call(store, "claim");
     Ok(store
@@ -152,6 +155,14 @@ async fn configure(store: &Arc<Store>, listener: &TcpListener, automatic: bool) 
 }
 
 async fn respond(listener: &TcpListener, path: &str, reply: impl FnOnce(&Value) -> Value) -> Value {
+    respond_after(listener, path, async move |body| reply(body)).await
+}
+
+async fn respond_after(
+    listener: &TcpListener,
+    path: &str,
+    reply: impl AsyncFnOnce(&Value) -> Value,
+) -> Value {
     let (socket, _) = listener.accept().await.unwrap();
     let mut stream = BufReader::new(socket);
     let mut length = None;
@@ -171,7 +182,7 @@ async fn respond(listener: &TcpListener, path: &str, reply: impl FnOnce(&Value) 
     let mut bytes = vec![0; length.unwrap()];
     stream.read_exact(&mut bytes).await.unwrap();
     let request: Value = serde_json::from_slice(&bytes).unwrap();
-    let text = reply(&request).to_string();
+    let text = reply(&request).await.to_string();
     let header = format!(
         "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
         text.len()
@@ -305,6 +316,14 @@ async fn embedding_failure_does_not_expose_the_query_or_payload_in_diagnostics()
 
 async fn extraction(store: &Arc<Store>) -> Result<execution::JobLease> {
     let (lease, actor) = begin(store, "I prefer short summaries.").await?;
+    finish_conversation(store, lease, actor).await
+}
+
+async fn finish_conversation(
+    store: &Arc<Store>,
+    lease: execution::Lease,
+    actor: String,
+) -> Result<execution::JobLease> {
     let req = call(store, "finished");
     store
         .write(move |db| {

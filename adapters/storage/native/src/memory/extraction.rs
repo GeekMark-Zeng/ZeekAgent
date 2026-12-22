@@ -8,6 +8,8 @@ use zeekagent_models::{Binding, client::Cancellation};
 mod proposals;
 mod segments;
 pub(crate) use proposals::prepare;
+pub(crate) const RESULT_NAME: &str = "ExtractedMemories";
+pub(crate) const REQUEST_PREFIX: &str = "memory/memory_extraction/";
 
 pub(crate) fn target(
     db: &Connection,
@@ -74,12 +76,24 @@ fn authority(db: &Connection, session: &str, cfg: &Value) -> Result<(Binding, Va
     Ok((binding, serde_json::from_str(&identity)?))
 }
 
-fn records(db: &Connection, session: &str, epoch: i64, job: Option<&str>) -> Result<Vec<Value>> {
+fn records(
+    db: &Connection,
+    session: &str,
+    cfg: &Value,
+    authority: &Value,
+    job: Option<&str>,
+) -> Result<Vec<Value>> {
     // Never promote a delegated task, its attachments or any derived reply
     // into memory. Only user-authored text survives file-bearing sessions.
+    // Detect attachments across the session before narrowing to this route.
+    // A transient preflight failure can release only a message whose entire
+    // set of ranges is verifiably unsent under unchanged authority.
     let mut stmt=db.prepare_cached("WITH eligible AS (
           SELECT m.id,m.version,m.role,m.content_json,m.content_digest,m.created_at,m.source_ids,l.ordinal,
-             json_extract(r.snapshot_json,'$.execution_limit') IS NOT NULL AS restricted
+             (json_extract(r.snapshot_json,'$.execution_limit') IS NOT NULL
+              OR json_extract(c.snapshot_json,'$.execution_limit') IS NOT NULL) AS restricted,
+             (json_extract(c.snapshot_json,'$.extraction_target.model_ref')=?4 AND
+              json_extract(c.snapshot_json,'$.extraction_target.fingerprint')=?5) AS original_target
           FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id AND m.owner_session_id=l.session_id
           JOIN zeek_turns t ON t.id=m.turn_id AND t.session_id=l.session_id
           JOIN zeek_runs r ON r.id=t.effective_run_id AND r.turn_id=t.id AND r.session_id=t.session_id
@@ -96,17 +110,39 @@ fn records(db: &Connection, session: &str, epoch: i64, job: Option<&str>) -> Res
         ), files AS (
           SELECT 1 FROM eligible e,json_each(e.content_json) b
           WHERE restricted OR json_extract(b.value,'$.type') IN ('image','artifact') LIMIT 1
+        ), reserved AS MATERIALIZED (
+          SELECT json_extract(s.value,'$.id') AS id, json_extract(s.value,'$.version') AS version,
+                 json_extract(s.value,'$.digest') AS digest
+          FROM zeek_jobs j,json_each(j.payload_json,'$.sources') s
+          WHERE j.kind='memory_extraction' AND j.id IS NOT ?3 AND json_extract(j.payload_json,'$.session_id')=?1
+            AND CASE WHEN j.status='failed' AND json_extract(j.payload_json,'$.authority')=?6
+                   AND json_extract(j.snapshot_json,'$.diagnostics[0].code')='dependency_unavailable'
+              THEN COALESCE((
+                SELECT MAX(o.id IS NOT NULL AND (o.status<>'not_started' OR
+                    EXISTS(SELECT 1 FROM zeek_model_requests req WHERE req.operation_id=o.id)))
+                FROM json_each(j.payload_json,'$.segments') seg
+                JOIN json_each(seg.value,'$.ranges') part
+                LEFT JOIN zeek_operations o ON o.owner_key='job:'||j.id AND o.logical_key=?7||seg.key
+                WHERE json_extract(part.value,'$.id')=json_extract(s.value,'$.id')
+              ),1) ELSE 1 END
         )
         SELECT id,version,role,content_json,content_digest,created_at,source_ids FROM eligible m
-        WHERE NOT restricted AND (role='user' OR NOT EXISTS(SELECT 1 FROM files))
-          AND NOT EXISTS(SELECT 1 FROM zeek_jobs j,json_each(j.payload_json,'$.sources') s
-                WHERE j.kind='memory_extraction' AND j.status NOT IN ('failed','cancelled') AND j.id IS NOT ?3
-                AND json_extract(j.payload_json,'$.session_id')=?1 AND json_extract(s.value,'$.id')=m.id
-                AND json_extract(s.value,'$.version')=m.version AND json_extract(s.value,'$.digest')=m.content_digest)
+        WHERE original_target AND NOT restricted AND (role='user' OR NOT EXISTS(SELECT 1 FROM files))
+          AND NOT EXISTS(SELECT 1 FROM reserved s
+              WHERE s.id=m.id AND s.version=m.version AND s.digest=m.content_digest)
           AND (?3 IS NULL OR EXISTS(SELECT 1 FROM zeek_retention_pins p
                WHERE p.target_kind='message' AND p.target_id=m.id AND p.owner_kind='job' AND p.owner_id=?3))
         ORDER BY ordinal")?;
-    let mut rows = stmt.query(params![session, epoch, job])?;
+    let target = &cfg["extraction_target"];
+    let mut rows = stmt.query(params![
+        session,
+        cfg["context_epoch"].as_i64().ok_or_else(conflict)?,
+        job,
+        field(target, "model_ref")?,
+        field(target, "fingerprint")?,
+        authority.to_string(),
+        REQUEST_PREFIX
+    ])?;
     let mut out = vec![];
     while let Some(r) = rows.next()? {
         let blocks: Value = serde_json::from_str(&r.get::<_, String>(3)?)?;
@@ -161,12 +197,7 @@ pub(crate) fn extract_completed(db: &Connection, req: &Call, run: &str) -> Resul
         Err(e) if e.status < 500 => return Ok(()),
         Err(e) => return Err(e),
     };
-    let records = records(
-        db,
-        &session,
-        cfg["context_epoch"].as_i64().ok_or_else(conflict)?,
-        None,
-    )?;
+    let records = records(db, &session, &cfg, &identity, None)?;
     if records.is_empty() {
         return Ok(());
     }
@@ -203,12 +234,7 @@ fn load(db: &Connection, job: &JobLease) -> Result<(Binding, Vec<Value>)> {
     if p["authority"] != owner || target.model_ref().as_deref() != p["model_ref"].as_str() {
         return Err(denied());
     }
-    let records = records(
-        db,
-        session,
-        cfg["context_epoch"].as_i64().ok_or_else(conflict)?,
-        Some(&job.job_id),
-    )?;
+    let records = records(db, session, cfg, &owner, Some(&job.job_id))?;
     let ids = records.iter().map(|v| v["id"].clone()).collect::<Vec<_>>();
     if records.is_empty()
         || p["sources"] != json!(sources(&records))
@@ -265,6 +291,7 @@ pub(super) async fn execute(
                 .await?;
         }
     }
+    configuration::refresh_resources(store, job.workspace_id.as_deref(), None).await?;
     let current = job.clone();
     let stop = cancel.clone();
     store

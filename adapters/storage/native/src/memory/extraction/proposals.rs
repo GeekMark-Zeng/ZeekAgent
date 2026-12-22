@@ -97,10 +97,9 @@ pub(crate) fn prepare(
     db: &Connection,
     job: &JobLease,
     ordinal: usize,
-    text: &str,
+    value: Value,
     usage: Value,
 ) -> Result<()> {
-    let value = zeekagent_domain::strict_json(text).map_err(|_| conflict())?;
     let result: Response = serde_json::from_value(value).map_err(|_| conflict())?;
     if result.summary.trim().is_empty() || result.facts.len() > 32 {
         return Err(conflict());
@@ -191,14 +190,15 @@ fn save(
     Ok(Some(field(&value, "id")?.into()))
 }
 
-pub(super) fn publish(db: &Connection, job: &JobLease) -> Result<Value> {
+pub(super) fn publish(db: &Connection, job: &Arc<JobLease>) -> Result<Value> {
     let req = jobs::request(job);
     execution::validate_job_lease(db, &req, job)?;
-    let (_, records) = load(db, job)?;
+    let (target, records) = load(db, job)?;
     let segments = job.payload["segments"].as_array().ok_or_else(conflict)?;
     let mut plans = vec![];
     let mut replaced = BTreeSet::new();
     for (index, segment) in segments.iter().enumerate() {
+        inference::memory::verify_extraction(db, job, &target, index)?;
         segments::validate(db, job, segment, &records)?;
         let raw: String = db.query_row(
             "SELECT proposals FROM zeek_memory_job_steps WHERE job_id=? AND ordinal=?",

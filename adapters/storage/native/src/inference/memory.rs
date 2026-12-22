@@ -3,11 +3,11 @@
 use super::*;
 use crate::{
     Store, configuration,
-    memory::{experience, jobs as work, semantic::Batch},
+    memory::{experience, extraction, jobs as work, semantic::Batch},
 };
 use zeekagent_models::{
-    Completion, ModelRequest,
-    client::{Cancellation, Client, ClientOptions},
+    Completion, ModelRequest, ModelResponse,
+    client::{Cancellation, Client, ClientOptions, Denied, Failure},
 };
 
 enum Prepared {
@@ -45,11 +45,25 @@ pub(crate) async fn extract(
 
 enum Delivery {
     Vectors(Arc<Batch>, usize, Vec<Vec<f64>>),
-    Text(String),
+    Experience(String),
+    Memories(Value),
     Refused,
 }
 
 impl Delivery {
+    fn result(job: &JobLease, request: &ModelRequest, response: ModelResponse) -> Self {
+        match job.kind.as_str() {
+            "memory_extraction" => {
+                direct::document::decode(extraction::RESULT_NAME, &response, request)
+                    .map_or(Self::Refused, Self::Memories)
+            }
+            experience::KIND if matches!(response.completion,Completion::Completed{ref tool_calls} if tool_calls.is_empty()) => {
+                Self::Experience(response.text)
+            }
+            _ => Self::Refused,
+        }
+    }
+
     fn publish(self, db: &Connection, task: &JobLease, ordinal: usize, usage: Value) -> Result<()> {
         match self {
             Self::Vectors(batch, len, vectors) => {
@@ -63,13 +77,41 @@ impl Delivery {
                     usage,
                 )
             }
-            Self::Text(text) if task.kind == experience::KIND => {
-                experience::prepare(db, task, ordinal, &text)
-            }
-            Self::Text(text) => crate::memory::extraction::prepare(db, task, ordinal, &text, usage),
+            Self::Experience(text) => experience::prepare(db, task, ordinal, &text),
+            Self::Memories(value) => extraction::prepare(db, task, ordinal, value, usage),
             Self::Refused => Err(conflict()),
         }
     }
+}
+
+fn key(job: &JobLease, ordinal: usize) -> String {
+    match job.kind.as_str() {
+        "memory_extraction" => format!("{}{ordinal}", extraction::REQUEST_PREFIX),
+        _ => format!("memory/{}/{ordinal}", job.kind),
+    }
+}
+
+/// Recovered proposals do not authorize a fresh exchange. They still
+/// require the exact admitted scope, binding and credential revisions.
+pub(crate) fn verify_extraction(
+    db: &Connection,
+    job: &Arc<JobLease>,
+    binding: &Binding,
+    ordinal: usize,
+) -> Result<()> {
+    let scope = Scope::Job(job.clone());
+    scope.handoff_route(db, binding)?;
+    let op = effects::registered(db, scope.owner(), &key(job, ordinal))?.ok_or_else(conflict)?;
+    let inv = scope.invocation(op["id"].as_str().ok_or_else(conflict)?)?;
+    if op["status"] != "succeeded"
+        || op["job_id"] != job.job_id
+        || op["target"]["binding_digest"]
+            != format!("sha256:{}", hex::encode(binding.fingerprint()))
+        || !gate::authorized_at_delivery(db, &inv, binding, Purpose::Inference)?
+    {
+        return Err(conflict());
+    }
+    Ok(())
 }
 
 async fn exchange(
@@ -92,8 +134,8 @@ async fn exchange(
         .write(move |db| {
             let req = work::request(&task);
             let binding = work::verify_binding(db, &task)?;
-            let key = format!("memory/{}/{ordinal}", task.kind);
-            let inv = admission.register_keyed(db, &req, &binding, purpose, &key)?;
+            let inv =
+                admission.register_keyed(db, &req, &binding, purpose, &key(&task, ordinal))?;
             Ok((binding, inv))
         })
         .await?;
@@ -114,21 +156,30 @@ async fn exchange(
     if let Some(timeout) = timeout {
         options.timeout = timeout
     }
-    let result=match Client::open(binding.clone(),provider,options){
-        Ok(client)=>match workload{
-            Prepared::Index(batch,len)=>{
-                client.embed(&inv,&batch.texts(),cancel).await.map(|out|(
-                    out.receipt,out.usage,Delivery::Vectors(batch,len,out.vectors)
-                ))
+    let result = match Client::open(binding.clone(), provider, options) {
+        Ok(client) => match workload {
+            Prepared::Index(batch, len) => {
+                client.embed(&inv, &batch.texts(), cancel).await.map(|out| {
+                    (
+                        out.receipt,
+                        out.usage,
+                        Delivery::Vectors(batch, len, out.vectors),
+                    )
+                })
             }
-            Prepared::Extract(request)=>client.generate(&inv,&request,&[],None,cancel).await.map(|out|{
-                let delivery=if matches!(out.response.completion,Completion::Completed{ref tool_calls} if tool_calls.is_empty()){
-                    Delivery::Text(out.response.text)
-                }else{Delivery::Refused};
-                (out.receipt,out.response.usage,delivery)
-            }),
+            Prepared::Extract(request) => client
+                .generate(&inv, &request, &[], None, cancel)
+                .await
+                .map(|out| {
+                    let usage = out.response.usage.clone();
+                    (
+                        out.receipt,
+                        usage,
+                        Delivery::result(&job, &request, out.response),
+                    )
+                }),
         },
-        Err(e)=>Err(e),
+        Err(e) => Err(e),
     };
     let source = if job.kind == experience::KIND {
         job.payload["source_workspace"].as_str()
@@ -180,6 +231,16 @@ async fn exchange(
                     let outstanding = failure(db, &req, &scope, &inv, e.outcome)?;
                     Ok(Err(if outstanding {
                         Error::outstanding()
+                    } else if job.kind == "memory_extraction"
+                        && e.outcome == Outcome::NotSent
+                        && matches!(
+                            e.reason,
+                            Failure::Network
+                                | Failure::Timeout
+                                | Failure::Authority(Denied::Storage)
+                        )
+                    {
+                        Error::unavailable()
                     } else {
                         conflict()
                     }))
