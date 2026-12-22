@@ -8,6 +8,7 @@ from threading import Event
 
 import pytest
 
+from tests.api.contracts import assert_design_schema
 from tests.compatibility.native_service import (
     API,
     begin,
@@ -17,6 +18,7 @@ from tests.compatibility.native_service import (
     provider,
     resource,
 )
+from tests.compatibility.test_native_event_delivery import receive
 from tests.compatibility.test_native_files import _scope_request
 from tests.compatibility.test_native_runtime import FINAL, response, route, run_path
 from tests.compatibility.test_native_standalone import standalone
@@ -437,7 +439,7 @@ def test_each_new_question_uses_only_its_corresponding_answer_and_state(tmp_path
         assert b.rounds[-1]["inputResponses"] == accepted("cancel")["responses"]
 
 
-def resolve(b, op, data, is_input, owner=None):
+def resolve(b, op, data, is_input, owner=None, *, abort=False):
     evidence = (
         b.client.post(
             API + "/artifacts",
@@ -452,12 +454,16 @@ def resolve(b, op, data, is_input, owner=None):
         API + "/operations/" + op["id"] + "/resolutions",
         headers={"If-Match": f'"{op["version"]}"', "Idempotency-Key": secrets.token_hex(16)},
         json={
-            "outcome": "confirmed_succeeded",
+            "outcome": "abort" if abort else "confirmed_succeeded",
             "note": "Verified the operation against the original server record.",
             "evidence_artifact_ids": [evidence["id"]],
             "action_digest": op["action_digest"],
             "expected_version": op["version"],
-            "result": {"artifact_id": evidence["id"], "input_required": is_input},
+            **(
+                {}
+                if abort
+                else {"result": {"artifact_id": evidence["id"], "input_required": is_input}}
+            ),
         },
     )
 
@@ -476,6 +482,87 @@ def resume(b):
         headers={"If-Match": f'"{run["version"]}"'},
         status=202,
     )
+
+
+def progress(b, end):
+    with b.client.stream("GET", API + "/events?run_id=" + b.path.split("/")[-1]) as stream:
+        events = receive(stream, lambda item: item["type"] == end)
+    selected = [
+        event
+        for _, event in events
+        if event["type"] == "tool.execution" and event["payload"]["tool_call_id"] == "ping"
+    ]
+    for event in selected:
+        assert_design_schema("ToolExecutionEvent", event)
+        assert event["payload"]["tool_name"] == b.tool["id"]
+        assert SECRET_STATE not in str(event) and "amber" not in str(event)
+    return selected
+
+
+def test_a_form_receipt_never_announces_tool_success_before_the_final_answer(tmp_path):
+    with sample(tmp_path) as b:
+        waiting = b.start()
+        assert b.answer(waiting, b.pending(waiting), accepted()).status_code == 202
+        done = resource(b.client, b.path, ("succeeded", "failed", "recovery_required"))
+        assert done["status"] == "succeeded"
+        events = progress(b, "run.finished")
+        assert [row["payload"]["status"] for row in events] == ["running", "running", "succeeded"]
+        parent = b.approval["operation_id"]
+        assert events[-1]["payload"]["operation_id"] == parent
+        for number, event in enumerate(events[:-1]):
+            request = resource(b.client, "/operations/" + event["payload"]["operation_id"])
+            assert request["normalized_action"]["round"] == number
+            assert request["normalized_action"]["parent_operation_id"] == parent
+            assert request["invocation_id"] == event["invocation_id"]
+        assert len(b.rounds) == 2
+
+
+@pytest.mark.parametrize("number", [1, 2])
+def test_cancelling_a_sent_round_is_reconcilable_before_restarting(tmp_path, number):
+    with sample(tmp_path, number) as b:
+        waiting = b.start()
+        if number == 2:
+            assert b.answer(waiting, b.pending(waiting), accepted()).status_code == 202
+        assert b.sent.wait(timeout=8)
+        run = resource(b.client, b.path)
+        post(
+            b.client,
+            b.path + "/cancel",
+            {
+                "expected_version": run["version"],
+                "expected_generation": run["generation"],
+                "reason": "Cancel while awaiting a tool receipt.",
+            },
+            status=202,
+            headers={"If-Match": f'"{run["version"]}"'},
+        )
+        b.release.set()
+        paused = resource(b.client, b.path, ("recovery_required", "cancelled", "failed"))
+        assert paused["status"] == "recovery_required"
+        unsettled = [
+            op
+            for op in resource(b.client, b.path + "/operations")["items"]
+            if op["status"] in ("running", "unknown")
+        ]
+        assert [op["status"] for op in unsettled] == ["unknown"]
+        op = unsettled[0]
+        assert op["normalized_action"]["round"] == number - 1
+        events = progress(b, "recovery.required")
+        assert [row["payload"]["status"] for row in events] == ["running"] * number + ["unknown"]
+        start, end = events[-2:]
+        assert start["attempt_id"] == end["attempt_id"]
+        assert start["payload"]["operation_id"] == end["payload"]["operation_id"] == op["id"]
+        supplied = {"content": [{"type": "text", "text": "The operator cancelled."}]}
+        stale = {**op, "version": op["version"] - 1}
+        other = {**op, "action_digest": b.approval["action_digest"]}
+        assert resolve(b, stale, supplied, False, abort=True).status_code == 412
+        assert resolve(b, other, supplied, False, abort=True).status_code == 409
+        assert resolve(b, op, supplied, False).status_code == 409
+        assert resource(b.client, "/operations/" + op["id"]) == op
+        closed = resolve(b, op, supplied, False, abort=True)
+        assert closed.status_code == 200 and closed.json()["status"] == "failed"
+        assert resource(b.client, b.path)["status"] == "recovery_required"
+        assert len(b.rounds) == number
 
 
 @pytest.mark.parametrize("sdk", [False, True])
@@ -564,6 +651,9 @@ def test_a_process_interruption_stays_unknown_until_the_real_round_is_reconciled
             if op["status"] == "unknown"
         ]
         assert op["normalized_action"]["round"] == number - 1
+        events = progress(b, "recovery.required")
+        assert [row["payload"]["status"] for row in events] == ["running"] * number + ["unknown"]
+        assert events[-1]["payload"]["operation_id"] == op["id"]
         supplied = {"content": [{"type": "text", "text": "Completed by the remote service."}]}
         resolution = resolve(b, op, supplied, False)
         assert resolution.status_code == 200, resolution.json()

@@ -279,7 +279,7 @@ pub async fn execute(
                 &t.lease,
                 Dispatch {
                     key: &t.key,
-                    public_call: None,
+                    public_call: Some((&t.call_id, &original.proposal.tool)),
                     invocation: &t.actor,
                     proposal: &original.proposal,
                     arguments: original.arguments,
@@ -423,6 +423,13 @@ impl Receipt {
             Body::Uncertain => {
                 if self.attempt.is_none() {
                     return Err(conflict());
+                }
+                // The dispatched request still needs a receipt on cancellation.
+                // Preserve its unknown effect, but never checkpoint a revoked
+                // cursor as resumable or allow a replacement send.
+                if execution::validate_lease(db, req, lease).is_err() {
+                    execution::recover_worker(db, req, lease)?;
+                    return Ok(None);
                 }
                 execution::save_checkpoint(db, req, lease, checkpoint)?;
                 execution::apply(
