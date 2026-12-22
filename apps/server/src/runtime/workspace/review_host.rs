@@ -195,6 +195,7 @@ impl Runs {
             owner: owner.clone(),
             invocation: invocation.into(),
             key: key.into(),
+            suite_source: None,
             read_only,
         };
         match self.dispatch(job, request, cancel).await? {

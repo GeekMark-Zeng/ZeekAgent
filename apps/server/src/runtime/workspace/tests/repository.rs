@@ -48,6 +48,7 @@ async fn issue(
         owner,
         invocation: actor.into(),
         key: key.into(),
+        suite_source: None,
         read_only: false,
     };
     host.dispatch(

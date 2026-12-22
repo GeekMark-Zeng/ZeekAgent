@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-22
 ---
 
 # 执行与上下文
@@ -31,9 +31,9 @@ HyperAgent 负责跨工作区协调，执行模式作用于工作区任务。单
 
 ### 执行边界
 
-[内核](../../core/kernel/lifecycle.py)负责代次、等待、停止与收尾。它把单步执行交给[引擎适配器](../../adapters/engines/langgraph/)。[标准与极简策略](../../harnesses/)从已经授权的工具中选择候选项。两者共用[验收入口](../../adapters/engines/langgraph/verification/assembly.py)，工具选择不能授予新权限。
+[Rust 执行游标](../../core/runtime/src/state.rs)记录模型回合、待执行提议和交付位置。[运行宿主](../../apps/server/src/runtime/)核对租约与已有操作后推进游标。[标准与极简策略](../../harnesses/)从已授权工具中选择，两者使用[同一验收模块](../../core/verification/native/)。选择工具不增加权限。
 
-标准策略可以调度已授权的开发子任务。极简策略由单个开发者执行，交付前仍须确认工作已结清。两者使用同一 LangGraph 适配器保存检查点。[独立验收决策](../../core/verification/transitions.py)决定回到开发、继续核验或交付，适配器保持既有节点名称和恢复语义。
+标准模式可以调度已授权的开发子任务。极简模式由一个开发者执行。[复核决策](../../core/verification/native/src/decision.rs)决定补修、补查、交付或保留未决事项。两种模式共用[原生执行日志](../../apps/server/src/runtime/journal.rs)。旧框架的检查点须先通过[离线转换](../guides/recovery.zh-CN.md)。
 
 ### 模型看到了什么
 
@@ -45,12 +45,12 @@ HyperAgent 负责跨工作区协调，执行模式作用于工作区任务。单
 
 追加指令可能改变任务修订。重新核对假设，保留已完成操作的回执。恢复前先核对未完成操作，再从匹配的运行代次和检查点继续。结果未知的操作保留待核状态。
 
-服务为[检查点历史](../../adapters/storage/internal/persistence/checkpoint_io.py)单独保留一条 SQLite 只读连接。列表、内容和待写入记录在同一个 WAL 快照中读取，读完或关闭时释放。查看某条历史记录时，其他会话仍能写入检查点。业务写入和检查点提交继续遵守原有的顺序、租约检查和回滚规则。
+[检查点](../../adapters/storage/native/src/execution/checkpoints.rs)将输入和操作位置绑定到实际运行。SQLite 读取与共享写入队列分离。重启后，服务核对当前代次和授权才会处理待执行工具。已选择的测试组同时保留模型原始调用和核实后的具体方法。替换测试方法或文件会使选择失效。
 
-[运行时代码](../../adapters/engines/langgraph/) · [工具权限](tools.zh-CN.md)
+[运行时代码](../../core/runtime/) · [工具权限](tools.zh-CN.md) · [离线迁移记录](../verification/rust-port.zh-CN.md)
 
 ### 工具结果与上下文缓存
 
 项目目录和资源提示属于当前请求的临时信息。若只在末尾写入缓存，下一轮移除临时消息后，前面的工具结果即使完全相同也可能没有可复用的断点。[OpenAI 官方缓存说明](https://developers.openai.com/api/docs/guides/prompt-caching)列出了隐式查找边界与显式断点规则。
 
-[OpenAI 适配器](../../adapters/models/internal/integrations/openai_model.py)仅对官方 Responses 地址、匹配的 GPT-5.6 至 5.9 或 GPT-6 系列且没有自定义缓存策略的请求，在临时信息前为每组已完成工具结果的末尾文本添加显式断点。只改发送副本，不改变保留时长、存储开关、工具权限、历史消息或检查点。其他协议和兼容端点保持原样。断点提供复用机会，实际命中量以服务商返回值为准。分别比较各阶段的缓存读取量和未命中输入量，避免把验收次数变化误当作缓存退化。
+[OpenAI 适配器](../../adapters/models/native/src/payload/channels.rs)仅对官方 Responses 地址、匹配的 GPT-5.6 至 5.9 或 GPT-6 系列且没有自定义缓存策略的请求，在临时信息前为每组已完成工具结果的末尾文本添加显式断点。只改发送副本，不改变保留时长、存储开关、工具权限、历史消息或检查点。其他协议和兼容端点保持原样。断点提供复用机会，实际命中量以服务商返回值为准。分别比较各阶段的缓存读取量和未命中输入量，避免把验收次数变化误当作缓存退化。

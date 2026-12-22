@@ -140,3 +140,20 @@ fn native_observations_only_count_within_one_complete_method_interval() {
         [launch_reference(record, stderr_digest, METHOD, ENTRY, 1)].into()
     );
 }
+
+#[test]
+fn evidence_cannot_attribute_a_same_name_package_to_a_test_module() {
+    let (plan, facts, _) = execution();
+    let mut capture = plan.snapshot.manifest.clone();
+    capture.files.insert(
+        "test_benchmark/__init__.py".into(),
+        FileVersion::new(STANDARD.as_bytes(), false),
+    );
+    let mut record = facts.processes[0].clone();
+    record.input_paths = vec![".".into()];
+    record.arguments["input_paths"] = json!(["."]);
+    record.input_digest = capture.digest();
+    record.command_digest = digest(&record.arguments);
+    let actual = TestIndex::observe(&record, &capture, &facts, Some(ENTRY));
+    assert!(actual.get(TEST, METHOD).is_none());
+}

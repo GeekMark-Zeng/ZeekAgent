@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-22
 ---
 
 # Execution and context
@@ -31,9 +31,9 @@ HyperAgent coordinates across workspaces. Execution mode applies to workspace wo
 
 ### Execution boundaries
 
-The [kernel](../../core/kernel/lifecycle.py) owns generation checks, waits, stops and completion. It delegates one step to the [engine adapter](../../adapters/engines/langgraph/). [Standard and minimal strategies](../../harnesses/) select among already authorized tools. Both use the [same verification entry](../../adapters/engines/langgraph/verification/assembly.py). Tool selection cannot grant access.
+The [Rust cursor](../../core/runtime/src/state.rs) records the model turn, pending proposals and delivery boundary. The [execution host](../../apps/server/src/runtime/) checks the lease, reconciles effects and advances it. [Standard and minimal strategies](../../harnesses/) choose from authorized tools and use the [same verifier](../../core/verification/native/). Selecting a tool grants no authority.
 
-The standard strategy schedules authorized specialists. Minimal dispatch runs one developer and checks settlement. Both use the same LangGraph adapter for durable checkpoints. [Review decisions](../../core/verification/transitions.py) control reentry and delivery. The adapter preserves saved node names.
+Standard execution can schedule authorized specialists. Minimal execution has one developer. The [review decision](../../core/verification/native/src/decision.rs) determines whether to repair, recheck, deliver or preserve unresolved work. Both modes use the [native journal](../../apps/server/src/runtime/journal.rs). Old framework checkpoints must first pass [offline conversion](../guides/recovery.md).
 
 ### What the model sees
 
@@ -45,12 +45,12 @@ A file revision reference resolves only against the current request's verified f
 
 A new instruction can change the task revision. Recheck assumptions and keep the receipts of completed effects. On resumption reconcile outstanding operations, then resume from the matching generation and checkpoint. Keep unknown effects pending.
 
-[Checkpoint history](../../adapters/storage/internal/persistence/checkpoint_io.py) uses one read-only SQLite connection per running service. A list and its pending writes use a single WAL snapshot until the reader finishes or closes it. A slow reader cannot hold the checkpoint writer while the client inspects a row. Business writes and native checkpoint commits still share the same ordering, lease checks and rollback rules.
+[Checkpoints](../../adapters/storage/native/src/execution/checkpoints.rs) bind the current input and operation positions to the owning run. SQLite readers operate separately from the shared writer. On restart the service checks the active generation and authorization before processing a pending tool. A restored selection keeps the provider's original call and the checked expansion. Changing a method or file invalidates the selection.
 
-[Runtime sources](../../adapters/engines/langgraph/) · [Tool permissions](tools.md)
+[Runtime sources](../../core/runtime/) · [Tool permissions](tools.md) · [Offline migration record](../verification/rust-port.md)
 
 ### Tool results and prompt caching
 
 Project inventory and resource hints belong to one request. If the only cache write includes that transient tail, identical tool results earlier in the conversation may have no reusable endpoint after the hint disappears. The [OpenAI prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) describes automatic lookup boundaries and explicit breakpoints.
 
-The [OpenAI adapter](../../adapters/models/internal/integrations/openai_model.py) handles the official Responses endpoint for matching GPT-5.6 through 5.9 and GPT-6 family requests without a custom cache policy. When a runtime hint ends the request, the outgoing copy marks the final text of each completed tool batch. Retention, storage settings, tool permissions, message history and checkpoints stay unchanged. Other protocols and compatible endpoints are unaffected. Use provider-reported cached and uncached input by phase. Fewer review requests can lower the overall ratio even when the development prefix stays stable.
+The [OpenAI adapter](../../adapters/models/native/src/payload/channels.rs) handles the official Responses endpoint for matching GPT-5.6 through 5.9 and GPT-6 family requests without a custom cache policy. When a runtime hint ends the request, the outgoing copy marks the final text of each completed tool batch. Retention, storage settings, tool permissions, message history and checkpoints stay unchanged. Other protocols and compatible endpoints are unaffected. Use provider-reported cached and uncached input by phase. Fewer review requests can lower the overall ratio even when the development prefix stays stable.

@@ -169,6 +169,29 @@ impl Runs {
                 {
                     return Err(invalid());
                 }
+                if let Some((path, hash)) = &job.suite_source
+                    && (name != "run_validation"
+                        || zeekagent_verification::module_shadows(
+                            capture
+                                .files
+                                .manifest()
+                                .files
+                                .iter()
+                                .map(|f| f.path.as_str()),
+                        )
+                        .contains(&path.to_ascii_lowercase())
+                        || !capture
+                            .files
+                            .manifest()
+                            .files
+                            .iter()
+                            .any(|f| f.path == *path && f.digest == *hash))
+                {
+                    return Ok(Err(Observation::error(
+                        &name,
+                        "The selected test file is missing or changed. Read its current version before running it.",
+                    )));
+                }
                 let capture_key = digest(&json!([
                     "closed-capture/1",
                     capture.scope.capture_digest,

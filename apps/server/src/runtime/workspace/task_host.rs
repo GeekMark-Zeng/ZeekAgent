@@ -36,6 +36,7 @@ impl TaskHost for Runs {
             owner: lease.clone(),
             invocation: invocation.into(),
             key: key.into(),
+            suite_source: None,
             read_only: false,
         };
         match self.dispatch(job, tool, cancel).await? {

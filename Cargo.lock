@@ -3758,6 +3758,7 @@ dependencies = [
  "zeekagent-model-api",
  "zeekagent-standard",
  "zeekagent-tools",
+ "zeekagent-verification",
 ]
 
 [[package]]
@@ -3905,6 +3906,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "zeekagent-model-api",
+ "zeekagent-security",
  "zeekagent-verification",
 ]
 

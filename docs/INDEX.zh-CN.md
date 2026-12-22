@@ -23,7 +23,7 @@ reviewed: 2026-12-22
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 计划 | 2026-12-21 | bdf8859b3a8b |
-| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-20 | 0ede8027f7e6 |
+| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-22 | 5fc67c38d8d9 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 9734d27c89a6 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
 | [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-20 | 88f79d4694da |
@@ -38,7 +38,7 @@ reviewed: 2026-12-22
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f67e06b6ffd2 |
-| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 07baa3f91e3d |
+| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 3bc48912fcf9 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-19 | 3e9d82e465eb |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-22 | 16f40c1e7738 |
@@ -91,5 +91,5 @@ reviewed: 2026-12-22
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-22 | daf9b0504f8e |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | a84e928fadbd |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | 36016804697f |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

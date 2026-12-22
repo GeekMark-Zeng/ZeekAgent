@@ -1,0 +1,356 @@
+use super::{Binding, Offers, suffix};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::Arc,
+};
+use zeekagent_context::estimate;
+use zeekagent_model_api::{Content, Message, ModelRequest, ToolCall};
+use zeekagent_verification::{FileAdvice, bytes_digest, passing_unittests, python_advice};
+
+const SOURCE_LIMIT: usize = 256 * 1024;
+const ACTIVE_FILES: usize = 64;
+// Cap work on an already selected history independently of model capacity.
+// Expiring a suggestion never removes the caller's original observations.
+const MAX_INSPECTED_BYTES: usize = 4 * 1024 * 1024;
+
+/// Scoped to one running invocation. Caching analysis never proves visibility,
+/// consumes a new read, stores a file body or survives a restart.
+#[derive(Default)]
+pub struct AdviceCache {
+    entries: BTreeMap<(String, String), Arc<FileAdvice>>,
+}
+
+impl AdviceCache {
+    fn analyze(&mut self, path: &str, hash: &str, source: &str) -> Arc<FileAdvice> {
+        let key = (path.to_owned(), hash.to_owned());
+        if let Some(record) = self.entries.get(&key) {
+            return record.clone();
+        }
+        if self.entries.len() >= ACTIVE_FILES {
+            self.entries.pop_first();
+        }
+        let found = Arc::new(python_advice(path, source));
+        self.entries.insert(key, found.clone());
+        found
+    }
+
+    pub(super) fn project(
+        &mut self,
+        scope: &str,
+        request: &mut ModelRequest,
+        spare: &mut u64,
+    ) -> Offers {
+        let validation = request
+            .tools
+            .iter()
+            .any(|t| t.name == "run" && t.parameters["properties"].get("test_set").is_some());
+        let mut visible = Projection::default();
+        let mut next = [].iter();
+        let mut start = 0;
+        let mut examined = 0;
+        for (i, message) in request.messages.iter().enumerate().rev() {
+            if let Message::Assistant { calls, .. } = message {
+                examined += calls.len();
+                if examined > ACTIVE_FILES {
+                    start = i + 1;
+                    while start < request.messages.len()
+                        && matches!(request.messages[start], Message::Tool { .. })
+                    {
+                        start += 1;
+                    }
+                    break;
+                }
+            }
+        }
+        for message in &mut request.messages[start..] {
+            match message {
+                Message::Assistant { calls, .. } => next = calls.iter(),
+                Message::Tool {
+                    call_id,
+                    content,
+                    failed,
+                } => {
+                    let Some(call) = next.next().filter(|c| &c.call_id == call_id) else {
+                        return Offers::default();
+                    };
+                    match (call.name.as_str(), content.as_mut_slice()) {
+                        ("read" | "write" | "edit", [Content::Text(result)]) if !*failed => {
+                            visible.file(self, scope, call, result, validation, spare);
+                        }
+                        ("run", [Content::Text(result)])
+                            if call
+                                .arguments
+                                .get("target")
+                                .is_none_or(|s| s == "validation") =>
+                        {
+                            if !*failed {
+                                visible.tested(call, result);
+                            }
+                        }
+                        ("delete_file" | "delete_directory" | "write" | "edit", _) => {
+                            if let Some(path) = path(call) {
+                                visible.drop_tree(path);
+                            } else {
+                                visible.invalidate();
+                            }
+                        }
+                        ("run" | "git_pull" | "run_workflow", _) => visible.invalidate(),
+                        (name, _) if name.starts_with("mcp_tool_") => visible.invalidate(),
+                        _ => {}
+                    }
+                }
+                _ => next = [].iter(),
+            }
+        }
+        visible.offers
+    }
+}
+
+#[derive(Default)]
+struct Projection {
+    inspected: usize,
+    offers: Offers,
+    bodies: BTreeMap<String, (String, Arc<FileAdvice>)>,
+    validated: VecDeque<(String, Vec<String>)>,
+}
+
+fn path(call: &ToolCall) -> Option<&str> {
+    let path = call.arguments.get("path")?.as_str()?;
+    (path.len() <= 4096
+        && path.split('/').all(|s| !matches!(s, "" | "." | ".."))
+        && !path.contains(['\\', ':', '*', '?', '[', ']', '\0']))
+    .then_some(path)
+}
+
+fn below(parent: &str, path: &str) -> bool {
+    parent == "."
+        || parent == path
+        || path
+            .strip_prefix(parent)
+            .is_some_and(|s| s.starts_with('/'))
+}
+
+fn body(previous: Option<&str>, call: &ToolCall, row: &Value) -> Option<String> {
+    let args = &call.arguments;
+    if args.get("encoding").is_some_and(|s| s != "utf-8") {
+        return None;
+    }
+    let text = match call.name.as_str() {
+        "write" => args
+            .get("content")?
+            .as_str()
+            .filter(|s| s.len() <= SOURCE_LIMIT)?
+            .to_owned(),
+        "read" if row["start_line"] == 1 && row["next_line"].is_null() => row["text"]
+            .as_str()
+            .filter(|s| s.len() <= SOURCE_LIMIT)?
+            .to_owned(),
+        "edit" => {
+            let mut text = previous?.to_owned();
+            if row["before_digest"] != bytes_digest(text.as_bytes()) {
+                return None;
+            }
+            let edits = args.get("edits")?.as_array()?;
+            if edits.is_empty() || edits.len() > 64 {
+                return None;
+            }
+            for edit in edits {
+                let old = edit["old_text"].as_str().filter(|v| !v.is_empty())?;
+                let new = edit["new_text"].as_str()?;
+                let count = text.matches(old).count();
+                if count == 0
+                    || count != 1 && edit["replace_all"] != true
+                    || (text.len() - count * old.len())
+                        .checked_add(new.len().checked_mul(count)?)?
+                        > SOURCE_LIMIT
+                {
+                    return None;
+                }
+                text = text.replace(old, new);
+            }
+            text
+        }
+        _ => return None,
+    };
+    (text.len() <= SOURCE_LIMIT && bytes_digest(text.as_bytes()) == row["digest"]).then_some(text)
+}
+
+impl Projection {
+    fn invalidate(&mut self) {
+        self.offers = Offers::default();
+        self.bodies.clear();
+        self.validated.clear();
+    }
+    fn drop_tree(&mut self, path: &str) {
+        self.offers.files.retain(|p, _| !below(path, p));
+        self.offers
+            .suites
+            .retain(|_, v| !matches!(v, Binding::Suite{path:p,..} if below(path,p)));
+        self.bodies.retain(|p, _| !below(path, p));
+    }
+
+    fn tested(&mut self, call: &ToolCall, result: &str) {
+        let Ok(row) = serde_json::from_str::<Value>(result) else {
+            return;
+        };
+        if row["exit_code"] != 0
+            || row["termination"] != "completed"
+            || row["stderr"]
+                .as_str()
+                .is_none_or(|s| passing_unittests(s).is_empty())
+        {
+            return;
+        }
+        let Some(id) = row["process_id"].as_str() else {
+            return;
+        };
+        let inputs =
+            if let Some(paths) = call.arguments.get("input_paths").and_then(Value::as_array) {
+                paths
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            } else if let Some(Binding::Suite { path, .. }) = call
+                .arguments
+                .get("test_set")
+                .and_then(Value::as_str)
+                .and_then(|code| self.offers.suites.get(code))
+            {
+                path.rsplit_once('/')
+                    .map(|(dir, _)| vec![dir.into()])
+                    .unwrap_or_default()
+            } else {
+                return;
+            };
+        if self.validated.len() >= ACTIVE_FILES {
+            self.validated.pop_front();
+        }
+        self.validated.push_back((id.to_owned(), inputs));
+    }
+
+    fn file(
+        &mut self,
+        cache: &mut AdviceCache,
+        scope: &str,
+        call: &ToolCall,
+        result: &mut String,
+        validation: bool,
+        spare: &mut u64,
+    ) {
+        let Some(path) = path(call) else { return };
+        let prior = self.bodies.remove(path);
+        self.drop_tree(path);
+        if *spare == 0 || self.offers.files.len() >= ACTIVE_FILES {
+            return;
+        }
+        let Ok(mut row) = serde_json::from_str::<Value>(result) else {
+            return;
+        };
+        let writing = call.name != "read";
+        if row["path"] != path
+            || row.get("revision_ref").is_some()
+            || writing
+                && (!matches!(row["status"].as_str(), Some("created" | "updated"))
+                    || !row["operation_id"].is_string())
+        {
+            return;
+        }
+        let Some(hash) = row["digest"]
+            .as_str()
+            .filter(|v| {
+                v.strip_prefix("sha256:")
+                    .is_some_and(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+            })
+            .map(str::to_owned)
+        else {
+            return;
+        };
+        let short = suffix(scope, path, &hash);
+        row["revision_ref"] = json!(format!("rev:{short}"));
+        let changed = writing && row["before_digest"] != hash;
+        if changed && validation {
+            let mut overlap = vec![];
+            self.validated.retain(|(id, inputs)| {
+                let affected = inputs.iter().any(|root| below(root, path));
+                if affected {
+                    overlap.push(id.clone());
+                }
+                !affected
+            });
+            if !overlap.is_empty() {
+                row["check_changed_inputs"] = json!(&overlap[overlap.len().saturating_sub(4)..]);
+            }
+        }
+        let mut selections = Vec::new();
+        if validation
+            && self.inspected < MAX_INSPECTED_BYTES
+            && path.ends_with(".py")
+            && let Some(source) = body(prior.as_ref().map(|p| p.0.as_str()), call, &row)
+            && source.len() <= MAX_INSPECTED_BYTES - self.inspected
+        {
+            self.inspected += source.len();
+            let advice = cache.analyze(path, &hash, &source);
+            if changed {
+                let new = advice
+                    .probes
+                    .iter()
+                    .filter(|probe| {
+                        prior.as_ref().is_none_or(|(_, a)| {
+                            !a.probes
+                                .iter()
+                                .any(|old| old.kind == probe.kind && old.inputs == probe.inputs)
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                if !new.is_empty() {
+                    row["input_probes"] = json!(new);
+                }
+            }
+            if let Some(groups) = &advice.groups {
+                let quick = format!("quick:{short}");
+                let bench = format!("benchmark:{short}");
+                row["test_sets"] = json!({"quick":quick,"benchmark":bench,
+                    "quick_count":groups.quick.len(),"deferred_in_quick":groups.benchmark});
+                for (key, methods, benchmark) in [
+                    (quick, &groups.quick, false),
+                    (bench, &groups.benchmark, true),
+                ] {
+                    selections.push((
+                        key,
+                        Binding::Suite {
+                            path: path.into(),
+                            digest: hash.clone(),
+                            selectors: methods.clone(),
+                            benchmark,
+                        },
+                    ));
+                }
+            }
+            self.bodies.insert(path.into(), (source, advice));
+        }
+        let expanded = row.to_string();
+        let size = |text: &str| {
+            estimate(&Message::Tool {
+                call_id: String::new(),
+                content: vec![text.into()],
+                failed: false,
+            })
+        };
+        let extra = size(&expanded).saturating_sub(size(result));
+        if extra > *spare {
+            self.bodies.remove(path);
+            return;
+        }
+        *spare -= extra;
+        *result = expanded;
+        self.offers.files.insert(path.into(), hash);
+        for (key, selection) in selections {
+            if self.offers.suites.insert(key, selection).is_some() {
+                self.offers.suites.clear();
+                break;
+            }
+        }
+    }
+}

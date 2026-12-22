@@ -22,11 +22,15 @@ pub fn named_measurement(request: &Value) -> bool {
     selectors(request).is_some()
 }
 
-fn selectors(request: &Value) -> Option<Vec<&str>> {
+pub fn benchmark_name(name: &str) -> bool {
     static MEASURE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)(?:^|_)(?:bench(?:mark)?s?|throughput|load_test|performance)(?:_|$)")
             .unwrap()
     });
+    MEASURE.is_match(name)
+}
+
+fn selectors(request: &Value) -> Option<Vec<&str>> {
     if !matches!(request["program"].as_str(), Some("python" | "python3"))
         || !request["command"].is_null()
     {
@@ -49,7 +53,7 @@ fn selectors(request: &Value) -> Option<Vec<&str>> {
                 .next()
                 .is_some_and(|first| first == '_' || first.is_alphabetic())
                 && part.chars().all(|ch| ch == '_' || ch.is_alphanumeric())
-        }) || !MEASURE.is_match(key.rsplit('.').next().unwrap_or_default())
+        }) || !benchmark_name(key.rsplit('.').next().unwrap_or_default())
     }) {
         return None;
     }

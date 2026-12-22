@@ -27,6 +27,7 @@ struct Job {
     owner: Arc<Lease>,
     invocation: String,
     key: String,
+    suite_source: Option<(String, String)>,
     read_only: bool,
 }
 
@@ -219,6 +220,7 @@ impl Runs {
             owner: frame.owner.clone(),
             invocation: frame.invocation.clone(),
             key: frame.cursor.tool_key(),
+            suite_source: frame.cursor.suite_source(&tool),
             read_only: false,
         };
         match self.dispatch(job, request, stop).await? {

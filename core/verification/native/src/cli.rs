@@ -7,7 +7,7 @@ use rustpython_ast::{
 use rustpython_parser::{Mode, Parse, Tok, lexer};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn name(expr: &Expr) -> Option<&str> {
+pub(super) fn name(expr: &Expr) -> Option<&str> {
     if let Expr::Name(id) = expr {
         Some(id.id.as_str())
     } else {
@@ -15,7 +15,7 @@ fn name(expr: &Expr) -> Option<&str> {
     }
 }
 
-fn literal(expr: &Expr) -> Option<&str> {
+pub(super) fn literal(expr: &Expr) -> Option<&str> {
     if let Expr::Constant(value) = expr
         && let Constant::Str(text) = &value.value
     {
@@ -43,25 +43,165 @@ fn elements(expr: &Expr) -> Option<&[Expr]> {
     }
 }
 
-fn parse(text: &str) -> Option<ast::Suite> {
-    if text.len() > 256 * 1024 || text.contains('\0') {
+// These are inspection limits. Declining a document never executes it,
+// truncates it to a prefix or treats missing evidence as successful.
+const MAX_TOKENS: usize = 32_768;
+const MAX_LINE_TOKENS: usize = 384;
+const MAX_NESTING: usize = 48;
+const MAX_OPERATORS: usize = 64;
+const MAX_DIGITS: usize = 4096;
+
+// RustPython constructs arbitrary precision integers inside the lexer, before
+// callers see the token. Guard unusually long digit sequences up front, also
+// inside replacement fields. Numeric separators do not reset the counter.
+fn bounded_numbers(source: &str) -> bool {
+    let mut bytes = source.bytes().peekable();
+    while let Some(first) = bytes.next() {
+        if !first.is_ascii_digit() {
+            continue;
+        }
+        let hex = first == b'0' && bytes.next_if(|b| matches!(b, b'x' | b'X')).is_some();
+        let mut digits = 1;
+        while let Some(b) =
+            bytes.next_if(|b| *b == b'_' || b.is_ascii_digit() || hex && b.is_ascii_hexdigit())
+        {
+            digits += usize::from(b != b'_');
+            if digits > MAX_DIGITS {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+// An f-string is one token. RustPython parses its fields separately, including
+// nested formatting expressions. Count possible recursive operators throughout
+// the field span without evaluating escapes or implementing a second parser.
+#[derive(Default)]
+struct FieldCost {
+    tokens: usize,
+    operators: usize,
+    openings: usize,
+}
+
+fn formatted_cost(token: &Tok) -> FieldCost {
+    let mut cost = FieldCost::default();
+    let Tok::String { value, kind, .. } = token else {
+        return cost;
+    };
+    if !kind.is_any_fstring() {
+        return cost;
+    }
+    let Some((_, tail)) = value.split_once('{') else {
+        return cost;
+    };
+    let fields = tail.rsplit_once('}').map_or(tail, |(body, _)| body);
+    cost.openings = 1;
+    cost.operators = 2;
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    for name in fields.split(|c| !word(c)).filter(|s| !s.is_empty()) {
+        cost.tokens += 1;
+        if matches!(name, "if" | "lambda" | "not" | "await" | "yield" | "for") {
+            cost.operators += 1;
+        }
+    }
+    for c in fields.chars().filter(|&c| !c.is_whitespace() && !word(c)) {
+        cost.tokens += 1;
+        cost.openings += usize::from("([{".contains(c));
+        cost.operators += usize::from("([{.+-~*/%@&|^:<>=!".contains(c));
+    }
+    cost
+}
+
+pub(super) fn parse(text: &str) -> Option<ast::Suite> {
+    if text.len() > 256 * 1024 || text.contains('\0') || !bounded_numbers(text) {
         return None;
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut current = 0usize;
-    let mut depth = 0usize;
+    let mut tokens = Vec::new();
+    let mut remaining = MAX_TOKENS;
+    let (mut line, mut operators, mut brackets) = (0, 0, 0usize);
+    // RustPython lowers elif to an If inside the previous else suite.
+    // Keep the active chain at each indentation and reset on a new statement.
+    let mut chains = [0usize; MAX_NESTING + 1];
+    let (mut indent, mut branches) = (0usize, 0);
     for token in lexer::lex(text, Mode::Module) {
-        match token.ok()?.0 {
-            Tok::Newline => current = 0,
-            Tok::Indent | Tok::Lpar | Tok::Lsqb | Tok::Lbrace => depth += 1,
-            Tok::Dedent | Tok::Rpar | Tok::Rsqb | Tok::Rbrace => depth = depth.checked_sub(1)?,
-            _ => current += 1,
+        let item = token.ok()?;
+        let fields = formatted_cost(&item.0);
+        remaining = remaining.checked_sub(1 + fields.tokens)?;
+        match &item.0 {
+            Tok::Newline => {
+                line = 0;
+                operators = 0;
+            }
+            Tok::Indent => {
+                indent += 1;
+                *chains.get_mut(indent)? = 0;
+            }
+            Tok::Dedent => {
+                branches -= chains[indent];
+                indent = indent.checked_sub(1)?;
+            }
+            tok => {
+                if line == 0 {
+                    match tok {
+                        Tok::Elif => {
+                            chains[indent] += 1;
+                            branches += 1;
+                        }
+                        Tok::Else => {}
+                        _ => {
+                            branches -= chains[indent];
+                            chains[indent] = 0;
+                        }
+                    }
+                }
+                line += 1 + fields.tokens;
+                operators += fields.operators;
+                // Calls, lookups and binary expressions can form a deep tree
+                // even if only one pair of delimiters is open at a time.
+                match tok {
+                    Tok::Lpar | Tok::Lsqb | Tok::Lbrace => {
+                        brackets += 1;
+                        operators += 1;
+                    }
+                    Tok::Rpar | Tok::Rsqb | Tok::Rbrace => brackets = brackets.checked_sub(1)?,
+                    Tok::Dot
+                    | Tok::Plus
+                    | Tok::Minus
+                    | Tok::Star
+                    | Tok::DoubleStar
+                    | Tok::At
+                    | Tok::Slash
+                    | Tok::DoubleSlash
+                    | Tok::Percent
+                    | Tok::Tilde
+                    | Tok::LeftShift
+                    | Tok::RightShift
+                    | Tok::Vbar
+                    | Tok::Amper
+                    | Tok::CircumFlex
+                    | Tok::ColonEqual
+                    | Tok::If
+                    | Tok::Lambda
+                    | Tok::Not
+                    | Tok::Await
+                    | Tok::Yield
+                    | Tok::For => operators += 1,
+                    _ => {}
+                }
+            }
         }
-        if current > 384 || depth > 48 {
+        let scope = indent + branches;
+        if line > MAX_LINE_TOKENS
+            || scope + brackets + fields.openings > MAX_NESTING
+            || scope + operators > MAX_OPERATORS
+        {
             return None;
         }
+        tokens.push(Ok(item));
     }
-    ast::Suite::parse(text, "<sealed test>").ok()
+    ast::Suite::parse_tokens(tokens, "<sealed test>").ok()
 }
 
 #[derive(Default)]

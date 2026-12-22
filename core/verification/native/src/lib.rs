@@ -1,6 +1,8 @@
 //! Pure evidence and decision rules. No model, process, filesystem or database access.
 #![forbid(unsafe_code)]
 
+mod advice;
+pub use advice::{FileAdvice, Probe, TestGroups, python_advice};
 mod assessment;
 mod browser;
 mod cli;
@@ -20,10 +22,12 @@ pub use assessment::{
     replay_coverage,
 };
 pub use browser::BrowserProof;
-pub use command::{LaunchBinding, NamedTest, TestIndex, launch_reference, passing_unittests};
+pub use command::{
+    LaunchBinding, NamedTest, TestIndex, launch_reference, module_shadows, passing_unittests,
+};
 pub use contract::*;
 pub use decision::{Attempt, Decision, Next, ReviewHistory, decide_review};
 pub use inspection::{Citation, SourceQuote, locate_quote};
-pub use measurement::{Measurement, named_measurement, reuse_measurement};
+pub use measurement::{Measurement, benchmark_name, named_measurement, reuse_measurement};
 pub use report::{SourceBinding, citation_patch, parse_submission, submission_schema};
 pub use requirements::{Requirements, portions, substantive};

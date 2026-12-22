@@ -23,7 +23,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService 2.0 architecture for a Rust implementation](architecture/core-service-rust.md) | planned | 2026-12-21 | c196015c8d1f |
-| [Execution and context](architecture/execution.md) | current | 2026-12-20 | 6e55359630df |
+| [Execution and context](architecture/execution.md) | current | 2026-12-22 | 3190e287d30c |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | 458813738c85 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
 | [What counts as verified?](architecture/verification.md) | current | 2026-12-20 | 421b304bcee2 |
@@ -38,7 +38,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-19 | 26abdb617cb2 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-20 | a4f12b6aa09b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | 0a1125944959 |
-| [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 9d7fa5f28d84 |
+| [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 202650748560 |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-19 | d88229b2d8a2 |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 95f67fb3ce28 |
@@ -91,5 +91,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-22 | 72d27093f041 |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | 7810594be884 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | 68f56709d1d8 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

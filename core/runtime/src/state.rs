@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use zeekagent_context::State;
 use zeekagent_model_api::{Completion, ModelResponse, ToolCall};
 
@@ -21,12 +21,14 @@ pub enum Step {
 #[serde(deny_unknown_fields)]
 pub struct Cursor {
     format: String,
-    run: String,
-    generation: i64,
-    actor: String,
+    pub(crate) run: String,
+    pub(crate) generation: i64,
+    pub(crate) actor: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) selections: BTreeMap<String, crate::shortcuts::Binding>,
     cycle: u64,
     step: Step,
-    expected: Vec<String>,
+    pub(crate) expected: Vec<String>,
     tool_index: u32,
     pub context: State,
     pub loaded: BTreeSet<String>,
@@ -62,7 +64,7 @@ pub enum Transition {
     RepeatedFailure,
 }
 
-fn signature(tool: &ToolCall) -> Result<String, Error> {
+pub(crate) fn signature(tool: &ToolCall) -> Result<String, Error> {
     let mut hash = Sha256::new();
     serde_json::to_writer(&mut hash, &(&tool.call_id, &tool.name, &tool.arguments))
         .map_err(|_| Error::Invalid)?;
@@ -82,6 +84,7 @@ impl Cursor {
             cycle: 0,
             step: Step::Model,
             expected: vec![],
+            selections: Default::default(),
             tool_index: 0,
             context: State::default(),
             loaded: Default::default(),
@@ -104,7 +107,8 @@ impl Cursor {
         {
             return Err(Error::Identity);
         }
-        if data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
+        if !data.valid_bindings()
+            || data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
             || (matches!(data.step, Step::Complete | Step::Review) != data.delivery.is_some())
         {
             return Err(Error::Invalid);
@@ -236,6 +240,7 @@ impl Cursor {
         self.cycle = self.cycle.checked_add(1).ok_or(Error::Invalid)?;
         self.tool_index = 0;
         self.expected = pending;
+        self.selections.clear();
         self.step = if tool_calls.is_empty() {
             self.delivery = Some(message_id.to_string());
             if self.formal || self.edited || self.observed {
@@ -251,7 +256,7 @@ impl Cursor {
 
     pub fn verify(&self, call: &ToolCall) -> Result<(), Error> {
         if !matches!(self.step, Step::Tools | Step::AwaitAnswer)
-            || self.expected.first() != Some(&signature(call)?)
+            || self.expected.first() != Some(&self.bound_signature(signature(call)?))
         {
             return Err(Error::Proposal);
         }
@@ -289,6 +294,9 @@ impl Cursor {
             "run_validation" | "run_browser" | "submit_verification"
         );
         self.expected.remove(0);
+        if !self.selections.is_empty() {
+            self.selections.remove(&signature(call)?);
+        }
         self.tool_index = self.tool_index.checked_add(1).ok_or(Error::Invalid)?;
         self.step = if self.expected.is_empty() {
             Step::Model

@@ -11,6 +11,7 @@ sha2.workspace = true
 thiserror.workspace = true
 zeekagent-context.workspace = true
 zeekagent-tools.workspace = true
+zeekagent-verification.workspace = true
 zeekagent-model-api.workspace = true
 zeekagent-minimal.workspace = true
 zeekagent-standard.workspace = true

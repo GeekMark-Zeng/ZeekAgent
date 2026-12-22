@@ -492,3 +492,38 @@ fn disabled_receipt_binding_does_not_advertise_shorthand_during_discovery() {
             .contains(&json!("process_ids"))
     );
 }
+
+#[test]
+fn node_only_toolchain_cannot_advertise_python_selections() {
+    let tools = editable().tools(&cursor()).offered();
+    let run = tools.iter().find(|t| t.name == "run").unwrap();
+    assert!(run.parameters["properties"].get("test_set").is_none());
+    let edit = tools.iter().find(|t| t.name == "edit").unwrap();
+    assert!(
+        edit.parameters["properties"]["expected_digest"]
+            .to_string()
+            .contains("rev:")
+    );
+}
+
+#[test]
+fn shorthand_digests_retain_a_string_type_for_providers_with_flat_parameters() {
+    let schema = editable()
+        .tools(&cursor())
+        .offered()
+        .into_iter()
+        .find(|t| t.name == "edit")
+        .unwrap();
+    assert_eq!(
+        schema.parameters["properties"]["expected_digest"]["type"],
+        "string"
+    );
+}
+
+#[test]
+fn a_checkpoint_cannot_introduce_a_selector_without_an_accepted_proposal() {
+    let mut saved = cursor().checkpoint().unwrap();
+    saved["selections"] = json!({"call1":{"kind":"suite","path":"checks/test_rate.py",
+        "digest":"sha256:1","selectors":["other.Sample.test_delete"],"benchmark":false}});
+    assert!(Cursor::resume(saved, "run", 1, "actor").is_err());
+}

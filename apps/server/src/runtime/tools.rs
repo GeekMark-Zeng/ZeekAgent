@@ -32,14 +32,20 @@ impl Runs {
         let browser =
             zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
         #[cfg(windows)]
-        let command = if owner.workspace_id.is_some() {
-            self.programs().await?;
-            self.executable()
+        let (command, python) = if owner.workspace_id.is_some() {
+            let programs = self.programs().await?;
+            (
+                self.executable(),
+                programs
+                    .sandbox
+                    .as_ref()
+                    .is_some_and(|s| s.programs().any(|name| name == "python")),
+            )
         } else {
-            false
+            (false, false)
         };
         #[cfg(not(windows))]
-        let command = false;
+        let (command, python) = (false, false);
         self.store
             .read(move |db| {
                 let permission = execution::effective_permission(db, &req, &owner)?;
@@ -70,7 +76,7 @@ impl Runs {
                     review: workspace,
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: command,
-                    command,
+                    command,python,
                     single: owner.configuration["harness"]["mode"] == "sim",
                     workspace,
                     can_write: workspace
@@ -111,7 +117,7 @@ impl Runs {
             }
         }
         let surface = access.tools(&frame.cursor);
-        let request = surface.resolve(&proposal);
+        let request = frame.cursor.resolve_tool(&surface, &proposal);
         let single = frame.cursor.calls_remaining() == 1 && frame.cursor.tool_key().ends_with("/0");
         let answer = frame.cursor.step() == Step::AwaitAnswer;
         #[cfg(windows)]

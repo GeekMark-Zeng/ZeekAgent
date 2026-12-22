@@ -7,6 +7,7 @@ mod repository;
 pub use repository::{GIT_PROPOSALS, GIT_READS};
 mod pipeline;
 mod tasks;
+mod validation;
 pub use pipeline::MODULE_TOOLS;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,6 +90,7 @@ static EXPLICIT_VERIFICATION: LazyLock<Entry> = LazyLock::new(|| definitions::ve
 pub struct Surface {
     mode: Mode,
     abbreviate: bool,
+    python: bool,
     available: BTreeSet<String>,
     selected: BTreeSet<String>,
     extensions: Extensions,
@@ -252,6 +254,7 @@ impl Surface {
         Self {
             mode,
             abbreviate: true,
+            python: false,
             available,
             selected,
             extensions: Default::default(),
@@ -272,11 +275,31 @@ impl Surface {
         self
     }
 
+    pub fn with_python(mut self, installed: bool) -> Self {
+        self.python = installed;
+        self
+    }
+
+    pub fn test_selections(&self) -> bool {
+        self.python && self.local_selections() && self.selected.contains("run_validation")
+    }
+
+    pub fn local_selections(&self) -> bool {
+        self.mode == Mode::Single
+            && (self.selected.contains("write_file") || self.selected.contains("edit_file"))
+    }
+
     pub fn offered(&self) -> Vec<ToolDefinition> {
         let mut tools = BTreeMap::<&str, ToolDefinition>::new();
         for name in &self.selected {
             let public = self.public(name);
             let mut tool = self.entry(name).to_model(public);
+            if self.local_selections() && matches!(public, "edit" | "write") {
+                tool.parameters["properties"]["expected_digest"] = json!({
+                    "type":"string", "pattern":"^(?:sha256:[a-f0-9]{64}|rev:[a-f0-9]{16})$",
+                    "description":"Use the latest revision_ref shown for this path or its full SHA-256."
+                });
+            }
             if public == "read" {
                 tool.description="Select a file by path, folder by directory, or authorized artifact by artifact_id. Use only one available selector.".into();
                 if name == "list_directory" {
@@ -298,9 +321,27 @@ impl Surface {
                 tool.parameters["properties"]["target"] = json!({"type":"string","enum":modes});
                 tool.parameters["required"] = match modes.as_slice() {
                     ["workspace"] => json!(["program", "argv", "target"]),
-                    ["validation"] => json!(["program", "argv", "input_paths"]),
+                    ["validation"] if !self.python => json!(["program", "argv", "input_paths"]),
                     _ => json!(["program", "argv"]),
                 };
+                if self.python && self.selected.contains("run_validation") {
+                    tool.description.push_str(" Verbose Python unittest can use an explicit relative cwd as its only input tree when input_paths is omitted.");
+                }
+                if self.test_selections() {
+                    let required = tool.parameters["required"].take();
+                    tool.parameters.remove("required");
+                    tool.parameters.insert("anyOf".into(),json!([
+                        {"required":required,"not":{"required":["test_set"]}},
+                        {"required":["test_set"],"properties":{"target":{"const":"validation"},"program":{"const":"python"}},
+                         "not":{"anyOf":[{"required":["argv"]},{"required":["write_paths"]}]}}
+                    ]));
+                    tool.parameters["properties"]["test_set"] = json!({
+                        "type":"string","pattern":"^(quick|benchmark):[a-f0-9]{16}$",
+                        "description":concat!("Use an offered test_sets key instead of program and argv. ",
+                            "Quick omits measurements. Benchmark runs only those named cases. ",
+                            "Validation defaults to the test directory. Declare all other inputs.")
+                    });
+                }
             }
             if let Some(prior) = tools.get_mut(public) {
                 prior.parameters["properties"]
@@ -343,6 +384,9 @@ impl Surface {
                         .remove("target")
                         .unwrap_or_else(|| json!("validation"));
                     if target == "validation" {
+                        if self.python {
+                            validation::normalize(&mut args);
+                        }
                         if args["write_paths"] == json!([])
                             && args["input_paths"]
                                 .as_array()

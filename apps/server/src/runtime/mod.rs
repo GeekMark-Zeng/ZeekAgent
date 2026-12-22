@@ -14,7 +14,7 @@ use tokio::sync::{Semaphore, watch};
 use zeekagent_api::BrowserHost;
 use zeekagent_model_api::ToolCall;
 use zeekagent_models::client::Cancellation;
-use zeekagent_runtime::{Access, Cursor, Input, Intent, Step, Transition};
+use zeekagent_runtime::{Access, AdviceCache, Cursor, Input, Intent, Step, Transition};
 use zeekagent_scheduler::Queue;
 use zeekagent_storage::{
     Call, Error, Result, Store, effects,
@@ -137,6 +137,7 @@ impl Runs {
     }
 
     async fn advance(&self, mut frame: Frame, stop: &Cancellation) -> Result<()> {
+        let mut advice = AdviceCache::default();
         loop {
             if stop.cancelled() {
                 return Err(invalid());
@@ -162,7 +163,8 @@ impl Runs {
             }
             let access = self.access(&frame).await?;
             let next = if frame.cursor.step() == Step::Model {
-                self.generate(frame, &view, &access, stop).await?
+                self.generate(frame, &view, &access, &mut advice, stop)
+                    .await?
             } else {
                 let tool = view.pending.first().ok_or_else(invalid)?.clone();
                 frame.cursor.verify(&tool).map_err(|_| invalid())?;

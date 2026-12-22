@@ -14,6 +14,7 @@ pub struct Access {
     pub workspace: bool,
     pub can_write: bool,
     pub validation: bool,
+    pub python: bool,
     pub command: bool,
     pub browser: bool,
     pub artifact: bool,
@@ -131,6 +132,7 @@ impl Access {
         } else {
             zeekagent_standard::surface(available, selected)
         }
+        .with_python(self.python)
         .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))
         .with_extensions(&self.extension_tools, &cursor.loaded);
         if static_tools {
@@ -155,6 +157,8 @@ impl Intent {
 }
 
 pub struct Input {
+    pub(crate) offer_scope: Option<String>,
+    pub(crate) offers: crate::shortcuts::Offers,
     pub request: ModelRequest,
     pub source_ids: Vec<String>,
     pub omitted: Vec<String>,
@@ -186,8 +190,13 @@ impl Input {
             .iter()
             .map(estimate)
             .fold(0u64, u64::saturating_add);
+        let mut offer_scope = None;
         if model.tool_calling {
-            request.tools = access.tools(cursor).offered();
+            let surface = access.tools(cursor);
+            if surface.local_selections() {
+                offer_scope = Some(cursor.offer_scope());
+            }
+            request.tools = surface.offered();
             for tool in &request.tools {
                 let schema = serde_json::to_vec(&tool.parameters).map_err(|_| Error::Invalid)?;
                 let size = tool.name.len() + tool.description.len() + schema.len();
@@ -203,6 +212,8 @@ impl Input {
         } = view.project(window)?;
         request.messages.extend(messages);
         Ok(Self {
+            offer_scope,
+            offers: Default::default(),
             request,
             source_ids,
             omitted,

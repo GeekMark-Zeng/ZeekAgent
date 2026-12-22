@@ -260,6 +260,7 @@ impl TestIndex {
             result.observe_node(record, manifest, facts, stdout);
             return result;
         }
+        let shadows = module_shadows(manifest.files.keys().map(String::as_str));
         let mut modules: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for path in manifest.files.keys() {
             if let Some(stem) = path
@@ -281,6 +282,9 @@ impl TestIndex {
             let Some([path]) = modules.get(module).map(Vec::as_slice) else {
                 continue;
             };
+            if shadows.contains(&path.to_ascii_lowercase()) {
+                continue;
+            }
             if !(module.starts_with("test_")
                 || module.ends_with("_test")
                 || path.contains("tests/"))
@@ -413,4 +417,35 @@ impl TestIndex {
             );
         }
     }
+}
+
+/// A dotted unittest name is insufficient when a package or compiled
+/// counterpart may have been selected instead of the inspected source.
+/// Compare paths case-insensitively on the Windows execution backend.
+pub fn module_shadows<'a>(files: impl Iterator<Item = &'a str>) -> BTreeSet<String> {
+    let mut shadows = BTreeSet::new();
+    for file in files {
+        let path = file.to_ascii_lowercase();
+        let (dir, base) = path.rsplit_once('/').unwrap_or(("", &path));
+        let Some((module, _)) = base.split_once('.') else {
+            continue;
+        };
+        let compiled = base.ends_with(".pyd") || base.ends_with(".pyc") || base.ends_with(".so");
+        if !(compiled || base == "__init__.py") {
+            continue;
+        }
+        let dir = dir
+            .strip_suffix("/__pycache__")
+            .unwrap_or(if dir == "__pycache__" { "" } else { dir });
+        if module == "__init__" && !dir.is_empty() {
+            shadows.insert(format!("{dir}.py"));
+        } else if compiled {
+            shadows.insert(if dir.is_empty() {
+                format!("{module}.py")
+            } else {
+                format!("{dir}/{module}.py")
+            });
+        }
+    }
+    shadows
 }
