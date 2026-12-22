@@ -106,9 +106,10 @@ impl Restriction {
             Self::SpendGuard => {
                 "SpendGuard requires its authorized Unix sidecar and verified settlement protocol."
             }
-            Self::AzureCli => {
-                "Azure CLI requires a separately authorized credential process broker."
-            }
+            Self::AzureCli => concat!(
+                "Azure CLI sign-in is disabled. This build cannot verify ",
+                "the CLI and its modules. Select another Azure identity."
+            ),
         }
     }
 }

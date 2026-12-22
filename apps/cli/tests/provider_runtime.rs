@@ -50,3 +50,21 @@ fn an_unknown_integrator_is_not_passed_to_a_package_manager() {
     assert!(!result.status.success());
     assert!(result.stdout.is_empty());
 }
+
+#[test]
+fn azure_protocols_stay_available_while_cli_identity_has_a_specific_restriction() {
+    for id in ["azurechatopenai", "azureaichatcompletionsmodel"] {
+        let result = inspect(id);
+        assert!(result.status.success());
+        let info: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(info["integration_id"], id);
+        assert_eq!(info["protocols"][0]["available"], true);
+        assert_eq!(
+            info["restricted_identities"],
+            serde_json::json!(["azure_cli"])
+        );
+        let reason = String::from_utf8(result.stderr).unwrap();
+        assert!(reason.contains("Azure CLI sign-in is disabled"));
+        assert!(reason.contains("cannot verify"));
+    }
+}

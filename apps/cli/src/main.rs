@@ -98,6 +98,17 @@ fn target(options: &Options) -> Result<Url, &'static str> {
 async fn execute(options: Options) -> Result<(), &'static str> {
     if let Command::ProviderRuntime { integration } = &options.action {
         let report = provider_runtime::inspect(integration)?;
+        if matches!(
+            integration.as_str(),
+            "azurechatopenai" | "azureaichatcompletionsmodel"
+        ) {
+            // Keep stdout compatible with the desktop's strict, machine-readable report.
+            let _ = writeln!(
+                io::stderr().lock(),
+                "{}",
+                zeekagent_models::catalog::Restriction::AzureCli.message()
+            );
+        }
         return writeln!(io::stdout().lock(), "{report}").map_err(|_| "Cannot write output.");
     }
     let url = target(&options)?;

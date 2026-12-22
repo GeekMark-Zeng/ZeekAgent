@@ -6,6 +6,9 @@ import { record, text, type RecordValue } from "../../../../../packages/client-c
 import { Button } from "../../../../../packages/design-system/ui";
 import { Localized } from "../../../../../packages/design-system/i18n";
 
+export const azureCliRestriction =
+  "Azure CLI sign-in is disabled. This build cannot verify the CLI and its modules. Select another Azure identity.";
+
 // Inspect only the protocol and authentication mode. The desktop command
 // never receives a provider URL, annotation, credential or profile path.
 export async function inspectLocalAdapter(definition: RecordValue, signal: AbortSignal) {
@@ -15,7 +18,9 @@ export async function inspectLocalAdapter(definition: RecordValue, signal: Abort
   if (info.integration_id !== id || info.adapter !== "native" ||
       !info.protocols.some((route) => route.protocol === definition.protocol && route.available))
     throw new Error("This protocol is unavailable in the built-in service.");
-  if (info.restricted_identities.includes(text(record(definition.cloud_identity).mode)))
+  const identity = text(record(definition.cloud_identity).mode);
+  if (identity === "azure_cli") throw new Error(azureCliRestriction);
+  if (info.restricted_identities.includes(identity))
     throw new Error("This identity is unavailable in the built-in service. Choose another identity.");
   return info;
 }

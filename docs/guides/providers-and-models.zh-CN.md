@@ -24,7 +24,20 @@ flowchart LR
 
 使用内置服务时，保存连接前会检查所选协议和身份类型。在「连接 → 高级接入设置 → 检查本地适配器」中也能重复这项离线检查，全程不读取凭据、不发送模型请求。「测试此模型」会使用已配置的账号，可能产生费用。连接外部服务时，接入目录和运行时由外部服务管理。
 
-迁移后的连接可能保留历史 SDK 引用。Studio 只保留这项配置，不会安装依赖或更换账号。内置服务暂不支持 Azure CLI，请自行选择可用的身份类型。此 Windows 构建暂不支持 Apple Foundation Models 和 SpendGuard。
+迁移后的连接可能保留历史 SDK 引用。Studio 只保留这项配置，不会安装依赖或更换账号。此 Windows 构建暂不支持 Apple Foundation Models 和 SpendGuard。
+
+### Azure 登录方式
+
+Azure OpenAI 和 Azure AI Chat Completions 的协议可用时，Azure CLI 身份仍可能受限。内置服务无法完整核实本机 CLI 启动程序及其加载模块的来源，因此保留历史选择并阻止调用。若要使用该连接，请手动选择实际已获授权的身份。服务不会自动尝试其他账号或凭据。
+
+| [Windows 安装方式](https://learn.microsoft.com/cli/azure/install-azure-cli-windows) | 内置服务的处理 |
+| --- | --- |
+| 固定位置的 MSI 安装 | 仅凭路径和入口文件不能确认完整执行环境，保持停用。 |
+| ZIP、自选目录、旧版启动脚本 | 不从这些位置或系统搜索路径发现和运行 CLI。 |
+
+运行 `zeekagent provider-runtime --integration azurechatopenai` 或把标识换成 `azureaichatcompletionsmodel` 可离线查看限制。协议状态和 `restricted_identities` 分开报告。此处只验证了本地限制与历史配置，未启动 Azure CLI、读取账户缓存或验证真实云身份。
+
+### 排查连接问题
 
 | 现象 | 先检查 |
 | --- | --- |

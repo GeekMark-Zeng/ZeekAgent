@@ -98,7 +98,7 @@ it("declines a restricted Azure login without storing a credential or attempting
   });
   expect(screen.queryByLabelText("API Key")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("This identity is unavailable");
+  expect((await screen.findByRole("alert")).textContent).toContain("Azure CLI sign-in is disabled");
   expect(mutate).not.toHaveBeenCalled();
 });
 
@@ -275,4 +275,21 @@ it("covers every new target option and enforces identity mode boundaries", () =>
     "spendguard",
   ])
     expect(supportsModelDiscovery({ protocol })).toBe(false);
+});
+
+it("preserves the selected Azure CLI identity while explaining its local restriction", async () => {
+  const { mutate } = create({
+    integration_id: "azureaichatcompletionsmodel",
+    cloud_identity: { mode: "azure_cli", tenant_id: "fixture-tenant", sdk_runtime_ref: sdk },
+  });
+  const button = screen.getByRole("button", { name: "Identity source" });
+  expect(button.textContent).toContain("Azure CLI identity");
+  expect(screen.getByText(/cannot verify the CLI and its modules/)).toBeTruthy();
+  fireEvent.click(button);
+  const option = await screen.findByRole("option", { name: "Azure CLI identity" });
+  expect(option.getAttribute("aria-disabled")).toBe("true");
+  expect(option.textContent).toContain("CLI installation unverified");
+  expect((screen.getByDisplayValue("fixture-tenant") as HTMLInputElement).readOnly).toBe(true);
+  expect(runtime.providerRuntime).not.toHaveBeenCalled();
+  expect(mutate).not.toHaveBeenCalled();
 });

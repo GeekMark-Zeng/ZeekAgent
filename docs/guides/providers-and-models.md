@@ -24,7 +24,20 @@ flowchart LR
 
 The built-in service checks the selected protocol and identity mode before saving a connection. **Connection → Advanced integration → Check local adapter** repeats that offline check. It does not read credentials or send a model request. **Test this model** uses the configured account and can incur charges. An external service supplies its own catalog and manages its own runtime.
 
-A migrated connection can retain an SDK reference. Studio keeps this metadata without installing packages or changing the account. Azure CLI is unavailable in the built-in service. Choose a supported identity explicitly. Apple Foundation Models and SpendGuard stay unavailable on this Windows build.
+A migrated connection can retain an SDK reference. Studio keeps this metadata without installing packages or changing the account. Apple Foundation Models and SpendGuard stay unavailable on this Windows build.
+
+### Azure sign-in
+
+Azure OpenAI and Azure AI Chat Completions can have an available protocol while the Azure CLI identity remains restricted. The built-in service cannot verify the full CLI installation, including the modules loaded by its launcher. It keeps a saved selection inactive. To use the connection, explicitly select an identity you are authorized to use. The service never tries another account or credential automatically.
+
+| [Windows distribution](https://learn.microsoft.com/cli/azure/install-azure-cli-windows) | Built-in service behavior |
+| --- | --- |
+| Fixed-location MSI | The path and launcher alone do not establish the identity of all loaded code. Sign-in stays disabled. |
+| ZIP, custom directory or older launcher | The service does not discover or run a CLI from those locations or the system search path. |
+
+Run `zeekagent provider-runtime --integration azurechatopenai` or use `azureaichatcompletionsmodel` to inspect the restriction offline. Protocol availability and `restricted_identities` are reported separately. Verification covered local restrictions and saved settings only. It did not launch Azure CLI, access account caches or verify a live cloud identity.
+
+### Troubleshoot a connection
 
 | Symptom | First check |
 | --- | --- |

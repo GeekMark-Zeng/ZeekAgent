@@ -1,9 +1,10 @@
 import { schemas } from "../../../../../packages/client-sdk/generated/schemas";
 import { humanize } from "../../../../../packages/client-core/settings/schema-values";
 import { record, text, type RecordValue } from "../../../../../packages/client-core/records";
-import { Localized } from "../../../../../packages/design-system/i18n";
+import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { Field } from "../../../../../packages/design-system/ui";
 import { ProviderSelect } from "./ProviderSelect";
+import { azureCliRestriction } from "./ProviderRuntimeSetup";
 import { SchemaFields } from "../shared/SchemaFields";
 import { useClient } from "../../state/client-context";
 import {
@@ -22,6 +23,8 @@ export function ProviderTargetFields({
   onChange: (definition: RecordValue) => void;
 }) {
   const { serviceConnection } = useClient();
+  const t = useTranslation();
+  const managed = serviceConnection?.mode === "managed";
   const id = text(definition.integration_id);
   const match = optionForIntegration(id);
   const identity = record(definition.cloud_identity);
@@ -29,6 +32,7 @@ export function ProviderTargetFields({
     mode.ids.includes(id),
   );
   const selected = cloudModes[text(identity.mode)];
+  const blocked = managed && identity.mode === "azure_cli";
   const change = (next: RecordValue) =>
     onChange(
       providerUsesCredential(next) ? next : { ...next, credential_ref: null },
@@ -82,7 +86,8 @@ export function ProviderTargetFields({
                   ...available.map(([value, mode]) => ({
                     value,
                     label: mode.label,
-                    disabled: value === "azure_cli" && serviceConnection?.mode === "managed",
+                    disabled: managed && value === "azure_cli",
+                    description: managed && value === "azure_cli" ? t("CLI installation unverified") : undefined,
                   })),
                 ]}
                 onChange={(mode) => {
@@ -107,6 +112,7 @@ export function ProviderTargetFields({
                     <Field key={key} label={humanize(key)}>
                       <input
                         value={text(identity[key])}
+                        readOnly={blocked}
                         required={selected.required.includes(key)}
                         spellCheck={false}
                         onChange={(event) =>
@@ -138,7 +144,8 @@ export function ProviderTargetFields({
                   </Field>
                 )}
                 <p className="muted small">
-                  Identity is resolved on the service host. Use an absolute path or a path starting with ~/.
+                  {blocked ? azureCliRestriction :
+                    "Identity is resolved on the service host. Use an absolute path or a path starting with ~/."}
                 </p>
               </>
             )}

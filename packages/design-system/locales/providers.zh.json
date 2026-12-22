@@ -37,6 +37,8 @@
   "Kalibr routing": "Kalibr \u8def\u7531",
   "SpendGuard routing": "SpendGuard \u8def\u7531",
   "Azure CLI identity": "Azure CLI \u8eab\u4efd",
+  "Azure CLI sign-in is disabled. This build cannot verify the CLI and its modules. Select another Azure identity.": "\u6b64\u7248\u672c\u65e0\u6cd5\u6838\u5b9e Azure CLI \u7a0b\u5e8f\u53ca\u5176\u6a21\u5757\u7684\u6765\u6e90\uff0c\u5df2\u505c\u7528\u8be5\u767b\u5f55\u65b9\u5f0f\u3002\u8bf7\u624b\u52a8\u9009\u62e9\u5176\u4ed6 Azure \u8eab\u4efd\u3002",
+  "CLI installation unverified": "\u65e0\u6cd5\u6838\u5b9e CLI \u5b89\u88c5\u6765\u6e90",
   "Azure client secret": "Azure \u5ba2\u6237\u7aef\u5bc6\u94a5",
   "Azure managed identity": "Azure \u6258\u7ba1\u8eab\u4efd",
   "Google application default credentials": "Google \u5e94\u7528\u9ed8\u8ba4\u51ed\u636e",
