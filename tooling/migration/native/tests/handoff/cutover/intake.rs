@@ -1,10 +1,6 @@
 use super::*;
-use rusqlite::Connection;
 use serde_json::json;
 use zeekagent_storage::hyper;
-
-#[path = "intake/previous.rs"]
-mod previous;
 
 fn request(app: &Store, name: &str, release: Option<i64>) -> Call {
     let operation = if release.is_some() {

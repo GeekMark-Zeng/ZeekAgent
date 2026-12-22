@@ -81,6 +81,8 @@ At `stage=review`, inspect `review_sha256`, the report and `blockers`. Check `st
 | Finding | Offline action |
 | --- | --- |
 | `workspace_intake_reimport_required` | An earlier candidate omitted or changed a workspace’s HyperAgent intake policy or revision. Keep both services stopped. For an unregistered candidate, preserve the old copy and import the verified package into a fresh target. Save the new review digest and verify again. |
+| `coordinator_selection_reimport_required` | An earlier candidate disagrees with the original HyperAgent settings. Follow the same reimport procedure and verify the saved model and provider. |
+| `history_hyper_config` | Check the original settings for malformed records, repeated keys, invalid switches or a provider without a model. Resolve the problem in the original service before making a new cold copy. Never edit the transfer package. |
 | Interrupted legacy provider availability test | Only after individual review, if `interrupted_provider_probes` lists an unreferenced job without other owners, run `archive-probe --target <candidate> --review-sha256 <current digest> --job-sha256 <one digest> --operator <operator>`. This archives that job without retrying. Result and usage stay unknown. |
 | Paused or waiting for input or approval | Use `prepare-resume` only for a verified checkpoint with a known origin, permission and prior effects. The run remains idle. After activation the user must explicitly resume, answer or decide the one pending approval. |
 | Received answer awaiting processing | Use `prepare-resume` directly. If you first reduce the saved answer with `apply-answer`, use the returned digest to run `prepare-resume` afterward. Avoid sending the answer twice. |
@@ -96,6 +98,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 For a client inspection, run `& $server --data-dir $candidate --review-sha256 $review` separately. Connect only to this run's local endpoint and confirm `/readyz` reports `mode=history-review`. Inspect workspaces, sessions, messages, checkpoints, diffs and historical permissions. Check attachment references against the offline integrity results. This listener does not expose attachment downloads, credentials or write operations. Press Ctrl+C and wait for the read-only service to exit before continuing.
 
 Review checks each recorded workspace against its original intake choice and revision. This includes a switch back to `inherit`. A workspace with no recorded choice starts at `inherit` revision 1. A previous `blockers=[]` alone does not prove that these settings survived.
+
+**HyperAgent starts disabled on new profiles and imports from current-10 or current-11.** Profiles from current-12 through current-26 preserve the old implicit activation when the setting or its `enabled` field was absent. Automatic dispatch still requires an explicit grant. A saved disable takes priority over a remembered dispatch preference. Reading history never starts a job or retries an unknown effect.
+
+Read-only review reports `read_only_review` and shows the saved coordinator selection without using credentials. After activation, an explicit model with a missing or replaced provider needs a deliberate reselection. Choose the intended provider in the coordination model menu before sending work.
 
 ## Switch and roll back
 
@@ -116,7 +122,7 @@ $binding = Read-Host 'Saved binding_sha256'
 
 Compare the independently stored binding digest, programs, backup and directories. Confirm `prepared` before verification.
 
-If an earlier registration reports `workspace_intake_reimport_required`, stop the switch. Check `cutover-status` and use the rollback rules below before preparing a replacement. A verified pair with an intact guard and no new writes or effects can still retire during observation. If registration stopped before the guard was installed, keep both directories for investigation. Never create or edit the guard by hand.
+If an earlier registration requires reimport, stop the switch. Check `cutover-status` and use the rollback rules below before preparing a replacement. A verified pair with an intact guard and no new writes or effects can still retire during observation. If registration stopped before the guard was installed, keep both directories for investigation. Never create or edit the guard by hand.
 
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)

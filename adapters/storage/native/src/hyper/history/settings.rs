@@ -39,7 +39,7 @@ fn source(row: &Value) -> Result<Option<Policy<'_>>> {
     }))
 }
 
-pub(super) fn restore(db: &Connection, row: &Value) -> Result<()> {
+fn restore_intake(db: &Connection, row: &Value) -> Result<()> {
     if let Some(policy) = source(row)? {
         let inserted = db
             .prepare_cached(
@@ -53,6 +53,47 @@ pub(super) fn restore(db: &Connection, row: &Value) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn read(db: &Connection, mut other: impl FnMut(Value) -> Result<()>) -> Result<config::Original> {
+    let mut coordinator = None;
+    crate::history::retained(db, "zeek_service_meta", |row| {
+        if row["key"] != config::COORDINATOR_SETTING {
+            return other(row);
+        }
+        if coordinator.is_some() {
+            return Err(bad());
+        }
+        coordinator = Some(config::Original::read(&row)?);
+        Ok(())
+    })?;
+    config::Original::from_source(db, coordinator)
+}
+
+pub(super) fn restore(db: &Connection) -> Result<()> {
+    read(db, |row| {
+        if row["key"] == "hyperagent.notification_preferences" {
+            let mut doc = decode(&row["value_json"])?;
+            doc["version"] = json!(int(&row, "version")?);
+            db.execute(
+                "UPDATE zeek_hyper_config SET preferences=? WHERE id=1",
+                [doc.to_string()],
+            )?;
+            Ok(())
+        } else {
+            restore_intake(db, &row)
+        }
+    })?
+    .install(db)
+}
+
+fn lost_selection() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "Reimport the original coordinator settings into a fresh profile.",
+    )
+    .details(json!({"check":"coordinator_selection_reimport_required"}))
 }
 
 fn reimport() -> Error {
@@ -71,7 +112,7 @@ pub(crate) fn verify(db: &Connection) -> Result<()> {
     let mut query = db.prepare_cached(
         "SELECT 1 FROM zeek_hyper_intake WHERE workspace_id=? AND version=? AND intake=?",
     )?;
-    crate::history::retained(db, "zeek_service_meta", |row| {
+    let coordinator = read(db, |row| {
         if let Some(policy) = source(&row).map_err(|_| reimport())?
             && (!seen.insert(policy.workspace.to_owned())
                 || !query.exists(params![policy.workspace, policy.version, policy.intake])?)
@@ -79,7 +120,15 @@ pub(crate) fn verify(db: &Connection) -> Result<()> {
             return Err(reimport());
         }
         Ok(())
+    })
+    .map_err(|e| {
+        if e.details["check"].is_string() {
+            e
+        } else {
+            lost_selection()
+        }
     })?;
+    coordinator.confirm(db).map_err(|_| lost_selection())?;
     let count: usize = db.query_row("SELECT count(*) FROM zeek_hyper_intake", [], |r| r.get(0))?;
     if count != seen.len() {
         return Err(reimport());

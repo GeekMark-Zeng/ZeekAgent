@@ -129,7 +129,7 @@ pub(super) fn check_marker(db: &Connection, expected: Option<&str>) -> Result<()
 
 pub(super) fn validate(db: &Connection, target: &Path, expected: &str) -> Result<Value> {
     let report = validate_stage(db, target, expected, "review")?;
-    crate::hyper::verify_intake(db)?;
+    crate::hyper::verify_settings(db)?;
     Ok(report)
 }
 

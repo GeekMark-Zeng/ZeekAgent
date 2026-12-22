@@ -5,10 +5,10 @@ use super::*;
 use crate::conversations::digest;
 use std::collections::{BTreeMap, BTreeSet};
 mod delivery;
-mod intake;
 mod notices;
+mod settings;
 mod tasks;
-pub(crate) use intake::verify as verify_intake;
+pub(crate) use settings::verify as verify_settings;
 
 type Index = BTreeMap<String, Value>;
 fn bad() -> Error {
@@ -36,29 +36,6 @@ fn index(db: &Connection, table: &str, key: &str) -> Result<Index> {
         Ok(())
     })?;
     Ok(out)
-}
-
-fn settings(db: &Connection) -> Result<()> {
-    crate::history::retained(db, "zeek_service_meta", |row| {
-        match row["key"].as_str() {
-            Some("hyperagent.coordinator_model") => {
-                let doc = decode(&row["value_json"])?;
-                db.execute("UPDATE zeek_hyper_config SET version=?,enabled=?,dispatch_enabled=?,ceiling=?,model_ref=?
-                    WHERE id=1",params![int(&row,"version")?,flag(&doc,"enabled"),flag(&doc,"dispatch_enabled"),
-                    doc["max_active_work_items"].as_i64().unwrap_or(5),config::original_choice(&doc)?])?;
-            }
-            Some("hyperagent.notification_preferences") => {
-                let mut doc = decode(&row["value_json"])?;
-                doc["version"] = json!(int(&row, "version")?);
-                db.execute(
-                    "UPDATE zeek_hyper_config SET preferences=? WHERE id=1",
-                    [doc.to_string()],
-                )?;
-            }
-            _ => intake::restore(db, &row)?,
-        }
-        Ok(())
-    })
 }
 
 fn conversations(db: &Connection) -> Result<()> {
@@ -196,7 +173,7 @@ fn phase(key: &'static str) -> impl FnOnce(Error) -> Error {
 
 pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
     let mut blockers = BTreeSet::new();
-    settings(db).map_err(phase("history_hyper_config"))?;
+    settings::restore(db).map_err(phase("history_hyper_config"))?;
     conversations(db).map_err(phase("history_hyper_conversations"))?;
     user_inputs(db).map_err(phase("history_hyper_inputs"))?;
     tasks::restore(db, &mut blockers).map_err(phase("history_hyper_work_items"))?;

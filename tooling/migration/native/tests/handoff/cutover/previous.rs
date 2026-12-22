@@ -1,6 +1,7 @@
 //! Frozen v1 review format. Reproduce an earlier, internally consistent
 //! candidate missing its policies using only the private exercise directory.
 use super::*;
+use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use sha2::{Digest, Sha256};
 
@@ -55,6 +56,25 @@ pub(super) fn lose_revision(e: &mut Exercise) {
         "UPDATE zeek_hyper_intake SET version=1 WHERE intake='inherit'",
         1,
     );
+}
+
+pub(super) fn lose_choice(e: &mut Exercise) {
+    old_review(e, None, "UPDATE zeek_hyper_config SET model_ref=NULL", 1);
+}
+
+pub(super) fn plain_reference(e: &mut Exercise) {
+    old_review(
+        e,
+        None,
+        "UPDATE zeek_hyper_config SET model_ref='second/test-model'",
+        1,
+    );
+}
+
+pub(super) fn replace_owner(e: &mut Exercise) {
+    old_review(e, None, "UPDATE zeek_hyper_config SET model_ref='zeek.coordinator/1' || char(10) ||
+        json_object('model_ref','second/test-model','provider_id',(SELECT id FROM zeek_providers WHERE source_key='first'))",
+        1);
 }
 
 fn old_review(

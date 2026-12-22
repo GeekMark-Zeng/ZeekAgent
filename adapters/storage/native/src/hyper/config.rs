@@ -7,12 +7,14 @@ pub(super) fn enabled(db: &Connection) -> Result<bool> {
 }
 
 use zeekagent_models::Binding;
+mod original;
+pub(super) use original::{COORDINATOR_SETTING, Original};
 
 /// Explicit selections include the resource identity. The prefix cannot be
 /// entered as a model reference. Never derive an existing pin from a live name.
 const PIN_FORMAT: &str = "zeek.coordinator/1\n";
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Explicit {
     model_ref: String,
@@ -24,30 +26,35 @@ impl Explicit {
         Ok(format!("{PIN_FORMAT}{}", serde_json::to_string(self)?))
     }
 
+    fn decode(contents: &str) -> Result<Self> {
+        let value = zeekagent_domain::strict_json(contents)?;
+        if !value.is_object() {
+            return Err(Error::unavailable());
+        }
+        Ok(serde_json::from_value(value)?)
+    }
+
     fn stored(db: &Connection, version: i64, raw: &str) -> Result<Self> {
         if let Some(contents) = raw.strip_prefix(PIN_FORMAT) {
-            return Ok(serde_json::from_str(contents)?);
+            return Self::decode(contents);
         }
         // Early candidates projected only the display reference. Recover the
         // missing owner only from the matching authenticated import record.
         let mut owner = None;
         let mut seen = false;
         crate::history::retained(db, "zeek_service_meta", |row| {
-            if row["key"] != "hyperagent.coordinator_model" {
+            if row["key"] != COORDINATOR_SETTING {
                 return Ok(());
             }
             if seen {
                 return Err(Error::unavailable());
             }
             seen = true;
-            if row["version"] == version {
-                let record: Value = match row["value_json"].as_str() {
-                    Some(data) => serde_json::from_str(data)?,
-                    None => row["value_json"].clone(),
-                };
-                if record["model_ref"] == raw {
-                    owner = record["provider_id"].as_str().map(String::from);
-                }
+            if row["version"] == version
+                && let Some(pin) = Original::read(&row)?.pin
+                && pin.model_ref == raw
+            {
+                owner = pin.provider_id;
             }
             Ok(())
         })?;
@@ -56,19 +63,6 @@ impl Explicit {
             provider_id: owner,
         })
     }
-}
-
-pub(super) fn original_choice(doc: &Value) -> Result<Option<String>> {
-    doc["model_ref"]
-        .as_str()
-        .map(|name| {
-            Explicit {
-                model_ref: name.into(),
-                provider_id: doc["provider_id"].as_str().map(String::from),
-            }
-            .encode()
-        })
-        .transpose()
 }
 
 fn selected(db: &Connection, explicit: Option<&Explicit>) -> Result<Option<(String, Binding)>> {

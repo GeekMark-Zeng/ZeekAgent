@@ -19,8 +19,25 @@ def export_case(
     directory: Path, *, answer: bool = True, finished: bool = False, state: str = ""
 ) -> str:
     directory.mkdir()
+    if state in {"previous-11", "previous-12", "unexpected-11"}:
+        from tests.compatibility.rust_history.test_profile import _copy
+
+        source = _copy(directory, int(state.split("-")[1]))
+        key = "hyperagent.coordinator_model"
+        with closing(sqlite3.connect(source)) as db, db:
+            db.execute("DELETE FROM zeek_service_meta WHERE key=?", (key,))
+            if state == "unexpected-11":
+                db.execute(
+                    "INSERT INTO zeek_service_meta(key, value_json, version) VALUES(?, ?, 2)",
+                    (key, json.dumps({"enabled": True, "dispatch_enabled": True})),
+                )
+        return publish(directory, source, directory / "assets")
     boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
-    if state == "browser":
+    if state.startswith("pin-"):
+        from tests.compatibility.rust_history.managed import coordinator_case
+
+        source = asyncio.run(coordinator_case(directory, state))
+    elif state == "browser":
         from tests.compatibility.rust_history.browser import capture_browser
 
         source = asyncio.run(capture_browser(directory))
@@ -68,6 +85,10 @@ def export_case(
     agents = directory / "profile" / "agents"
     if agents.exists():
         shutil.copytree(agents, assets / "agents")
+    return publish(directory, source, assets)
+
+
+def publish(directory: Path, source: Path, assets: Path) -> str:
     digest = export_profile(source, assets, directory / "package")
     (directory / "transfer.sha256").write_text(digest, encoding="ascii")
     return digest
@@ -125,6 +146,23 @@ if __name__ == "__main__":
                     "managed",
                     "managed-open",
                     "managed-pin",
+                    "pin-reference-type",
+                    "pin-owner-type",
+                    "pin-owner-only",
+                    "pin-unknown",
+                    "pin-duplicate",
+                    "pin-not-object",
+                    "pin-stale",
+                    "pin-no-owner",
+                    "pin-intact",
+                    "pin-implicit",
+                    "pin-disabled",
+                    "pin-enabled-type",
+                    "pin-dispatch-type",
+                    "pin-activation-epoch",
+                    "previous-11",
+                    "previous-12",
+                    "unexpected-11",
                     "adopted",
                     "browser",
                     "waiting_approval",

@@ -2,6 +2,8 @@ use super::*;
 use zeekagent_storage::{Call, history::cutover as service};
 #[path = "cutover/intake.rs"]
 mod intake;
+#[path = "cutover/previous.rs"]
+mod previous;
 #[path = "cutover/studio.rs"]
 mod studio;
 
@@ -134,6 +136,47 @@ async fn the_old_writer_is_fenced_until_a_verified_rollback_without_new_work() {
         fs::read(&e.backup).unwrap()
     );
     e.old("open");
+}
+
+#[test]
+fn a_lost_coordinator_pin_in_an_earlier_review_requires_reimport() {
+    let mut e = Exercise::with_source("pin-intact", None);
+    previous::lose_choice(&mut e);
+    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    assert_eq!(
+        history::diagnostic(&error)["check"],
+        "coordinator_selection_reimport_required"
+    );
+    assert_eq!(history::status(&e.case.target).unwrap()["stage"], "review");
+}
+
+#[test]
+fn an_earlier_review_cannot_replace_the_coordinator_provider() {
+    let mut e = Exercise::with_source("pin-intact", None);
+    previous::replace_owner(&mut e);
+    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    assert_eq!(
+        history::diagnostic(&error)["check"],
+        "coordinator_selection_reimport_required"
+    );
+}
+
+#[tokio::test]
+async fn an_earlier_plain_model_reference_is_visible_but_not_active_during_review() {
+    let mut e = Exercise::with_source("pin-intact", None);
+    previous::plain_reference(&mut e);
+    let file = e.case.target.join("native.sqlite3");
+    let sealed = fs::read(&file).unwrap();
+    let view = history::Inspection::open(&e.case.target, &e.review).unwrap();
+    let status = view.read(Call::new("getHyperAgent")).await.unwrap().body;
+    assert_eq!(status["coordinator_model_ref"], "second/test-model");
+    assert_eq!(status["model_reason"], "read_only_review");
+    assert_eq!(status["dispatch_enabled"], false);
+    assert!(status["effective_model_ref"].is_null());
+    assert!(view.read(Call::new("updateHyperAgent")).await.is_err());
+    drop(view);
+    assert!(sealed == fs::read(file).unwrap());
+    history::activate(&e.case.target, &e.review).unwrap();
 }
 
 #[tokio::test]

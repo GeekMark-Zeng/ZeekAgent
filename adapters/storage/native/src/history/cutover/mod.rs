@@ -212,7 +212,7 @@ pub(super) fn ready(db: &Connection) -> Result<()> {
         // An earlier binary may have activated a candidate without starting
         // the writer yet. Retain the option to roll back that exact pair.
         if state.phase == "active" && !state.closed && state.write.is_none() {
-            crate::hyper::verify_intake(db)?;
+            crate::hyper::verify_settings(db)?;
         }
     }
     Ok(())

@@ -1,6 +1,9 @@
 """A real, stopped current-26 delegated run, with no model network traffic."""
 
 import asyncio
+import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from tests.api.test_hyperagent_dispatch import (
@@ -15,6 +18,57 @@ from tests.api.test_hyperagent_dispatch import (
 from tests.compatibility.rust_history.current26 import stopped_copy
 from tests.integration.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
+
+
+async def coordinator_case(directory: Path, state: str) -> Path:
+    """Damage a specific field only in the private stopped fixture."""
+    from tests.api.test_hyperagent_planning import choose
+
+    profile = directory / "profile"
+    profile.mkdir()
+    async with dispatch_service(profile, []) as (_, client, *_):
+        settings = (await client.get(ROOT)).raise_for_status().json()
+        assert settings["effective_model_ref"] == "first/test-model"
+        (await choose(client, settings, "second/test-model", "pin")).raise_for_status()
+    (profile / "blobs").mkdir(exist_ok=True)
+    source = stopped_copy(profile / "zeek.db")
+    key = "hyperagent.coordinator_model"
+    with closing(sqlite3.connect(source)) as db, db:
+        (encoded,) = db.execute(
+            "SELECT value_json FROM zeek_service_meta WHERE key=?", (key,)
+        ).fetchone()
+        doc = json.loads(encoded)
+        assert doc["model_ref"] == "second/test-model" and doc["provider_id"]
+        if state == "pin-reference-type":
+            doc["model_ref"] = ["second/test-model"]
+        elif state == "pin-owner-type":
+            doc["provider_id"] = 123
+        elif state == "pin-owner-only":
+            doc.pop("model_ref")
+        elif state == "pin-unknown":
+            doc["reference"] = doc.pop("model_ref")
+            doc.pop("provider_id")
+        elif state == "pin-stale":
+            doc["provider_id"] = "provider_" + "0" * 32
+        elif state == "pin-no-owner":
+            doc.pop("provider_id")
+        elif state == "pin-implicit":
+            doc = {"dispatch_enabled": True, "max_active_work_items": 3}
+        elif state == "pin-disabled":
+            doc.update(enabled=False, dispatch_enabled=True)
+        elif state == "pin-enabled-type":
+            doc["enabled"] = 1
+        elif state == "pin-dispatch-type":
+            doc["dispatch_enabled"] = 1
+        elif state == "pin-activation-epoch":
+            doc["activation_epoch"] = 0
+        encoded = json.dumps(doc)
+        if state == "pin-duplicate":
+            encoded = encoded[:-1] + ', "model_ref":null}'
+        elif state == "pin-not-object":
+            encoded = "null"
+        db.execute("UPDATE zeek_service_meta SET value_json=? WHERE key=?", (encoded, key))
+    return source
 
 
 async def intake_policies(directory: Path) -> None:
