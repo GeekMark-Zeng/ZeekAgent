@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-22
 ---
 
 # 如何选择验证范围
@@ -13,10 +13,10 @@ reviewed: 2026-12-20
 | --- | --- |
 | 入口路由 | `npm run test:entry` |
 | 桌面组件 | `npm test -- tests/client/hyperagent-message-panel.test.tsx` |
-| 服务行为 | `npm run core:test -- -q tests/api/test_hyperagent_milestones.py` |
+| 服务行为 | `npm run core:test -- -p zeekagent-coordination` |
 | HTTP 契约 | `npm run check:contracts` 和 `npm run test:contracts` |
 | 文档 | `npm run test:docs` 和 `npm run check:docs` |
-| 桌面发行 | `npm run desktop:pack` 包含 Windows 包检查。再运行 `npm run test:sidecar` 核对隔离、进程监管和 SDK 迁移。 |
+| 桌面发行 | `npm run desktop:pack` 核对发布内容。再运行 `npm run test:sidecar` 检查监督进程、原生 CLI 和隔离工作区的重启回读。 |
 
 ### 验证真实桌面
 
@@ -24,7 +24,7 @@ reviewed: 2026-12-20
 
 ### 对比负载
 
-从根目录执行 `npm run eval:load`，在 Windows 本机运行一次离线 24 并发测试。每轮在代码仓库外新建独立的临时目录，退出时自动清理，避免共享 pytest 临时目录的锁和权限影响测试。
+先执行 `npm run fixtures:setup` 和 `npm run prepare:sidecar`。在 Windows 仓库根目录运行 `npm run eval:load` 验证原生包，以 `npm run eval:load -- --legacy` 对照旧服务。两者使用同一个浏览器工作进程和 SDK。每轮独立启动 2 组各 14 张工单，保留 24 个执行名额、10 个模型名额、142 次本地请求和原时限，退出时清理独立临时目录。
 
 执行 `npm run eval:room -- sundial-0123a` 只输出固定任务文本，不发送消息。每次换用新目录，并在桌面端单独确认模型和模式。
 
@@ -38,10 +38,10 @@ reviewed: 2026-12-20
 在仓库根目录新开 PowerShell。每轮派发 10 张工单，模型由本地脚本模拟，实际使用配对的 Electron 浏览器。临时目录中的日志记录了重启、资源采样和最终状态。pytest 会清空指定的测试目录，须每次新建。
 
 ```powershell
-$env:ZEEK_HYPER_REPLAY = 'burst'
-$env:ZEEK_HYPER_NATIVE_HEAP = '1'
+$env:ZEEK_NATIVE_ENDURANCE = '1'
+$env:ZEEK_TEST_PACKAGED = '1'
 $run = Join-Path $env:TEMP ('zeek-replay-' + [guid]::NewGuid())
-npm.cmd run core:test -- -q -s --basetemp=$run tests/runtime/test_hyperagent_event_replay.py
+npm.cmd run fixtures:test -- -q -s --basetemp=$run tests/benchmarks/test_native_endurance.py -k service_restart
 ```
 
 [Windows 稳定性](stability.zh-CN.md) · [会议室实测](results.zh-CN.md) · [测试数据](../../tests/evaluation/tide/fixtures/)

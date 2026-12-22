@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # 单独运行 CoreService
@@ -15,7 +15,7 @@ npm run core:cli -- --version
 npm run core:dev
 ~~~
 
-`core:setup` 在仓库根目录运行 `uv sync --locked`。其他命令使用已有的 Python 3.12 虚拟环境。独立服务默认数据路径为 `.dev/core-service/local`。长期保存数据请用 `--data-dir` 指定绝对路径。相对参数从仓库根目录解析。
+`core:setup` 按 Cargo 锁文件构建原生程序。独立服务默认使用 `.dev/core-service/local`。可传入 `--data-dir`，相对路径从仓库根目录解析。启动命令不会升级或覆盖旧库。选择历史数据前请阅读[数据恢复指南](recovery.zh-CN.md)。
 
 ### 在第二个终端检查就绪状态
 
@@ -29,6 +29,6 @@ Invoke-RestMethod http://127.0.0.1:8765/api/v1/capabilities
 
 ### 运行时工具
 
-安装可选服务商 SDK 前运行 `npm run core:cli -- provider-runtime --help`。用 `npm run core:cli -- database --help` 查看离线命令。维护 Studio 数据库时使用[随包解释器](recovery.zh-CN.md)。
+`npm run core:cli -- provider-runtime --help` 查看本地适配器检查方式。`npm run core:cli -- database --help` 查看离线维护命令。运行 `npm run core:cli -- health` 或 `npm run core:cli -- workspaces` 核对服务状态。需要其他端口时，在子命令前加 `--endpoint 127.0.0.1:8766`。
 
 [HTTP 服务](../reference/api/api-reference.zh-CN.md)只在回环地址运行。保留 Host 和 Origin 检查。

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # Run CoreService separately
@@ -15,7 +15,7 @@ npm run core:cli -- --version
 npm run core:dev
 ~~~
 
-`core:setup` runs `uv sync --locked` at the repository root. The other commands use its existing Python 3.12 virtual environment. The default standalone data path is `.dev/core-service/local`. Use an absolute `--data-dir` for a persistent profile. Relative arguments are resolved from the repository root.
+`core:setup` builds the native programs from the locked Cargo workspace. The standalone service defaults to `.dev/core-service/local`. Pass `--data-dir` to choose a different profile. Relative paths start at the repository root. Startup never upgrades or overwrites a legacy database. See [recovery](recovery.md) before selecting old data.
 
 ### Check readiness in a second terminal
 
@@ -29,6 +29,6 @@ Use `npm run core:dev -- --port 8766` to select another port. Point Studio's ext
 
 ### Runtime tools
 
-Run `npm run core:cli -- provider-runtime --help` before installing optional provider SDKs. Use `npm run core:cli -- database --help` to inspect offline commands. Maintenance for Studio uses the [bundled interpreter](recovery.md).
+Use `npm run core:cli -- provider-runtime --help` to inspect a local adapter and `npm run core:cli -- database --help` for the offline maintenance program. Run `npm run core:cli -- health` or `npm run core:cli -- workspaces` to check the running service. Place `--endpoint 127.0.0.1:8766` before the command to select a different port.
 
 Keep the [HTTP service](../reference/api/api-reference.md) on loopback. Host and Origin checks are part of its local trust model.

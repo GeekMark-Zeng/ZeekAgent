@@ -25,3 +25,31 @@ test("CoreService entry preserves invalid command failures from any directory", 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Expected setup/);
 });
+
+test("standalone development resolves an explicit profile exactly once from the repository root", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  const argv = nativeCommand("serve", ["--port", "8767", "--data-dir", "my data"], root);
+  assert.deepEqual(argv.slice(argv.indexOf("--") + 1), [
+    "--port", "8767", "--data-dir", resolve(root, "my data"),
+  ]);
+});
+
+test("a server flag cannot be mistaken for the offline maintenance entry", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  const argv = nativeCommand("cli", ["--data-dir=database"], root);
+  assert.ok(argv.includes("zeekagent-server"));
+  assert.ok(argv.includes(resolve(root, "database")));
+});
+
+test("offline maintenance has its own native binary and never receives a default data path", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  const argv = nativeCommand("cli", ["database", "verify-profile", "--target", "candidate"], root);
+  assert.ok(argv.includes("zeekagent-migrate"));
+  assert.deepEqual(argv.slice(argv.indexOf("--") + 1), ["verify-profile", "--target", "candidate"]);
+});
+
+test("a focused Rust test request stays limited to the requested package", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  assert.deepEqual(nativeCommand("test", ["-p", "zeekagent-runtime"], root),
+    ["test", "--locked", "-p", "zeekagent-runtime"]);
+});

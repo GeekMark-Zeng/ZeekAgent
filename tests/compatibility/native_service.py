@@ -16,7 +16,12 @@ import httpx
 ROOT = Path(__file__).parents[2]
 API = "/api/v1"
 SUFFIX = ".exe" if sys.platform == "win32" else ""
-BIN = ROOT / "target" / ("release" if os.environ.get("ZEEK_RELEASE") == "1" else "debug")
+PACKAGED = os.environ.get("ZEEK_TEST_PACKAGED") == "1"
+BIN = (
+    ROOT / "desktop-resources/core-runtime"
+    if PACKAGED
+    else ROOT / "target" / ("release" if os.environ.get("ZEEK_RELEASE") == "1" else "debug")
+)
 
 
 @contextmanager

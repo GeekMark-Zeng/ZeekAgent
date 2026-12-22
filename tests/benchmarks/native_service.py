@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from tests.compatibility.native_service import API, BIN, ROOT, native_client, provider
+from tests.compatibility.native_service import API, BIN, PACKAGED, ROOT, native_client, provider
 from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
 
 
@@ -157,7 +157,7 @@ async def paired(directory, secret, url, *, observe=False):
         str(ROOT / "node_modules/electron/dist/electron.exe"),
         str(helper),
         str(directory),
-        str(ROOT / "resources/browser_sdk"),
+        str(BIN / "browser_sdk" if PACKAGED else ROOT / "resources/browser_sdk"),
         "--background-replay",
         "--isolated-pages",
     ]

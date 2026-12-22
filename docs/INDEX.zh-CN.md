@@ -34,7 +34,7 @@ reviewed: 2026-12-22
 |---|---|---|---|
 | [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-19 | 337141458062 |
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
-| [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-19 | 7287e500b519 |
+| [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 5981c326ffbb |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f67e06b6ffd2 |
@@ -54,7 +54,7 @@ reviewed: 2026-12-22
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-19 | aedde077901a |
+| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-22 | ea777e1b20d9 |
 
 ## reference
 
@@ -76,7 +76,7 @@ reviewed: 2026-12-22
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-19 | 815cac936e49 |
+| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-22 | 377d3b38d138 |
 
 ## roadmap
 
@@ -89,7 +89,7 @@ reviewed: 2026-12-22
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-20 | c4ef5d794ed9 |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-22 | daf9b0504f8e |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
 | [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | 12cb0dbbdfc0 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

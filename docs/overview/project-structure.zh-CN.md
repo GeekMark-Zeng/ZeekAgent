@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # 仓库地图
 
 [English](project-structure.md) · [使用手册](../README.zh-CN.md)
 
-在根目录运行 `npm start`。首次准备客户端执行 `npm run setup`，需要开发服务端时再执行 `npm run core:setup`。npm 工作区与 Python 分发包分别读取根目录的锁文件。
+在根目录运行 `npm start`。首次准备客户端执行 `npm run setup`，开发原生服务时执行 `npm run core:setup`。npm 与 Cargo 分别读取根目录锁文件。`npm run fixtures:setup` 为离线转换、对照测试与契约检查准备锁定的 Python 环境。
 
 ~~~mermaid
 flowchart LR

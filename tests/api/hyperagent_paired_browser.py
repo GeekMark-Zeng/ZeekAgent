@@ -3,7 +3,6 @@
 import asyncio
 import json
 import os
-import shutil
 import socket
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
@@ -71,22 +70,22 @@ async def browser_process(
             cwd=studio,
         )
         assert await build.wait() == 0
-        if isolated_pages:
-            shutil.copyfile(
-                studio / "apps/desktop/sidecar/studio_browser_worker.py",
-                helper.with_suffix(".supervisor.py"),
-            )
     (root / "endpoint.json").write_text(json.dumps(port))
     original_epoch = app.state.browser_host.epoch
     environment = dict(os.environ)
     environment.pop("ELECTRON_RUN_AS_NODE", None)
     environment.pop("NODE_OPTIONS", None)
     environment.pop("NODE_PATH", None)
+    assets = (
+        REPOSITORY / "desktop-resources/core-runtime"
+        if os.getenv("ZEEK_TEST_PACKAGED") == "1"
+        else REPOSITORY / "resources"
+    )
     command = [
         str(studio / "node_modules/electron/dist/electron.exe"),
         str(helper),
         str(root),
-        str(REPOSITORY / "resources/browser_sdk"),
+        str(assets / "browser_sdk"),
         *(["--background-replay"] if background else []),
         *(["--observe-resources"] if observe_resources else []),
         *(["--isolated-pages"] if isolated_pages else []),

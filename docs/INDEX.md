@@ -34,7 +34,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Reuse a procedure](guides/automation.md) | current | 2026-12-19 | 333a8e5c56ac |
 | [Control what reaches the next turn](guides/context.md) | current | 2026-12-19 | 205015f87dd0 |
-| [Run CoreService separately](guides/core-service.md) | current | 2026-12-19 | c4db71b519d4 |
+| [Run CoreService separately](guides/core-service.md) | current | 2026-12-22 | 26912b40d01b |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-19 | 26abdb617cb2 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-20 | a4f12b6aa09b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | 0a1125944959 |
@@ -54,7 +54,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Repository map](overview/project-structure.md) | current | 2026-12-19 | 5b003d084657 |
+| [Repository map](overview/project-structure.md) | current | 2026-12-22 | 98bee7bb3c23 |
 
 ## reference
 
@@ -76,7 +76,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Maintain OpenAPI](reference/api/openapi/README.md) | current | 2026-12-19 | 9c1b869185a7 |
+| [Maintain OpenAPI](reference/api/openapi/README.md) | current | 2026-12-22 | a69b367ce501 |
 
 ## roadmap
 
@@ -89,7 +89,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-20 | ac6517cc1ef0 |
+| [Choose a verification path](verification/README.md) | current | 2026-12-22 | 72d27093f041 |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
 | [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | acf80fadcce5 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

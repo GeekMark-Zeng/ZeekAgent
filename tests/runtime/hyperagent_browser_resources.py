@@ -4,7 +4,44 @@ import asyncio
 import json
 import os
 import subprocess
+from contextlib import ExitStack
 from time import monotonic
+
+
+def _suspended_with_input(command, environment, flags, payload):
+    """Give the owned child only two explicitly listed standard handles."""
+    import _winapi
+    import msvcrt
+
+    import pywintypes
+
+    if not payload or len(payload) > 256:
+        raise ValueError("Invalid private browser startup frame.")
+    with ExitStack() as stack:
+        read_fd, write_fd = os.pipe()
+        stack.callback(os.close, read_fd)
+        with os.fdopen(write_fd, "wb") as writer:
+            writer.write(payload)
+        output = stack.enter_context(open(os.devnull, "wb"))
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESTDHANDLES
+        startup.hStdInput = msvcrt.get_osfhandle(read_fd)
+        startup.hStdOutput = startup.hStdError = msvcrt.get_osfhandle(output.fileno())
+        startup.lpAttributeList = {"handle_list": [startup.hStdInput, startup.hStdOutput]}
+        os.set_inheritable(read_fd, True)
+        os.set_inheritable(output.fileno(), True)
+        process, thread, pid, _ = _winapi.CreateProcess(
+            command[0],
+            subprocess.list2cmdline(command),
+            None,
+            None,
+            True,
+            flags,
+            environment,
+            None,
+            startup,
+        )
+        return pywintypes.HANDLE(process), pywintypes.HANDLE(thread), pid
 
 
 class BrowserReplayGroup:
@@ -27,7 +64,7 @@ class BrowserReplayGroup:
             if self.process:
                 self.process.Close()
 
-    def launch(self, command, environment):
+    def launch(self, command, environment, *, stdin=None):
         import win32process
 
         from zeekagent.adapters.processes.api.windows_job import WindowsJob
@@ -38,17 +75,22 @@ class BrowserReplayGroup:
             | win32process.CREATE_NO_WINDOW
             | win32process.CREATE_UNICODE_ENVIRONMENT
         )
-        self.process, thread, self.pid, _ = win32process.CreateProcess(
-            command[0],
-            subprocess.list2cmdline(command),
-            None,
-            None,
-            False,
-            flags,
-            environment,
-            None,
-            win32process.STARTUPINFO(),
-        )
+        if stdin is not None:
+            self.process, thread, self.pid = _suspended_with_input(
+                command, environment, flags, stdin
+            )
+        else:
+            self.process, thread, self.pid, _ = win32process.CreateProcess(
+                command[0],
+                subprocess.list2cmdline(command),
+                None,
+                None,
+                False,
+                flags,
+                environment,
+                None,
+                win32process.STARTUPINFO(),
+            )
         try:
             self.job = WindowsJob(self.pid)
             win32process.ResumeThread(thread)

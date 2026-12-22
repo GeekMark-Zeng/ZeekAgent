@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # Repository map
 
 [简体中文](project-structure.zh-CN.md) · [Handbook](../README.md)
 
-Run `npm start` from the root. Use `npm run setup` for the first desktop installation and `npm run core:setup` for Python development. npm workspaces and Python use their respective root lockfiles.
+Run `npm start` from the root. Use `npm run setup` for the client and `npm run core:setup` for the native service. npm and Cargo use the root lockfiles. `npm run fixtures:setup` prepares a pinned Python environment for offline conversion, comparison fixtures and contract checks.
 
 ~~~mermaid
 flowchart LR
