@@ -20,6 +20,7 @@ use crate::{Call, Error, Reply, RequestKey, Result, Store};
 
 pub use access::{load_binding, resolve_credential, verify_access};
 pub(crate) use access::{load_embedding, model_index, with_effort};
+pub(crate) use catalog::identity as provider_identity;
 pub(crate) use files::{exported, relocate, synchronize};
 pub use jobs::{load_job_binding, publish_discovery};
 pub(crate) use legacy::restore_provider;

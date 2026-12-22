@@ -82,6 +82,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 | --- | --- |
 | `workspace_intake_reimport_required` | 早期候选库遗漏或改动了工作区的 HyperAgent 接单策略或版本。保持两端停服。尚未登记切换时，保留旧副本，用已核实的迁移包导入全新目录，另存新的复核摘要并重新验证。 |
 | `coordinator_selection_reimport_required` | 早期候选库与原来的 HyperAgent 设置不一致。按上一步重新导入，核对保存的模型和服务商。 |
+| `provider_catalog_reimport_required` | 早期候选库遗漏了归档 `config.yaml` 中的用户服务商，或与原服务商目录不一致。重新导入全新目录，分别核对用户选择和工作区覆盖。 |
+| `provider_source_conflict` | 归档的用户配置启用了原目录中已删除或停用的服务商。先在原服务核对并解决冲突，再重新冷备。保持已撤销凭据和未批准的工作区端点停用。 |
 | `history_hyper_config` | 核查原库设置是否损坏、含重复键、开关类型错误或仅有服务商却无模型。先在原服务解决问题，再重新冷备。不要改写迁移包。 |
 | 遗留的服务商可用性测试中断 | 仅当 `interrupted_provider_probes` 明确列出、无其他归属和引用且人工查明后，执行 `archive-probe --target <候选库> --review-sha256 <当前摘要> --job-sha256 <单项摘要> --operator <操作人>`。只封存这一项，执行结果和用量仍未知。 |
 | 已暂停、待输入或待审批 | 对能核实检查点、来源、权限和全部先前效果的任务执行 `prepare-resume`。任务保持等待。激活后分别由用户明确继续、回答或重新决定这一次审批。 |

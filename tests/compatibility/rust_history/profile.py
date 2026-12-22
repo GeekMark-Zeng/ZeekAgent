@@ -33,7 +33,11 @@ def export_case(
                 )
         return publish(directory, source, directory / "assets")
     boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
-    if state.startswith("pin-"):
+    if state.startswith("catalog-"):
+        from tests.compatibility.rust_history.providers import catalog_case
+
+        source = asyncio.run(catalog_case(directory, state))
+    elif state.startswith("pin-"):
         from tests.compatibility.rust_history.managed import coordinator_case
 
         source = asyncio.run(coordinator_case(directory, state))
@@ -106,13 +110,17 @@ def export_revisions(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    if "cutover" in sys.argv[2:] or "cutover-intake" in sys.argv[2:]:
+    if {"cutover", "cutover-intake", "cutover-catalog"}.intersection(sys.argv[2:]):
         directory = Path(sys.argv[1])
         directory.mkdir()
         if "cutover-intake" in sys.argv[2:]:
             from tests.compatibility.rust_history.managed import intake_policies
 
             asyncio.run(intake_policies(directory))
+        elif "cutover-catalog" in sys.argv[2:]:
+            from tests.compatibility.rust_history.providers import catalog_case
+
+            asyncio.run(catalog_case(directory, "catalog-workspace"))
         else:
             asyncio.run(capture(directory, finished=True))
         profile = directory / "profile"
@@ -146,6 +154,13 @@ if __name__ == "__main__":
                     "managed",
                     "managed-open",
                     "managed-pin",
+                    "catalog-workspace",
+                    "catalog-inactive",
+                    "catalog-deleted",
+                    "catalog-disabled",
+                    "catalog-replaced",
+                    "catalog-recreated",
+                    "catalog-revoked",
                     "pin-reference-type",
                     "pin-owner-type",
                     "pin-owner-only",

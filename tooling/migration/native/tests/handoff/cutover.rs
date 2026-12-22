@@ -139,6 +139,36 @@ async fn the_old_writer_is_fenced_until_a_verified_rollback_without_new_work() {
 }
 
 #[test]
+fn a_review_that_omitted_the_user_provider_catalog_must_be_imported_again() {
+    let mut e = Exercise::with_source("catalog-workspace", None);
+    previous::omit_user_catalog(&mut e, None);
+    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    assert_eq!(
+        history::diagnostic(&error)["check"],
+        "provider_catalog_reimport_required"
+    );
+    assert_eq!(history::status(&e.case.target).unwrap()["stage"], "review");
+}
+
+#[tokio::test]
+async fn an_earlier_user_catalog_omission_cannot_start_but_retains_safe_rollback() {
+    let mut e = Exercise::with_source("cutover-catalog", None);
+    let binding = e.prepare();
+    e.activate(&binding);
+    let old = previous::omit_user_catalog(&mut e, Some(&binding)).unwrap();
+    if let Ok(store) = Store::open(e.case.target.clone()).await {
+        store.shutdown().await.unwrap();
+        panic!("An activation missing the user catalog was allowed to open");
+    }
+    assert!(service::complete(&e.case.target, &old).is_err());
+    assert_eq!(
+        service::rollback(&e.case.target, &old).unwrap()["stage"],
+        "retired"
+    );
+    assert!(!e.marker().exists());
+}
+
+#[test]
 fn a_lost_coordinator_pin_in_an_earlier_review_requires_reimport() {
     let mut e = Exercise::with_source("pin-intact", None);
     previous::lose_choice(&mut e);

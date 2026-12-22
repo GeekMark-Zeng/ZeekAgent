@@ -114,6 +114,7 @@ pub fn diagnostic(error: &Error) -> Value {
         "history_hyper_config",
         "workspace_intake_reimport_required",
         "coordinator_selection_reimport_required",
+        "provider_catalog_reimport_required",
         "history_hyper_conversations",
         "history_hyper_inputs",
         "history_hyper_tasks",

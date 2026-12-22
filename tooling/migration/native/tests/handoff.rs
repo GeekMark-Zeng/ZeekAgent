@@ -620,6 +620,9 @@ mod browser;
 #[path = "handoff/coordinator.rs"]
 mod coordinator;
 
+#[path = "handoff/providers.rs"]
+mod providers;
+
 #[path = "handoff/replay.rs"]
 mod replay;
 

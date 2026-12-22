@@ -15,7 +15,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use files::{Change, Scope};
-pub(crate) use history::{import_history, relocate_profile};
+pub(crate) use history::{import_history, relocate_profile, verify_user_catalog};
 pub(crate) use resources::McpSessions;
 pub(crate) use resources::attach;
 pub use resources::install_address;

@@ -62,6 +62,28 @@ pub(super) fn lose_choice(e: &mut Exercise) {
     old_review(e, None, "UPDATE zeek_hyper_config SET model_ref=NULL", 1);
 }
 
+pub(super) fn omit_user_catalog(e: &mut Exercise, binding: Option<&str>) -> Option<String> {
+    let first = old_review(
+        e,
+        binding,
+        "DELETE FROM zeek_model_bindings WHERE scope=''",
+        2,
+    );
+    let second = old_review(
+        e,
+        first.as_deref(),
+        "DELETE FROM zeek_provider_versions WHERE provider_id IN
+           (SELECT id FROM zeek_providers WHERE workspace_id IS NULL)",
+        1,
+    );
+    old_review(
+        e,
+        second.as_deref(),
+        "DELETE FROM zeek_providers WHERE workspace_id IS NULL",
+        1,
+    )
+}
+
 pub(super) fn plain_reference(e: &mut Exercise) {
     old_review(
         e,

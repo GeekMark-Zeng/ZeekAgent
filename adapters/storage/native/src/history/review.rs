@@ -130,6 +130,12 @@ pub(super) fn check_marker(db: &Connection, expected: Option<&str>) -> Result<()
 pub(super) fn validate(db: &Connection, target: &Path, expected: &str) -> Result<Value> {
     let report = validate_stage(db, target, expected, "review")?;
     crate::hyper::verify_settings(db)?;
+    if !report["blockers"]
+        .as_array()
+        .is_some_and(|issues| issues.iter().any(|v| v == "provider_source_conflict"))
+    {
+        crate::configuration::verify_user_catalog(db, target)?;
+    }
     Ok(report)
 }
 

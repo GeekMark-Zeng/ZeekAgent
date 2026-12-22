@@ -502,30 +502,122 @@ fn resource_catalog(db: &Connection, profile: &Path, issues: &mut BTreeSet<Strin
     })
 }
 
-/// Older clients could execute directly from the user settings file before
-/// the provider catalog had ever been populated. Reproduce this one case
-/// only. Any tombstone, disabled binding or version history stays authoritative.
-fn uncached_user_models(db: &Connection, root: &Path, issues: &mut BTreeSet<String>) -> Result<()> {
-    if db.prepare_cached(
-        "SELECT 1 FROM zeek_history_rows WHERE table_name IN ('zeek_providers','zeek_provider_versions')
-           AND json_extract(entity_json,'$.workspace_id') IS NULL LIMIT 1"
-    )?.exists([])? ||db.prepare_cached("SELECT 1 FROM zeek_providers WHERE workspace_id IS NULL")?.exists([])?{
-        return Ok(());
-    }
+/// Legacy versions carry provider_id, not workspace_id. Only a verified
+/// project owner can exclude a version from the user catalog. An orphan
+/// must never become permission to repopulate a missing user provider.
+fn user_index(db: &Connection) -> Result<bool> {
+    Ok(db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_providers WHERE workspace_id IS NULL
+         UNION ALL SELECT 1 FROM zeek_history_rows WHERE table_name='zeek_providers'
+           AND json_extract(entity_json,'$.workspace_id') IS NULL
+         UNION ALL SELECT 1 FROM zeek_history_rows h WHERE table_name='zeek_provider_versions'
+           AND NOT EXISTS (SELECT 1 FROM zeek_providers p
+             WHERE p.id=json_extract(h.entity_json,'$.provider_id') AND p.workspace_id IS NOT NULL)
+         LIMIT 1",
+        )?
+        .exists([])?)
+}
+
+fn archived_models(db: &Connection, root: &Path) -> Result<Option<Value>> {
     let Some((size, hash)) = db
         .prepare_cached("SELECT size,sha256 FROM zeek_history_objects WHERE path='config.yaml'")?
         .query_row([], |r| Ok((r.get::<_, u64>(0)?, r.get::<_, String>(1)?)))
         .optional()?
     else {
-        return Ok(());
+        return Ok(None);
     };
     let scope = files::Scope::load(db, root, None, false)?;
     let raw = scope.read("config.yaml")?.ok_or_else(bad)?;
     if raw.len() as u64 != size || files::hash(Some(&raw)) != format!("sha256:{hash}") {
         return Err(bad());
     }
-    let revision = document::Revision::parse(scope, Some(raw))?;
-    let entries = &revision.doc["providers"];
+    let mut revision = document::Revision::parse(scope, Some(raw))?;
+    Ok(Some(revision.doc["providers"].take()))
+}
+
+fn stale_selection(db: &Connection, entries: &Value) -> Result<bool> {
+    // Reusing a name in the old service creates a new source ID. A real
+    // replacement has a live row of its own. A stale file has no such grant.
+    let mut guarded = db.prepare_cached(
+        "SELECT 1 FROM zeek_providers WHERE workspace_id IS NULL
+           AND (id=?1 OR source_key=?2)
+           AND (deleted=1 OR json_extract(entry_json,'$.enabled')=0)
+           AND NOT EXISTS (
+             SELECT 1 FROM zeek_providers live WHERE live.id=?1 AND live.source_key=?2
+               AND live.workspace_id IS NULL AND live.deleted=0 AND json_extract(live.entry_json,'$.enabled')=1
+           )",
+    )?;
+    for (name, entry) in entries.as_object().ok_or_else(bad)? {
+        if entry["enabled"] == true
+            && guarded.exists(params![providers::provider_identity(None, entry)?, name])?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+enum UserCatalog {
+    Current,
+    FileOnly(Value),
+    Conflict,
+}
+
+fn user_catalog(db: &Connection, root: &Path) -> Result<UserCatalog> {
+    let indexed = user_index(db)?;
+    if indexed
+        && !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_providers WHERE workspace_id IS NULL
+         AND (deleted=1 OR json_extract(entry_json,'$.enabled')=0)",
+            )?
+            .exists([])?
+    {
+        return Ok(UserCatalog::Current);
+    }
+    let Some(entries) = archived_models(db, root)? else {
+        return Ok(UserCatalog::Current);
+    };
+    if !indexed
+        && entries
+            .as_object()
+            .is_some_and(|entries| !entries.is_empty())
+    {
+        return Ok(UserCatalog::FileOnly(entries));
+    }
+    if indexed && stale_selection(db, &entries)? {
+        return Ok(UserCatalog::Conflict);
+    }
+    Ok(UserCatalog::Current)
+}
+
+/// A prior reviewed projection may be internally consistent yet have
+/// missed the user's models. Never repair it while opening the service.
+pub(crate) fn verify_user_catalog(db: &Connection, root: &Path) -> Result<()> {
+    if !matches!(user_catalog(db, root)?, UserCatalog::Current) {
+        return Err(Error::new(
+            409,
+            "dependency_conflict",
+            "Reimport the original user provider catalog into a fresh profile.",
+        )
+        .details(json!({"check":"provider_catalog_reimport_required"})));
+    }
+    Ok(())
+}
+
+/// Older clients could execute directly from the user settings file before
+/// the user catalog had ever been populated. A retained deletion or disable
+/// must not be reversed by the first refresh of an older file.
+fn uncached_user_models(db: &Connection, root: &Path, issues: &mut BTreeSet<String>) -> Result<()> {
+    let entries = match user_catalog(db, root)? {
+        UserCatalog::Current => return Ok(()),
+        UserCatalog::Conflict => {
+            issues.insert("provider_source_conflict".into());
+            return Ok(());
+        }
+        UserCatalog::FileOnly(entries) => entries,
+    };
     for entry in entries.as_object().ok_or_else(bad)?.values() {
         if entry["enabled"] == true {
             provider_integrity(db, &entry["definition"], None, issues)?;
@@ -535,7 +627,7 @@ fn uncached_user_models(db: &Connection, root: &Path, issues: &mut BTreeSet<Stri
     req.epoch = db.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
         r.get(0)
     })?;
-    providers::synchronize(db, &req, root, None, entries)
+    providers::synchronize(db, &req, root, None, &entries)
 }
 
 fn views(db: &Connection) -> Result<()> {

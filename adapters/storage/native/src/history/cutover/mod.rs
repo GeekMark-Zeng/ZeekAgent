@@ -213,6 +213,11 @@ pub(super) fn ready(db: &Connection) -> Result<()> {
         // the writer yet. Retain the option to roll back that exact pair.
         if state.phase == "active" && !state.closed && state.write.is_none() {
             crate::hyper::verify_settings(db)?;
+            let root = db
+                .path()
+                .and_then(|p| Path::new(p).parent())
+                .ok_or_else(changed)?;
+            crate::configuration::verify_user_catalog(db, root)?;
         }
     }
     Ok(())

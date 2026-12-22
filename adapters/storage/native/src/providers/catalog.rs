@@ -27,7 +27,7 @@ fn definition(raw: &Value) -> Result<ProviderDefinition> {
         .map_err(|_| invalid("Invalid provider configuration or model profile."))
 }
 
-pub(super) fn identity(owner: Option<&str>, entry: &Value) -> Result<String> {
+pub(crate) fn identity(owner: Option<&str>, entry: &Value) -> Result<String> {
     let key = entry["id"]
         .as_str()
         .unwrap_or(field(&entry["definition"], "name")?);
