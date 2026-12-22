@@ -13,8 +13,16 @@ fn target(source: &Path) -> Option<PathBuf> {
         .then(|| source.with_extension("native"))
 }
 
+fn legacy(candidate: &Path) -> Option<PathBuf> {
+    let name = candidate.file_name()?.to_str()?;
+    (name.eq_ignore_ascii_case("core.native") || name.eq_ignore_ascii_case("core-dev.native"))
+        .then(|| candidate.with_extension(""))
+}
+
 pub(super) fn check_layout(source: &Path, candidate: &Path) -> Result<()> {
-    if target(source).is_some_and(|paired| paired != candidate) {
+    if target(source).is_some_and(|paired| paired != candidate)
+        || legacy(candidate).is_some_and(|paired| paired != source)
+    {
         return Err(incompatible());
     }
     Ok(())
@@ -55,7 +63,12 @@ pub(crate) fn claim_service(source: PathBuf) -> Result<Profile> {
 }
 
 pub(super) fn check_binding(profile: &mut Profile, state: Option<&State>) -> Result<()> {
-    let Some(source) = &profile.studio_source else {
+    // An operator can also select an activated sibling by physical name.
+    // Derive its fixed neighbor locally before consulting any saved path.
+    let direct = state
+        .filter(|s| s.phase == "active")
+        .and_then(|_| legacy(&profile.root));
+    let Some(source) = profile.studio_source.as_ref().or(direct.as_ref()) else {
         return Ok(());
     };
     let active = state
@@ -69,6 +82,9 @@ pub(super) fn check_binding(profile: &mut Profile, state: Option<&State>) -> Res
     // but the source guard still identifies the exact retired writer.
     if active.closed {
         active.pair.legacy.verify()?;
+        if plain(&source.join("native.sqlite3"), false)? {
+            return Err(incompatible());
+        }
         profile
             .switch_pins
             .push(files::marker(source, &active.digest, false)?);
