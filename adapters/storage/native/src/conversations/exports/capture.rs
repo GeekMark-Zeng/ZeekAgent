@@ -119,6 +119,15 @@ pub(super) fn collect(db: &Connection, req: &Call, options: &Value) -> Result<Va
         UNION SELECT a.id FROM zeek_artifacts a
          WHERE json_extract(a.snapshot_json,'$.origin.session_id')=?1
            AND json_extract(a.snapshot_json,'$.origin.kind')='process'
+           AND json_extract(a.snapshot_json,'$.origin.complete')=1
+        UNION SELECT a.id FROM zeek_runs r JOIN zeek_history_runs h ON h.run_id=r.id AND h.session_id=r.session_id
+         JOIN zeek_processes p ON p.run_id=r.id
+         JOIN zeek_artifacts a ON a.id IN (json_extract(p.snapshot_json,'$.stdout_artifact_id'),
+                                            json_extract(p.snapshot_json,'$.stderr_artifact_id'))
+         WHERE r.session_id=?1 AND p.status IN ('exited','failed')
+           AND json_extract(a.snapshot_json,'$.origin.run_id')=r.id
+           AND json_extract(a.snapshot_json,'$.origin.process_id')=p.id
+           AND json_extract(a.snapshot_json,'$.origin.kind')='process'
            AND json_extract(a.snapshot_json,'$.origin.complete')=1"
     )?.query_map([session],|r|r.get::<_,String>(0))?{
         refs.insert(row?);

@@ -126,6 +126,8 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 
 确认 `active` 后通过原入口启动已绑定的构建。开发版可用预先构建好的 `npm run desktop:run`。使用 `npm run desktop:dev` 时，若检测到需要替换运行时，请停下核对构建。打开原工作区、会话和检查点，确认实际数据目录。再退出 Studio，检查 `cutover-status` 中的 `first_write`、`first_effect` 与 `rollback_barrier`。首次加载设置就可能发生真实写入。
 
+激活后可打开保留了浏览器报告的旧任务，检查截图和原始进程日志。查看这些历史记录不会让新任务通过验收。导出会话时选择包含产物，会一并导出已完成的日志并创建作业。若还需保留回退机会，请暂缓导出。
+
 | 停服后的决定 | 命令与限制 |
 | --- | --- |
 | 回到旧服务 | `& $migrate cutover-rollback @pair`。须能证明没有新写入和外部效果、绑定完整且观察未结束。若已到 `retired` 但旧标记仍在，用相同命令完成释放。确认 `retired` 且标记已正常移除后再启动原服务。 |

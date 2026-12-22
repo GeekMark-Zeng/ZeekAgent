@@ -1,5 +1,6 @@
 //! Immutable artifact files. Only a metadata commit makes prepared bytes addressable.
 pub(crate) mod blob_guard;
+mod legacy;
 
 use std::{
     fs::{self, File},
@@ -32,7 +33,7 @@ pub const UPLOAD_LIMIT: usize = 16 * 1024 * 1024;
 
 pub fn get(conn: &Connection, id: &str) -> Result<Value> {
     let metadata = raw(conn, id)?;
-    check_owner(conn, &metadata["origin"], false)?;
+    check_owner(conn, legacy::read_origin(conn, &metadata)?.as_ref(), false)?;
     Ok(metadata)
 }
 
@@ -41,9 +42,10 @@ pub fn get(conn: &Connection, id: &str) -> Result<Value> {
 pub fn get_for_session(conn: &Connection, id: &str, session: &str) -> Result<Value> {
     crate::conversations::require_session(conn, session, false)?;
     let metadata = raw(conn, id)?;
-    let source = metadata["origin"]["session_id"].as_str();
+    let origin = legacy::read_origin(conn, &metadata)?;
+    let source = origin["session_id"].as_str();
     if source.is_none_or(|owner| owner == session) {
-        check_owner(conn, &metadata["origin"], false)?;
+        check_owner(conn, &origin, false)?;
         return Ok(metadata);
     }
     if !conn

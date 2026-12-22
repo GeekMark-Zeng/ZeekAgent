@@ -20,7 +20,11 @@ def export_case(
 ) -> str:
     directory.mkdir()
     boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
-    if state == "adopted":
+    if state == "browser":
+        from tests.compatibility.rust_history.browser import capture_browser
+
+        source = asyncio.run(capture_browser(directory))
+    elif state == "adopted":
         from tests.compatibility.rust_history.managed import adopted
 
         source = asyncio.run(adopted(directory))
@@ -114,6 +118,7 @@ if __name__ == "__main__":
                     "managed",
                     "managed-open",
                     "adopted",
+                    "browser",
                     "waiting_approval",
                     "recovery_required",
                     "pruned",

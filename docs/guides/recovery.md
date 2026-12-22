@@ -126,6 +126,8 @@ Both `cutover-verify` and `cutover-activate` recheck the original user's credent
 
 After `active`, launch the bound build through the usual entry. For development, `npm run desktop:run` uses the prepared build. If `npm run desktop:dev` reports a runtime replacement is needed, stop and inspect the build. Check the physical directory and open existing workspaces, sessions and checkpoints. Exit Studio and review `first_write`, `first_effect` and `rollback_barrier` in `cutover-status`. Loading settings for the first time can cause a real write.
 
+Once active, open an old task with a retained browser report to check its screenshots and original process logs. These records remain historical. Viewing them cannot satisfy a new verification request. Exporting a session with attachments includes completed logs and creates a job, so defer exports while you need the option to roll back.
+
 | Decision with both services stopped | Command and requirements |
 | --- | --- |
 | Return to the legacy service | `& $migrate cutover-rollback @pair`. Requires an intact binding, proof of no new writes or effects and open observation. If the stage is `retired` but the guard remains, run the same command to finish releasing it. Start the original service only after confirming `retired` and successful guard removal. |

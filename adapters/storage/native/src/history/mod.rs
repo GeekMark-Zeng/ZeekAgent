@@ -148,6 +148,28 @@ fn parse(text: &str) -> Result<Value> {
     zeekagent_domain::strict_json(text).map_err(|_| invalid())
 }
 
+/// Look up an original row by its own identity, never by a nested reference.
+/// The ownership index is also removed on reclamation. Native-only receipts
+/// cannot qualify for a legacy read path by imitating an old JSON shape.
+pub(crate) fn original_snapshot(db: &Connection, table: &str, id: &str) -> Result<Value> {
+    let mut stmt = db.prepare_cached(
+        "SELECT r.entity_json,r.digest FROM zeek_history_owners i
+         JOIN zeek_history_rows r ON r.table_name=i.table_name AND r.ordinal=i.ordinal
+         WHERE i.table_name=?1 AND i.identity=?2 AND json_extract(r.entity_json,'$.id')=?2",
+    )?;
+    let mut rows = stmt.query([table, id])?;
+    let row = rows.next()?.ok_or_else(Error::missing)?;
+    let encoded = row.get_ref(0)?.as_str().map_err(|_| invalid())?;
+    if hash(encoded) != row.get_ref(1)?.as_str().map_err(|_| invalid())? {
+        return Err(invalid());
+    }
+    let entity = parse(encoded)?;
+    if rows.next()?.is_some() || entity["id"] != id {
+        return Err(invalid());
+    }
+    parse(text(&entity, "snapshot_json")?)
+}
+
 /// Read only authenticated, individually bounded source records. The caller
 /// owns the offline transaction and decides how to project each resource.
 pub(crate) fn retained(

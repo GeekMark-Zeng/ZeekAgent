@@ -614,6 +614,9 @@ mod probes;
 #[path = "handoff/fragments.rs"]
 mod fragments;
 
+#[path = "handoff/browser.rs"]
+mod browser;
+
 #[path = "handoff/replay.rs"]
 mod replay;
 
