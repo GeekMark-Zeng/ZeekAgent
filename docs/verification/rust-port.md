@@ -241,3 +241,12 @@ Azure CLI sign-in is retained in settings with an explicit restriction. The cand
 - An edited test originally passed with no account of the previous assertion. Ten verifier cases and four Windows HTTP cases checked the [binding and comparison](../architecture/verification.md). Changing the original digest invalidates a binding. Referring twice to an obligation, citing an unexecuted replacement or claiming a removed input blocks acceptance. Editing authority alone did not disclose historical text.
 
 The service uses the original application and Windows process broker with a controlled model endpoint for these tests. These measurements contain no paid output.
+
+### Late responses, historical settings and API compatibility
+
+- [HTTP entry checks](../../tests/compatibility/test_native_api_entries.py) initially found 31 differences. Six used a disabled executor and 22 checked invalid arguments before missing session or workspace ownership. The remaining cases covered uploads, model reasoning and provider metadata validators. After correction all 243 empty-profile checks matched. Each exercises a single entry condition. Successful work and recovery have separate fixtures.
+- Five isolated legacy transfers exercised export, import and activation with historical attachments, screenshots and output downloads. Nine intake cases checked old snapshots, paused workspaces and ambiguous projections. If an older bundle lacks required evidence, activation stays blocked. No daily directory changed.
+- A rapid disable and re-enable could publish a late plan or lose work waiting to start. Four controlled cases now keep the original job and context. Both confirmed generations were metered, but only one order was created. An interrupted request with unknown outcome stayed in recovery after one attempt. Four pinned-model cases, two old-profile transfers and three Studio selection checks also passed.
+- A local FastMCP service and eight HTTP cases covered protocol negotiation, invalid versions, restart and disconnect. Only discovery can fall back to an older handshake. Invocation and follow-up inputs keep the agreed version. A read-only stdio run rejected a write inside the Windows isolation boundary. Optional extensions and public third-party endpoints were not tested.
+
+These checks used controlled endpoints. No live model calls were made.

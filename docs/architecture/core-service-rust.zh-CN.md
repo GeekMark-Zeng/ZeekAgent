@@ -1,13 +1,13 @@
 ---
-status: planned
-reviewed: 2026-12-21
+status: current
+reviewed: 2026-12-22
 ---
 
 # CoreService 2.0 全面 Rust 化架构设计
 
 [English](core-service-rust.md) · [使用手册](../README.zh-CN.md) · [A～I 实施、验收与回退](../roadmap/core-service-rust-migration.zh-CN.md)
 
-**目标是让 Studio 在没有 Python 服务环境的计算机上，仍能启动、对话、协调工作区、执行原生工具、处理审批、验收和恢复。** 本文是候选设计。当前实现以[系统边界](system.zh-CN.md)、[执行与上下文](execution.zh-CN.md)及[数据保护与恢复](../guides/recovery.zh-CN.md)为准。文中的进程名、模块和记录格式尚未发布。
+**Studio 从当前仓库构建 Rust 服务、命令行和监督进程。** 在未安装 Python 服务环境的 Windows 上验证仍是[发布条件](../roadmap/core-service-rust-migration.zh-CN.md#phase-i)。本文描述候选实现及其安全要求。[验证记录](../verification/rust-port.zh-CN.md)列出实测范围、缺口和日常数据的切换状态。选择数据目录前请阅读[系统边界](system.zh-CN.md)和[恢复指南](../guides/recovery.zh-CN.md)。
 
 | 设计问题 | 直接阅读 |
 | --- | --- |
@@ -47,7 +47,7 @@ flowchart TB
   UI[Studio 渲染进程] --> Bridge[受限预加载桥]
   Bridge --> Host[Electron 宿主]
   Host -->|启动与监督| Sup[zeekagent-supervisor.exe]
-  Sup --> Service[zeekagent-core.exe]
+  Sup --> Service[zeekagent-server.exe]
   Host <-->|本机 HTTP 与 SSE| Service
   CLI[Rust CLI] -->|在线请求| Service
   subgraph Modules[核心服务内部]
@@ -79,24 +79,24 @@ flowchart TB
 
 ### 仓库与依赖方向
 
-以 [Cargo Workspace 的目标布局](../roadmap/core-service-rust-migration.zh-CN.md#phase-b)管理 Rust 工程。下列目录表达职责，初期建议合并为约 10～16 个主要 crate，按共同变更和依赖方向拆分。
+根目录的 [Cargo 工作区](../../Cargo.toml)声明了 30 个 crate。与旧版对照代码共用目录时，当前实现通常位于 `native/` 下。[迁移工具](../../tooling/migration/native/Cargo.toml)在服务之外离线运行。
 
-| 目标位置 | 职责 |
+| 位置 | 职责 |
 | --- | --- |
 | `apps/{server,cli,supervisor}` | 进程入口、生命周期、依赖装配和平台启动。 |
 | `apps/{studio,desktop}`、`packages/` | 保留界面、宿主、客户端状态、生成 SDK、桥接与设计系统。 |
-| `core/{domain,ports,kernel}` | 领域标识、约束、纯状态转换，以及业务方定义的存储和执行接口。 |
-| `core/{application,runtime,scheduler,coordination}` | 用例、Agent 循环、容量和工单依赖。 |
+| `core/{domain,kernel}` | 领域标识、约束、纯状态转换和操作边界。 |
+| `core/{runtime,scheduler,delegation,coordination}` | Agent 生命周期、容量、委派和工单依赖。 |
 | `core/{context,memory,models,tools,workflows}` | 模型输入、长期记忆、调用语义、工具描述和工作流版本。 |
-| `core/{security,verification,recovery}` | 授权规则、证据判定、故障核对。 |
+| `core/{security,verification}` | 授权规则、证据核对和验收判定。 |
 | `harnesses/{minimal,standard}` | 向模型展示哪些能力及如何组织执行。 |
-| `adapters/{api,storage,models,filesystem,processes,sandbox,browser,network,credentials,mcp}` | HTTP、SQLite、产物、迁移、协议适配和受控系统调用。 |
+| `adapters/{api,storage,models,diagnostics,processes,sandbox,browser,network,credentials,mcp}` | HTTP、SQLite、产物、迁移、诊断、协议适配和受控系统调用。 |
 | `contracts/`、`resources/` | 保留公共契约、工具、技能、服务商和提示词资源。增加独立版本的存储格式说明。 |
 | `tests/`、`evals/`、`tooling/`、`docs/` | 行为对照、故障注入、负载、发布工具和双语资料。 |
 
-应用层调用领域内核和接口，适配器实现接口，只有入口负责组装。领域层不依赖 Tokio、HTTP、SQLite 或服务商 SDK。业务模块通过类型化操作表达完整事务，避免将 [198 个既有事务访问文件](../../storage-adapters.json)逐个翻译成跨模块 SQL。该约束适用于新实现，不启动额外的旧服务重构。
+应用入口组装策略和适配器。领域层不依赖 Tokio、HTTP、SQLite 或服务商 SDK。存储适配器封装数据库操作，向外提供类型化事务。核对旧行为时可查阅[旧版 SQL 清单](../../storage-adapters.json)。改动 crate 依赖后运行 `npm run ci:architecture`。
 
-优先验证 Tokio、Axum、Tower、reqwest、Serde、rusqlite、tracing、thiserror、clap 和 windows-rs。文件监听、语法分析和测试工具分别评估 notify、Tree-sitter、proptest、Criterion 和 Loom。每个依赖记录版本、许可证、维护情况、目标平台和替换接口，验证后再锁定。
+[Cargo.lock](../../Cargo.lock)锁定构建依赖。Tokio 和 Axum 承载本地 API，reqwest 负责受控 HTTP 传输，Serde 映射数据，rusqlite 使用带备份功能的内置 SQLite，clap 解析命令行参数。
 
 <a id="runtime"></a>
 
@@ -149,7 +149,7 @@ flowchart TD
 3. 将待执行操作与状态变化原子提交。事务外进行模型、工具或人员交互。外部效果完成后再提交受验证的回执、状态和事件。旧代次的迟到结果只能用于核对，不能覆盖新状态。
 4. 在模型返回、工具结算、进入等待、复核和交付等边界保存恢复位置。答复发布前确认没有未结清的子任务，明确区分执行成功和正式验收通过。
 
-保留[运行接口](../../core/ports/api/run_lifecycle.py)的行为，以及 `context`、`intent`、`execute`、`verify`、`fix`、`response` 六类阶段。阶段描述进度，运行状态决定下一步是否允许执行。
+[运行状态](../../core/runtime/src/state.rs)决定可执行的下一步。`context`、`intent`、`execute`、`verify`、`fix`、`response` 六类阶段描述进度。
 
 | 运行状态 | 控制规则 |
 | --- | --- |
@@ -212,8 +212,8 @@ flowchart LR
 
 | 路径 | 实现方案与边界 |
 | --- | --- |
-| OpenAI Responses | 优先验证 [async-openai 的流式接口](https://docs.rs/async-openai/latest/async_openai/struct.Responses.html)或专用实现。保留字段省略、工具 ID、续接、截断原因和缓存参数。 |
-| 通用协议 | 评估 [rust-genai 适配器](https://docs.rs/genai/latest/genai/adapter/enum.AdapterKind.html)处理 Chat Completions、Anthropic Messages、Gemini、Ollama 等。必须能接入[受控 HTTP 客户端](https://docs.rs/genai/latest/genai/struct.ClientBuilder.html)。 |
+| OpenAI Responses | [Responses 解码器](../../adapters/models/native/src/responses/mod.rs)区分完成和截断。适配器处理字段省略、工具 ID、续接和缓存参数。 |
+| 通用协议 | [协议适配器](../../adapters/models/native/src/lib.rs)共用受控 HTTP 客户端。[兼容性矩阵](../../adapters/models/native/compatibility.csv)列出接入方式及限制。 |
 | 配置化接入 | 对已验证的兼容端点声明协议、地址、认证方式、模型能力和参数差异。用户选择的网关是显式端点。 |
 | 专项集成 | Azure 部署与身份、Vertex、Bedrock、异步作业或其他特殊语义由独立 Rust 适配器承接。无法等价实现时列为切换阻塞。 |
 
@@ -248,7 +248,7 @@ flowchart LR
 | 文件与 Git | 处理大小写、相对路径、符号链接、Junction、目标替换、删除链接与删除目标的区别。敏感写入依据句柄身份、文件版本及旧摘要复查。Git 修改继续要求用户明确指令。 |
 | 进程与容器 | 执行前取得进程树控制权，限制环境变量、句柄继承、工作目录、输入输出和网络。隔离验证基于不可变输入和私有临时目录。容器与受信任主机命令分别授权。 |
 | 浏览器 | 核对宿主配对、运行归属、导航、上传、下载、服务挂载和隔离配置。保留可访问名称、动态选项、原生触摸、视口及断言回执。 |
-| MCP 与网络 | 评估[官方 Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)。本地命令、远程地址、目的、凭据和信任级别分别验证。禁止第三方服务继承无关密钥或扩大文件授权。 |
+| MCP 与网络 | [协议适配器](../../adapters/mcp/native/src/protocol.rs)区分连接、调用和补充输入。发送前重新核查本地命令、目标地址和凭据范围。请求中断后先核对执行结果，避免重复执行。 |
 | 跨工作区 | 授权仅适用于指定文件、版本、接收者和用途。撤回后拒绝新读取并核对下游证据。引用或路径文本不能授予读取权。 |
 
 Windows 继续用 [Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)管理进程树，保留短命进程启动归属、进程创建时间和退出证据。启动阻塞任务后，仅取消 Tokio 句柄无法保证停止底层工作，见 [Tokio 的取消说明](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html)。停止时先关闭新操作入口，再请求取消、核实进程树、结算写入和回执，最后释放可安全归还的资源。无法确认时保留 `recovery_required`。

@@ -7,7 +7,7 @@ reviewed: 2026-12-22
 
 [English](core-service-rust-migration.md) · [使用手册](../README.zh-CN.md) · [架构与设计决策 R01～R08](../architecture/core-service-rust.zh-CN.md)
 
-**先证明可恢复、可隔离、能保持行为兼容，再决定是否替换生产服务。** 参见[实施进度与验证记录](../verification/rust-port.zh-CN.md)。计划本身不改变现行启动方式、数据库版本或[已确定的取舍](decisions.zh-CN.md)。下文的 Rust 性能目标均待实测。
+**恢复、隔离和行为兼容通过验证前，日常数据继续由原服务管理。** 开发构建已打包 Rust 候选服务。[验证记录](../verification/rust-port.zh-CN.md)区分已验证项和缺口。试用时使用[隔离配置目录](../guides/studio-development.zh-CN.md)，阶段 I 的正式切换仍需单独判断。沿用[已确认范围](decisions.zh-CN.md)和下列原始指标。
 
 ## 阶段与依赖
 

@@ -6,7 +6,7 @@
 
 Ask a question in one project or give HyperAgent a release check that spans several. Each workspace keeps its own conversation, permissions and changes. Follow the short updates in chat, then open the exact workspace to inspect the diff or test result.
 
-**Run `npm start` at the repository root.** On a fresh checkout, run `npm run setup` first.
+**Start at the repository root.** Use `npm run setup` on a fresh checkout, then `npm start`. If you have a pre-migration profile, follow the isolation step below first.
 
 ![Studio showing a cache strategy comparison and the workspace file tree](docs/assets/workbench.png)
 
@@ -14,14 +14,20 @@ Ask a question in one project or give HyperAgent a release check that spans seve
 
 ## Start on Windows x64
 
-Use Node.js 22.12 or newer, npm and uv 0.13.15 or newer. Run these commands at the repository root. The first build downloads the pinned Python runtime, SDKs and browser dependencies.
+Build from the repository root with Node.js 22.12+, npm, Rust for the MSVC x64 host, C++ Build Tools and a Windows SDK. Setup installs the locked client dependencies. The first service build also fetches the locked Rust crates.
+
+**Already using Studio?** This build packages the Rust candidate. In a separate PowerShell window, set the following variable **before** starting Studio to try it in an empty profile. Close that shell to discard the override. Keep your usual profile and its matching runtime together until [offline migration and recovery checks](docs/guides/studio-development.md) are complete.
+
+~~~powershell
+$env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
+~~~
+
+Studio manages the built-in service. Skip setup once client dependencies are installed.
 
 ~~~powershell
 npm run setup
 npm run desktop:dev
 ~~~
-
-Already installed the client dependencies? Skip setup. For subsequent launches use **`npm start`**. Studio manages CoreService for you.
 
 1. In **Settings → Providers & Models**, save a connection, test a model and select it for your session.
 2. Open a project folder. Choose read-only access for a first review.

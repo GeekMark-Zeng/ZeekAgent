@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # 一条消息如何变成任务
@@ -29,9 +29,9 @@ flowchart TD
 
 | 关注点 | 入口 |
 | --- | --- |
-| 共享类型和校验 | [领域模型](../../core/domain/) |
-| 调度、执行与复核 | [服务模块](../../core/) |
-| 持久化和查询 | [存储接口](../../adapters/storage/api/) |
+| 共享类型和校验 | [领域模型](../../core/domain/native/) · [HTTP 契约](../../contracts/api/) |
+| 调度、执行与复核 | [调度器](../../core/scheduler/) · [运行时](../../core/runtime/) · [验收](../../core/verification/native/) |
+| 持久化和查询 | [原生存储](../../adapters/storage/native/) · [历史数据](../../adapters/storage/history-rs/) |
 | 页面和宿主 | [桌面桥接](../reference/studio-ipc.zh-CN.md) |
 
-跨模块使用公开接口。改动依赖时，在根目录激活项目虚拟环境并执行 `python -m tooling.module_boundaries`。
+跨模块使用公开接口。调整依赖后，在根目录执行 `npm run ci:architecture`，检查 Rust 工作区、客户端和保留的离线样本。切换数据库前请阅读[原生构建验证记录](../verification/rust-port.zh-CN.md)。

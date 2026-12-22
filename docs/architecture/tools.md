@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # Tool access and isolation
@@ -23,6 +23,10 @@ A visible tool is a possible action. Each call still passes authorization and li
 - A host command or MCP server can reach resources outside a workspace. Inspect the executable and destination. Reject unexpected requests.
 - When native isolation is unavailable, inspect the blocker. Do not retry an isolated check as unrestricted host execution.
 - If a write may have succeeded before disconnect, verify the target and recorded result before deciding to repeat it.
+
+### When a tool asks another question
+
+Connecting an MCP server and running a tool are separate decisions. Check the tool name, destination and inputs. A follow-up answer is bound to this connection, negotiated protocol, catalog and request. A restart can reopen an unanswered question. If a send was interrupted, check its result before continuing. A session without a workspace can use an approved remote connection but cannot start a local stdio server.
 
 ### Browser checks
 

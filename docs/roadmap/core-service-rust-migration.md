@@ -7,7 +7,7 @@ reviewed: 2026-12-22
 
 [简体中文](core-service-rust-migration.zh-CN.md) · [Handbook](../README.md) · [Architecture and decisions R01–R08](../architecture/core-service-rust.md)
 
-**Demonstrate recovery, isolation and behavioral compatibility before deciding to replace the production service.** See the [implementation and verification record](../verification/rust-port.md). This plan leaves the current startup procedure, database revision and [recorded scope decisions](decisions.md) in force. The Rust performance figures below are proposed targets.
+**Keep the existing service responsible for daily data until recovery, isolation and compatibility are demonstrated.** The development build now packages the Rust candidate. The [verification record](../verification/rust-port.md) distinguishes completed checks from outstanding work. Use an [isolated profile](../guides/studio-development.md) for trials. Phase I still requires a separate cutover decision. The [recorded scope](decisions.md) and targets below remain in force.
 
 ## Phases and dependencies
 

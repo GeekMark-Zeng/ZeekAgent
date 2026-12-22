@@ -1,13 +1,13 @@
 ---
-status: planned
-reviewed: 2026-12-21
+status: current
+reviewed: 2026-12-22
 ---
 
 # CoreService 2.0 architecture for a Rust implementation
 
 [简体中文](core-service-rust.zh-CN.md) · [Handbook](../README.md) · [Phases A–I, acceptance and rollback](../roadmap/core-service-rust-migration.md)
 
-**Studio should start, hold conversations, coordinate workspaces, run native tools, handle approvals, verify results and recover on a machine without a Python service environment.** This is a proposal. See [system boundaries](system.md), [execution and context](execution.md) and [data protection and recovery](../guides/recovery.md) for current behavior. The process names, modules and record formats below describe the proposed system.
+**Studio builds the Rust service, CLI and supervisor from this workspace.** A clean Windows test without a Python service environment remains a [requirement for release](../roadmap/core-service-rust-migration.md#phase-i). This page describes the candidate and its safety requirements. See the [verification record](../verification/rust-port.md) for measured coverage, open issues and the status of live data. Read [system boundaries](system.md) and [recovery](../guides/recovery.md) before choosing a profile.
 
 | Question | Where to look |
 | --- | --- |
@@ -47,7 +47,7 @@ flowchart TB
   UI[Studio renderer] --> Bridge[Restricted preload bridge]
   Bridge --> Host[Electron host]
   Host -->|Launch and supervise| Sup[zeekagent-supervisor.exe]
-  Sup --> Service[zeekagent-core.exe]
+  Sup --> Service[zeekagent-server.exe]
   Host <-->|Loopback HTTP and SSE| Service
   CLI[Rust CLI] -->|Online requests| Service
   subgraph Modules[CoreService internals]
@@ -79,24 +79,24 @@ flowchart TB
 
 ### Repository and dependency direction
 
-Use a [Cargo workspace](../roadmap/core-service-rust-migration.md#phase-b) for the Rust implementation. These directories describe responsibilities. Start with approximately 10–16 primary crates, grouping code by dependency direction and how often it changes together.
+The root [Cargo workspace](../../Cargo.toml) declares 30 crates. Where the same directory also holds the legacy reference, look under `native/` for the current crate. The [migration CLI](../../tooling/migration/native/Cargo.toml) runs offline and separately from the server.
 
-| Target location | Responsibility |
+| Location | Responsibility |
 | --- | --- |
 | `apps/{server,cli,supervisor}` | Entry points, lifecycle, dependency assembly and platform startup. |
 | `apps/{studio,desktop}`, `packages/` | Existing UI, host, client state, generated SDK, bridge and design system. |
-| `core/{domain,ports,kernel}` | Domain identity, invariants, pure transitions and consumer-defined storage and execution interfaces. |
-| `core/{application,runtime,scheduler,coordination}` | Use cases, the agent loop, capacity and work order dependencies. |
+| `core/{domain,kernel}` | Domain identity, invariants, pure transitions and effect boundaries. |
+| `core/{runtime,scheduler,delegation,coordination}` | Agent lifecycle, capacity, delegation and work order dependencies. |
 | `core/{context,memory,models,tools,workflows}` | Model input, durable memory, invocation semantics, tool descriptions and workflow versions. |
-| `core/{security,verification,recovery}` | Authorization, evidence decisions and fault reconciliation. |
+| `core/{security,verification}` | Authorization, evidence checks and acceptance decisions. |
 | `harnesses/{minimal,standard}` | Which capabilities to present and how to organize execution. |
-| `adapters/{api,storage,models,filesystem,processes,sandbox,browser,network,credentials,mcp}` | HTTP, SQLite, artifacts, migrations, protocol adapters and controlled system calls. |
+| `adapters/{api,storage,models,diagnostics,processes,sandbox,browser,network,credentials,mcp}` | HTTP, SQLite, artifacts, migrations, diagnostics, protocols and controlled system calls. |
 | `contracts/`, `resources/` | Retain public contracts, tools, skills, provider records and prompts. Version storage formats independently. |
 | `tests/`, `evals/`, `tooling/`, `docs/` | Behavioral comparisons, fault injection, load testing, release tooling and bilingual documentation. |
 
-Application services call the kernel and its ports. Adapters implement those ports. Only entry points assemble dependencies. The domain has no Tokio, HTTP, SQLite or provider SDK dependency. Expose complete transactions as typed operations. Review the [198 files with registered transaction access](../../storage-adapters.json) to prevent cross-module SQL from carrying over to Rust. This rule targets the new service and leaves the old service in place during development.
+Applications compose policy and adapters. The domain has no Tokio, HTTP, SQLite or provider SDK dependency. The storage adapter owns database operations and exposes typed transactions. The [legacy SQL inventory](../../storage-adapters.json) remains a reference for comparing old behavior. Run `npm run ci:architecture` when changing crate dependencies.
 
-Evaluate Tokio, Axum, Tower, reqwest, Serde, rusqlite, tracing, thiserror, clap and windows-rs first. Candidates for file watching, syntax analysis and testing include notify, Tree-sitter, proptest, Criterion and Loom. Review versions, licenses, maintenance, platform support and replacement interfaces before locking dependencies.
+[Cargo.lock](../../Cargo.lock) pins the build. Tokio and Axum host the local API. reqwest handles controlled HTTP transport, Serde maps payloads, rusqlite uses bundled SQLite with backup support and clap parses CLI arguments.
 
 <a id="runtime"></a>
 
@@ -149,7 +149,7 @@ flowchart TD
 3. Commit the intended operation and state change atomically. Interact with models, tools and people outside transactions. Commit the validated receipt, state and events after the effect. Late results from superseded generations may help reconciliation but cannot overwrite current state.
 4. Save recovery positions at model return, tool settlement, waits, review and delivery boundaries. Settle child tasks before publishing an answer. Track execution success separately from formal acceptance.
 
-Preserve [run lifecycle behavior](../../core/ports/api/run_lifecycle.py) and the six phases `context`, `intent`, `execute`, `verify`, `fix` and `response`. Phases describe progress. Run states govern which transitions are legal.
+The [run state](../../core/runtime/src/state.rs) governs legal transitions. The six phases `context`, `intent`, `execute`, `verify`, `fix` and `response` describe progress.
 
 | Run state | Control rule |
 | --- | --- |
@@ -212,8 +212,8 @@ flowchart LR
 
 | Route | Design and boundary |
 | --- | --- |
-| OpenAI Responses | Evaluate the [async-openai streaming API](https://docs.rs/async-openai/latest/async_openai/struct.Responses.html) or a dedicated implementation. Preserve omitted fields, tool IDs, continuation, truncation reasons and cache settings. |
-| Common protocols | Evaluate [rust-genai adapters](https://docs.rs/genai/latest/genai/adapter/enum.AdapterKind.html) for Chat Completions, Anthropic Messages, Gemini and Ollama. Require a [controlled HTTP client](https://docs.rs/genai/latest/genai/struct.ClientBuilder.html). |
+| OpenAI Responses | The [Responses decoder](../../adapters/models/native/src/responses/mod.rs) distinguishes completion and truncation. The adapter handles field omission, tool IDs, continuation and cache options. |
+| Common protocols | [Protocol adapters](../../adapters/models/native/src/lib.rs) share a controlled HTTP client. The [compatibility matrix](../../adapters/models/native/compatibility.csv) records supported routes and limitations. |
 | Configurable endpoints | Declare protocol, address, authentication, capabilities and parameter differences for verified compatible endpoints. A user-selected gateway is an explicit endpoint. |
 | Specialized integration | Dedicated Rust adapters handle Azure deployments and identities, Vertex, Bedrock, asynchronous jobs and other distinct semantics. Missing parity blocks cutover. |
 
@@ -248,7 +248,7 @@ Test discovery, chat, streaming chunks, tool round trips, embeddings, multimodal
 | Files and Git | Handle case, relative paths, symlinks, junctions, target replacement and the distinction between unlinking and deleting a target. Recheck handle identity, file version and expected digest for sensitive writes. Preserve the explicit instruction requirement for Git mutations. |
 | Processes and containers | Obtain process-tree control before execution. Limit environment, inherited handles, working directory, inputs, outputs and network. Validate immutable inputs in private scratch space. Authorize containers and trusted host commands separately. |
 | Browser | Verify host pairing, run owner, navigation, uploads, downloads, mounted services and isolated profile. Preserve accessible names, dynamic options, native touch, viewport and assertion receipts. |
-| MCP and networking | Evaluate the [official Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk). Validate local commands, remote destinations, purpose, credentials and trust level. Deny unrelated secret inheritance and file access expansion. |
+| MCP and networking | The [protocol adapter](../../adapters/mcp/native/src/protocol.rs) separates connection, invocation and requests for additional input. Check local commands, destinations and credential scope again before sending. Reconcile an interrupted request before it can run again. |
 | Workspace handoffs | Bind to exact files, versions, recipient and purpose. Stop new reads after withdrawal and recheck downstream evidence. A reference or path string confers no read rights. |
 
 Keep Windows [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) for process-tree control, and retain ownership, creation time and exit evidence for short-lived processes. Cancelling a Tokio handle cannot reliably stop work that has already entered a blocking task, as described in [Tokio's cancellation guidance](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html). Stop dispatch, request cancellation, check the process tree, settle writes and receipts, then release eligible resources. Retain `recovery_required` when an outcome is uncertain.

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # How Studio runs a task
@@ -29,9 +29,9 @@ flowchart TD
 
 | Concern | Entry point |
 | --- | --- |
-| Shared types and validation | [Domain](../../core/domain/) |
-| Scheduling, execution and review | [Service modules](../../core/) |
-| Durable effects and reads | [Storage interfaces](../../adapters/storage/api/) |
+| Shared types and validation | [Domain](../../core/domain/native/) · [HTTP contracts](../../contracts/api/) |
+| Scheduling, execution and review | [Scheduler](../../core/scheduler/) · [Runtime](../../core/runtime/) · [Verification](../../core/verification/native/) |
+| Durable effects and reads | [Native storage](../../adapters/storage/native/) · [History](../../adapters/storage/history-rs/) |
 | UI and host | [Desktop bridge](../reference/studio-ipc.md) |
 
-Keep cross-module imports on public interfaces. Run `python -m tooling.module_boundaries` from the root with the project virtual environment activated when changing dependencies.
+Use public interfaces across modules. Run `npm run ci:architecture` from the repository root after dependency changes. This checks the Rust workspace, the client and the retained offline fixtures. See the [native build record](../verification/rust-port.md) before switching profiles.

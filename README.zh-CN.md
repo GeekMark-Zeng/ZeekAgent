@@ -6,7 +6,7 @@
 
 只改一个项目时，直接和工作区 Agent 对话。一次发布涉及前端、接口和文档时，把目标交给 HyperAgent。各工作区独立执行，权限和改动各自保留。你可以在主对话里看进展，也可以沿消息链接进入具体工作区，检查代码和测试结果。
 
-**在仓库根目录运行** `npm start`。首次使用请先运行 `npm run setup`。
+**从仓库根目录启动。** 首次使用先运行 `npm run setup`，以后使用 `npm start`。已有旧版数据时，请先按下方步骤隔离试用。
 
 ![工作区中对比缓存方案，右侧查看项目文件](docs/assets/workbench.png)
 
@@ -14,14 +14,20 @@
 
 ## 在 Windows x64 上启动
 
-准备 Node.js 22.12 或更高版本、npm 和 uv 0.13.15 或更高版本。在仓库根目录运行以下命令。首次构建需要下载固定版本的 Python 运行时、SDK 和浏览器依赖。
+在仓库根目录构建。请先准备 Node.js 22.12+、npm、MSVC x64 版 Rust、C++ 生成工具和 Windows SDK。初始化会安装锁定版本的客户端依赖，首次构建服务时还会下载锁定版本的 Rust 依赖。
+
+**已有旧版数据时**，请另开 PowerShell，在启动 Studio **之前**设置以下变量，使用独立空目录试用 Rust 候选服务。关闭该终端后变量即失效。完成[离线迁移与恢复核对](docs/guides/studio-development.zh-CN.md)前，请同时保留日常数据和与其匹配的原运行时。
+
+~~~powershell
+$env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
+~~~
+
+桌面端会启动内置服务。已安装客户端依赖时可跳过初始化。
 
 ~~~powershell
 npm run setup
 npm run desktop:dev
 ~~~
-
-已经安装过客户端依赖，可以跳过第一行。以后直接运行 **`npm start`** 即可。桌面端会自行启动内置服务。
 
 1. 进入 **设置 → 服务商与模型**，保存连接、测试模型，并为会话选好模型。
 2. 打开项目目录，第一次审查可以先选工作区只读。
