@@ -1,7 +1,7 @@
 import { Field, Glyph, type IconName } from "../../../../../packages/design-system/ui";
 import { useQuery } from "../../state/queries";
-import { record, text, type RecordValue } from "../../../../../packages/client-core/records";
-import { configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { record, type RecordValue } from "../../../../../packages/client-core/records";
+import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
 import { Localized } from "../../../../../packages/design-system/i18n";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
 import { CoordinatorModel } from "../hyperagent/CoordinatorModel";
@@ -74,7 +74,7 @@ export function ModelAssignments({
             <Field label={label}>
               <SettingsReferencePicker
                 label={label}
-                value={text(parent ? record(value[parent])[key] : value[key])}
+                value={catalogModelRef(providers.rows, parent ? record(value[parent])[key] : value[key])}
                 options={options}
                 defaultLabel={
                   parent ? "Use session model" : "No service default"

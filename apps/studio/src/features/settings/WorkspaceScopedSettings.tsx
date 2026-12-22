@@ -5,14 +5,13 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
   record,
-  text,
   versionHeaders,
   type RecordValue,
 } from "../../../../../packages/client-core/records";
 import { Badge, Button, Field } from "../../../../../packages/design-system/ui";
 import { WorkspaceProfile } from "./WorkspaceProfile";
 import { CoordinationAvailability } from "./CoordinationAvailability";
-import { configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
 import {
   SettingControl,
@@ -268,7 +267,7 @@ export function WorkspaceScopedSettings({
                             <Field label={spec.label}>
                               <SettingsReferencePicker
                                 label={spec.label}
-                                value={text(settingValue(draft, spec.path))}
+                                value={catalogModelRef(providers.rows, settingValue(draft, spec.path))}
                                 options={configuredModels(providers.rows)}
                                 defaultLabel="Use session model"
                                 searchLabel="Search models"

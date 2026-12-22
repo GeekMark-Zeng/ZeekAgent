@@ -1,4 +1,5 @@
 import { useQuery } from "../../state/queries";
+import { catalogModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import {
   nameOf,
   record,
@@ -143,7 +144,7 @@ export function SessionFields({
                   className="dock-icon-menu model-reference-menu"
                   panelWidth={320}
                   searchLabel="Search models"
-                  value={text(value.model_ref)}
+                  value={catalogModelRef(providers.rows, value.model_ref)}
                   onChange={(value) => optional("model_ref", value)}
                   options={providers.rows
                     .filter((row) => row.enabled !== false)

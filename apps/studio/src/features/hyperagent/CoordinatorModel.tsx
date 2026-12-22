@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../../../../packages/design-system/i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, text } from "../../../../../packages/client-core/records";
-import { configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { number, text, type RecordValue } from "../../../../../packages/client-core/records";
+import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
 import { MenuSelect } from "../shared/MenuSelect";
 
 export function CoordinatorModel({
@@ -14,9 +14,7 @@ export function CoordinatorModel({
   const { api } = useClient();
   const t = useTranslation();
   const state = useQuery("getHyperAgent");
-  const [options, setOptions] = useState<ReturnType<typeof configuredModels>>(
-    [],
-  );
+  const [providers, setProviders] = useState<RecordValue[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const request = useRef<{ identity: string; key: string } | null>(null);
@@ -38,11 +36,10 @@ export function CoordinatorModel({
     const current = ++generation.current;
     setError("");
     try {
-      const providers = await api.list("listProviders", {
+      const rows = await api.list("listProviders", {
         query: { limit: 100 },
       });
-      if (generation.current === current)
-        setOptions(configuredModels(providers));
+      if (generation.current === current) setProviders(rows);
     } catch (failure) {
       if (generation.current === current)
         setError(failure instanceof Error ? failure.message : String(failure));
@@ -77,10 +74,10 @@ export function CoordinatorModel({
       <MenuSelect
         label="Coordination model"
         icon={state.row.model_status === "unavailable" ? "warning" : "cpu"}
-        value={selected}
+        value={catalogModelRef(providers, selected)}
         options={[
           { value: "", label: t("Follow user default") },
-          ...options.map((option) => ({ ...option, icon: null })),
+          ...configuredModels(providers).map((option) => ({ ...option, icon: null })),
         ]}
         triggerLabel={label || t("Follow user default")}
         hint="Applies to the next coordination decision."

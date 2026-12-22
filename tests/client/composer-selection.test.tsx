@@ -386,6 +386,73 @@ it("does not invent a permission choice when an older session omits it", () => {
   ).toContain("Choose permissions");
 });
 
+it.each(["Local models", "Local%20models"])(
+  "keeps provider alias %s selected with its declared reasoning levels",
+  (key) => {
+    const { context, session, mutate } = setup();
+    act(() =>
+      context.api.set(
+        "getSession",
+        { path: { session_id: "s1" } },
+        {
+          ...session,
+          model_ref: key + "/fast-model",
+          reasoning_effort: "high",
+        },
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+    const option = screen.getByRole("option", { name: "fast-model" });
+    expect(option.getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen
+        .getByRole("slider", { name: "Reasoning effort" })
+        .getAttribute("aria-valuetext"),
+    ).toBe("High");
+    expect(screen.queryByText("Current selection is unavailable")).toBeNull();
+    fireEvent.click(option);
+    expect(mutate).not.toHaveBeenCalled();
+  },
+);
+
+it("does not associate an ambiguous escaped provider name with a different model", () => {
+  const { context, session, mutate } = setup();
+  act(() => {
+    context.api.set(
+      "listProviders",
+      { query: { workspace_id: "ws_session" } },
+      {
+        items: ["Desk Models", "Desk%20Models"].map((name, i) => ({
+          id: "p" + i,
+          enabled: true,
+          definition: {
+            name,
+            model_profiles: [
+              {
+                name: "fast-model",
+                reasoning: true,
+                reasoning_effort_levels: ["low", "high"],
+              },
+            ],
+          },
+        })),
+      },
+    );
+    context.api.set(
+      "getSession",
+      { path: { session_id: "s1" } },
+      {
+        ...session,
+        model_ref: "Desk%20Models/fast-model",
+      },
+    );
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  expect(screen.queryByRole("slider", { name: "Reasoning effort" })).toBeNull();
+  expect(screen.getByText("Current selection is unavailable")).toBeTruthy();
+  expect(mutate).not.toHaveBeenCalled();
+});
+
 it("offers declared reasoning levels inside the model menu and saves only this session", async () => {
   const { mutate } = setup();
   expect(screen.queryByRole("slider", { name: "Reasoning effort" })).toBeNull();

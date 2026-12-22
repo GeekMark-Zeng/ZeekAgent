@@ -1033,6 +1033,43 @@ it("opens a waiting work item and reads its actual prerequisite only on expansio
   expect(screen.queryByText("Versioned forecast contract")).toBeNull();
 });
 
+it("marks a named coordination model selected after lazily loading its nested model ID", async () => {
+  bridge.request.mockImplementation(async (operation) => {
+    if (operation === "getHyperAgent")
+      return reply({
+        database_epoch: "epoch",
+        config_revision: 2,
+        coordinator_model_ref: "Desk/family/first",
+      });
+    if (operation === "listProviders")
+      return reply({
+        items: [
+          {
+            id: "provider-two",
+            enabled: true,
+            definition: {
+              name: "Desk",
+              model_profiles: [{ name: "family/first" }],
+            },
+          },
+        ],
+      });
+    return reply({});
+  });
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Coordination model" }),
+  );
+  const item = await screen.findByRole("option", {
+    name: "family/first · Desk",
+  });
+  expect(item.getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(item);
+  expect(
+    bridge.request.mock.calls.some(([op]) => op === "updateHyperAgent"),
+  ).toBe(false);
+});
+
 it("loads user model choices on demand and saves the global choice with its revision", async () => {
   const state = {
     database_epoch: "model-epoch",

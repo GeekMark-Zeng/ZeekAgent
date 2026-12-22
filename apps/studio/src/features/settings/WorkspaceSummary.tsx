@@ -2,24 +2,26 @@ import { Localized, useTranslation } from "../../../../../packages/design-system
 import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { Badge, Button } from "../../../../../packages/design-system/ui";
-import { configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
 import { DataView } from "../shared/DataView";
 
 export function WorkspaceSummary({
+  workspaceId,
   configuration,
   onEdit,
   editDisabled = false,
 }: {
+  workspaceId: string;
   configuration: RecordValue;
   onEdit: () => void;
   editDisabled?: boolean;
 }) {
   const t = useTranslation();
-  const providers = useQuery("listProviders");
+  const providers = useQuery("listProviders", { query: { workspace_id: workspaceId } });
   const effective = record(configuration.effective);
   const context = record(effective.context);
   const memory = record(effective.memory);
-  const modelRef = text(effective.model_ref);
+  const modelRef = catalogModelRef(providers.rows, effective.model_ref);
   const modelName = configuredModels(providers.rows).find(
     (model) => model.value === modelRef,
   )?.label;

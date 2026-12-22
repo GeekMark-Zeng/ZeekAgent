@@ -10,6 +10,7 @@ import {
 } from "react";
 import { nameOf, record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { useQuery } from "../../state/queries";
+import { catalogModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import { IconButton } from "../../../../../packages/design-system/ui";
 import { useTranslation } from "../../../../../packages/design-system/i18n";
 import { LoadMore } from "./LoadMore";
@@ -117,7 +118,7 @@ export function ReferenceMenu({
       panelWidth="trigger"
       renderInWindow
       options={options}
-      value={value}
+      value={field === "model_ref" ? catalogModelRef(source.rows, value) : value}
       onOpen={() => setRequested(workspaceId)}
       busy={source.loading}
       onChange={choose}

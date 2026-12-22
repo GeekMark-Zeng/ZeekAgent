@@ -73,7 +73,7 @@ function show({ empty = false, loaded = true } = {}) {
     );
   context.api.set(
     "listProviders",
-    {},
+    { query: { workspace_id: "w1" } },
     {
       items: [
         {

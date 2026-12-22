@@ -65,6 +65,50 @@ export function replaceProfile(
       : [...models, saved],
   };
 }
+/** Map a saved selection to an option for display only. Provider names can
+ * be encoded. The remainder, including a nested model ID, is opaque. */
+export function catalogModelRef(providers: RecordValue[], reference: unknown) {
+  const saved = text(reference);
+  const split = saved.indexOf("/");
+  if (split < 1) return saved;
+  const key = saved.slice(0, split);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(key);
+  } catch {
+    return saved;
+  }
+  if (
+    decoded.includes("/") ||
+    /%[\da-f]{2}/i.test(decoded) ||
+    (decoded !== key &&
+      providers.some(
+        (row) => row.id === key || record(row.definition).name === key,
+      ))
+  )
+    return saved;
+  const matches = providers.filter(
+    (row) => row.id === decoded || record(row.definition).name === decoded,
+  );
+  // A disabled workspace override still shadows the user provider.
+  const local = matches.filter((row) =>
+    text(record(row.source).scope).startsWith("workspace"),
+  );
+  const choices = local.length ? local : matches;
+  if (choices.length !== 1) return saved;
+  const selected = choices[0];
+  const modelName = saved.slice(split + 1);
+  if (
+    !selected.id ||
+    selected.enabled === false ||
+    !records(record(selected.definition).model_profiles).some(
+      (model) => model.name === modelName,
+    )
+  )
+    return saved;
+  return text(selected.id) + saved.slice(split);
+}
+
 export function configuredModels(providers: RecordValue[]) {
   return providers
     .filter((provider) => provider.enabled !== false)

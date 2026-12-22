@@ -189,6 +189,7 @@ export function WorkspaceSettings({
                 </p>
               ) : (
                 <WorkspaceSummary
+                  workspaceId={id}
                   editDisabled={configureDisabled}
                   configuration={configuration.row}
                   onEdit={() =>

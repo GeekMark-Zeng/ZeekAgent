@@ -104,6 +104,20 @@ it("distinguishes an unset service default from auxiliary model inheritance", ()
   ).toBeTruthy();
 });
 
+it("displays a named model preference without silently normalizing its saved value", () => {
+  const { change } = show("models", { default_model_ref: "Primary/assistant" });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Default session model" }),
+  );
+  const selected = screen.getByRole("option", { name: "assistant · Primary" });
+  expect(selected.getAttribute("aria-selected")).toBe("true");
+  expect(
+    screen.queryByText("Saved selection; currently unavailable."),
+  ).toBeNull();
+  fireEvent.click(selected);
+  expect(change).not.toHaveBeenCalled();
+});
+
 it("searches model choices and preserves all other draft settings", () => {
   const initial = {
     default_model_ref: null,

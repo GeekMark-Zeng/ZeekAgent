@@ -2,7 +2,7 @@ import { Button, Field, Glyph, Toggle } from "../../../../../packages/design-sys
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { record, text, number, type RecordValue } from "../../../../../packages/client-core/records";
-import { configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
 import { Localized } from "../../../../../packages/design-system/i18n";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
 
@@ -61,7 +61,7 @@ export function MemorySettings({
           <Field label="Memory extraction model">
             <SettingsReferencePicker
               label="Memory extraction model"
-              value={text(value.extraction_model_ref)}
+              value={catalogModelRef(providers.rows, value.extraction_model_ref)}
               options={options}
               defaultLabel="Use session model"
               searchLabel="Search models"

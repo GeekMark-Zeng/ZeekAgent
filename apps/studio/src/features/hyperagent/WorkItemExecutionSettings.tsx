@@ -10,22 +10,9 @@ import {
 } from "../../../../../packages/client-core/records";
 import { Glyph } from "../../../../../packages/design-system/ui";
 import { SessionReasoningControl } from "../conversation/SessionReasoningControl";
-import { configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
 import { MenuSelect } from "../shared/MenuSelect";
 import { permissionOptions } from "../../../../../packages/client-core/shared/permission-options";
-
-function catalogRef(providers: RecordValue[], reference: string) {
-  const split = reference.indexOf("/");
-  if (split < 1) return reference;
-  const key = reference.slice(0, split);
-  const provider =
-    providers.find((row) => row.id === key) ??
-    providers.find((row) => {
-      const name = text(record(row.definition).name);
-      return name === key || encodeURIComponent(name) === key;
-    });
-  return provider ? text(provider.id) + reference.slice(split) : reference;
-}
 
 export function visibleModelRef(reference: unknown) {
   return text(reference).replace(/^provider_[0-9a-f]{32}\//, "");
@@ -77,18 +64,18 @@ function Editor({
     };
   }, [api, workspace]);
   const options = configuredModels(providers);
-  const chosen = catalogRef(providers, model);
-  const activeModel = catalogRef(providers, text(task.current_model_ref));
+  const chosen = catalogModelRef(providers, model);
+  const activeModel = catalogModelRef(providers, task.current_model_ref);
   const selected = chosen || activeModel;
-  const provider = providers.find((row) =>
-    selected.startsWith(text(row.id) + "/"),
+  const provider = providers.find(
+    (row) => row.enabled !== false && selected.startsWith(text(row.id) + "/"),
   );
   const definition = record(provider?.definition);
   const profile = records(definition.model_profiles).find(
     (row) => text(provider?.id) + "/" + text(row.name) === selected,
   );
   const changedModel =
-      chosen !== catalogRef(providers, text(initial.model_ref)),
+      chosen !== catalogModelRef(providers, initial.model_ref),
     changedEffort = effort !== text(initial.reasoning_effort);
   const changedPermission = permission !== initialPermission;
   const needsConfirmation = !task.run_id && task.dispatch_reason === "receiver_settings_unclear";

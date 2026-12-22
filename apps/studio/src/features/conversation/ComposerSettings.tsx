@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
+import { catalogModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import {
   nameOf,
   number,
@@ -78,9 +79,9 @@ export function ComposerSettings({
         }),
       );
     });
-  const modelRef = text(session.model_ref);
-  const provider = providers.rows.find((row) =>
-    modelRef.startsWith(`${row.id}/`),
+  const modelRef = catalogModelRef(providers.rows, session.model_ref);
+  const provider = providers.rows.find(
+    (row) => row.enabled !== false && modelRef.startsWith(`${row.id}/`),
   );
   const selectedProfile = records(
     record(provider?.definition).model_profiles,
@@ -88,9 +89,6 @@ export function ComposerSettings({
     (profile) => `${text(provider?.id)}/${text(profile.name)}` === modelRef,
   );
   if (modelRef && !models.some((option) => option.value === modelRef)) {
-    const provider = providers.rows.find((row) =>
-      modelRef.startsWith(`${row.id}/`),
-    );
     models.push({
       value: modelRef,
       label: provider ? modelRef.slice(text(provider.id).length + 1) : modelRef,
