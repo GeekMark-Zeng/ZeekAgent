@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-22
 ---
 
 # What counts as verified?
@@ -22,17 +22,25 @@ reviewed: 2026-12-20
 4. Reuse a receipt only when its inputs, ownership, scope, environment and capture policy still match. Run missing checks after edits. Keep independent review where mandated.
 5. Report what passed, what remains uncertain and where the user can inspect the result.
 
-[CLI evidence](../../core/verification/cli_transaction_evidence.py) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, local lists may grow through `+=`, `append` or `extend` with a literal sequence. A builder can iterate over `**options` with a single extension per iteration. Reflective access to local bindings invalidates this proof. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
+[CLI evidence](../../core/verification/native/src/cli.rs) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, local lists may grow through `+=`, `append` or `extend` with a literal sequence. A builder can iterate over `**options` with a single extension per iteration. Reflective access to local bindings invalidates this proof. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
 
-On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This keeps short-lived launches associated with the correct test. The main collector can compare test sources it edited successfully in this session, run generation and working copy. Access requires matching invocation, read permission on the original path, snapshot, pre- or post-edit file ID and digest. General binary files remain unavailable. Missing source references remain gaps. An incomplete report retains any outstanding mandatory independent review reason.
+On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This ties a short-lived launch to its test. Missing references remain gaps. A partial report preserves any outstanding independent review.
+
+### When a test changes
+
+[Replacement coverage](../../core/verification/native/src/regression.rs) ties an existing test to its original and delivered digests. Each changed or removed test needs exactly one passing observation, a current replacement and a validated assertion in the cited execution when required. A removed file can appear in the affected list. It cannot count as an input to a current check.
+
+A new executable unit, sensitive changes, deleted inputs and edits to existing tests require independent review. Adding tests to an ordinary edit leaves these rules unchanged.
+
+The [revision comparison](../../adapters/storage/native/src/verification/revisions.rs) includes a bounded text patch from the approved edit or capture. The reader must still hold file access for the original path. The operation must belong to the developer, workspace copy, run, generation and original permission revision. Unknown, oversized or binary content cannot supply an assertion.
 
 A launcher declaring `*args` can return `prefix + list(args)`. This form requires unmodified positional arguments, an unshadowed built-in, a protected prefix and actual native launch records for that test and entry. The count cannot exceed the reachable calls or the recorded launches. Read-only validation drops an empty `write_paths` list only with explicit nonempty inputs. It never drops a requested write or falls back to a workspace shell.
 
-The [unittest parser](../../core/domain/unittest_results.py) supplies method identities to suggestions, readiness checks, formal verification and Windows launch records. For example, `test_save (orders.Store)` and `test_save (orders.Store.test_save)` identify the same method. If it appears twice in one receipt, even with one skip, it is ambiguous. Launch calls and assertions must be reachable and the test helper must retain its original binding. A single recorded launch cannot prove a restart.
+The [unittest parser](../../core/verification/native/src/command.rs) supplies method identities to suggestions, readiness checks, formal verification and Windows launch records. For example, `test_save (orders.Store)` and `test_save (orders.Store.test_save)` identify the same method. If it appears twice in one receipt, even with one skip, it is ambiguous. Launch calls and assertions must be reachable and the test helper must retain its original binding. A single recorded launch cannot prove a restart.
 
 ### When another review is useful
 
-The [scheduler](../../adapters/engines/langgraph/verification/verification_graph.py) compares snapshots, capture configuration, check definitions, policy revisions and execution records across recovery. Both ordinary and Goal workflows allow a focused follow-up. If recovery adds no information after a rejected verdict, the gap stays open. A successful content read within scope can trigger another source review. Directory listings, failed reads and progress updates do not count as reading source content. Transient service failures retain their recovery route.
+The [scheduler](../../apps/server/src/review.rs) compares snapshots, capture configuration, check definitions, policy revisions and execution records across recovery. Both ordinary and Goal workflows allow a focused follow-up. If recovery adds no information after a rejected verdict, the gap stays open. A successful content read within scope can trigger another source review. Directory listings, failed reads and progress updates do not count as reading source content. Transient service failures retain their recovery route.
 
 ### Closing an ordinary task
 
@@ -57,7 +65,7 @@ flowchart TD
 | Confirmed failures and unverified items coexist | Keep the failed finding. A closing review cannot overturn it. |
 | A report already contains 64 items | Carry missing original IDs separately without removing observations. |
 
-[Closing review](../../adapters/engines/langgraph/verification/final_review.py) applies only to automatic acceptance with isolated execution. Two independent model reviews must already have finished for the same development, run and generation. The service checks the policy revision, workspace, immutable inputs and read scope. Replay retains the task identity. A closing review uses model capacity and cannot enable Goal or grant development access. The recorded repair count includes actual repairs and excludes read-only citation fixes.
+[Closing review](../../core/verification/native/src/decision.rs) applies only to automatic acceptance with isolated execution. Two independent model reviews must already have finished for the same development, run and generation. The service checks the policy revision, workspace, immutable inputs and read scope. Replay retains the task identity. A closing review uses model capacity and cannot enable Goal or grant development access. The recorded repair count includes actual repairs and excludes read-only citation fixes.
 
 In minimal mode, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
 
@@ -71,7 +79,7 @@ Minimal mode derives a few test cases from successful Python writes visible in t
 | Integer bounds, type checks or floating-point comparisons | Integer neighbors derived from each comparator, booleans, non-finite values and valid inputs |
 | Date arithmetic, transactions or connection cleanup | Overflow at extremes, commits after exceptions, resource release and the next valid operation |
 
-[Case generation](../../core/verification/input_probes.py) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/engines/langgraph/verification/evidence_readiness.py) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
+[Case generation](../../core/verification/native/src/advice/probes.rs) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/storage/native/src/verification/readiness.rs) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
 
 ### Expensive measurements
 
@@ -79,22 +87,22 @@ Keep benchmarks separately runnable. For recognized tests in minimal mode, `test
 
 When only explicit timeout values differ, the original request digest must match after reconstructing it with the recorded timeout. The process must have finished within both limits. Lookup considers up to 32 recent records for the same inputs and environment. Missing records, unknown duration or excessive elapsed time require execution. The newest failure cannot be skipped. Recovery still compares the original arguments exactly and never rewrites the deadline.
 
-When `reused_measurement=true` and `new_process_started=false`, the process ID identifies the original measurement. Count it only once. To request another sample, pass the latest sample’s `process_id` in `remeasure`. An older reference or legacy boolean cannot force a repeat of the same valid measurement.
+When `reused_measurement=true` and `new_process_started=false`, the process ID identifies the original measurement. Count it only once. To request another sample, pass the latest sample’s `process_id` in `remeasure_process_id`. An older reference or legacy boolean cannot force a repeat of the same valid measurement.
 
 ### Starting directories and operation scope
 
-The [initial inventory](../../adapters/engines/langgraph/verification/verification_delta.py) distinguishes `empty_captured_subtrees` (existing directories with no captured children) from `absent_from_capture` (no entry or descendants captured). Disclosure requires a matching subtree grant and the same capture policy. Resume derives observations from the original snapshot. Missing entries cannot establish physical absence or authorship.
+The [initial inventory](../../adapters/storage/native/src/verification/provenance.rs) distinguishes `empty_captured_subtrees` (existing directories with no captured children) from `absent_from_capture` (no entry or descendants captured). Disclosure requires a matching subtree grant and the same capture policy. Resume derives observations from the original snapshot. Missing entries cannot establish physical absence or authorship.
 
 For initially empty directories, `created_and_traced_files` counts files newly written in the run with a verified chain through the reviewed snapshot. The first write binds text to the receipt digest, subsequent changes match prior digests and the final paths and contents must match the captured manifest exactly. A copy, broken chain or directory absent from capture withholds the fact. This supports a clean build requirement. Explicit originality requirements need independent assessment.
 
-[Operation counts](../../adapters/storage/internal/application/verification_history.py) allow a single write to create its own ancestor directories. A receipt for the target file remains mandatory. Root-level shells, unknown effects, foreign copies and out-of-scope inputs prevent complete scope counts. Validations started at the root of an isolated read-only snapshot are identified separately. They require the same snapshot ID before and after execution, a matching manifest digest in that workspace, and both declared and expanded inputs within scope. Counts cannot replace executed evidence or independent review.
+[Operation counts](../../adapters/storage/native/src/verification/provenance.rs) allow a single write to create its own ancestor directories. A receipt for the target file remains mandatory. Root-level shells, unknown effects, foreign copies and out-of-scope inputs prevent complete scope counts. Validations started at the root of an isolated read-only snapshot are identified separately. They require the same snapshot ID before and after execution, a matching manifest digest in that workspace, and both declared and expanded inputs within scope. Counts cannot replace executed evidence or independent review.
 
 Review and repair share a delivered dispatch record limited to the workspace name, work item ID and delivery facts. Only authorized subtrees qualify. Direct file reads, listings and searches need matching start and successful completion events from the same session, generation and invocation, with matching paths. Missing, duplicate, out-of-scope or unknown calls suppress read counts. Paired failed artifact lookups with matching IDs are recorded separately. They neither count as workspace file reads nor erase unrelated verified reads. Edit targets and validation inputs retain their separate checks. These facts describe recorded tool activity. They cannot establish every internal process read or code authorship.
 
 ### Progress in chat
 
-[Milestones](../../adapters/storage/internal/persistence/hyperagent/milestones.py) use persisted phase changes. The service checks the active assignment and emits a count for the first qualifying check, investigation or repair per generation. Notifications never supply a passing verdict. Explicit workspace reports and evidence-backed delivery remain separate.
+[Milestones](../../adapters/storage/native/src/hyper/notices.rs) use persisted phase changes. The service checks the active assignment and emits a count for the first qualifying check, investigation or repair per generation. Notifications never supply a passing verdict. Explicit workspace reports and evidence-backed delivery remain separate.
 
-A [workspace result](../../adapters/storage/internal/persistence/hyperagent/execution_report.py) reads the current run generation, its session owner and the recorded checks in one query. If the requested workspace does not own the session, it receives neither a snapshot ID nor any check names or statuses. A missing snapshot or an absent check cannot count as a pass.
+A [workspace result](../../adapters/storage/native/src/hyper/reports.rs) reads the current run generation, its session owner and the recorded checks in one query. If the requested workspace does not own the session, it receives neither a snapshot ID nor any check names or statuses. A missing snapshot or an absent check cannot count as a pass.
 
-[Measured example](../verification/results.md) · [Acceptance code](../../core/verification/outcome_coverage.py)
+[Measured example](../verification/results.md) · [Acceptance code](../../core/verification/native/src/assessment.rs)

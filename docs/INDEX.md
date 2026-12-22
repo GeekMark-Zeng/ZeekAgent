@@ -26,7 +26,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-22 | 3190e287d30c |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | 458813738c85 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-20 | 421b304bcee2 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-22 | 68073173e2de |
 
 ## guides
 
@@ -91,5 +91,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-22 | 93645173637c |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | 68f56709d1d8 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | 0d478948b5bb |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

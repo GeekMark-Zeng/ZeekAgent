@@ -222,3 +222,22 @@ Historical import into the same stopped candidate repeated in 199.868 s at a 102
 The service originally rejected a visible file revision, supplied no input counterexamples and offered no quick or benchmark groups. A second run found an absent JSON key while building the tool schema. Four Windows API cases now cover an actual edit, transient examples, selecting the two real test groups with one measurement reuse, and rejection of a same-name import package before launch. A passing process cannot be credited to the shadowed file.
 
 The context projector only augments successful file observations within the current visible request. The selected binding is checked against the original proposal and the current frozen source when restored. Analysis excludes overly complex source, never runs project code and cannot satisfy verification. The service never offers Python test groups on a Node-only host. Five Windows sandbox cases checked the single-file Node selection, including Windows execution without an installed system toolchain in the probe. This did not test a separate clean Windows installation.
+
+### Model choices, questions and history
+
+| Change | Evidence | Remaining boundary |
+| --- | --- | --- |
+| Provider selection | A saved provider with a space in its name returned HTTP 503. Thirteen local service cases and 87 Studio tests now cover encoded names, nested model IDs, ambiguous aliases and workspace overrides. | The model ID stays literal. A disabled local provider still shadows the global provider. |
+| Reasoning and retries | One-session reasoning choices survived selection and reload. Twenty-one focused tests checked confirmed rate limiting and fallback behavior. | Only an explicitly configured model in the authorized scope is eligible after a confirmed 429. An unknown outcome or a partially streamed response cannot trigger it. |
+| Questions | A restart lost answer choices and accepted invalid input. Six service checks and seven Studio cases covered the saved schema, single bounded text replies and repeat submissions. | Restoring a question does not grant a new file, attachment or agent capability. |
+| Recovery | Tests covered restoring an inactive native sibling, the original source seal, stopping a stale writer and refusing new authority after a historical resume. | A restored profile stays inactive until checked. The daily profile has not been switched. |
+
+Azure CLI sign-in is retained in settings with an explicit restriction. The candidate cannot yet authenticate the executable and its dependent code as a single trusted installation. No identity was silently substituted. A real Azure CLI identity and a clean Windows host remain open checks.
+
+### Checks before delivery and comparison of test revisions
+
+- An interrupted review could reuse the previous input or the wrong manifest. Five storage regressions now fence a new generation, an input-only revision, a narrower grant, a different workspace and an unrelated after-image. Six Windows runs additionally checked creation history, missing roots and exactly what counts as a recorded read.
+- Three Windows cases confirmed that a missing observation after a rejected input can return to the developer once, even across a restored checkpoint. An existing observation or disabled automatic checks skip this step. The readiness check did not call a model or consume a repair.
+- An edited test originally passed with no account of the previous assertion. Ten verifier cases and four Windows HTTP cases checked the [binding and comparison](../architecture/verification.md). Changing the original digest invalidates a binding. Referring twice to an obligation, citing an unexecuted replacement or claiming a removed input blocks acceptance. Editing authority alone did not disclose historical text.
+
+The service uses the original application and Windows process broker with a controlled model endpoint for these tests. These measurements contain no paid output.
