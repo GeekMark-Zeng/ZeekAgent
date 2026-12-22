@@ -25,11 +25,13 @@ vi.mock("electron", () => ({
 vi.mock("../../apps/desktop/main/menus", () => ({
   MenuWindows: class {
     install() {}
+    closeAll() {}
   },
 }));
 vi.mock("../../apps/desktop/browser/tabs", () => ({
   BrowserTabs: class {
     protectService() {}
+    async shutdown() {}
   },
 }));
 vi.mock("../../apps/desktop/browser/host", () => ({
@@ -41,7 +43,7 @@ vi.mock("../../apps/desktop/browser/host", () => ({
       return probe.shutdown();
     }
     async attach(_client: unknown, key: string | null, legacy?: string) {
-      probe.attached(key, legacy);
+      await probe.attached(key, legacy);
     }
   },
 }));
@@ -64,7 +66,7 @@ function fixture(
 ) {
   probe.handlers.clear();
   probe.root.mockClear();
-  probe.attached.mockClear();
+  probe.attached.mockReset();
   probe.requests.mockClear();
   probe.shutdown.mockResolvedValue(undefined);
   const frame = { url: "studio://app/" };
@@ -95,11 +97,16 @@ function fixture(
             : dataDir,
     }),
     browserPairingKey: () => key,
+    shutdown: vi.fn(async () => {}),
   };
   const host = new DesktopHost(
     window as unknown as StudioWindow,
     manager as unknown as ServiceManager,
-    { record: vi.fn() } as unknown as DiagnosticLog,
+    {
+      record: vi.fn(),
+      measure: (_event: string, run: () => unknown) => run(),
+      flush: vi.fn(),
+    } as unknown as DiagnosticLog,
     false,
     "",
   );
@@ -109,8 +116,45 @@ function fixture(
       { sender: contents, senderFrame: frame },
       { version: 1, id, method, args },
     );
-  return { invoke, key, local, dataDir };
+  return { invoke, key, local, dataDir, host, manager };
 }
+
+it.each(["drain", "connect", "attach"] as const)(
+  "settles a closing desktop without publishing a connection interrupted during %s",
+  async (stage) => {
+    const { host, manager, invoke } = fixture("direct");
+    const original = manager.connect;
+    const connect = vi.spyOn(manager, "connect");
+    let enter!: () => void;
+    const entered = new Promise<void>((ready) => { enter = ready; });
+    let resume!: () => void;
+    const blocked = new Promise<void>((ready) => { resume = ready; });
+    const hold = async () => {
+      enter();
+      await blocked;
+    };
+    if (stage === "drain") probe.shutdown.mockImplementationOnce(hold);
+    if (stage === "connect")
+      connect.mockImplementationOnce(async (url) => { await hold(); return original(url); });
+    if (stage === "attach") probe.attached.mockImplementationOnce(hold);
+    const request = () => invoke("connection", { endpoint: "http://127.0.0.1:1111", mode: "managed" });
+    const pending = request();
+    await entered;
+    const queued = request();
+    const closing = host.shutdown();
+    try {
+      await vi.waitFor(() => expect(manager.shutdown).toHaveBeenCalledOnce());
+    } finally {
+      resume();
+    }
+    const stale = { ok: false, error: { code: "studio_exiting" } };
+    expect(await pending).toMatchObject(stale);
+    expect(await queued).toMatchObject(stale);
+    await closing;
+    expect(connect).toHaveBeenCalledTimes(stage === "drain" ? 0 : 1);
+    expect(probe.attached).toHaveBeenCalledTimes(stage === "attach" ? 1 : 0);
+  },
+);
 
 it.each(["external", "paired", "direct"] as const)(
   "keeps %s preview profiles out of all service data roots",

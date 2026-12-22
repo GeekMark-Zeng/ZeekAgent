@@ -74,10 +74,14 @@ it("cancels owned startup when the window closes before renderer connection", as
   const started = new Promise<void>((resolve) => {
     starting = resolve;
   });
-  vi.spyOn(OwnedService, "start").mockImplementation(async (_paths, stop) => {
+  const aborted = vi.fn();
+  const start = vi.spyOn(OwnedService, "start").mockImplementation(async (_paths, stop) => {
     starting();
     return await new Promise<OwnedService>((_resolve, reject) => {
-      stop.addEventListener("abort", () => reject(new Error("Stopped")), {
+      stop.addEventListener("abort", () => {
+        aborted();
+        reject(new Error("Stopped"));
+      }, {
         once: true,
       });
     });
@@ -85,5 +89,20 @@ it("cancels owned startup when the window closes before renderer connection", as
   manager.preconnect();
   await started;
   await manager.shutdown();
-  await expect(manager.connect()).rejects.toThrow("Stopped");
+  expect(aborted).toHaveBeenCalledOnce();
+  await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "studio_exiting" } });
+  expect(start).toHaveBeenCalledOnce();
+});
+
+it("does not return a late managed connection during an ongoing shutdown", async () => {
+  const { manager } = await fixture();
+  const shutdown = vi.fn().mockResolvedValue(undefined);
+  let closing!: Promise<void>;
+  vi.spyOn(OwnedService, "start").mockImplementation(async () => {
+    closing = manager.shutdown();
+    return { running: true, endpoint: "http://127.0.0.1:8766", shutdown } as unknown as OwnedService;
+  });
+  await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "studio_exiting" } });
+  await closing;
+  expect(shutdown).toHaveBeenCalledOnce();
 });

@@ -40,7 +40,7 @@ export class ServiceManager {
     this.prepared = undefined;
     if (prepared && endpoint == null && mode == null) {
       return prepared.then((info) => {
-        if (this.stop.signal.aborted) throw failure("studio_exiting", "Studio is shutting down.");
+        this.requireActive();
         // The supervisor may have stopped between prewarming and attachment.
         return info.mode === "managed" && !this.process?.running ? this.connect() : info;
       });
@@ -54,12 +54,15 @@ export class ServiceManager {
     );
     return result;
   }
+  private requireActive() {
+    if (this.stop.signal.aborted)
+      throw failure("studio_exiting", "Studio is shutting down.");
+  }
   private async configure(
     endpoint?: string | null,
     mode?: ConnectionMode | null,
   ): Promise<ConnectionInfo> {
-    if (this.stop.signal.aborted)
-      throw failure("studio_exiting", "Studio is shutting down.");
+    this.requireActive();
     if (!this.config) {
       let config: unknown;
       try {
@@ -83,6 +86,7 @@ export class ServiceManager {
           "Connection configuration requires a valid mode and endpoint.",
         );
       validateEndpoint(value.endpoint);
+      this.requireActive();
       this.config = value;
     }
     const config = { ...this.config };
@@ -90,6 +94,7 @@ export class ServiceManager {
     if (endpoint != null) config.endpoint = validateEndpoint(endpoint).href;
     validateEndpoint(config.endpoint);
     if (endpoint != null || mode) await this.save(config);
+    this.requireActive();
     this.config = config;
     if (config.mode === "external")
       return {
@@ -100,12 +105,16 @@ export class ServiceManager {
       };
     if (!this.process?.running) {
       await this.process?.shutdown();
+      this.requireActive();
       this.process = await OwnedService.start(
         this.paths,
         this.stop.signal,
         this.diagnostic,
         this.startupTimeout,
       );
+      // Keep ownership so shutdown can settle a late arrival without
+      // publishing a connection to a service that is already closing.
+      this.requireActive();
     }
     return {
       mode: "managed",

@@ -94,6 +94,10 @@ export class DesktopHost {
         "This frame is not authorized to use desktop capabilities.",
       );
   }
+  private requireOpen() {
+    if (this.closing || this.window.isDestroyed())
+      throw failure("studio_exiting", "Studio is shutting down.");
+  }
   install() {
     this.menus.install();
     ipcMain.handle("studio:call", async (event, value): Promise<IpcResult> => {
@@ -224,6 +228,7 @@ export class DesktopHost {
         const promise = this.connectionSerial
           .catch(() => {})
           .then(async () => {
+            this.requireOpen();
             this.activity.reset();
             const previous = this.client;
             const previousTransport = this.transport;
@@ -235,10 +240,12 @@ export class DesktopHost {
               await previousTransport?.close();
               previous?.close();
             }
+            this.requireOpen();
             const info = await this.manager.connect(
               args.endpoint as string | null,
               args.mode as ConnectionMode | null,
             );
+            this.requireOpen();
             this.client = new CoreClient(info.endpoint);
             this.transport = this.transportFactory(this.client);
             this.browsing.protectService(info.endpoint);
@@ -251,11 +258,13 @@ export class DesktopHost {
             await this.browser
               .attach(this.client, key, legacy)
               .catch(async (error) => {
+                this.requireOpen();
                 await this.browser.unavailable(error);
                 this.log.record("browser_host_unavailable", {
                   category: "BrowserHostInitialization",
                 });
               });
+            this.requireOpen();
             return { type: "connection" as const, request_id: id, ...info };
           });
         this.connectionSerial = promise.then(
@@ -269,7 +278,9 @@ export class DesktopHost {
           })
           .catch(() => {});
       }
-      return { ...(await this.connecting), request_id: id };
+      const connected = await this.connecting;
+      this.requireOpen();
+      return { ...connected, request_id: id };
     }
     let acknowledgement:
       ((sequence: number, identity: string) => void) | undefined;
@@ -522,6 +533,9 @@ export class DesktopHost {
     await this.log.measure("desktop_shutdown_service", () =>
       this.manager.shutdown(),
     );
+    // Cancel pairing and owned startup before joining connections that
+    // might be awaiting those very operations.
+    await this.connectionSerial;
     await this.log.flush();
   }
 }
