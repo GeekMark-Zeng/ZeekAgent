@@ -15,22 +15,22 @@ fn top(path: &str) -> &str {
     path.split('/').next().unwrap_or_default()
 }
 
-struct OriginRequest {
+pub(super) struct OriginRequest {
     call: Call,
-    lease: Arc<Lease>,
+    pub(super) lease: Arc<Lease>,
     request: super::ReviewRequest,
     key: String,
     strategy: zeekagent_verification::Strategy,
 }
 
 impl OriginRequest {
-    fn authorize(&self, db: &Connection) -> Result<RunScope> {
+    pub(super) fn authorize(&self, db: &Connection) -> Result<super::FrozenReview> {
         crate::hyper::validate_mandate(db, &self.lease.run, &self.lease.configuration)?;
         let active = super::prepare(db, &self.call, &self.lease, &self.request)?;
         if active.key != self.key || active.strategy != self.strategy {
             return Err(conflict());
         }
-        Ok(active.scope)
+        Ok(active)
     }
 }
 
@@ -96,7 +96,7 @@ impl Start {
         candidates: BTreeSet<String>,
         valid: BTreeSet<String>,
     ) -> Result<Option<Self>> {
-        let scope = origin.authorize(db)?;
+        let scope = origin.authorize(db)?.scope;
         let lease = &origin.lease;
         let current = &origin.request.snapshot_id;
         if !lease.configuration["historical_boundary"].is_null()
@@ -283,7 +283,7 @@ fn auxiliary_reads(db: &Connection, scope: &RunScope) -> Result<Option<usize>> {
     Ok(Some(failed))
 }
 
-fn linked_write(db: &Connection, scope: &RunScope, result: &Value) -> Result<bool> {
+pub(super) fn linked_write(db: &Connection, scope: &RunScope, result: &Value) -> Result<bool> {
     for (side, proof, digest) in [
         ("before", "before_artifact_id", "before_digest"),
         ("after", "after_artifact_id", "digest"),
@@ -484,6 +484,16 @@ impl Journal {
 }
 
 impl Materialized {
+    pub(super) fn origin(&self, call: Call, lease: Arc<Lease>) -> OriginRequest {
+        OriginRequest {
+            call,
+            lease,
+            request: self.request.clone(),
+            key: self.key.clone(),
+            strategy: self.plan().strategy,
+        }
+    }
+
     /// Reconstruct from committed receipts. Read the initial manifest on a
     /// blocking worker, never inside the queue that commits review decisions.
     pub async fn task_start(
@@ -511,13 +521,7 @@ impl Materialized {
             return Ok(None);
         }
         let scope = plan.scope.clone();
-        let origin = OriginRequest {
-            call: req,
-            lease,
-            request: self.request.clone(),
-            key: self.key.clone(),
-            strategy: plan.strategy,
-        };
+        let origin = self.origin(req, lease);
         let valid = self
             .facts
             .processes

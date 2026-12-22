@@ -15,6 +15,7 @@ mod provenance;
 mod readiness;
 mod record;
 mod resolve;
+mod revisions;
 mod steps;
 pub use evidence::{bind_process, bind_read};
 pub(crate) use policy::goal_command;

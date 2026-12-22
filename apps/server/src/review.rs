@@ -155,7 +155,13 @@ async fn ask(
     let initial = view
         .task_start(store, call(store, "initialObservation"), lease.clone())
         .await?;
-    let request = prompt::request(&tools, view, initial);
+    let changes = if host.tools(&lease).contains("read_file") {
+        view.test_changes(store, call(store, "testRevisions"), lease.clone())
+            .await?
+    } else {
+        None
+    };
+    let request = prompt::request(&tools, view, initial, changes);
     let journal = journal::Journal::new(store, lease, actor.into(), context(view), cancel);
     inspect(host, tools, request, journal).await
 }
@@ -194,7 +200,7 @@ pub(crate) async fn module(
         // a generated explanation of the command output.
         return Ok(Value::Null);
     }
-    let mut request = prompt::request(&tools, view, None);
+    let mut request = prompt::request(&tools, view, None, None);
     if let Some(approved) = work.instructions() {
         request.messages.insert(0, Message::System(approved.into()));
     }

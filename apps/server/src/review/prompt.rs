@@ -45,6 +45,7 @@ pub(super) fn request(
     surface: &Surface,
     view: &Materialized,
     initial: Option<Value>,
+    test_changes: Option<Value>,
 ) -> ModelRequest {
     let plan = view.plan();
     let sources=plan.passages.iter().enumerate().map(|(index,source)|json!({
@@ -65,6 +66,9 @@ pub(super) fn request(
             "Explain what coverage remains. Cite current replacement test paths and their executed assertions. ",
             "List removed originals only in affected_paths. Block or fail missing coverage."
         ));
+    }
+    if let Some(delta) = test_changes {
+        description["test_changes"] = delta;
     }
     if let Some(start) = initial {
         description["task_start"] = start;

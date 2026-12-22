@@ -5,7 +5,14 @@ import os
 
 import pytest
 
-from tests.compatibility.native_service import begin, local_model, native_client, provider, resource
+from tests.compatibility.native_service import (
+    begin,
+    local_model,
+    native_client,
+    post,
+    provider,
+    resource,
+)
 from tests.compatibility.test_native_acceptance import assignment, report, reviewer
 from tests.compatibility.test_native_files import _scope_request, _tool_messages
 from tests.compatibility.test_native_runtime import FINAL, response, route, run_path
@@ -28,7 +35,7 @@ def sha(text):
     return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def revision(tmp_path, *, acknowledge):
+def revision(tmp_path, *, acknowledge, allow_read=True):
     project = tmp_path / "project"
     project.mkdir()
     (project / NAME).write_bytes(SOURCE.encode())
@@ -100,6 +107,21 @@ def revision(tmp_path, *, acknowledge):
 
     with local_model(route(model)) as (url, _), native_client(tmp_path / "profile") as client:
         provider(client, url, tools=True)
+        if not allow_read:
+            post(
+                client,
+                "/agents",
+                {
+                    "write_scope": {"scope": "user"},
+                    "definition": {
+                        "name": "zeekagent",
+                        "type": "main",
+                        "description": "Apply a known revision.",
+                        "system_prompt": "Use just the requested edit and check.",
+                        "tools": ["edit_file", "run_validation", "submit_verification"],
+                    },
+                },
+            )
         session = begin(
             client,
             "Reverse the factors in the existing check and run it.",
@@ -122,3 +144,19 @@ def test_the_current_replacement_is_bound_to_the_changed_test_versions(tmp_path)
     assert obligation["path"] == NAME and obligation["change"] == "modified"
     assert (obligation["before"], obligation["after"]) == (sha(SOURCE), sha(CHANGED))
     assert decision["status"] == "passed", decision["issues"]
+
+
+def test_reviewer_can_compare_the_changed_assertion_to_the_authorized_preimage(tmp_path):
+    _, assignment_view = revision(tmp_path, acknowledge=False)
+    [delta] = assignment_view["test_changes"]
+    assert delta["path"] == NAME
+    assert "-        self.assertEqual(2 * 4, 8)" in delta["patch"]
+    assert "+        self.assertEqual(4 * 2, 8)" in delta["patch"]
+    assert (delta["before"], delta["after"]) == (sha(SOURCE), sha(CHANGED))
+    assert delta["id"] == assignment_view["regression_obligations"][0]["id"]
+
+
+def test_edit_authority_alone_cannot_disclose_old_test_bytes_to_the_reviewer(tmp_path):
+    _, view = revision(tmp_path, acknowledge=False, allow_read=False)
+    assert "test_changes" not in view
+    assert "self.assertEqual(2 * 4, 8)" not in str(view)
