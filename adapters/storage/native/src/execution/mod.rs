@@ -26,6 +26,7 @@ mod metrics;
 mod queue;
 mod recovery;
 pub(crate) mod replay;
+pub(crate) mod restore;
 pub use replay::{replay_request, replay_source};
 mod runs;
 mod streams;
@@ -39,7 +40,7 @@ pub use change_record::{notify_changes, recorded_changes};
 pub(crate) use changes::inspect_changes;
 pub use changes::{CHANGE_READS, read_changes};
 pub use checkpoints::{
-    checkpoint, read_debug_checkpoint, replace_debug_checkpoint, save_checkpoint,
+    ScopeCheckpoint, checkpoint, read_debug_checkpoint, replace_debug_checkpoint, save_checkpoint,
 };
 pub(crate) use comparison::ChangeDocuments;
 pub use control::{apply, recover, recover_worker, resume_approved};

@@ -144,7 +144,7 @@ $backup = Read-Host 'New protected backup directory'
 & $migrate backup --source $active --target $backup
 ~~~
 
-另存 `backup_sha256`，保留原库，恢复到全新目录。
+另存 `backup_sha256`，保留原库，恢复到全新目录。若要接续符合条件的未完成运行，恢复时就要把 `$restored` 指定为同级目录 `$active + '.recovered'`。事后移动恢复文件会破坏身份校验。
 
 ~~~powershell
 $sealed = Read-Host 'Saved backup_sha256'
@@ -154,4 +154,34 @@ $restored = Read-Host 'New inactive profile directory'
 & $migrate restore --backup $backup --target $restored --backup-sha256 $sealed
 ~~~
 
-用 `status --target <恢复目录>` 审阅恢复结果，再用新的 `review_sha256` 执行 `verify-profile --views --target <恢复目录> --review-sha256 <摘要>`。存在未结作业、暂停任务、待批、无回执的模型请求或未知效果时，保持原服务和恢复副本隔离，按 `blockers` 逐项核对。恢复不会改写原入口。只有阻碍全部解除并核实原服务已停、凭据、配置和权限无误后，才用 `activate --target <恢复目录> --review-sha256 <摘要>` 激活独立副本。
+用 `status --target <恢复目录>` 审阅恢复结果，再用新的 `review_sha256` 执行 `verify-profile --views --target <恢复目录> --review-sha256 <摘要>`。恢复不会改写原入口。只有 `blockers` 为空，且核实原服务已停、凭据、配置和权限无误后，才用 `activate --target <恢复目录> --review-sha256 <摘要>` 激活独立副本。
+
+### 接续已核实的原生运行
+
+两端都要保持停服。只有独立原生库生成的新版备份可以移交未完成运行。原目录、数据库身份、内容、工作区身份和权限都须与备份时一致。早期备份、从旧版迁移的库和已经恢复过的副本无法授权再次移交。若原库缺失或已产生新记录，保留候选副本供只读核对，原库中的新输入必须保留。
+
+| 可移交的检查点 | 激活后的操作 |
+| --- | --- |
+| 已暂停，下一步将调用模型 | 从新检查点明确选择继续。 |
+| 仅有一个未回答的 `ask_user` 请求 | 对原问题答复一次。 |
+| 仅有一个尚未发出的 `web_fetch` 首跳待批 | 重新作出单次决定。旧版审批请求和可复用授权均不生效。 |
+
+未结作业、未知外部效果、无回执的模型请求、复杂委派和其他无法核实的状态都留在复核阶段。切勿为了排查而重发工具或模型请求。每次只确认一项符合条件的运行，逐项核对会话、运行和当前复核摘要。每次成功后会返回新摘要，运行仍保持等待。
+
+~~~powershell
+$operatorName = Read-Host 'Operator'
+$session = Read-Host 'Reviewed session_id'
+$run = Read-Host 'Reviewed run_id'
+$review = Read-Host 'Current review_sha256'
+& $migrate prepare-resume --source $active --target $restored --operator $operatorName `
+  --session-id $session --run-id $run --review-sha256 $review
+~~~
+
+全部逐一准备完成后，再次核验最新摘要和只读视图。仅当剩余阻碍只有 `source_ownership` 时，才执行以下命令停用原写入端并激活已复核副本。
+
+~~~powershell
+$review = Read-Host 'Verified final review_sha256'
+& $migrate activate --source $active --target $restored --review-sha256 $review
+~~~
+
+保留已停用的目录及其中的 `restore.pending.json` 标记。若激活在写入标记后中断，候选库仍处于复核阶段，可原样重跑同一条激活命令。标记不匹配时启动将被阻止。确认 `activated` 后，用恢复目录启动服务。Studio 不会自动切换所选目录，原服务仍须保持停用。

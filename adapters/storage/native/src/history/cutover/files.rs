@@ -52,7 +52,7 @@ pub(super) struct Resource {
     identity: Value,
 }
 
-fn pinned(path: &Path) -> Result<File> {
+pub(in crate::history) fn pinned(path: &Path) -> Result<File> {
     let parent = path.parent().ok_or_else(changed)?;
     location(parent, false)?;
     if !profile::plain(path, false)? {
@@ -80,18 +80,18 @@ pub(super) fn registration_barrier(root: &Path) -> Result<File> {
 }
 
 #[cfg(windows)]
-fn identity(f: &File) -> Result<Value> {
+pub(in crate::history) fn identity(f: &File) -> Result<Value> {
     let meta = winapi_util::file::information(f).map_err(|_| changed())?;
     Ok(json!({"device":meta.volume_serial_number(),"inode":meta.file_index()}))
 }
 #[cfg(unix)]
-fn identity(f: &File) -> Result<Value> {
+pub(in crate::history) fn identity(f: &File) -> Result<Value> {
     use std::os::unix::fs::MetadataExt;
     let meta = f.metadata().map_err(|_| changed())?;
     Ok(json!({"device":meta.dev(),"inode":meta.ino()}))
 }
 #[cfg(not(any(windows, unix)))]
-fn identity(_: &File) -> Result<Value> {
+pub(in crate::history) fn identity(_: &File) -> Result<Value> {
     Err(changed())
 }
 
@@ -249,7 +249,7 @@ fn stamp(digest: &str) -> Result<Vec<u8>> {
     )?)
 }
 
-pub(super) fn marker(root: &Path, digest: &str, install: bool) -> Result<File> {
+pub(in crate::history) fn marker(root: &Path, digest: &str, install: bool) -> Result<File> {
     let file = root.join(GUARD);
     let body = stamp(digest)?;
     if !profile::plain(&file, false)? {

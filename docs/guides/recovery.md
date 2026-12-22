@@ -144,7 +144,7 @@ $backup = Read-Host 'New protected backup directory'
 & $migrate backup --source $active --target $backup
 ~~~
 
-Save `backup_sha256` separately, preserve the original and restore to a fresh directory.
+Save `backup_sha256` separately, preserve the original and restore to a fresh directory. To continue eligible unfinished work, use the exact sibling path `$active + '.recovered'` for `$restored`. Choose it at restore time. Moving the restored files later breaks their identity.
 
 ~~~powershell
 $sealed = Read-Host 'Saved backup_sha256'
@@ -154,4 +154,34 @@ $restored = Read-Host 'New inactive profile directory'
 & $migrate restore --backup $backup --target $restored --backup-sha256 $sealed
 ~~~
 
-Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. Keep the original and the restored profile isolated while investigating unfinished jobs, paused runs, pending approvals, unconfirmed model requests or unknown effects in `blockers`. Restoration leaves the original entry unchanged. Once all blockers are resolved, confirm that the original service is stopped and that credentials, settings and permissions match before running `activate --target <restored> --review-sha256 <digest>` on the independent copy.
+Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. Restoration leaves the original entry unchanged. With an empty `blockers` list, verify that the original service is stopped and that credentials, settings and permissions match before running `activate --target <restored> --review-sha256 <digest>` on the independent copy.
+
+### Continue a verified native run
+
+Keep both services stopped. Only a new backup from a standalone native profile can transfer unfinished runs. Its original directory, database identity, contents, workspace identities and permissions must still match. Earlier backups, migrated profiles and previously restored copies cannot authorize this transfer. If the original is missing or has advanced, retain the candidate for read-only inspection. Preserve any new input on the original.
+
+| Eligible checkpoint | After activation |
+| --- | --- |
+| Paused before the next model step | Explicitly continue from the new checkpoint. |
+| One unanswered `ask_user` call | Answer the existing question once. |
+| One pending approval for an undispatched first `web_fetch` hop | Make a new one-time decision. An earlier version or reusable grant cannot approve it. |
+
+Keep unfinished jobs, unknown effects, unconfirmed model requests, complex delegations and other unsupported boundaries in review. Never replay a tool or provider call to resolve uncertainty. For each eligible run, confirm the session, run and current review digest separately. Each successful step returns a new digest and leaves the run idle.
+
+~~~powershell
+$operatorName = Read-Host 'Operator'
+$session = Read-Host 'Reviewed session_id'
+$run = Read-Host 'Reviewed run_id'
+$review = Read-Host 'Current review_sha256'
+& $migrate prepare-resume --source $active --target $restored --operator $operatorName `
+  --session-id $session --run-id $run --review-sha256 $review
+~~~
+
+After all runs are individually prepared, verify the latest review and its views again. Proceed only when `source_ownership` is the sole remaining blocker. The following command retires the original writer and activates the reviewed copy.
+
+~~~powershell
+$review = Read-Host 'Verified final review_sha256'
+& $migrate activate --source $active --target $restored --review-sha256 $review
+~~~
+
+Keep the retired directory and its `restore.pending.json` marker intact. If activation was interrupted after installing the marker and the candidate is still in review, repeat exactly the same activation. A mismatch blocks startup. After confirming `activated`, start the service against the recovered directory. The Studio profile selection does not change automatically. Keep the original service stopped.

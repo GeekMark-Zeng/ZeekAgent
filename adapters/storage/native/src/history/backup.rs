@@ -28,6 +28,8 @@ use crate::{
     utc_now,
 };
 
+pub(super) mod resume;
+
 const FORMAT: &str = "zeekagent.native-backup.v1";
 const DATABASE: &str = "native.sqlite3";
 const BLOCK: usize = 1024 * 1024;
@@ -100,6 +102,8 @@ struct Header {
     epoch: String,
     created_at: String,
     files: BTreeMap<String, Object>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source_identity: Option<String>,
 }
 
 fn sibling(root: &Path, target: &Path) -> Result<()> {
@@ -139,6 +143,10 @@ fn closed(root: &Path) -> Result<()> {
 }
 
 fn inventory(root: &Path) -> Result<BTreeMap<String, Object>> {
+    inventory_of(root, false)
+}
+
+fn inventory_of(root: &Path, pinned_guard: bool) -> Result<BTreeMap<String, Object>> {
     let mut found = BTreeMap::new();
     let mut dirs = vec![root.to_owned()];
     while let Some(dir) = dirs.pop() {
@@ -151,6 +159,9 @@ fn inventory(root: &Path) -> Result<BTreeMap<String, Object>> {
                 .to_str()
                 .ok_or_else(invalid)?
                 .replace('\\', "/");
+            if pinned_guard && name == "restore.pending.json" {
+                continue;
+            }
             if matches!(
                 name.as_str(),
                 "service.lock"
@@ -359,6 +370,7 @@ pub fn backup(source: &Path, target: &Path, protection: &BackupKey) -> Result<Va
     let key = cipher(&raw)?;
     let header = Header {
         format: FORMAT.into(),
+        source_identity: resume::provenance(&db, &profile.root)?,
         id,
         key_id,
         wrapped,
@@ -544,6 +556,7 @@ pub fn restore(
     allowed(&tx, &target)?;
     let epoch = crate::new_id("epoch");
     let issues = blockers(&tx)?;
+    let origin = resume::origin(&header, candidate.path(), &target)?;
     if tx.execute(
         "UPDATE native_profile SET epoch=? WHERE epoch=? AND id=1",
         [&epoch, &header.epoch],
@@ -552,15 +565,24 @@ pub fn restore(
         return Err(invalid());
     }
     tx.execute("UPDATE zeek_events SET epoch=?", [&epoch])?;
+    tx.execute(
+        "UPDATE zeek_grants SET version=version+1,snapshot_json=json_set(snapshot_json,
+        '$.version',version+1,'$.updated_at',?1,'$.revoked_at',?1)
+        WHERE json_extract(snapshot_json,'$.revoked_at') IS NULL",
+        [utc_now()],
+    )?;
     crate::hyper::after_backup_restore(&tx, &epoch)?;
     super::cutover::after_restore(&tx)?;
     crate::configuration::verify_plugins_at(&tx, candidate.path())?;
     crate::configuration::relocate_profile(&tx, &target)?;
     crate::workflows::relocate_profile(&tx, &target)?;
     header.files.remove(DATABASE);
-    let report = json!({"format":"zeekagent.backup-review.v1","backup_sha256":expected,
+    let mut report = json!({"format":"zeekagent.backup-review.v1","backup_sha256":expected,
         "epoch":epoch,"projection_sha256":review::backup_digest(&tx)?,"contents":hash(serde_json::to_vec(&header.files)?),
         "blockers":issues,"objects":header.files.len()+1,"id":header.id});
+    if let Some(origin) = origin {
+        report["origin"] = origin;
+    }
     let raw = report.to_string();
     let digest = hash(&raw);
     tx.execute(
@@ -593,6 +615,7 @@ pub(super) fn marker(db: &Connection) -> Result<Option<Value>> {
         || report["backup_sha256"] != backup
         || !report["blockers"].is_array()
         || active && report["blockers"] != json!([])
+        || !resume::valid_fence(&report, active)?
     {
         return Err(invalid());
     }
@@ -611,7 +634,7 @@ pub(super) fn verify(db: &Connection, root: &Path, expected: &str) -> Result<Val
         || summary["review_sha256"] != expected
         || report["projection_sha256"] != review::backup_digest(db)?
         || report["contents"] != hash(serde_json::to_vec(&files)?)
-        || report["blockers"] != json!(blockers(db)?)
+        || report["blockers"] != json!(resume::remaining(db, report)?)
     {
         return Err(invalid());
     }

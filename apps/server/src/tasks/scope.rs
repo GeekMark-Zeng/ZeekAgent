@@ -132,7 +132,7 @@ pub(crate) async fn resolve_scope(
     let parent = parent.to_owned();
     let owner = lease.clone();
     let req = call(store, "openTaskScope");
-    let actor = store
+    let (actor, checkpoint) = store
         .write(move |db| {
             if delegations::constraints(db, &owner)?.revision != revision {
                 return Err(invalid());
@@ -144,6 +144,7 @@ pub(crate) async fn resolve_scope(
             {
                 return Err(invalid());
             }
+            let checkpoint = execution::ScopeCheckpoint::capture(db, &req, &owner, &parent)?;
             let entry = execution::begin_invocation(
                 db,
                 &req,
@@ -161,10 +162,13 @@ pub(crate) async fn resolve_scope(
             if !entry.created {
                 return Err(Error::outstanding());
             }
-            Ok(entry.snapshot["id"]
-                .as_str()
-                .ok_or_else(invalid)?
-                .to_owned())
+            Ok((
+                entry.snapshot["id"]
+                    .as_str()
+                    .ok_or_else(invalid)?
+                    .to_owned(),
+                checkpoint,
+            ))
         })
         .await?;
     let key = format!("scope/{actor}/{revision}");
@@ -212,6 +216,9 @@ pub(crate) async fn resolve_scope(
                     "scope_revision":current.revision,"requires_clarification":current.pending()
                 })),
             )?;
+            if let Some(checkpoint) = checkpoint {
+                checkpoint.finish(db, &req, &lease)?;
+            }
             Ok((!current.question.is_empty()).then_some(current.question))
         })
         .await

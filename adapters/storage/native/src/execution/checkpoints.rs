@@ -152,6 +152,60 @@ pub fn save_checkpoint(db: &Connection, req: &Call, lease: &Lease, state: Value)
     publish(db, req, run, state)
 }
 
+/// A scope decision can finish after the model's proposal but before
+/// approval is requested. Capture the exact pre-decision head. Publishing
+/// a new head may only carry forward that same pending tool cursor.
+pub struct ScopeCheckpoint {
+    digest: String,
+}
+
+impl ScopeCheckpoint {
+    pub fn capture(
+        db: &Connection,
+        req: &Call,
+        lease: &Lease,
+        parent: &str,
+    ) -> Result<Option<Self>> {
+        let run = Run::leased(db, req, lease)?;
+        let Some(saved) = read(db, &run, true)? else {
+            return Ok(None);
+        };
+        if saved["state"]["actor"] != parent || saved["state"]["step"] != "tools" {
+            return Ok(None);
+        }
+        let facts = run.facts(db)?;
+        if facts.pending_input || facts.active_children || facts.awaiting_children {
+            return Ok(None);
+        }
+        if saved["generation"] != run.generation
+            || saved["epoch"] != req.epoch
+            || saved["permission_revision"] != super::permission_revision(db, &run.session)?
+        {
+            return Err(broken());
+        }
+        super::recovery::require_boundary(db, &run, &saved)?;
+        Ok(Some(Self {
+            digest: field(&saved, "digest")?.into(),
+        }))
+    }
+
+    pub fn finish(self, db: &Connection, req: &Call, lease: &Lease) -> Result<()> {
+        let run = Run::leased(db, req, lease)?;
+        let mut saved = confirmed(db, &run)?;
+        if saved["digest"] != self.digest
+            || saved["epoch"] != req.epoch
+            || saved["permission_revision"] != super::permission_revision(db, &run.session)?
+        {
+            return Err(broken());
+        }
+        let facts = run.facts(db)?;
+        if !facts.pending_input && !facts.active_children && !facts.awaiting_children {
+            save_checkpoint(db, req, lease, saved["state"].take())?;
+        }
+        Ok(())
+    }
+}
+
 fn workflow(db: &Connection, id: &str) -> Result<Run> {
     let run = Run::load(db, id)?;
     if !run.config["workflow"].is_object()

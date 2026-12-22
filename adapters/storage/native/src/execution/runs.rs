@@ -171,6 +171,13 @@ impl Run {
     }
 
     pub fn current_authority(&self, db: &Connection) -> Result<()> {
+        if self.status != Status::Running {
+            return Err(conflict("The run cannot start another operation."));
+        }
+        self.validate_binding(db)
+    }
+
+    pub(super) fn validate_binding(&self, db: &Connection) -> Result<()> {
         if let Some(frozen) = self.config.get("historical_boundary")
             && (frozen["permission_revision"] != super::permission_revision(db, &self.session)?
                 || self.config["context_epoch"]
@@ -190,10 +197,7 @@ impl Run {
                 "Permissions or context changed after replay admission.",
             ));
         }
-        if !self.enabled
-            || self.status != Status::Running
-            || self.snapshot["awaiting_children"] == true
-        {
+        if !self.enabled || self.snapshot["awaiting_children"] == true {
             return Err(conflict("The run cannot start another operation."));
         }
         if self.config["workspace_id"].as_str() != self.workspace.as_deref()

@@ -5,6 +5,7 @@
 mod files;
 mod monitor;
 mod studio;
+pub(super) use files::{identity as file_identity, marker as fence, pinned as pin_database};
 pub(crate) use monitor::{attach, install};
 pub use studio::check_runtime_update;
 pub(crate) use studio::claim_service;
@@ -213,17 +214,22 @@ pub(super) fn ready(db: &Connection) -> Result<()> {
 /// The archive and pre-cutover profile keep their original credentials.
 /// No subsequently registered or relocated workspace may cover either one.
 pub(crate) fn check_workspace(db: &Connection, path: &Path) -> Result<()> {
-    let Some(state) = registered(db)? else {
+    let source = super::backup::resume::protected_root(db)?;
+    let state = registered(db)?;
+    if source.is_none() && state.is_none() {
         return Ok(());
-    };
+    }
     let workspace = package::location(path, false)?;
-    if [
-        &state.pair.legacy.path,
-        &state.pair.native.path,
-        &state.pair.backup.path,
-    ]
-    .iter()
-    .any(|root| workspace.starts_with(root) || root.starts_with(&workspace))
+    let roots = state.iter().flat_map(|state| {
+        [
+            &state.pair.legacy.path,
+            &state.pair.native.path,
+            &state.pair.backup.path,
+        ]
+    });
+    if roots
+        .chain(source.iter())
+        .any(|root| workspace.starts_with(root) || root.starts_with(&workspace))
     {
         return Err(Error::new(
             403,

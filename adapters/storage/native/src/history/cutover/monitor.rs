@@ -33,6 +33,7 @@ pub(crate) fn attach(profile: &mut Profile) -> Result<Option<Admission>> {
     // Reject any inactive transfer or backup before that can happen. The
     // writer repeats the same check in its own exclusive admission step.
     super::super::ready(&db)?;
+    super::super::backup::resume::attach(profile, &db)?;
     let saved = registered(&db)?;
     super::studio::check_binding(profile, saved.as_ref())?;
     let Some(saved) = saved else {

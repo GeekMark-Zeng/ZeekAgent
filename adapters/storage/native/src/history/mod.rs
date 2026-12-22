@@ -14,6 +14,7 @@ mod stream;
 mod tables;
 mod transfer;
 
+pub use backup::resume::{activate_backup, prepare_backup_resume};
 pub use backup::{BackupKey, backup, restore, validate_backup};
 pub use review::Inspection;
 pub use transfer::{activate, apply_answer, archive_probe, import, prepare_resume, status};
@@ -83,6 +84,8 @@ pub fn diagnostic(error: &Error) -> Value {
         "row_integrity",
         "loading_baseline",
         "loading_ownership",
+        "backup_ownership",
+        "backup_boundary",
         "copy_objects",
         "verify_objects",
         "checkpoint_projection",

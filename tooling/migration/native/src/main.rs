@@ -147,8 +147,13 @@ enum Command {
     },
     /// Verify one suspended owner and prepare a dormant cursor. Never submits a request.
     PrepareResume {
-        #[arg(long)]
-        package: PathBuf,
+        #[arg(long, required_unless_present = "source", conflicts_with = "source")]
+        package: Option<PathBuf>,
+        /// Exact, stopped native backup owner. Requires an explicit operator.
+        #[arg(long, requires = "operator")]
+        source: Option<PathBuf>,
+        #[arg(long, requires = "source")]
+        operator: Option<String>,
         #[arg(long)]
         target: PathBuf,
         #[arg(long)]
@@ -184,6 +189,9 @@ enum Command {
     },
     /// Authorize startup on a fully reviewed candidate. Cannot switch or delete the old installation.
     Activate {
+        /// Complete an individually reviewed native run transfer and fence its old owner.
+        #[arg(long)]
+        source: Option<PathBuf>,
         #[arg(long)]
         target: PathBuf,
         #[arg(long)]
@@ -343,12 +351,27 @@ fn execute(command: Command) -> Result<Value, Error> {
             .map_err(|_| Error::Review),
         Command::PrepareResume {
             package,
+            source,
+            operator,
             target,
             review_sha256,
             session_id,
             run_id,
-        } => history::prepare_resume(&package, &target, &review_sha256, &session_id, &run_id)
-            .map_err(|_| Error::Review),
+        } => match (package, source, operator) {
+            (Some(package), None, None) => {
+                history::prepare_resume(&package, &target, &review_sha256, &session_id, &run_id)
+            }
+            (None, Some(source), Some(operator)) => history::prepare_backup_resume(
+                &source,
+                &target,
+                &review_sha256,
+                &session_id,
+                &run_id,
+                &operator,
+            ),
+            _ => return Err(Error::Review),
+        }
+        .map_err(stage("prepare_resume")),
         Command::Import {
             package,
             target,
@@ -369,9 +392,14 @@ fn execute(command: Command) -> Result<Value, Error> {
             Ok(result)
         }
         Command::Activate {
+            source,
             target,
             review_sha256,
-        } => history::activate(&target, &review_sha256).map_err(stage("activate")),
+        } => match source {
+            Some(original) => history::activate_backup(&original, &target, &review_sha256),
+            None => history::activate(&target, &review_sha256),
+        }
+        .map_err(stage("activate")),
         Command::VerifyCheckpoints {
             archive,
             manifest,
