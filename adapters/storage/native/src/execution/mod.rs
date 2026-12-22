@@ -54,7 +54,7 @@ pub use inputs::{Boundary, boundary};
 pub use job_control::{
     cancel_connection_job, recover_jobs, resume_approved_job, wait_job_approval,
 };
-pub(crate) use job_control::{reconcile_git_job, stop_job};
+pub(crate) use job_control::{fence_coordination, park_coordination, reconcile_git_job, stop_job};
 pub use job_workers::{claim_job, complete_job, complete_title, job_ready, validate_job_lease};
 pub use jobs::enqueue_job;
 pub(crate) use journal::begin_bound_attempt;

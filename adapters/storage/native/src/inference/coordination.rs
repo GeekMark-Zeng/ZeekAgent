@@ -15,6 +15,26 @@ fn call(job: &JobLease, name: &str) -> Call {
     req
 }
 
+// Each completed exchange retains its own usage. The job view sums the
+// confirmed receipts exactly once, including responses fenced by a pause.
+fn total_usage(db: &Connection, job: &JobLease, latest: &Usage) -> Result<Value> {
+    if job.payload["restart_after"].is_null() {
+        return Ok(usage(latest));
+    }
+    let mut query=db.prepare_cached(
+        "SELECT json_extract(snapshot_json,'$.result.usage') FROM zeek_operations
+         WHERE job_id=? AND status='succeeded' AND json_extract(snapshot_json,'$.normalized_action.tool')='model_request'"
+    )?;
+    let mut rows = query.query([&job.job_id])?;
+    let mut observations = vec![];
+    while let Some(row) = rows.next()? {
+        let mut value: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
+        value["cache_write_tokens"] = value["cache_creation_tokens"].take();
+        observations.push(serde_json::from_value(value)?);
+    }
+    Ok(aggregate_usage(&observations))
+}
+
 pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation) -> Result<Value> {
     let job = Arc::new(task);
     let scope = Scope::Job(job.clone());
@@ -26,7 +46,12 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
             admission.verify(db, &req)?;
             let binding = hyper::jobs::binding(db, &original)?;
             let request = hyper::jobs::request(db, &original)?;
-            let invocation = admission.register(db, &req, &binding, Purpose::Inference)?;
+            let key = match original.payload.get("restart_after") {
+                Some(id) => format!("provider/reactivate/{}", id.as_str().ok_or_else(conflict)?),
+                None => "provider/job".to_owned(),
+            };
+            let invocation =
+                admission.register_keyed(db, &req, &binding, Purpose::Inference, &key)?;
             Ok((binding, invocation, request))
         })
         .await;
@@ -41,6 +66,12 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
                     let reason = error.details["reason"]
                         .as_str()
                         .unwrap_or("coordination_unavailable");
+                    if !unknown
+                        && reason == "coordination_disabled"
+                        && let Some(held) = execution::park_coordination(db, &req, &job, None)?
+                    {
+                        return Ok(held);
+                    }
                     hyper::jobs::reject(db, &req, &job, reason)?;
                     jobs::finish_failure(
                         db,
@@ -75,10 +106,14 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
                 let consumed=usage(&out.response.usage);
                 effects::settle(db,&req,scope.owner(),&inv.operation_id,effects::Outcome::Succeeded,
                    json!({"response_digest":out.receipt.response_digest,"usage":consumed}))?;
-                let released=current && !cancel.cancelled() && matches!(out.response.completion,
+                let confirmed=current && !cancel.cancelled() && matches!(out.response.completion,
                    Completion::Completed{ref tool_calls} if tool_calls.is_empty())
-                   && gate::authorized_at_delivery(db,&inv,&binding,Purpose::Inference)?
-                   && scope.verify(db,&req).is_ok();
+                   && gate::authorized_at_delivery(db,&inv,&binding,Purpose::Inference)?;
+                if confirmed && let Some(held)=execution::park_coordination(db,&req,&job,Some(&inv.operation_id))?{
+                    return Ok(held);
+                }
+                let released=confirmed && scope.verify(db,&req).is_ok();
+                let consumed=total_usage(db,&job,&out.response.usage)?;
                 let body=if released{
                     // A rejected graph cannot leave a first assignment behind.
                     db.execute_batch("SAVEPOINT coordinator_publication")?;
@@ -112,6 +147,10 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
             Err(e)=>{
                 receipts.flush(db,&inv)?;
                 let unknown=failure(db,&req,&scope,&inv,e.outcome)?;
+                if !unknown && e.outcome==Outcome::NotSent
+                    && let Some(held)=execution::park_coordination(db,&req,&job,None)? {
+                    return Ok(held)
+                }
                 hyper::jobs::reject(db,&req,&job,if unknown{"operation_result_unknown"}else{"model_failed"})?;
                 jobs::finish_failure(db,&req,&job,unknown,jobs::message(&e))
             }

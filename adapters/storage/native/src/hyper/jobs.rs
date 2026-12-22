@@ -53,14 +53,25 @@ pub const KINDS: &[&str] = &["hyper_coordination", "hyper_conversation", "hyper_
 /// Recheck the actual selected job before the first request, each continuation
 /// and publication. Neither a model name nor an old epoch grants access.
 pub(crate) fn binding(db: &Connection, job: &JobLease) -> Result<Binding> {
+    if !db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_jobs j JOIN zeek_hyper_config c ON c.id=1 AND c.enabled=1
+         WHERE j.id=? AND j.kind=? AND j.version=? AND j.worker_token=? AND j.status='running'",
+        )?
+        .exists(params![
+            job.job_id,
+            job.kind,
+            job.snapshot["version"].as_i64(),
+            job.token
+        ])?
+    {
+        return Err(conflict("coordination_disabled"));
+    }
     if job.kind == "hyper_review" {
         if job.payload["synthesis"].is_string() {
             return synthesis::binding(db, job);
         }
         return handoffs::inquiry::binding(db, job);
-    }
-    if !config::enabled(db)? {
-        return Err(conflict("coordination_disabled"));
     }
     let p = &job.payload;
     let valid=match job.kind.as_str(){

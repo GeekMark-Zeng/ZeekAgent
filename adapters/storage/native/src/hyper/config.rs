@@ -201,6 +201,9 @@ fn update(db: &Connection, req: &Call) -> Result<()> {
         }
         _ => return Err(invalid("coordinator_model")),
     };
+    if enabled && req.body["enabled"] == false {
+        execution::fence_coordination(db, req)?;
+    }
     let cap = req.body["max_active_work_items"]
         .as_i64()
         .unwrap_or(ceiling);

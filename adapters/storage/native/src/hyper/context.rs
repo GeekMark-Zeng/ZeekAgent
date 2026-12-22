@@ -41,12 +41,46 @@ pub(super) fn record(
     let p = &job.payload;
     let reference = field(p, "model_ref")?;
     let binding = providers::load_binding(db, None, reference)?;
-    let row = json!({"id":new_id("decision"),"decision_id":input,"job_id":job.job_id,
+    let mut row = json!({"id":new_id("decision"),"decision_id":input,"job_id":job.job_id,
         "kind":"planning","model_ref":reference,"provider_id":binding.source().id,
         "endpoint_ref":format!("sha256:{}",hex::encode(binding.fingerprint())),
         "input_revision":info["input_revision"],"context_epoch":info["context_epoch"],
         "control_epoch":info["control_epoch"],"requirements_revision":info["requirements_revision"],
         "source_count":sources.len(),"prepared_at":crate::utc_now()});
+    // Resuming an admitted job must not create another context decision.
+    // Retain the original time and ID only when all selected inputs match.
+    if job.attempt > 1 {
+        let saved = db
+            .prepare_cached(
+                "SELECT details_json FROM zeek_hyper_receipts
+             WHERE job_id=? AND objective_id=? AND kind='planning'
+               AND id=json_extract(details_json,'$.decision.id')
+               AND created_at=json_extract(details_json,'$.decision.prepared_at')
+               AND context_epoch=? AND input_revision=?",
+            )?
+            .query_row(
+                params![
+                    job.job_id,
+                    goal,
+                    info["context_epoch"].as_i64(),
+                    info["input_revision"].as_i64()
+                ],
+                |record| record.get::<_, String>(0),
+            )
+            .optional()?;
+        if let Some(raw) = saved {
+            let existing: Value = serde_json::from_str(&raw)?;
+            row["id"] = existing["decision"]["id"].clone();
+            row["prepared_at"] = existing["decision"]["prepared_at"].clone();
+            if existing != json!({"decision":row,"sources":sources}) {
+                return Err(conflict("coordination_context_changed"));
+            }
+            return Ok(());
+        }
+        if job.payload.get("restart_after").is_some() {
+            return Err(conflict("coordination_context_changed"));
+        }
+    }
     save(db, goal, &row, &sources)
 }
 

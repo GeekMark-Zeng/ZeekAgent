@@ -124,6 +124,8 @@ LEFT JOIN zeek_runs r ON r.id=j.run_id
 LEFT JOIN zeek_sessions s ON s.id=coalesce(r.session_id,json_extract(j.payload_json,'$.session_id'))
 LEFT JOIN zeek_workspaces w ON w.id=coalesce(s.workspace_id,json_extract(j.payload_json,'$.workspace_id'))
 WHERE j.status='queued' AND j.kind IN (SELECT value FROM json_each(?1))
+  AND (j.kind NOT IN ('hyper_coordination','hyper_conversation','hyper_review')
+      OR EXISTS(SELECT 1 FROM zeek_hyper_config WHERE id=1 AND enabled=1))
   AND NOT EXISTS (SELECT 1 FROM zeek_history_jobs h WHERE h.job_id=j.id AND h.held=1)
   AND (j.run_id IS NULL OR r.id IS NOT NULL)
   AND (j.kind<>'session_delete' OR (j.run_id IS NULL AND s.id IS NOT NULL

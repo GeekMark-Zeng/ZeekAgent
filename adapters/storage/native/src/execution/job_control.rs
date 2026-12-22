@@ -282,3 +282,85 @@ pub(super) fn resume(db: &Connection, req: &Call) -> Result<Reply> {
     )
     .location(location))
 }
+
+/// Invalidate publication, but leave each owner able to settle an already
+/// transmitted request. The running version changes even on a rapid off/on.
+pub(crate) fn fence_coordination(db: &Connection, req: &Call) -> Result<()> {
+    transaction(db, req)?;
+    let ids=db.prepare_cached(
+        "SELECT id FROM zeek_jobs WHERE status='running' AND worker_token IS NOT NULL
+            AND kind IN ('hyper_coordination','hyper_conversation','hyper_review') ORDER BY ordinal"
+    )?.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in ids {
+        let mut row = record(db, &id)?;
+        row.snapshot["version"] = json!(row.version.checked_add(1).ok_or_else(Error::unavailable)?);
+        row.snapshot["updated_at"] = json!(req.now);
+        if db.execute(
+            "UPDATE zeek_jobs SET version=version+1,updated_at=?,snapshot_json=?
+                WHERE id=? AND version=? AND worker_token=? AND status='running'",
+            params![
+                req.now,
+                row.snapshot.to_string(),
+                id,
+                row.version,
+                row.token
+            ],
+        )? != 1
+        {
+            return Err(conflict(
+                "The coordination lease changed during suspension.",
+            ));
+        }
+        event(db, req, &row.snapshot, &row.payload)?;
+    }
+    Ok(())
+}
+
+/// Requeue the same accepted job only after the previous exchange is known.
+/// The new logical request is unique to this explicit reactivation. A crash
+/// during that request still recovers its original key.
+pub(crate) fn park_coordination(
+    db: &Connection,
+    req: &Call,
+    lease: &JobLease,
+    settled: Option<&str>,
+) -> Result<Option<Value>> {
+    let mut row = live(db, req, lease)?;
+    if row.snapshot["status"] != "running" || lease.snapshot["version"] == row.version {
+        return Ok(None);
+    }
+    if !crate::hyper::jobs::KINDS.contains(&lease.kind.as_str())
+        || !lease.snapshot["version"]
+            .as_i64()
+            .is_some_and(|v| v < row.version)
+        || !can_retry(db, &lease.job_id)?
+    {
+        return Err(conflict(
+            "Reconcile the interrupted coordination job first.",
+        ));
+    }
+    if let Some(op) = settled {
+        let stored = effects::get(db, op)?;
+        if stored["job_id"] != lease.job_id
+            || stored["status"] != "succeeded"
+            || stored["normalized_action"]["tool"] != "model_request"
+            || !stored["result"]["usage"].is_object()
+        {
+            return Err(Error::outstanding());
+        }
+        row.payload["restart_after"] = json!(op);
+        if db.execute(
+            "UPDATE zeek_jobs SET payload_json=? WHERE id=? AND version=? AND worker_token=?",
+            params![
+                row.payload.to_string(),
+                lease.job_id,
+                row.version,
+                lease.token
+            ],
+        )? != 1
+        {
+            return Err(conflict("The interrupted coordination ownership changed."));
+        }
+    }
+    release(db, req, row, "queued").map(Some)
+}
