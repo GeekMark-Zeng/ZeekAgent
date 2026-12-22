@@ -20,6 +20,8 @@ flowchart LR
 3. Discover models or enter the exact identifier. Set the context window and output limit from the actual deployment. Discovery can omit capabilities. An input-only limit and a shared context window mean different things.
 4. Enable only the features the endpoint supports. Test the saved model and choose it under model assignments or in the composer. A real probe may incur provider charges.
 
+**HyperAgent.** Choosing a coordination model binds the provider identity. If a provider is deleted and another takes its name, the old choice stays visible with a warning. Open the model menu to select the intended provider again or choose **Follow user default**. Editing other settings cannot transfer this choice.
+
 ### Local adapter check and model test
 
 The built-in service checks the selected protocol and identity mode before saving a connection. **Connection → Advanced integration → Check local adapter** repeats that offline check. It does not read credentials or send a model request. **Test this model** uses the configured account and can incur charges. An external service supplies its own catalog and manages its own runtime.

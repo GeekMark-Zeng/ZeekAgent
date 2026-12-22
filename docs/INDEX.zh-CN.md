@@ -37,7 +37,7 @@ reviewed: 2026-12-22
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 5981c326ffbb |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
-| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | 041590b360a1 |
+| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f1a9b18e846b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 98730d067a96 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-19 | 3e9d82e465eb |

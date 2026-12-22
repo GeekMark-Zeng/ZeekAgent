@@ -54,7 +54,7 @@ export function MenuSelect({
   triggerLabel,
 }: {
   label: string;
-  value: string;
+  value: string | null;
   options: MenuOption[];
   onChange: (value: string) => void;
   onOpen?: () => void;

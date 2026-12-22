@@ -501,6 +501,7 @@
   "Proposal ready": "\u5df2\u751f\u6210\u5efa\u8bae",
   "Workspace dispatch is disabled.": "\u5de5\u4f5c\u533a\u6d3e\u5de5\u5c1a\u672a\u542f\u7528\u3002",
   "Coordination model": "\u534f\u8c03\u6a21\u578b",
+  "The saved provider changed. Select a model to continue.": "\u539f\u670d\u52a1\u5546\u5df2\u66f4\u6362\uff0c\u8bf7\u91cd\u65b0\u9009\u62e9\u534f\u8c03\u6a21\u578b\u3002",
   "Applies to the next coordination decision.": "\u4ece\u4e0b\u4e00\u6b21\u53d7\u7406\u7684\u534f\u8c03\u51b3\u7b56\u8d77\u751f\u6548\u3002",
   "Follow user default": "\u8ddf\u968f\u7528\u6237\u9ed8\u8ba4\u6a21\u578b",
   "Preparing a proposal": "\u6b63\u5728\u62df\u5b9a\u5206\u5de5\u5efa\u8bae",

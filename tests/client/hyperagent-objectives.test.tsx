@@ -1375,3 +1375,35 @@ it("reloads the database epoch on same-address reconnect and isolates the origin
       execution_settings: { permission_level: "workspace_full" } },
   ]);
 });
+
+it("requires an explicit choice when the saved coordinator name now belongs to another provider", async () => {
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({
+      database_epoch: "epoch",
+      config_revision: 9,
+      coordinator_model_ref: "Desk/family/first",
+      effective_model_ref: null,
+      model_status: "unavailable",
+      model_reason: "coordinator_binding_changed",
+    });
+    if (op === "listProviders") return reply({
+      items: [{
+        id: "replacement",
+        enabled: true,
+        definition: { name: "Desk", model_profiles: [{ name: "family/first" }] },
+      }],
+    });
+    return reply({});
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Coordination model" }));
+  const option = await screen.findByRole("option", { name: "family/first · Desk" });
+  expect(option.getAttribute("aria-selected")).toBe("false");
+  expect(screen.getByText("The saved provider changed. Select a model to continue.")).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "updateHyperAgent")).toBe(false);
+  fireEvent.click(option);
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("updateHyperAgent", {
+    body: { database_epoch: "epoch", coordinator_model_ref: "replacement/family/first" },
+    headers: { "If-Match": '"9"', "Idempotency-Key": expect.any(String) },
+  }));
+});

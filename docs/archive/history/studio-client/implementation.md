@@ -33,5 +33,6 @@ reviewed: 2026-12-22
 | 2026-12-22 · Session model preferences | Studio lets a managed follow-up use its staged model unless the user chose one explicitly. Checks of a loopback provider confirmed that reasoning effort stays with the accepted turn across a restart and that resetting an assignment leaves the session default untouched. |
 | 2026-12-22 · Saved model names | The composer, HyperAgent and settings match older provider names to current options without rewriting the saved preference. Studio and loopback service checks covered encoded names, nested model IDs and disabled workspace overrides. Ambiguous names stayed unavailable. |
 | 2026-12-22 · Azure CLI identity | Both Azure integrations distinguish protocol availability from identity support. Studio shows a saved CLI identity read-only, explains the disabled option and blocks submission. Isolated tests confirmed no other identity was selected and no credentials were written. No live CLI was used. |
+| 2026-12-22 · Coordinator provider identity | The model menu asks for a fresh choice if the saved provider was replaced. A name match cannot select the replacement. Three Studio checks covered normal reselection, a stale alias and an explicit patch with the current revision. |
 
 See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

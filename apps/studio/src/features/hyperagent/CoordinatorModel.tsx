@@ -29,6 +29,8 @@ export function CoordinatorModel({
   const epoch = text(state.row.database_epoch);
   if (!version || !epoch) return null;
   const selected = text(state.row.coordinator_model_ref);
+  const reselect = state.row.model_status === "unavailable"
+    && state.row.model_reason === "coordinator_binding_changed";
   const effective = text(state.row.effective_model_ref) || selected;
   const label = effective.slice(effective.indexOf("/") + 1);
 
@@ -74,13 +76,15 @@ export function CoordinatorModel({
       <MenuSelect
         label="Coordination model"
         icon={state.row.model_status === "unavailable" ? "warning" : "cpu"}
-        value={catalogModelRef(providers, selected)}
+        value={reselect ? null : catalogModelRef(providers, selected)}
         options={[
           { value: "", label: t("Follow user default") },
           ...configuredModels(providers).map((option) => ({ ...option, icon: null })),
         ]}
         triggerLabel={label || t("Follow user default")}
-        hint="Applies to the next coordination decision."
+        hint={reselect
+          ? "The saved provider changed. Select a model to continue."
+          : "Applies to the next coordination decision."}
         searchLabel="Search models"
         panelWidth={300}
         disabled={saving}
