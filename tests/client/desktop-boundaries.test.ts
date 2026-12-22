@@ -81,6 +81,16 @@ it("rejects mismatched IPC and service identities before any request", () => {
   ).toThrow("identity");
 });
 
+it.each([
+  ["method", { ...call("directory"), method: ["directory"] }],
+  ["connection mode", call("connection", { mode: ["managed"] })],
+  ["browser action", call("browser", { action: ["state"] })],
+  ["window action", call("window", { action: ["close"] })],
+  ["diagnostic source", call("diagnostic", { source: ["react"], category: "Error", stack: "" })],
+])("requires a literal string for the IPC %s", (_field, input) => {
+  expect(() => validateCall(input)).toThrow();
+});
+
 it("only recognizes the packaged application or explicitly enabled dev origin", () => {
   expect(trustedAppUrl("studio://app/")).toBe(true);
   expect(trustedAppUrl("http://localhost:1420/", true)).toBe(true);

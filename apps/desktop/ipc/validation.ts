@@ -30,6 +30,7 @@ export function validateCall(value: unknown): IpcCall {
     );
   validateIdentity(call.id);
   if (
+    typeof call.method !== "string" ||
     !Object.hasOwn(methods, call.method) ||
     !call.args ||
     typeof call.args !== "object" ||
@@ -48,6 +49,8 @@ export function validateCall(value: unknown): IpcCall {
     if (typeof input !== "string" || input.length > max || input.includes("\0"))
       throw failure("invalid_ipc", `Invalid ${key}.`);
   };
+  const matches = (value: unknown, options: readonly string[]) =>
+    typeof value === "string" && options.includes(value);
   if (call.method === "service") {
     const request = call.args.request as Record<string, unknown>;
     if (
@@ -75,7 +78,7 @@ export function validateCall(value: unknown): IpcCall {
     string("endpoint", 2048, true);
     if (
       call.args.mode != null &&
-      !["managed", "external"].includes(String(call.args.mode))
+      !matches(call.args.mode, ["managed", "external"])
     )
       throw failure("invalid_ipc", "Invalid connection mode.");
   }
@@ -97,22 +100,18 @@ export function validateCall(value: unknown): IpcCall {
   if (call.method === "browsing") validateBrowserTabRequest(call.args.request);
   if (
     call.method === "browser" &&
-    !["state", "display", "inspect", "finish"].includes(
-      String(call.args.action),
-    )
+    !matches(call.args.action, ["state", "display", "inspect", "finish"])
   )
     throw failure("invalid_ipc", "Invalid browser preview operation.");
   if (
     call.method === "window" &&
-    !["minimize", "toggleMaximize", "close", "isMaximized"].includes(
-      String(call.args.action),
-    )
+    !matches(call.args.action, ["minimize", "toggleMaximize", "close", "isMaximized"])
   )
     throw failure("invalid_ipc", "Invalid window action.");
   if (call.method === "diagnostic") {
     string("category", 64);
     string("stack", 8192);
-    if (!["window", "promise", "react"].includes(String(call.args.source)))
+    if (!matches(call.args.source, ["window", "promise", "react"]))
       throw failure("invalid_ipc", "Invalid diagnostic source.");
   }
   return call;
