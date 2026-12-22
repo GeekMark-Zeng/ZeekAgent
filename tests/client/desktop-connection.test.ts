@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { join, resolve } from "node:path";
 import { expect, it, vi } from "vitest";
 import { DesktopHost } from "../../apps/desktop/ipc/host";
 import type { StudioWindow } from "../../apps/desktop/main/window";
@@ -8,6 +9,8 @@ import type { DiagnosticLog } from "../../apps/desktop/main/diagnostics";
 const probe = vi.hoisted(() => ({
   handlers: new Map<string, (...args: any[]) => any>(),
   shutdown: vi.fn(async () => {}),
+  root: vi.fn(),
+  attached: vi.fn(),
   requests: vi.fn(async () => ({ status: 200, headers: {}, data: {} })),
 }));
 vi.mock("electron", () => ({
@@ -31,10 +34,15 @@ vi.mock("../../apps/desktop/browser/tabs", () => ({
 }));
 vi.mock("../../apps/desktop/browser/host", () => ({
   BrowserHost: class {
+    constructor(_window: unknown, _sdk: string, scratch: string) {
+      probe.root(scratch);
+    }
     shutdown() {
       return probe.shutdown();
     }
-    async attach() {}
+    async attach(_client: unknown, key: string | null, legacy?: string) {
+      probe.attached(key, legacy);
+    }
   },
 }));
 vi.mock("../../apps/desktop/transport/http", () => ({
@@ -50,8 +58,13 @@ vi.mock("../../apps/desktop/transport/http", () => ({
   },
 }));
 
-it("stops admitting service calls to the old endpoint before browser cleanup awaits", async () => {
+function fixture(
+  service: "external" | "paired" | "direct" = "external",
+  packaged = false,
+) {
   probe.handlers.clear();
+  probe.root.mockClear();
+  probe.attached.mockClear();
   probe.requests.mockClear();
   probe.shutdown.mockResolvedValue(undefined);
   const frame = { url: "studio://app/" };
@@ -61,10 +74,27 @@ it("stops admitting service calls to the old endpoint before browser cleanup awa
     isDestroyed: () => false,
     on: vi.fn(),
   };
+  const local = resolve(".dev/studio-client/tmp/connection", randomUUID());
+  const dataDir = join(local, packaged ? "core" : "core-dev");
+  const userData = join(local, packaged ? "electron" : "electron-dev");
+  const key = service === "external" ? null : randomUUID();
   const manager = {
-    paths: { runtime: ".", dataDir: "." },
-    connect: async (endpoint: string) => ({ endpoint, mode: "external" }),
-    browserPairingKey: () => null,
+    paths: {
+      runtime: resolve("desktop-resources/core-runtime"),
+      dataDir,
+      userData,
+    },
+    connect: async (endpoint: string) => ({
+      endpoint,
+      mode: service === "external" ? "external" : "managed",
+      data_dir:
+        service === "external"
+          ? null
+          : service === "paired"
+            ? dataDir + ".native"
+            : dataDir,
+    }),
+    browserPairingKey: () => key,
   };
   const host = new DesktopHost(
     window as unknown as StudioWindow,
@@ -79,6 +109,40 @@ it("stops admitting service calls to the old endpoint before browser cleanup awa
       { sender: contents, senderFrame: frame },
       { version: 1, id, method, args },
     );
+  return { invoke, key, local, dataDir };
+}
+
+it.each(["external", "paired", "direct"] as const)(
+  "keeps %s preview profiles out of all service data roots",
+  async (service) => {
+    const { invoke, key, local, dataDir } = fixture(service);
+    expect(probe.root).toHaveBeenCalledWith(
+      join(local, "tmp", "browser-previews", "electron-dev"),
+    );
+    expect(
+      (
+        await invoke("connection", {
+          endpoint: "http://127.0.0.1:1111",
+          mode: key ? "managed" : "external",
+        })
+      ).ok,
+    ).toBe(true);
+    expect(probe.attached).toHaveBeenCalledWith(
+      key,
+      service === "direct" ? join(dataDir, "browser-previews") : undefined,
+    );
+  },
+);
+
+it("separates packaged browser leases from development leases", () => {
+  const { local } = fixture("direct", true);
+  expect(probe.root).toHaveBeenCalledWith(
+    join(local, "tmp", "browser-previews", "electron"),
+  );
+});
+
+it("stops admitting service calls to the old endpoint before browser cleanup awaits", async () => {
+  const { invoke } = fixture();
   expect(
     (
       await invoke("connection", {

@@ -33,7 +33,7 @@ async function run() {
   );
   const window = createStudioWindow(process.env.LOAD_PRELOAD!, "");
   const manager = {
-    paths: { runtime: root, dataDir: root },
+    paths: { runtime: root, dataDir: root, userData: join(root, "profile") },
     connect: async () => ({
       endpoint,
       mode: "external",

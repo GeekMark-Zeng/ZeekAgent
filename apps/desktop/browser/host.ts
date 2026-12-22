@@ -48,6 +48,7 @@ export class BrowserHost {
   private network?: Awaited<ReturnType<typeof denyNetwork>>;
   private draining: Promise<void> = Promise.resolve();
   private listener?: Promise<void>;
+  private recovery?: Promise<void>;
 
   constructor(
     private window: StudioWindow,
@@ -79,7 +80,7 @@ export class BrowserHost {
     return this.native.control(sessionId, id, finish);
   }
 
-  async attach(client: CoreClient, key: string | null) {
+  async attach(client: CoreClient, key: string | null, legacyScratch?: string) {
     const previous = this.shutdown();
     const scope = new AbortController();
     this.stop = scope;
@@ -113,7 +114,11 @@ export class BrowserHost {
         assets: digest.digest("hex"),
         host: hostDigest.digest("hex"),
       }, scope.signal);
-      if (!scope.signal.aborted) this.listener = this.watch(pair, network.rules, scope.signal);
+      if (!scope.signal.aborted) {
+        if (this.native instanceof IsolatedBrowserExecutions)
+          this.recovery = this.native.recover(scope.signal, legacyScratch);
+        this.listener = this.watch(pair, network.rules, scope.signal);
+      }
     } catch (error) {
       if (!scope.signal.aborted) throw error;
     }
@@ -242,10 +247,12 @@ export class BrowserHost {
     this.cancelExecutions();
     const network = this.network;
     const listener = this.listener;
+    const recovery = this.recovery;
     this.network = undefined;
     this.listener = undefined;
+    this.recovery = undefined;
     const pending = Array.from(this.tasks.values(), task => task.done);
-    this.draining = Promise.allSettled([this.draining, listener, ...pending]).then(async () => {
+    this.draining = Promise.allSettled([this.draining, listener, recovery, ...pending]).then(async () => {
       this.native.reset();
       await network?.close();
     });

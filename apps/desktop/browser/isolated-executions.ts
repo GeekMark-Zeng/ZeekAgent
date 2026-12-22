@@ -45,8 +45,6 @@ export class IsolatedBrowserExecutions {
     private diagnostics?: DiagnosticLog,
   ) {
     this.scratch = new BrowserWorkerScratch(scratch);
-    const deferred = () => this.diagnostics?.record("browser_profile_recovery_deferred");
-    void this.scratch.recover(deferred).catch(deferred);
     const hide = () => { void this.select(undefined).catch(() => {}); };
     onBrowserLayoutInvalidated(window, hide);
     window.on("hide", hide);
@@ -54,6 +52,13 @@ export class IsolatedBrowserExecutions {
     window.on("move", () => {
       if (this.selected) void this.select({ ...this.selected }).catch(() => {});
     });
+  }
+
+  async recover(signal: AbortSignal, legacy?: string) {
+    const deferred = () => this.diagnostics?.record("browser_profile_recovery_deferred");
+    await this.scratch.recover(deferred, signal).catch(deferred);
+    if (legacy && !signal.aborted)
+      await new BrowserWorkerScratch(legacy).recover(deferred, signal).catch(deferred);
   }
 
   state() {

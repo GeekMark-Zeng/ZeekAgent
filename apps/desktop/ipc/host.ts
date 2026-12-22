@@ -14,7 +14,7 @@ import {
   validateBrowserDisplay,
   validateBrowserControl,
 } from "../../../contracts/ipc/browser";
-import { join, basename } from "node:path";
+import { join, basename, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { CoreClient } from "../transport/http";
 import { requestLane } from "../transport/capacity";
@@ -76,7 +76,7 @@ export class DesktopHost {
     this.browser = new BrowserHost(
       window,
       join(manager.paths.runtime, "browser_sdk"),
-      join(manager.paths.dataDir, "browser-previews"),
+      join(dirname(manager.paths.userData), "tmp", "browser-previews", basename(manager.paths.userData)),
       this.log,
       installedBrowserWorker(manager.paths.runtime),
     );
@@ -242,11 +242,14 @@ export class DesktopHost {
             this.client = new CoreClient(info.endpoint);
             this.transport = this.transportFactory(this.client);
             this.browsing.protectService(info.endpoint);
+            const key = this.manager.browserPairingKey(info.endpoint);
+            // Only the active, owned directory may retire pre-migration leases.
+            // A paired service owns a different directory from the frozen source.
+            const legacy = key && info.mode === "managed" && info.data_dir === this.manager.paths.dataDir
+              ? join(this.manager.paths.dataDir, "browser-previews")
+              : undefined;
             await this.browser
-              .attach(
-                this.client,
-                this.manager.browserPairingKey(info.endpoint),
-              )
+              .attach(this.client, key, legacy)
               .catch(async (error) => {
                 await this.browser.unavailable(error);
                 this.log.record("browser_host_unavailable", {
