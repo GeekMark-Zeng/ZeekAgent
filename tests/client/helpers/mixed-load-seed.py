@@ -1,4 +1,4 @@
-"""Create isolated UI history fixtures; never operate on the developer profile."""
+"""Build legacy Python history fixtures in an isolated test profile."""
 
 import asyncio
 import json

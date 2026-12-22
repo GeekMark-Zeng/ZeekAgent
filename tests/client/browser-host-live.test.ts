@@ -17,7 +17,7 @@ import { PNG } from "pngjs";
 import { it, expect } from "vitest";
 
 it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
-  "runs real Chromium input, persistence and isolated background scenarios through the paired host",
+  "legacy HTTP baseline runs Chromium input, persistence and isolation through the paired host",
   async () => {
     const temporary = resolve(".dev/studio-client/tmp/browser-host-live");
     await mkdir(temporary, { recursive: true });

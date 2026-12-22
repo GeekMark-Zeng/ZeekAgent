@@ -53,3 +53,30 @@ def test_upgrade_help_matches_the_actual_source_and_target_revisions(capsys):
     versions = [int(item.removeprefix("current-")) for item in sources]
     assert versions == list(range(versions[0], versions[-1] + 1))
     assert f"from {sources[0]} through {sources[-1]} to {SCHEMA_REVISION}" in text
+
+
+def test_legacy_fixture_installation_does_not_publish_native_command_names(tmp_path):
+    from importlib.metadata import Distribution
+    from pathlib import Path
+
+    # Inspect a fresh editable install's metadata without modifying the test environment.
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            "from build_backend import prepare_metadata_for_build_editable as metadata; "
+            "import sys; metadata(sys.argv[1])",
+            str(tmp_path),
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    (metadata,) = tmp_path.glob("*.dist-info")
+    installed = Distribution.at(metadata)
+    scripts = {e.name for e in installed.entry_points if e.group == "console_scripts"}
+    assert scripts.isdisjoint({"zeekagent", "zeekagent-sandbox"})

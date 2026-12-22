@@ -1,4 +1,4 @@
-"""Real HTTP broker fixture for the Electron browser host, with no production data."""
+"""Legacy HTTP baseline for the Electron browser host using an isolated Python service."""
 
 import asyncio
 import hashlib

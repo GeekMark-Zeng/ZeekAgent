@@ -6,8 +6,8 @@ backend-path = ["."]
 [project]
 name = "zeekagent-core"
 version = "0.1.0rc2"
-description = "Local LangGraph agent core service with HTTP and SSE interfaces"
-readme = {text = "ZeekAgent CoreService: a local Python agent service with HTTP/SSE interfaces. Project documentation is maintained in the repository docs directory.", content-type = "text/markdown"}
+description = "ZeekAgent legacy export tools and compatibility fixtures"
+readme = {text = "Locked legacy environment for offline export and baseline tests. The native CLI and service are built with Cargo.", content-type = "text/markdown"}
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aiosqlite>=0.20,<1",
@@ -49,10 +49,6 @@ dependencies = [
 [project.optional-dependencies]
 brave = []
 sandbox = ["docker>=7.1,<8"]
-
-[project.scripts]
-zeekagent = "zeekagent.cli:main"
-zeekagent-sandbox = "zeekagent.cli.sandbox_cli:main"
 
 [dependency-groups]
 dev = [
