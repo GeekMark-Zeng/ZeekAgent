@@ -31,7 +31,7 @@ struct Plan {
     copies: BTreeMap<String, Credential>,
 }
 
-fn routes(entry: &Value) -> Vec<&str> {
+pub(super) fn routes(entry: &Value) -> Vec<&str> {
     let definition = &entry["definition"];
     let mut entries = Vec::new();
     if let Some(fallbacks) = definition["fallback_model_refs"].as_array() {
@@ -97,7 +97,13 @@ impl Plan {
         }
         if entry["enabled"] == true {
             for reference in routes(&entry) {
-                if load_binding(db, owner, reference).is_err() {
+                // A valid destination is not sufficient: the same spelling
+                // may select another account or a different wrapper leaf.
+                let stable = load_binding(db, original, reference).and_then(|old| {
+                    load_binding(db, owner, reference)
+                        .map(|new| old.fingerprint() == new.fingerprint())
+                });
+                if !matches!(stable, Ok(true)) {
                     blockers.insert(format!("target_model_dependency:{reference}"));
                 }
             }

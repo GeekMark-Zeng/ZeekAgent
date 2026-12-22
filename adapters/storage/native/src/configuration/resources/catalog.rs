@@ -56,8 +56,26 @@ pub(super) fn load(db: &Connection, kind: &str, workspace: Option<&str>) -> Resu
         "SELECT id,owner,layer,name,relative_path,enabled_override,deleted,blocked,snapshot_json,version
          FROM zeek_config_resources WHERE kind=? AND owner IN ('',?)"
     )?;
+    entries(kind, query.query(params![kind, workspace])?)
+}
+
+/// A provider change can affect several workspaces. Capture the user
+/// declarations once per batch, even if every project has a local alias.
+pub(super) fn agent_sources(db: &Connection, workspaces: &[String]) -> Result<Entries> {
+    super::super::unlocked(db, "")?;
+    for owner in workspaces {
+        super::super::unlocked(db, owner)?;
+    }
+    let mut query = db.prepare_cached(
+        "SELECT id,owner,layer,name,relative_path,enabled_override,deleted,blocked,snapshot_json,version
+         FROM zeek_config_resources WHERE kind='agent'
+           AND (owner='' OR owner IN (SELECT value FROM json_each(?)))",
+    )?;
+    entries("agent", query.query([serde_json::to_string(workspaces)?])?)
+}
+
+fn entries(kind: &str, mut rows: rusqlite::Rows<'_>) -> Result<Entries> {
     let mut entries = Entries::new();
-    let mut rows = query.query(params![kind, workspace])?;
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
         let value: Value = serde_json::from_str(&row.get::<_, String>(8)?)?;

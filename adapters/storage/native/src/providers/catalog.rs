@@ -264,11 +264,14 @@ pub(super) fn mutate(db: &Connection, req: &Call) -> Result<Reply> {
         fields(&req.body, &["definition", "enabled"])?;
         let enabled = optional_enabled(&req.body)?;
         if let Some(raw) = req.body.get("definition") {
-            if provider.entry["id"].is_null() && raw["name"] != provider.entry["definition"]["name"]
-            {
+            let renamed = raw["name"] != provider.entry["definition"]["name"];
+            if provider.entry["id"].is_null() && renamed {
                 provider.entry["id"] = provider.entry["definition"]["name"].clone();
             }
             provider.entry["definition"] = raw.clone();
+            if renamed {
+                super::references::require_safe_rename(db, &provider)?;
+            }
         }
         if let Some(enabled) = enabled {
             provider.entry["enabled"] = json!(enabled);

@@ -14,6 +14,37 @@ async fn run(check: impl AsyncFnOnce(&Trial) -> Result<()>) {
     with_workspace(false, "standard", "workspace_full", check).await
 }
 
+#[tokio::test]
+async fn pending_delegation_pins_the_admitted_provider_across_scope_migration() {
+    run(async |trial| {
+        let task = trial.assign("pending", contract(LEAF)).await?;
+        let mut req = command(&trial.store, "previewProviderScopeMigration");
+        req.path.insert(
+            "provider_id".into(),
+            trial.lease.configuration["model_source_id"]
+                .as_str()
+                .unwrap()
+                .into(),
+        );
+        req.body =
+            json!({"write_scope":{"scope":"workspace","workspace_id":trial.lease.workspace_id}});
+        req.version = trial.lease.configuration["model_revision"].as_i64();
+        let plan = trial
+            .store
+            .read(move |db| providers::handle(db, &req))
+            .await?;
+        let label = format!("task:{}", task["id"].as_str().unwrap());
+        assert!(
+            plan.body["blockers"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(label))
+        );
+        Ok(())
+    })
+    .await
+}
+
 fn contract(path: &str) -> TaskContract {
     serde_json::from_value(json!({
         "title":"Record","purpose":"implementation","task":"Create the result.",

@@ -344,20 +344,34 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
 }
 
 pub(crate) async fn provider_sources(store: &Store, req: Call) -> Result<(Call, BTreeSet<String>)> {
-    store.read(move|db|{
+    let (req,ids,check_consumers) = store.read(move|db|{
         let mut ids=scopes(req.query.get("workspace_id").map(String::as_str));
+        let migration = matches!(req.operation.as_str(),"previewProviderScopeMigration"|"migrateProviderScope");
+        let mut check_consumers = migration;
+        let mut all = migration;
         if let Some(target)=req.body["write_scope"]["workspace_id"].as_str(){ids.insert(target.to_owned());}
-        if let Some(id)=req.parameter("provider_id"){
-            let owner:Option<String>=db.query_row("SELECT workspace_id FROM zeek_providers WHERE id=?",
-                [id],|r|r.get(0)).optional()?.flatten();
+        if let Some(id)=req.parameter("provider_id")
+            && let Some((owner,name)) = db.query_row(
+                "SELECT workspace_id,source_key FROM zeek_providers WHERE id=? AND deleted=0",
+                [id],|r|Ok((r.get::<_,Option<String>>(0)?,r.get::<_,String>(1)?))
+            ).optional()? {
+            // A user alias can be referenced by a workspace that has not yet
+            // been opened since a file edit. Only alias mutations need this scan.
+            check_consumers |= req.operation=="deleteProvider"
+                || req.operation=="patchProvider" && req.body["definition"]["name"].as_str().is_some_and(|v| v!=name);
+            all |= owner.is_none() && check_consumers;
             ids.extend(owner);
         }
-        if matches!(req.operation.as_str(),"previewProviderScopeMigration"|"migrateProviderScope"){
+        if all {
             let mut stmt=db.prepare_cached("SELECT id FROM zeek_workspaces WHERE deleted_at IS NULL AND archived_at IS NULL")?;
             ids.extend(stmt.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
         }
-        Ok((req,ids))
-    }).await
+        Ok((req,ids,check_consumers))
+    }).await?;
+    if check_consumers {
+        resources::refresh_agent_sources(store, &ids).await?;
+    }
+    Ok((req, ids))
 }
 
 pub(crate) async fn provider_write(
@@ -384,8 +398,22 @@ pub(crate) async fn provider_write(
             let preview = (|| {
                 let mut result = vec![];
                 let response = providers::handle(db, &req)?;
+                let selected: Option<String> = if req.operation == "deleteProvider" {
+                    db.query_row(
+                        "SELECT workspace_id FROM zeek_providers WHERE id=?",
+                        [req.parameter("provider_id")],
+                        |r| r.get(0),
+                    )?
+                } else {
+                    response.body["source"]["scope_id"]
+                        .as_str()
+                        .map(String::from)
+                };
                 for (name, source) in sources {
                     let owner = source.scope.id.as_deref();
+                    if req.operation != "migrateProviderScope" && selected.as_deref() != owner {
+                        continue;
+                    }
                     let projected = providers::exported(db, owner)?;
                     let mut doc = source.doc.clone();
                     doc["providers"] = projected;

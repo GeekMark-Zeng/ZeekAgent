@@ -204,6 +204,46 @@ async fn semantic(store: &Arc<Store>, query: &str) -> Result<Value> {
 }
 
 #[tokio::test]
+async fn ambiguous_embedding_alias_never_sends_the_query_to_the_decoded_provider() {
+    isolated(async |store, _| {
+        let deadline = std::time::Duration::from_secs(10);
+        let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        configure(store, &http, false).await?;
+        manual(store, "note", "A synthetic note.").await?;
+        settings(store, json!({"embedding_provider_ref":"fixt%75re"})).await?;
+        post(store, "rebuildMemoryIndex", "index", json!({"index_name":"memory_semantic"})).await?;
+        let lease = claim(store).await?;
+        let (finished, _) = tokio::time::timeout(deadline, async {
+            tokio::join!(run(store, lease), respond(&http, "embeddings", vector))
+        }).await.expect("The unique alias must reach the local provider");
+        assert_eq!(finished?["status"], "succeeded");
+        let url = format!("http://{}/v1", http.local_addr().unwrap());
+        let literal = post(store, "createProvider", "literal", json!({
+            "write_scope":{"scope":"user"},"enabled":true,
+            "definition":{"name":"fixt%75re","protocol":"openai_chat","base_url":url,
+                "model_profiles":[], "embedding_profile":{"model":"lookup","base_url":url,"dimensions":16}}
+        })).await?;
+        let denied = tokio::select! {
+            result = semantic(store, "confidential search probe") => result.unwrap_err(),
+            _ = http.accept() => panic!("Ambiguous selection opened an outbound connection"),
+        };
+        assert_eq!(denied.status, 409);
+        assert!(!format!("{denied:?}").contains("confidential search"));
+        settings(store, json!({"embedding_provider_ref":id(&literal)})).await?;
+        let responses = async {
+            respond(&http, "embeddings", vector).await;
+            respond(&http, "embeddings", vector).await
+        };
+        let (result, request) = tokio::time::timeout(deadline, async {
+            tokio::join!(semantic(store, "chosen by id"), responses)
+        }).await.expect("An explicit resource ID must remain usable");
+        assert_eq!(request["input"], json!(["chosen by id"]));
+        assert_eq!(result?["items"].as_array().unwrap().len(), 1);
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
 async fn approved_semantic_rebuild_reuses_current_vectors_and_charges_only_the_query_at_search() {
     isolated(async |store, _| {
         let http = TcpListener::bind("127.0.0.1:0").await.unwrap();

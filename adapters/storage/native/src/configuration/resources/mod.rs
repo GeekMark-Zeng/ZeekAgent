@@ -249,7 +249,7 @@ async fn refresh(
     let user_home = home
         .map(Path::to_owned)
         .or_else(|| crate::settings::launch().user_home.clone());
-    let (mut scopes, old) = store
+    let (scopes, old) = store
         .read(move |db| {
             let mut scopes = vec![Scope::load(db, &root, None, false)?];
             if let Some(id) = owner.as_deref() {
@@ -258,8 +258,46 @@ async fn refresh(
             Ok((scopes, catalog::load(db, kind, owner.as_deref())?))
         })
         .await?;
+    publish_changes(store, scopes, old, user_home, kind).await
+}
+
+pub(super) async fn refresh_agent_sources(store: &Store, ids: &BTreeSet<String>) -> Result<()> {
+    let projects = ids
+        .iter()
+        .filter(|id| !id.is_empty())
+        .cloned()
+        .collect::<Vec<_>>();
+    if projects.len() <= 1 {
+        return refresh(store, projects.first().map(String::as_str), None, "agent").await;
+    }
+    // Bound temporary catalogs independently of the number of workspaces.
+    // Discovery still runs outside the writer and never loads skills or MCP.
+    for chunk in projects.chunks(8) {
+        let owners = chunk.to_vec();
+        let root = store.directory().to_owned();
+        let (scopes, old) = store
+            .read(move |db| {
+                let mut scopes = vec![Scope::load(db, &root, None, false)?];
+                for id in &owners {
+                    scopes.push(Scope::load(db, &root, Some(id), false)?);
+                }
+                Ok((scopes, catalog::agent_sources(db, &owners)?))
+            })
+            .await?;
+        publish_changes(store, scopes, old, None, "agent").await?;
+    }
+    Ok(())
+}
+
+async fn publish_changes(
+    store: &Store,
+    mut scopes: Vec<Scope>,
+    old: Entries,
+    user_home: Option<PathBuf>,
+    kind: &'static str,
+) -> Result<()> {
     let (scopes, changes) = tokio::task::spawn_blocking(move || {
-        let home = if user_home.is_some() {
+        let home = if kind != "skill" || user_home.is_some() {
             user_home
         } else if scopes[0].directory("home")? {
             Some(scopes[0].root.join("home"))

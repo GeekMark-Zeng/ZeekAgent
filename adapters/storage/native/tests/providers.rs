@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use zeekagent_models::client::Purpose;
 use zeekagent_storage::{Call, Reply, RequestKey, Result, Store, conversations, providers};
 
+#[path = "providers/aliases.rs"]
+mod aliases;
+
 async fn isolated(test: impl AsyncFnOnce(&Store, &Path) -> Result<()>) {
     let root = tempfile::tempdir().unwrap();
     let store = Store::open(root.path().join("data")).await.unwrap();

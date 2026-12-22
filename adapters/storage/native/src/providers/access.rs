@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{Error, Result, Store};
 
-pub(super) fn selector(value: &str) -> Result<String> {
+fn selector(value: &str) -> Result<String> {
     let mut output = Vec::with_capacity(value.len());
     let mut input = value.bytes();
     while let Some(byte) = input.next() {
@@ -33,7 +33,9 @@ pub(super) fn selector(value: &str) -> Result<String> {
     String::from_utf8(output).map_err(|_| invalid("Invalid encoded provider reference."))
 }
 
-fn provider_key<'a>(db: &Connection, owner: Option<&str>, key: &'a str) -> Result<Cow<'a, str>> {
+/// Decode the provider component exactly once. The remainder of a model
+/// reference is opaque and must never be unescaped during a move.
+pub(super) fn decoded(key: &str) -> Result<Cow<'_, str>> {
     if !key.contains('%') {
         return Ok(Cow::Borrowed(key));
     }
@@ -46,15 +48,24 @@ fn provider_key<'a>(db: &Connection, owner: Option<&str>, key: &'a str) -> Resul
     {
         return Err(invalid("Invalid encoded provider reference."));
     }
+    Ok(Cow::Owned(name))
+}
+
+pub(super) fn id_collision(key: &str, first: &str, other: &str) -> bool {
+    first != other && (key == first || key == other)
+}
+
+fn provider_key<'a>(db: &Connection, owner: Option<&str>, key: &'a str) -> Result<Cow<'a, str>> {
+    let name = decoded(key)?;
     // A literal key in either visible layer must not become a route to
     // another service because a saved reference resembles a URI escape.
-    if db.prepare_cached(
+    if name != key && db.prepare_cached(
         "SELECT 1 FROM zeek_providers WHERE deleted=0 AND (workspace_id IS NULL OR workspace_id=?1)
            AND ?2 IN (id,source_key,json_extract(entry_json,'$.id'))"
     )?.exists(params![owner,key])? {
         return Err(conflict("The encoded provider reference is ambiguous."));
     }
-    Ok(Cow::Owned(name))
+    Ok(name)
 }
 
 /// The catalog indexes source aliases in their original spelling. Look up
@@ -97,13 +108,15 @@ fn resolve(
     let mut found = None;
     while let Some(row) = rows.next()? {
         let workspace_id: Option<String> = row.get(2)?;
-        if matches!(&found,Some((ProviderSource{workspace_id:ws,..},_,_,_)) if ws == &workspace_id)
+        let id: String = row.get(0)?;
+        if matches!(&found,Some((ProviderSource{id:other,workspace_id:ws,..},_,_,_))
+            if ws == &workspace_id || id_collision(key,other,&id))
         {
             return Err(conflict("The provider reference is ambiguous."));
         }
         found = Some((
             ProviderSource {
-                id: row.get(0)?,
+                id,
                 version: row.get(1)?,
                 workspace_id,
             },
@@ -223,7 +236,7 @@ pub(crate) fn with_effort(binding: Binding, effort: &Value) -> Result<Binding> {
 /// Memory embeddings always use the user-selected provider. A project
 /// cannot redirect private queries to a like-named workspace provider.
 pub(crate) fn load_embedding(db: &Connection, reference: &str) -> Result<Binding> {
-    let binding = resolve(db, None, &selector(reference)?, None, false)?;
+    let binding = resolve(db, None, &provider_key(db, None, reference)?, None, false)?;
     if binding.source().workspace_id.is_some() || binding.definition().embedding().is_none() {
         return Err(unsupported(
             "The selected user provider has no embedding profile.",
