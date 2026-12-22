@@ -28,6 +28,34 @@ fn identity(root: &Path, logical: &Path, file: &File) -> Result<String> {
     ]))?))
 }
 
+// This is an inexpensive startup change detector for the retired file.
+// The transfer itself always recomputes the complete authenticated inventory.
+fn retired_stamp(file: &File) -> Result<String> {
+    let attributes = file.metadata().map_err(|_| denied())?;
+    let modified = attributes
+        .modified()
+        .map_err(|_| denied())?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| denied())?;
+    Ok(hash(serde_json::to_vec(&json!([
+        "zeekagent.retired-file.v1",
+        attributes.len(),
+        modified.as_secs(),
+        modified.subsec_nanos()
+    ]))?))
+}
+
+fn pin_source(root: &Path, origin: &Value) -> Result<File> {
+    let file = cutover::pin_database(&root.join(DATABASE))?;
+    if origin["source_identity"] != identity(root, root, &file)?
+        || (origin.get("retired_stamp").is_some()
+            && origin["retired_stamp"] != retired_stamp(&file)?)
+    {
+        return Err(denied());
+    }
+    Ok(file)
+}
+
 // No inherited pair, independent restored copy or legacy transfer may
 // authorize an additional writer. Older sealed headers remain readable.
 pub(super) fn provenance(db: &Connection, root: &Path) -> Result<Option<String>> {
@@ -134,10 +162,8 @@ pub(crate) fn attach(profile: &mut Profile, db: &Connection) -> Result<()> {
         return Ok(());
     };
     let original = bind(db, &profile.root, report)?;
-    let source = cutover::pin_database(&original.join(DATABASE))?;
-    if report["origin"]["source_identity"] != identity(&original, &original, &source)? {
-        return Err(denied());
-    }
+    let source = pin_source(&original, &report["origin"])?;
+    super::closed(&original)?;
     profile.switch_pins.push(cutover::fence(
         &original,
         binding.as_str().ok_or_else(denied)?,
@@ -150,7 +176,7 @@ pub(crate) fn attach(profile: &mut Profile, db: &Connection) -> Result<()> {
 struct Source {
     directory: PathBuf,
     _lock: File,
-    _file: File,
+    file: File,
     _marker: Option<File>,
 }
 
@@ -166,10 +192,7 @@ fn source(
         return Err(denied());
     }
     let origin = &report["origin"];
-    let file = cutover::pin_database(&root.join(DATABASE))?;
-    if origin["source_identity"] != identity(&root, &root, &file)? {
-        return Err(denied());
-    }
+    let file = pin_source(&root, origin)?;
     let lock = profile::service_lock(&root)?;
     super::closed(&root)?;
     // A crash after installing the fence and before committing the
@@ -199,7 +222,7 @@ fn source(
     Ok(Source {
         directory: root,
         _lock: lock,
-        _file: file,
+        file,
         _marker: marker,
     })
 }
@@ -301,7 +324,8 @@ pub fn prepare_backup_resume(
     {
         return Err(denied());
     }
-    let _owner = source(&tx, &profile, original, &report, false)?;
+    let owner = source(&tx, &profile, original, &report, false)?;
+    report["origin"]["retired_stamp"] = json!(retired_stamp(&owner.file)?);
     let mut req = Call::new("prepareNativeResume");
     req.epoch = text(&report, "epoch")?.to_owned();
     let prior = text(&report["origin"], "source_epoch")?;

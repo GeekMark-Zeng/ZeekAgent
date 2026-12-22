@@ -185,3 +185,5 @@ $review = Read-Host 'Verified final review_sha256'
 ~~~
 
 Keep the retired directory and its `restore.pending.json` marker intact. If activation was interrupted after installing the marker and the candidate is still in review, repeat exactly the same activation. A mismatch blocks startup. After confirming `activated`, start the service against the recovered directory. The Studio profile selection does not change automatically. Keep the original service stopped.
+
+Before taking ownership, the service checks the full original file inventory and its digests. Later starts use a quick change check on the retired database's identity, size, last write time and pending SQLite journals. This check cannot detect every edit that preserves metadata. Retain the separate authenticated backup.

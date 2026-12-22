@@ -426,6 +426,26 @@ def test_a_damaged_owner_marker_prevents_both_writers_from_starting(tmp_path):
         assert len(sample.requests) == 1
 
 
+@pytest.mark.parametrize("change", ["timestamp", "size", "wal"])
+def test_an_in_place_change_to_the_retired_database_stops_startup(tmp_path, change):
+    with frozen(tmp_path) as sample:
+        sample.prepare()
+        sample.activate()
+        original = sample.source / "native.sqlite3"
+        before = original.stat()
+        if change == "wal":
+            (sample.source / "native.sqlite3-wal").write_bytes(b"pending")
+        elif change == "size":
+            with original.open("ab") as out:
+                out.write(b"unexpected")
+            os.utime(original, ns=(before.st_atime_ns, before.st_mtime_ns))
+        else:
+            os.utime(original, ns=(before.st_atime_ns, before.st_mtime_ns + 5_000_000_000))
+        assert original.stat().st_ino == before.st_ino
+        _assert_start_rejected(sample.target)
+        assert len(sample.requests) == 1
+
+
 def test_an_open_original_cannot_be_retired_while_a_service_owns_it(tmp_path):
     with frozen(tmp_path) as sample:
         sample.prepare()
