@@ -86,12 +86,17 @@ impl Guard {
     }
 }
 
-pub(super) fn observe(spec: &Value, profile: &Path) -> Result<Value> {
+pub(super) fn observe(db: &Connection, spec: &Value, profile: &Path) -> Result<Value> {
     let path = requested(spec)?;
     let guard = Guard::open(&path, profile)?;
     let snapshot = guard.snapshot();
-    if snapshot["directory"].is_null() && spec["create_directory"] != true {
-        return Err(refuse("directory_missing", 422));
+    if snapshot["directory"].is_null() {
+        if spec["create_directory"] != true {
+            return Err(refuse("directory_missing", 422));
+        }
+        crate::history::cutover::check_workspace_creation(db, guard.path())?;
+    } else {
+        crate::history::cutover::check_workspace(db, guard.path())?;
     }
     Ok(snapshot)
 }

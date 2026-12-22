@@ -87,7 +87,7 @@ pub fn prepare(conn: &Connection, req: &mut Call) -> Result<()> {
         "retryTurn" => crate::execution::replay::prepare_retry(conn, req)?,
         "exportSession" | "previewShare" => exports::prepare(conn, req)?,
         "createWorkspace" | "reassociateWorkspace" => {
-            workspaces::inspect(nonempty(&req.body, "root_path")?)?
+            workspaces::inspect(conn, nonempty(&req.body, "root_path")?)?
         }
         "getWorkspaceAvailability" => workspaces::availability(conn, req)?,
         "createSessionFromMessage" => admission::prepare(conn, req)?,

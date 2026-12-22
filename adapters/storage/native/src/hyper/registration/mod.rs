@@ -87,7 +87,7 @@ pub fn prepare(db: &Connection, req: &mut Call, profile: &Path) -> Result<()> {
         }
         let input = field(&req.body, "source_input_id")?;
         let facts = source(db, &req.epoch, input, &request)?;
-        let observed = host::observe(&request, profile)?;
+        let observed = host::observe(db, &request, profile)?;
         req.prepared = json!({"binding":observed,"request":request,"scope":facts});
         return Ok(());
     }
@@ -102,7 +102,7 @@ pub fn prepare(db: &Connection, req: &mut Call, profile: &Path) -> Result<()> {
     if !command.standalone && validate(text, &request).is_err() {
         return Ok(());
     }
-    let prepared = validate(text, &request).and_then(|_| host::observe(&request, profile));
+    let prepared = validate(text, &request).and_then(|_| host::observe(db, &request, profile));
     let value = match prepared {
         Ok(binding) => json!({"request":request,"binding":binding}),
         Err(e) if e.status < 500 => json!({"request":request,"refusal":failure(&request,&e)}),

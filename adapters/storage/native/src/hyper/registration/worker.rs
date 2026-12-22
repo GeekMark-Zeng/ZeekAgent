@@ -19,7 +19,6 @@ fn verify(db: &Connection, req: &Call, job: &JobLease) -> Result<()> {
         return Err(conflict("source_changed"));
     }
     project::valid(db, job)?;
-    crate::history::cutover::check_workspace(db, Path::new(field(&data["binding"], "path")?))?;
     Ok(())
 }
 
@@ -60,13 +59,15 @@ pub(crate) fn published(db: &Connection, job: &JobLease, result: &Value) -> Resu
         ])?)
 }
 
-fn claim(db: &Connection, req: &Call, job: &JobLease, observed: &Value) -> Result<Option<String>> {
+fn claim(db: &Connection, req: &Call, job: &JobLease, guard: &Guard) -> Result<Option<String>> {
     verify(db, req, job)?;
+    let observed = guard.snapshot();
     let expected = &job.payload["binding"];
     if expected["directory"].is_object() {
-        if expected != observed {
+        if *expected != observed {
             return Err(conflict("directory_changed"));
         }
+        crate::history::cutover::check_workspace(db, guard.path())?;
         return Ok(None);
     }
     if job.payload["request"]["create_directory"] != true {
@@ -76,14 +77,16 @@ fn claim(db: &Connection, req: &Call, job: &JobLease, observed: &Value) -> Resul
     if let Some(receipt) = effects::registered(db, owner, CREATE)?
         && receipt["status"] == "succeeded"
     {
-        if confirmed(db, job)? != *observed {
+        if confirmed(db, job)? != observed {
             return Err(conflict("directory_changed"));
         }
+        crate::history::cutover::check_workspace(db, guard.path())?;
         return Ok(None);
     }
-    if expected != observed {
+    if *expected != observed || !observed["directory"].is_null() {
         return Err(conflict("directory_changed"));
     }
+    crate::history::cutover::check_workspace_creation(db, guard.path())?;
     let op = effects::register(
         db,
         req,
@@ -116,6 +119,7 @@ fn publish(
     if guard.snapshot() != binding || observed["path"] != binding["path"] {
         return Err(conflict("directory_changed"));
     }
+    crate::history::cutover::check_workspace(db, guard.path())?;
     let path = field(&binding, "path")?;
     let current: Option<String> = db
         .prepare_cached(
@@ -158,14 +162,16 @@ async fn run(store: &Store, req: &Call, lease: &JobLease, stop: &Cancellation) -
     };
     let request = lease.payload["request"].clone();
     let profile = store.directory().to_path_buf();
-    let mut guard =
+    let guard =
         tokio::task::spawn_blocking(move || Guard::open(&host::requested(&request)?, &profile))
             .await
             .map_err(|_| Error::unavailable())??;
-    let observed = guard.snapshot();
     let (call, job) = (fresh(), lease.clone());
-    let op = store
-        .write(move |db| claim(db, &call, &job, &observed))
+    let (mut guard, op) = store
+        .write(move |db| {
+            let operation = claim(db, &call, &job, &guard)?;
+            Ok((guard, operation))
+        })
         .await?;
     if let Some(id) = op {
         let (new, done) = tokio::task::spawn_blocking(move || {
@@ -196,9 +202,7 @@ async fn run(store: &Store, req: &Call, lease: &JobLease, stop: &Cancellation) -
         return Err(conflict("registration_cancelled"));
     }
     let root = field(&lease.payload["binding"], "path")?.to_owned();
-    let observed = tokio::task::spawn_blocking(move || workspaces::inspect(&root))
-        .await
-        .map_err(|_| Error::unavailable())??;
+    let observed = store.read(move |db| workspaces::inspect(db, &root)).await?;
     let (mut call, job) = (fresh(), lease.clone());
     store
         .write(move |db| {

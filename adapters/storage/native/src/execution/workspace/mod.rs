@@ -291,6 +291,7 @@ pub async fn read_workspace(store: &Store, mut req: Call) -> Result<Reply> {
             Ok((git::source(db, &id)?, bound.min(192 * 1024 * 1024) as usize))
         })
         .await?;
+    store.require_project_root(&registered.root)?;
     let bound = registered.clone();
     let forbidden = protected(store)?;
     let data = comparison::project(&store.view, Arc::new(req), move |docs, req| {

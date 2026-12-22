@@ -52,12 +52,18 @@ impl WorkspaceWatch {
     pub async fn open(store: &Store, id: &str) -> Result<Self> {
         let id = id.to_owned();
         let source = store.read(move |db| git::source(db, &id)).await?;
+        store.require_project_root(&source.root)?;
         let denied = protected(store)?;
+        let reserved = store.workspace_reservations();
         let epoch = store.epoch().to_owned();
         let watch = tokio::task::spawn_blocking(move || {
-            let metadata =
-                zeekagent_processes::git::watch_roots(&source.root, &source.identity, &denied)
-                    .map_err(|_| changed())?;
+            let metadata = zeekagent_processes::git::watch_roots(
+                &source.root,
+                &source.identity,
+                &denied,
+                &reserved,
+            )
+            .map_err(|_| changed())?;
             let mut roots = vec![source.root.clone()];
             let mut candidates = metadata.clone();
             candidates.sort_unstable_by_key(|v| v.components().count());

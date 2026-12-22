@@ -42,13 +42,14 @@ pub fn repository(
     root: &Path,
     identity: &Value,
     denied: &[PathBuf],
+    reserved: &[PathBuf],
     initial: bool,
 ) -> Local<Repository> {
     let expected = serde_json::from_value(identity.clone()).map_err(|_| DENIED)?;
     let _root = Files::open("git-copy", root, denied, FileScope::default())
         .and_then(|files| files.require_identity(expected))
         .map_err(|_| DENIED)?;
-    let mut scope = Scope::new(denied);
+    let mut scope = Scope::new(denied, reserved);
     let Some((real, git, common)) = lookup(root, &mut scope)? else {
         return Ok(Repository {
             kind: "snapshot",

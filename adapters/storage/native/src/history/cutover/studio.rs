@@ -13,10 +13,21 @@ fn target(source: &Path) -> Option<PathBuf> {
         .then(|| source.with_extension("native"))
 }
 
-fn legacy(candidate: &Path) -> Option<PathBuf> {
+pub(super) fn legacy(candidate: &Path) -> Option<PathBuf> {
     let name = candidate.file_name()?.to_str()?;
     (name.eq_ignore_ascii_case("core.native") || name.eq_ignore_ascii_case("core-dev.native"))
         .then(|| candidate.with_extension(""))
+}
+
+pub(super) fn slot(profile: &Path) -> Option<(&'static str, &'static str)> {
+    let source = legacy(profile);
+    let path = source.as_deref().unwrap_or(profile);
+    target(path)?;
+    Some(if path.file_name()?.eq_ignore_ascii_case("core-dev") {
+        ("core-dev", "electron-dev")
+    } else {
+        ("core", "electron")
+    })
 }
 
 pub(super) fn check_layout(source: &Path, candidate: &Path) -> Result<()> {

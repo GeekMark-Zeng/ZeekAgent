@@ -5,10 +5,14 @@
 mod files;
 mod monitor;
 mod studio;
+mod workspaces;
 pub(super) use files::{identity as file_identity, marker as fence, pinned as pin_database};
 pub(crate) use monitor::{attach, install};
 pub use studio::check_runtime_update;
 pub(crate) use studio::claim_service;
+pub(crate) use workspaces::{
+    PrivatePaths, check_registered_root, check_workspace, check_workspace_creation,
+};
 
 use super::{
     hash, invalid,
@@ -219,35 +223,6 @@ pub(super) fn ready(db: &Connection) -> Result<()> {
                 .ok_or_else(changed)?;
             crate::configuration::verify_user_catalog(db, root)?;
         }
-    }
-    Ok(())
-}
-
-/// The archive and pre-cutover profile keep their original credentials.
-/// No subsequently registered or relocated workspace may cover either one.
-pub(crate) fn check_workspace(db: &Connection, path: &Path) -> Result<()> {
-    let source = super::backup::resume::protected_root(db)?;
-    let state = registered(db)?;
-    if source.is_none() && state.is_none() {
-        return Ok(());
-    }
-    let workspace = package::location(path, false)?;
-    let roots = state.iter().flat_map(|state| {
-        [
-            &state.pair.legacy.path,
-            &state.pair.native.path,
-            &state.pair.backup.path,
-        ]
-    });
-    if roots
-        .chain(source.iter())
-        .any(|root| workspace.starts_with(root) || root.starts_with(&workspace))
-    {
-        return Err(Error::new(
-            403,
-            "permission_denied",
-            "The selected directory overlaps service data.",
-        ));
     }
     Ok(())
 }

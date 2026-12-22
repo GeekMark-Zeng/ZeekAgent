@@ -152,6 +152,7 @@ impl Target {
         policy: FileScope,
         actor: Option<Arc<Actor>>,
     ) -> Result<Self> {
+        store.require_project_root(&config.root_path)?;
         let mut root = config.root_path.clone();
         let mut identity = &config.root_identity;
         if let Some(guard) = actor.as_deref() {

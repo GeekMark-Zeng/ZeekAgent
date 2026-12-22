@@ -65,6 +65,8 @@ When a revision or framework changes, follow [the offline migration checklist](r
 
 Browser previews live in `tmp/browser-previews/electron-dev` or `tmp/browser-previews/electron` under the Studio profile. Only a paired built-in service using the original entry can recover matching stale preview leases from that entry. External connections and converted profiles leave the old directory alone.
 
+Choose a separate project directory. Workspaces cannot contain or sit inside the active service profile, the paired original, a retired restore source, the cutover backup or private Studio locations such as Electron data and browser previews. Directory links and separate Git metadata directories cannot grant access to these locations. Unrelated sibling directories remain available. After cutover or restore, HyperAgent can create a workspace under an authorized project parent.
+
 Keep the entry and its sibling in the same Studio directory. The entry retains the old database and its retirement marker. Once the operator activates the conversion, the connection dialog shows the physical sibling that holds the database, protected credentials, settings and attachments. If either directory changes identity, the marker no longer matches or the candidate awaits review, stop and inspect the offline status. Do not recreate a missing directory.
 
 During observation, keep the exact service and previous program in place. A clean rollback releases the old writer only after both programs stop and the service proves there were no new writes or effects. If a rollback is held, resolve it through offline recovery. Completing observation permits program updates and permanently closes automatic rollback.

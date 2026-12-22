@@ -843,15 +843,24 @@ async fn route_cross_session_development_cannot_be_reassigned() {
     .await
 }
 
-#[test]
-fn scope_unwrapped_writes_cannot_leave_a_partial_registration() {
-    use zeekagent_storage::{conversations, rusqlite::Connection};
+#[tokio::test]
+async fn scope_unwrapped_writes_cannot_leave_a_partial_registration() {
+    use zeekagent_storage::rusqlite::{Connection, OpenFlags};
     let temp = tempfile::tempdir().unwrap();
-    let db = Connection::open_in_memory().unwrap();
-    db.execute_batch(conversations::SCHEMA).unwrap();
-    let mut req = request("createWorkspace", "", "", json!({"root_path":temp.path()}));
+    let profile = temp.path().join("profile");
+    let project = temp.path().join("project");
+    fs::create_dir(&project).unwrap();
+    let store = Store::open(profile.clone()).await.unwrap();
+    store.shutdown().await.unwrap();
+    let db = Connection::open_with_flags(
+        profile.join("native.sqlite3"),
+        OpenFlags::SQLITE_OPEN_READ_WRITE,
+    )
+    .unwrap();
+    let mut req = request("createWorkspace", "", "", json!({"root_path":project}));
     prepare(&db, &mut req).unwrap();
-    assert!(handle(&db, &req).is_err());
+    assert!(db.is_autocommit());
+    assert_eq!(handle(&db, &req).unwrap_err().code, "internal_error");
     assert_eq!(
         db.query_row("SELECT count(*) FROM zeek_workspaces", [], |r| r
             .get::<_, i64>(0))

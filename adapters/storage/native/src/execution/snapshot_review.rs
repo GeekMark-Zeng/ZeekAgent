@@ -190,6 +190,7 @@ fn run(
     };
     let mut previous = commits.snapshot();
     let original = target()?;
+    view.require_project_root(&original.root_path)?;
     let image = std::env::current_exe().map_err(|_| Error::unavailable())?;
     let tree = Worktree {
         workspace_id: original.workspace_id.clone(),

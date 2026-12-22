@@ -287,9 +287,10 @@ impl Inspection {
             |r| r.get(0),
         )?;
         let limits = parse(&limits)?;
+        let reservations = super::cutover::PrivatePaths::load(&tx)?.reservations();
         tx.commit()?;
         Ok(Self {
-            view: crate::store::ReadView::new(profile, epoch),
+            view: crate::store::ReadView::new(profile, epoch, reservations),
             limits,
             _pin: pin,
         })

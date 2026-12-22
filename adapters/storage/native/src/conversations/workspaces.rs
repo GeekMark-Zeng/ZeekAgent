@@ -195,7 +195,7 @@ fn invalid_root() -> Error {
     invalid("The workspace directory is not accessible.")
 }
 
-pub(crate) fn inspect(root: &str) -> Result<Value> {
+pub(crate) fn inspect(db: &Connection, root: &str) -> Result<Value> {
     let given = Path::new(root);
     let candidate = match given.strip_prefix("~") {
         Ok(tail) => std::env::home_dir().ok_or_else(invalid_root)?.join(tail),
@@ -214,7 +214,10 @@ pub(crate) fn inspect(root: &str) -> Result<Value> {
     {
         return Err(invalid_root());
     }
+    let private = crate::history::cutover::PrivatePaths::load(db)?;
+    private.require(&candidate)?;
     let path = candidate.canonicalize().map_err(|_| invalid_root())?;
+    private.require(&path)?;
     let name = path.to_str().ok_or_else(invalid_root)?;
     #[cfg(windows)]
     let name = name
@@ -232,6 +235,7 @@ pub(super) fn probe(conn: &Connection, id: &str, writable: bool) -> Result<Value
         [id],|r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))
     ).optional()?.ok_or_else(Error::missing)?;
     let expected: Value = serde_json::from_str(&raw)?;
+    crate::history::cutover::check_registered_root(conn, Path::new(&name))?;
     let status = directory_status(&name, &expected);
     if writable && status != "available" {
         return Err(conflict(

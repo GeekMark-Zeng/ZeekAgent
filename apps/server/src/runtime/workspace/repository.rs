@@ -160,17 +160,18 @@ impl Runs {
             paths.extend(eligible);
         }
         let selected = name.clone();
+        let reserved = self.store.workspace_reservations();
         let review = tokio::task::spawn_blocking(move || {
             let args = &request.arguments;
             let git = match (selected.as_str(), remote) {
-                ("git_commit", None) => git::prepare_commit(&target.tree, args, &paths),
+                ("git_commit", None) => git::prepare_commit(&target.tree, &reserved, args, &paths),
                 ("git_pull" | "git_push", None) => {
-                    git::prepare_remote_head(&target.tree, &selected, args)
+                    git::prepare_remote_head(&target.tree, &reserved, &selected, args)
                 }
                 ("git_pull" | "git_push", Some(head)) => {
-                    git::prepare_sync(&target.tree, &selected, args, &head)
+                    git::prepare_sync(&target.tree, &reserved, &selected, args, &head)
                 }
-                (_, None) => git::prepare(&target.tree, &selected, args),
+                (_, None) => git::prepare(&target.tree, &reserved, &selected, args),
                 _ => Err(native::Error::FileScope),
             }?;
             Ok::<_, native::Error>((git, request))

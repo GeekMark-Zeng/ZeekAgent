@@ -13,6 +13,7 @@ fn prepare(root: &Path, tool: &str, args: Value, scope: &FileScope) -> Result<Pr
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope,
     }
     .prepare(tool, &args, true)
@@ -32,6 +33,7 @@ fn sync(root: &Path, tool: &str, args: Value) -> Prepared {
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope: &FileScope::default(),
     }
     .sync(
@@ -183,6 +185,40 @@ fn dropping_authority_before_publication_does_not_move_the_branch() {
 }
 
 #[test]
+fn a_private_local_repository_is_never_offered_for_approval() {
+    let source = staged();
+    let root = source.path();
+    let remote = tempfile::tempdir().unwrap();
+    let bare = remote.path().join("local.git");
+    git(
+        remote.path(),
+        &["init", "--bare", "-q", bare.to_str().unwrap()],
+    );
+    git(root, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    let head = run(commit(root)).unwrap()["head"].clone();
+    let request = json!({"branch":branch(root),"expected_head":head,"remote":"origin"});
+    let policy = FileScope::default();
+    let identity = Files::open("workspace", root, &[], policy.clone())
+        .unwrap()
+        .identity();
+    let check = |reserved: &[PathBuf]| {
+        Tree {
+            workspace: "workspace",
+            root,
+            identity,
+            denied: &[],
+            reserved,
+            scope: &policy,
+        }
+        .prepare("git_pull", &request, true)
+    };
+    assert!(check(&[remote.path().join("unrelated")]).is_ok());
+    for protected in [remote.path().to_owned(), bare.clone(), bare.join("future")] {
+        assert!(matches!(check(&[protected]), Err(Error::FileScope)));
+    }
+}
+
+#[test]
 fn push_and_fast_forward_use_an_isolated_local_bare_target() {
     let source = staged();
     let root = source.path();
@@ -253,6 +289,7 @@ fn a_copy_commit_includes_approved_new_files_without_removing_excluded_tracked_f
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope: &FileScope::default(),
     };
     fs::remove_file(root.join(".env")).unwrap();
@@ -286,6 +323,7 @@ fn a_copy_commit_preserves_staging_outside_the_approved_selection() {
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope: &FileScope::default(),
     };
     let head = fs::read_to_string(root.join(".git/refs/heads").join(branch(root))).unwrap();
@@ -320,6 +358,7 @@ fn a_copy_commit_cannot_discard_a_partially_staged_file() {
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope: &FileScope::default(),
     };
     let head = fs::read_to_string(root.join(".git/refs/heads").join(branch(root))).unwrap();
@@ -347,6 +386,7 @@ fn the_reviewed_copy_tree_cannot_be_replaced_during_approval() {
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope: &FileScope::default(),
     };
     fs::write(root.join("a"), b"reviewed").unwrap();
@@ -387,6 +427,7 @@ fn detached_commits_need_a_copy_selection_and_an_explicit_head() {
         root,
         identity,
         denied: &[],
+        reserved: &[],
         scope: &FileScope::default(),
     };
     let args = json!({"expected_head":old.trim_end(),"branch":"HEAD","message":"selected"});

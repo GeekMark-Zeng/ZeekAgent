@@ -605,6 +605,7 @@ fn local_git(
     _root: &Path,
     _identity: &Value,
     denied: &[std::path::PathBuf],
+    _reserved: &[std::path::PathBuf],
     target: Option<(&str, &str)>,
 ) -> GitOutput {
     assert_eq!(denied.len(), 2);
@@ -671,7 +672,7 @@ async fn git_document_pages_preserve_saved_bytes_but_reject_registration_changes
             .await?
             .body;
         let id = data["page"]["document_id"].as_str().unwrap();
-        let page = execution::read_git(svc.store, request(id), |_, _, _, _| {
+        let page = execution::read_git(svc.store, request(id), |_, _, _, _, _| {
             panic!("must not reopen Git")
         })
         .await?

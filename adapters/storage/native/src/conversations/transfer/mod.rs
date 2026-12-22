@@ -79,6 +79,7 @@ pub(super) fn binding(db: &Connection, workspace: &str) -> Result<Value> {
         .query_row([workspace], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
     let id: Value = serde_json::from_str(&raw)?;
     let path = Path::new(&root);
+    crate::history::cutover::check_registered_root(db, path)?;
     if !path.is_absolute()
         || !crate::profile::plain(path, true)?
         || workspaces::identity(path).map_err(|_| changed())? != id

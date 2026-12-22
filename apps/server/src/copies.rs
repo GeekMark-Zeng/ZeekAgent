@@ -38,6 +38,7 @@ fn capture(store: Arc<Store>, lease: &JobLease, stop: StopToken) -> Result<Prepa
         handle.block_on(store.read(move |db| execution::copy_target(db, &req, &job)))
     };
     let expected = target()?;
+    store.require_project_root(&expected.root_path)?;
     let tree = Worktree {
         workspace_id: expected.workspace_id.clone(),
         root: expected.root_path.clone(),

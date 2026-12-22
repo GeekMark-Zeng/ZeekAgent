@@ -108,9 +108,13 @@ fn fold(path: &Path) -> String {
 fn contained(root: &Path, candidate: &Path) -> bool {
     let base = fold(root);
     let path = fold(candidate);
+    under(&base, &path)
+}
+
+fn under(base: &str, path: &str) -> bool {
     path == base
         || path
-            .strip_prefix(&base)
+            .strip_prefix(base)
             .is_some_and(|tail| tail.starts_with('\\'))
 }
 
@@ -163,15 +167,17 @@ fn bytes(path: &Path, limit: u64) -> Local<Vec<u8>> {
 
 struct Scope<'a> {
     denied: &'a [PathBuf],
+    reserved: Vec<String>,
     pins: BTreeMap<PathBuf, File>,
     metadata: BTreeMap<PathBuf, Option<(u64, [u8; 32])>>,
     deadline: Instant,
 }
 
 impl<'a> Scope<'a> {
-    fn new(denied: &'a [PathBuf]) -> Self {
+    fn new(denied: &'a [PathBuf], reserved: &[PathBuf]) -> Self {
         Self {
             denied,
+            reserved: reserved.iter().map(|p| fold(p)).collect(),
             pins: BTreeMap::new(),
             metadata: BTreeMap::new(),
             deadline: Instant::now() + Duration::from_secs(20),
@@ -189,7 +195,36 @@ impl<'a> Scope<'a> {
     fn allow(&self, path: &Path) -> Local<()> {
         self.check()?;
         local(path)?;
-        if self.denied.iter().any(|d| contained(d, path)) {
+        let key = fold(path);
+        if self.denied.iter().any(|d| under(&fold(d), &key))
+            || self.reserved.iter().any(|d| under(d, &key))
+        {
+            return Err(DENIED);
+        }
+        Ok(())
+    }
+
+    /// An origin cannot overlap a private path in either direction. Check
+    /// this before asking for approval and again at the execution fence.
+    fn check_origin(&self, path: &Path, repo: &Path) -> Local<()> {
+        self.allow(path)?;
+        let key = fold(path);
+        if contained(path, repo)
+            || contained(repo, path)
+            || self.denied.iter().any(|deny| contained(path, deny))
+            || self.reserved.iter().any(|deny| under(&key, deny))
+        {
+            return Err(DENIED);
+        }
+        Ok(())
+    }
+
+    /// A linked worktree or local bare repository can name a directory
+    /// outside the project. Reject short-name aliases after pinning, before
+    /// opening metadata. Reserved names themselves are never opened.
+    fn external(&mut self, path: &Path) -> Local<()> {
+        self.pin(path)?;
+        if fold(&path.canonicalize().map_err(io_status)?) != fold(path) {
             return Err(DENIED);
         }
         Ok(())
@@ -267,7 +302,7 @@ fn lookup<'a>(
         // with its exact backlink. Never follow an arbitrary commondir.
         let data = scope.text(&link, 4096)?;
         let dir = PathBuf::from(data.trim_end().strip_prefix("gitdir: ").ok_or(DENIED)?);
-        scope.pin(&dir)?;
+        scope.external(&dir)?;
         let parent = dir.parent().ok_or(DENIED)?;
         let common = parent.parent().ok_or(DENIED)?;
         if parent.file_name().is_none_or(|p| p != "worktrees")
@@ -795,13 +830,18 @@ fn comparison(
 
 /// Resolve only verified Git control directories. A worktree pointer must
 /// agree with its original backlink and common-directory relationship.
-pub fn watch_roots(root: &Path, identity: &Value, denied: &[PathBuf]) -> Local<Vec<PathBuf>> {
+pub fn watch_roots(
+    root: &Path,
+    identity: &Value,
+    denied: &[PathBuf],
+    reserved: &[PathBuf],
+) -> Local<Vec<PathBuf>> {
     let expected: WorkspaceIdentity =
         serde_json::from_value(identity.clone()).map_err(|_| DENIED)?;
     Files::open("workspace-watch", root, denied, FileScope::default())
         .and_then(|files| files.require_identity(expected))
         .map_err(|_| DENIED)?;
-    let mut scope = Scope::new(denied);
+    let mut scope = Scope::new(denied, reserved);
     let Some((_, dir, common)) = lookup(root, &mut scope)? else {
         return Ok(vec![]);
     };
@@ -819,6 +859,7 @@ pub fn read(
     root: &Path,
     identity: &Value,
     denied: &[PathBuf],
+    reserved: &[PathBuf],
     request: Option<(&str, &str)>,
 ) -> Local<Output> {
     let expected: WorkspaceIdentity =
@@ -830,7 +871,7 @@ pub fn read(
     };
     local(root)?;
     verify()?;
-    let mut scope = Scope::new(denied);
+    let mut scope = Scope::new(denied, reserved);
     let Some(view) = View::prepare(root, &mut scope)? else {
         if request.is_some() {
             return Err(SOURCE);
@@ -910,7 +951,7 @@ mod tests {
         let bytes = fs::read(&index).unwrap();
         let stamp = fs::metadata(&index).unwrap().modified().unwrap();
         let id = identity(base);
-        let (state, _) = read(base, &id, &[], None).unwrap();
+        let (state, _) = read(base, &id, &[], &[], None).unwrap();
         let files = state["files"].as_array().unwrap();
         assert_eq!(files.len(), 3, "{state}");
         for (area, path, old, new) in [
@@ -918,7 +959,7 @@ mod tests {
             ("unstaged", "note.txt", "staged\n", "working"),
             ("untracked", "extra.txt", "", "extra"),
         ] {
-            let (info, content) = read(base, &id, &[], Some((path, area)))
+            let (info, content) = read(base, &id, &[], &[], Some((path, area)))
                 .unwrap_or_else(|code| panic!("{area} changed: {code}, initial {state}"));
             assert_eq!(
                 info["revision"], state["revision"],
@@ -941,12 +982,12 @@ mod tests {
         git(base, &["init", "-q", "--object-format=sha256"]);
         fs::write(base.join("new.txt"), b"new\n").unwrap();
         let id = identity(base);
-        let (state, _) = read(base, &id, &[], None).unwrap();
+        let (state, _) = read(base, &id, &[], &[], None).unwrap();
         assert!(state["head"].is_null());
         assert_eq!(state["files"][0]["area"], "untracked");
         assert!(!base.join(".git/index").exists());
         git(base, &["add", "new.txt"]);
-        let (_, content) = read(base, &id, &[], Some(("new.txt", "staged"))).unwrap();
+        let (_, content) = read(base, &id, &[], &[], Some(("new.txt", "staged"))).unwrap();
         assert_eq!(content.unwrap(), [vec![], b"new\n".to_vec()]);
     }
 
@@ -959,12 +1000,12 @@ mod tests {
         fs::write(base.join("private.txt"), b"outside").unwrap();
         fs::write(sub.join("--stat"), b"inside").unwrap();
         let id = identity(&sub);
-        let (info, content) = read(&sub, &id, &[], Some(("--stat", "untracked"))).unwrap();
+        let (info, content) = read(&sub, &id, &[], &[], Some(("--stat", "untracked"))).unwrap();
         assert_eq!(content.unwrap()[1], b"inside");
         assert!(!info.to_string().contains("private"));
         for path in ["../private.txt", ".git/config", "note.txt:stream", "NUL"] {
             assert_eq!(
-                read(&sub, &id, &[], Some((path, "untracked"))).unwrap_err(),
+                read(&sub, &id, &[], &[], Some((path, "untracked"))).unwrap_err(),
                 DENIED
             );
         }
@@ -982,7 +1023,7 @@ mod tests {
         fs::write(base.join(".git/info/exclude"), "skip.txt\n").unwrap();
         fs::write(base.join("skip.txt"), "ignored").unwrap();
         fs::write(base.join("keep.txt"), "visible").unwrap();
-        let (state, _) = read(base, &identity(base), &[], None).unwrap();
+        let (state, _) = read(base, &identity(base), &[], &[], None).unwrap();
         assert_eq!(state["files"].as_array().unwrap().len(), 1);
         assert_eq!(state["files"][0]["path"], "keep.txt");
     }
@@ -997,11 +1038,11 @@ mod tests {
         fs::write(&source, b"other").unwrap();
         fs::hard_link(&source, base.join("linked")).unwrap();
         assert_eq!(
-            read(base, &id, &[], Some(("linked", "untracked"))).unwrap_err(),
+            read(base, &id, &[], &[], Some(("linked", "untracked"))).unwrap_err(),
             DENIED
         );
         fs::write(base.join(".git/objects/info/alternates"), "../outside").unwrap();
-        assert_eq!(read(base, &id, &[], None).unwrap_err(), DENIED);
+        assert_eq!(read(base, &id, &[], &[], None).unwrap_err(), DENIED);
     }
 
     #[test]
@@ -1009,9 +1050,12 @@ mod tests {
         let tmp = repo();
         let base = tmp.path();
         let id = identity(base);
-        assert_eq!(read(base, &id, &[base.into()], None).unwrap_err(), DENIED);
+        assert_eq!(
+            read(base, &id, &[base.into()], &[], None).unwrap_err(),
+            DENIED
+        );
         let mut altered = id.clone();
         altered["inode"] = json!(0);
-        assert_eq!(read(base, &altered, &[], None).unwrap_err(), DENIED);
+        assert_eq!(read(base, &altered, &[], &[], None).unwrap_err(), DENIED);
     }
 }

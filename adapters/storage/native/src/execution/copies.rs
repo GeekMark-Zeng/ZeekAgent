@@ -108,6 +108,8 @@ struct Expected {
 }
 
 pub struct CopyReceiver {
+    #[cfg(windows)]
+    reserved: std::sync::Arc<[PathBuf]>,
     holds: Vec<crate::artifacts::blob_guard::Hold>,
     target: CopyTarget,
     directory: PathBuf,
@@ -216,6 +218,7 @@ pub(super) fn prepare_view(
     {
         return Err(mismatch());
     }
+    store.require_project_root(&target.root_path)?;
     verified_root(&target)?;
     manifest.sort_all_objects();
     let file_limit = limit(&target.settings, "max_file_bytes")?;
@@ -272,6 +275,8 @@ pub(super) fn prepare_view(
         return Err(mismatch());
     }
     Ok(CopyReceiver {
+        #[cfg(windows)]
+        reserved: store.reservations.clone(),
         holds: Vec::new(),
         target,
         directory: store.directory().to_owned(),
@@ -345,6 +350,7 @@ impl CopyReceiver {
                 &self.target.root_path,
                 &self.target.root_identity,
                 &denied,
+                &self.reserved,
                 self.target.stage == "initial",
             )
             .map_err(|_| mismatch())?;

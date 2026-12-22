@@ -168,6 +168,7 @@ pub struct Prepared {
     root: PathBuf,
     identity: WorkspaceIdentity,
     denied: Vec<PathBuf>,
+    reserved: Vec<PathBuf>,
     request: Value,
     metadata: Value,
     proposal: ProposedAction,
@@ -246,7 +247,12 @@ fn target(
     }
     let raw = scope.text(&common.join("config"), 1024 * 1024)?;
     let remote = if let Action::Sync { remote, push, .. } = operation {
-        Some(super::remote::resolve(&raw, remote, *push)?)
+        let url = super::remote::resolve(&raw, remote, *push)?;
+        let path = Path::new(&url);
+        if path.is_absolute() {
+            scope.check_origin(path, repo)?;
+        }
+        Some(url)
     } else {
         None
     };
@@ -302,6 +308,7 @@ pub struct Tree<'a> {
     pub root: &'a Path,
     pub identity: WorkspaceIdentity,
     pub denied: &'a [PathBuf],
+    pub reserved: &'a [PathBuf],
     pub scope: &'a FileScope,
 }
 
@@ -319,7 +326,7 @@ impl Tree<'_> {
         if !action.writes() {
             return Err(Error::FileScope);
         }
-        let mut scope = Scope::new(self.denied);
+        let mut scope = Scope::new(self.denied, self.reserved);
         let view = View::prepare(self.root, &mut scope)
             .map_err(failed)?
             .ok_or(Error::Unsupported)?;
@@ -392,7 +399,7 @@ impl Tree<'_> {
             *expected = Some(observed.to_owned());
         }
         let selected = checked_path(self.root, self.scope, args).map_err(failed)?;
-        let mut scope = Scope::new(self.denied);
+        let mut scope = Scope::new(self.denied, self.reserved);
         let view = View::prepare(self.root, &mut scope)
             .map_err(failed)?
             .ok_or(Error::Unsupported)?;
@@ -456,6 +463,7 @@ impl Tree<'_> {
             root: self.root.into(),
             identity: self.identity,
             denied: self.denied.to_vec(),
+            reserved: self.reserved.to_vec(),
             request: args.clone(),
             metadata,
             proposal,
@@ -484,13 +492,14 @@ impl Prepared {
             root: &self.root,
             identity: self.identity,
             denied: &self.denied,
+            reserved: &self.reserved,
             scope: &self.scope,
         };
         tree.verify()?;
         if checked_path(&self.root, &self.scope, &self.request).map_err(failed)? != self.selected {
             return Err(Error::FileConflict);
         }
-        let mut scope = Scope::new(tree.denied);
+        let mut scope = Scope::new(tree.denied, tree.reserved);
         scope.deadline = Instant::now() + Duration::from_secs(120);
         let view = View::prepare(tree.root, &mut scope)
             .map_err(failed)?

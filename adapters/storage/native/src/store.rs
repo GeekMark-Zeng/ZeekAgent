@@ -54,6 +54,7 @@ pub struct Store {
 pub(crate) struct ReadView {
     readers: Arc<Readers>,
     epoch: String,
+    pub(crate) reservations: Arc<[PathBuf]>,
     pub(crate) documents: Arc<crate::execution::ChangeDocuments>,
 }
 
@@ -248,10 +249,11 @@ impl Store {
                 let epoch = initialize(tx, fresh, origins)?;
                 crate::history::ready(tx)?;
                 crate::history::cutover::install(tx, admitted)?;
-                Ok(epoch)
+                let reservations = crate::history::cutover::PrivatePaths::load(tx)?.reservations();
+                Ok((epoch, reservations))
             })
             .await;
-        let epoch = match init {
+        let (epoch, reservations) = match init {
             Ok(confirmed) => confirmed.value,
             Err(err) => {
                 writer.shutdown().await?;
@@ -260,7 +262,7 @@ impl Store {
         };
         Ok(Self {
             writer,
-            view: ReadView::new(profile, epoch),
+            view: ReadView::new(profile, epoch, reservations),
             mcp: Default::default(),
             memory_capacity: Default::default(),
             route_locks: Default::default(),
@@ -273,6 +275,16 @@ impl Store {
 
     pub fn directory(&self) -> &Path {
         self.view.directory()
+    }
+
+    /// Immutable names excluded even if the private directory does not yet
+    /// exist. Never create, probe or pin paths from this list.
+    pub fn workspace_reservations(&self) -> Arc<[PathBuf]> {
+        Arc::clone(&self.view.reservations)
+    }
+
+    pub fn require_project_root(&self, path: &Path) -> Result<()> {
+        self.view.require_project_root(path)
     }
 
     /// Studio can display the verified sibling without accepting a service-supplied path.
@@ -297,9 +309,10 @@ impl Store {
 }
 
 impl ReadView {
-    pub(crate) fn new(profile: Arc<Profile>, epoch: String) -> Self {
+    pub(crate) fn new(profile: Arc<Profile>, epoch: String, reservations: Arc<[PathBuf]>) -> Self {
         Self {
             epoch,
+            reservations,
             documents: Arc::default(),
             readers: Arc::new(Readers {
                 pool: Mutex::new(Vec::new()),
@@ -315,6 +328,10 @@ impl ReadView {
 
     pub fn directory(&self) -> &Path {
         &self.readers.profile.root
+    }
+
+    pub(crate) fn require_project_root(&self, path: &Path) -> Result<()> {
+        crate::history::cutover::PrivatePaths::require_path(&self.reservations, path)
     }
 
     /// Every read owns a short, consistent, physically read-only SQLite snapshot.

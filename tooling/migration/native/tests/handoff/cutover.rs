@@ -4,6 +4,9 @@ use zeekagent_storage::{Call, history::cutover as service};
 mod intake;
 #[path = "cutover/previous.rs"]
 mod previous;
+#[cfg(windows)]
+#[path = "cutover/registration.rs"]
+mod registration;
 #[path = "cutover/studio.rs"]
 mod studio;
 

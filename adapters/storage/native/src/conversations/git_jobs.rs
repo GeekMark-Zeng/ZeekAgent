@@ -157,12 +157,18 @@ fn validate(db: &Connection, payload: &Value) -> Result<()> {
     Ok(())
 }
 
-fn tree<'a>(data: &'a Value, protected: &'a [PathBuf], scope: &'a FileScope) -> Result<Tree<'a>> {
+fn tree<'a>(
+    data: &'a Value,
+    protected: &'a [PathBuf],
+    reserved: &'a [PathBuf],
+    scope: &'a FileScope,
+) -> Result<Tree<'a>> {
     Ok(Tree {
         workspace: text(data, "workspace_id")?,
         root: Path::new(text(data, "root")?),
         identity: serde_json::from_value(data["root_identity"].clone())?,
         denied: protected,
+        reserved,
         scope,
     })
 }
@@ -175,12 +181,13 @@ pub(super) async fn accept(
 ) -> Result<Reply> {
     configuration::validate_api("GitOperationCreate", &req.body)?;
     let directory = store.directory().to_owned();
+    let reserved = store.workspace_reservations();
     let (mut data, req, index) = store
         .read(move |db| {
             bind(db, &mut data, &req.body)?;
             let protected = denied(&directory)?;
             let scope = FileScope::default();
-            let (target, raw) = tree(&data, &protected, &scope)?
+            let (target, raw) = tree(&data, &protected, &reserved, &scope)?
                 .inspect(
                     text(&data, "tool")?,
                     &data["args"],
@@ -369,6 +376,7 @@ fn selection_valid(lease: &JobLease, target: &Value) -> bool {
 
 fn prepare(
     directory: &Path,
+    reserved: &[PathBuf],
     lease: &JobLease,
     paths: Option<&[String]>,
     remote_head: Option<&str>,
@@ -376,7 +384,7 @@ fn prepare(
     let data = &lease.payload;
     let protected = denied(directory)?;
     let scope = FileScope::default();
-    let owner = tree(data, &protected, &scope)?;
+    let owner = tree(data, &protected, reserved, &scope)?;
     let tool = text(data, "tool")?;
     let args = &data["args"];
     let plan = if tool == "git_commit" {
@@ -576,10 +584,12 @@ pub(super) async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation
         let mut observation = observed;
         if data["tool"] != "git_commit" && observation.is_none() {
             let root = store.directory().to_owned();
+            let reserved = store.workspace_reservations();
             let actor = lease.clone();
-            let plan = tokio::task::spawn_blocking(move || prepare(&root, &actor, None, None))
-                .await
-                .map_err(|_| mismatch())??;
+            let plan =
+                tokio::task::spawn_blocking(move || prepare(&root, &reserved, &actor, None, None))
+                    .await
+                    .map_err(|_| mismatch())??;
             observation = dispatch(store, lease, stop, READ, plan, None).await?;
             if observation.is_none() {
                 return Ok(());
@@ -597,12 +607,13 @@ pub(super) async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation
             };
         let actor = lease.clone();
         let root = store.directory().to_owned();
+        let reserved = store.workspace_reservations();
         let plan = tokio::task::spawn_blocking(move || {
             let head = observation
                 .as_ref()
                 .map(|v| text(v, "remote_head"))
                 .transpose()?;
-            prepare(&root, &actor, paths.as_deref(), head)
+            prepare(&root, &reserved, &actor, paths.as_deref(), head)
         })
         .await
         .map_err(|_| mismatch())??;

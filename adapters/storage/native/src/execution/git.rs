@@ -18,6 +18,7 @@ pub type GitRunner = fn(
     &Path,
     &Value,
     &[PathBuf],
+    &[PathBuf],
     Option<(&str, &str)>,
 ) -> std::result::Result<(Value, Option<[Vec<u8>; 2]>), u16>;
 
@@ -80,6 +81,7 @@ fn view(
     req: &Call,
     source: &Source,
     denied: &[PathBuf],
+    reserved: &[PathBuf],
     runner: GitRunner,
 ) -> Result<Value> {
     let diff = req.operation == "getWorkspaceGitDiff";
@@ -108,7 +110,7 @@ fn view(
         return Ok(page);
     }
     let (mut result, content) =
-        runner(&source.root, &source.identity, denied, target).map_err(failed)?;
+        runner(&source.root, &source.identity, denied, reserved, target).map_err(failed)?;
     if revision.is_some_and(|tag| result["revision"] != tag) {
         return Err(changed());
     }
@@ -156,17 +158,19 @@ pub async fn read_git(store: &Store, req: Call, runner: GitRunner) -> Result<Rep
         .ok_or_else(Error::missing)?
         .to_owned();
     let registered = store.read(move |db| source(db, &id)).await?;
+    store.require_project_root(&registered.root)?;
     let image = std::env::current_exe().map_err(|_| Error::unavailable())?;
     let denied = vec![
         store.directory().to_path_buf(),
         image.parent().ok_or_else(Error::unavailable)?.to_owned(),
     ];
     let start = registered.clone();
+    let reserved = store.workspace_reservations();
     let body = comparison::project(&store.view, Arc::new(req), move |docs, req| {
         if workspaces::identity(&start.root).map_err(|_| changed())? != start.identity {
             return Err(changed());
         }
-        view(docs, req, &start, &denied, runner)
+        view(docs, req, &start, &denied, &reserved, runner)
     })
     .await?;
     store

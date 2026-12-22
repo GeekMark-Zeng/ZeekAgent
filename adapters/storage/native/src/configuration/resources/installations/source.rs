@@ -9,6 +9,7 @@ pub(super) async fn capture(
     let limits = limits.clone();
     let source = source.clone();
     let profile = store.directory().to_owned();
+    let reserved = store.workspace_reservations();
     let artifact = if source["kind"] == "artifact" {
         let id = field(&source, "artifact_id")?.to_string();
         let name = id.clone();
@@ -55,6 +56,7 @@ pub(super) async fn capture(
                 {
                     return Err(forbidden());
                 }
+                crate::history::cutover::PrivatePaths::require_path(&reserved, path)?;
                 let parent = Scope {
                     id: None,
                     root: path.parent().ok_or_else(forbidden)?.into(),
@@ -71,10 +73,7 @@ pub(super) async fn capture(
                     files::open_regular(path)?.ok_or_else(Error::missing)?;
                 }
                 let real = path.canonicalize().map_err(|_| Error::missing())?;
-                let home = profile.canonicalize().map_err(|_| forbidden())?;
-                if real.starts_with(&home) || home.starts_with(&real) {
-                    return Err(forbidden());
-                }
+                crate::history::cutover::PrivatePaths::require_path(&reserved, &real)?;
                 Ok((Archive::local(path, &limits)?, None))
             }
             "git" => git(&profile, &source, &limits),

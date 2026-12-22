@@ -54,6 +54,7 @@ impl Scope {
             if archived && writable {
                 return Err(forbidden());
             }
+            crate::history::cutover::check_registered_root(db, Path::new(&root))?;
             Ok(Self {
                 id: Some(id.into()),
                 root: root.into(),

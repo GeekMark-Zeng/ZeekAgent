@@ -148,13 +148,8 @@ impl Remote {
         let path = Path::new(url);
         let branch = &view.branch;
         if path.is_absolute() {
-            if contained(path, view.repo)
-                || contained(view.repo, path)
-                || scope.denied.iter().any(|deny| contained(path, deny))
-            {
-                return Err(DENIED);
-            }
-            scope.pin(path)?;
+            scope.check_origin(path, view.repo)?;
+            scope.external(path)?;
             let cfg = scope.text(&path.join("config"), 1024 * 1024)?;
             if option(&cfg, "core", "bare")?.as_deref() != Some("true") {
                 return Err(DENIED);

@@ -361,6 +361,23 @@ def test_retired_source_cannot_be_registered_as_a_working_directory(tmp_path):
             assert response.status_code == 403, response.status_code
 
 
+def test_a_restored_owner_can_create_a_new_project_outside_the_retired_source(tmp_path):
+    from tests.compatibility.test_native_coordination import configure
+    from tests.compatibility.test_native_workspace_registration import entry, job, submit
+
+    project = tmp_path / "fresh"
+    with frozen(tmp_path) as sample:
+        sample.prepare()
+        sample.activate()
+        with native_client(sample.target) as client:
+            epoch = configure(client, enabled=True)
+            item = submit(client, epoch, f'Create an empty workspace at "{project}".')
+            created = job(client, entry(client, item)["job_id"])
+            assert created["outcome"] == "created" and project.is_dir()
+            assert resource(client, sample.path)["status"] == "waiting_input"
+            assert len(sample.requests) == 1
+
+
 def test_an_identical_replacement_source_does_not_own_the_original_run(tmp_path):
     with frozen(tmp_path) as sample:
         sample.prepare()
