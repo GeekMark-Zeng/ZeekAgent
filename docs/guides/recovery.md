@@ -36,16 +36,24 @@ flowchart LR
 
 ## Prepare the legacy profile and transfer package
 
-Rehearse on an isolated copy. Before the actual move, record workspace, session, message and checkpoint counts. Resolve active tasks and operations with unknown results. Exit Studio normally, confirm the service, supervisor and maintenance processes have stopped, then take a fresh cold backup. Run the following PowerShell blocks separately at the repository root. The example targets development. Use absolute paths on a local fixed disk. Keep maintenance areas separate from service roots and managed workspaces, and allow room for temporary copies. Stop on any failure.
+Rehearse on an isolated copy. Before the actual switch, stop admitting work and record workspace, session, message and checkpoint counts. Check long-running tasks, delegates, approvals, write leases and process ownership. Close every Studio instance using the profile, stop any separately managed service, and confirm that supervisors and maintenance tools have exited. Take a **fresh cold backup**. Keep the rehearsal copy separate from the profile that will take over.
+
+Run the following PowerShell blocks separately at the root of the verified native source tree. The example targets development. Use absolute paths on a local fixed disk. Keep maintenance areas separate from service roots and managed workspaces, and allow room for temporary copies. The cold backup and transfer package contain private history. Protect them as you would the original profile. Stop on any failure.
 
 1. Preserve the complete legacy runtime, a cold copy of the whole profile and the original system keyring. Use the legacy service's maintenance command to check `database --data-dir <entry> status`. For an unfinished legacy restore, consult that version's help and journal before selecting `recover finish` or `recover rollback`. For an existing cutover registration, use `cutover-status`. Keep `service.lock`, `restore.pending.json` and all SQLite side files intact.
 2. Confirm `zeek.db` has no `-wal`, `-shm` or `-journal` files. Make a separate, byte-identical `cold.db` copy without hard links or directory junctions. In a separate data-only directory, copy existing `blobs/`, `config.yaml`, `mcp.json`, `agents/`, `skills/`, `mcp/`, `commands/`, `home/.agents/skills/`, `workflows/` and `plugins/` at their original relative paths. Exclude databases, service locks and maintenance journals.
-3. Keep the two service executables at distinct stable locations. If the installer protects the legacy runtime directory, prepare a separate complete native build and keep the old installation intact. The locked legacy Python environment is only for offline export. The exporter reads `current-26` directly, backs up, validates and upgrades `current-11` through `current-25` on a temporary copy, compacts `current-10` first and rejects unknown revisions.
+3. Prepare a complete native build in a separate installation and keep the previous runtime intact. For development, run `npm run prepare:sidecar` and `npm run build` in advance and verify `desktop-resources/core-runtime`. If the existing runtime directory is protected, use an independently verified copy of the source tree. For an installed build, replace `core-dev` with `core` and point `$runtime` at the installation's `resources/core-runtime`.
+4. The locked legacy Python environment is only for offline export. The exporter reads `current-26` directly, backs up, validates and upgrades `current-11` through `current-25` on a temporary copy, compacts `current-10` first and rejects unknown revisions.
 
 ~~~powershell
-$entry = Join-Path $env:LOCALAPPDATA 'dev.zeekagent.studio\core-dev'
+$profileRoot = if ($env:STUDIO_PROFILE_DIR) {
+  $env:STUDIO_PROFILE_DIR
+} else {
+  Join-Path $env:LOCALAPPDATA 'dev.zeekagent.studio'
+}
+$entry = Join-Path $profileRoot 'core-dev'
 $candidate = $entry + '.native'
-$runtime = Read-Host 'Verified native runtime directory'
+$runtime = (Resolve-Path -LiteralPath '.\desktop-resources\core-runtime' -ErrorAction Stop).Path
 $migrate = Join-Path $runtime 'zeekagent-migrate.exe'
 $server = Join-Path $runtime 'zeekagent-server.exe'
 $legacy = Read-Host 'Original service executable'
@@ -54,9 +62,10 @@ $copy = Read-Host 'Cold copy of zeek.db'
 $assets = Read-Host 'Data-only assets directory'
 $package = Read-Host 'New transfer directory'
 & $python -I -B tooling/migration/profile_export.py --stopped-copy $copy --assets $assets --output $package
+if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
 ~~~
 
-Save `manifest_sha256` separately from the package. Choose unused paths for both `$candidate` and `$package`. The manifest digest confirms the import source only.
+Save `manifest_sha256` separately from the package. Choose unused paths for `$candidate` and `$package` for the initial import. If an interruption leaves `loading`, repeat `import` only with the same build, complete package and original digest. If the source, baseline or relationships differ, preserve the interrupted copy and start over in a separate directory.
 
 ~~~powershell
 $manifest = Read-Host 'Saved manifest_sha256'
@@ -67,24 +76,27 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 
 ## Review the candidate
 
-At `stage=review`, inspect `review_sha256`, the report and `blockers`. Record each decision and its new digest. Keep unknown results unresolved until evidence supports a decision.
+At `stage=review`, inspect `review_sha256`, the report and `blockers`. Check `status` and record the new digest separately after each decision. Both `prepare-resume` and `apply-answer` require `--target`, `--package`, `--review-sha256`, `--session-id` and `--run-id`. Process one run at a time.
 
 | Finding | Offline action |
 | --- | --- |
 | Interrupted legacy provider availability test | Only after individual review, if `interrupted_provider_probes` lists an unreferenced job without other owners, run `archive-probe --target <candidate> --review-sha256 <current digest> --job-sha256 <one digest> --operator <operator>`. This archives that job without retrying. Result and usage stay unknown. |
-| Suspended task or an already accepted answer | Use `prepare-resume` or `apply-answer` respectively. Supply `--target`, `--package`, `--review-sha256`, `--session-id` and `--run-id`. Check status again. Preparing a cursor leaves the task dormant. |
+| Paused or waiting for input or approval | Use `prepare-resume` only for a verified checkpoint with a known origin, permission and prior effects. The run remains idle. After activation the user must explicitly resume, answer or decide the one pending approval. |
+| Received answer awaiting processing | Use `prepare-resume` directly. If you first reduce the saved answer with `apply-answer`, use the returned digest to run `prepare-resume` afterward. Avoid sending the answer twice. |
+| Other unfinished jobs, active delegates, workflows, unresolved writes or processes | Keep the candidate inactive. Before registering a switch, reconcile each result in the original service, stop it and repeat the cold backup and import. Keep unresolved items blocked. |
 | Unverified origin, permission, credential or external effect | Retain the originals and report for investigation. Leave the block in place and avoid resubmitting requests. |
 
 ~~~powershell
 $review = Read-Host 'Approved review_sha256'
 & $migrate verify-profile --views --target $candidate --review-sha256 $review
+if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 ~~~
 
-For a client inspection, run `& $server --data-dir $candidate --review-sha256 $review` separately. Connect only to this run's local endpoint and confirm `/readyz` reports `mode` as `history-review`. Inspect original workspaces, sessions, messages, checkpoints, attachments and permissions. Check integrity and counts, then close the read-only service.
+For a client inspection, run `& $server --data-dir $candidate --review-sha256 $review` separately. Connect only to this run's local endpoint and confirm `/readyz` reports `mode=history-review`. Inspect workspaces, sessions, messages, checkpoints, diffs and historical permissions. Check attachment references against the offline integrity results. This listener does not expose attachment downloads, credentials or write operations. Press Ctrl+C and wait for the read-only service to exit before continuing.
 
 ## Switch and roll back
 
-As the original OS user, resolve all outstanding blockers before binding. Select the executable used by the legacy service and the exact native executable that will run during observation. Keep both programs, both profile directories, the cold copy and credentials unchanged throughout observation.
+As the original OS user, confirm `blockers=[]` and make sure the previous service is still stopped. Set `$legacy` to the actual legacy service executable and `$server` to the exact executable the desktop will start during observation. A separate copy from `target/release` cannot substitute for it even with the same digest. Keep both programs and profile directories, the stopped original database, the cold copy and credentials intact. Avoid rebuilds and program replacements during observation.
 
 ~~~powershell
 $operatorName = Read-Host 'Operator'
@@ -92,7 +104,7 @@ $operatorName = Read-Host 'Operator'
   --legacy-program $legacy --service-program $server --operator $operatorName --review-sha256 $review
 ~~~
 
-Save `binding_sha256` independently. The entry's `restore.pending.json` now carries a `zeekagent.retired-writer.v1` marker to fence the legacy writer. If preparation was interrupted, check the registration first. Only an identical repeat of the same preparation can repair a missing guard.
+Save `binding_sha256` independently. The entry's `restore.pending.json` now carries a `zeekagent.retired-writer.v1` marker to fence the legacy writer. **Never run legacy `recover` against this marker.** If preparation was interrupted, check the registration first. Only an identical repeat of the same preparation can repair a missing guard.
 
 ~~~powershell
 $binding = Read-Host 'Saved binding_sha256'
@@ -106,17 +118,17 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 & $migrate cutover-verify @pair
 ~~~
 
-Check the result is `verified` and make a separate activation decision. The standalone `activate` command for restored copies cannot replace this step.
+Both `cutover-verify` and `cutover-activate` recheck the original user's credentials, programs, directory identities, source and backup. Confirm `verified` and make a separate activation decision. The standalone `activate` command for restored copies cannot replace this step.
 
 ~~~powershell
 & $migrate cutover-activate @pair
 ~~~
 
-After `active`, launch the bound build through the usual entry, for example `npm run desktop:dev` in development. Verify the physical data directory and open existing workspaces, sessions and checkpoints. Exit Studio and check the first write, first external effect and `rollback_barrier` in `cutover-status`. Initialization alone can cause a real write.
+After `active`, launch the bound build through the usual entry. For development, `npm run desktop:run` uses the prepared build. If `npm run desktop:dev` reports a runtime replacement is needed, stop and inspect the build. Check the physical directory and open existing workspaces, sessions and checkpoints. Exit Studio and review `first_write`, `first_effect` and `rollback_barrier` in `cutover-status`. Loading settings for the first time can cause a real write.
 
 | Decision with both services stopped | Command and requirements |
 | --- | --- |
-| Return to the legacy service | `& $migrate cutover-rollback @pair`. Requires an intact binding, proof of no new writes or effects and open observation. Confirm `retired` before starting the original service. |
+| Return to the legacy service | `& $migrate cutover-rollback @pair`. Requires an intact binding, proof of no new writes or effects and open observation. If the stage is `retired` but the guard remains, run the same command to finish releasing it. Start the original service only after confirming `retired` and successful guard removal. |
 | Rollback blocked | If a new write or effect caused `held`, review it before running `& $migrate cutover-resume @pair` on the same native profile. Keep both services stopped while investigating any other gap in evidence. |
 | Complete observation | `& $migrate cutover-complete @pair` permanently closes automatic rollback. The old writer remains fenced. Program updates can resume. Keep the original entry and marker. |
 
@@ -142,4 +154,4 @@ $restored = Read-Host 'New inactive profile directory'
 & $migrate restore --backup $backup --target $restored --backup-sha256 $sealed
 ~~~
 
-Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. After reviewing credentials, settings, permissions and external effects, use `activate --target <restored> --review-sha256 <digest>` for the independent restored copy. Restoration leaves the original entry unchanged and paused tasks on hold.
+Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. Keep the original and the restored profile isolated while investigating unfinished jobs, paused runs, pending approvals, unconfirmed model requests or unknown effects in `blockers`. Restoration leaves the original entry unchanged. Once all blockers are resolved, confirm that the original service is stopped and that credentials, settings and permissions match before running `activate --target <restored> --review-sha256 <digest>` on the independent copy.

@@ -36,16 +36,24 @@ flowchart LR
 
 ## 准备旧库和导入包
 
-先在隔离副本演练。正式操作前，记录工作区、会话、消息和检查点数量，查明运行中的任务和结果未知的操作。正常退出 Studio，确认服务、监督进程与维护工具都已停止，再重新制作最新冷备。以下 PowerShell 命令在仓库根目录逐段执行，示例选开发版。使用本机固定磁盘上的绝对路径，确保维护目录与服务目录、受控工作区相互独立，留足临时空间。任一步失败即停止。
+先在隔离副本上演练。正式切换时暂停受理新任务，记录工作区、会话、消息和检查点数量。核对长任务、派工、审批、写入租约和进程归属。正常退出所有连接到该库的 Studio 实例，单独停止外部服务，确认监督进程与维护工具都已停止，再制作**最新冷备**。演练副本只供核对，不能直接接管日常库。
+
+以下 PowerShell 示例在已验证的新构建仓库根目录逐段执行，适用于开发版。使用本机固定磁盘上的绝对路径，确保维护目录与服务目录、受控工作区相互独立，留足临时空间。冷备和导入包包含私有历史，按原库权限保护。任一步失败即停止。
 
 1. 保留完整旧运行环境、整份旧数据冷备和系统密钥环。用旧服务原有的维护命令核对 `database --data-dir <入口> status`。旧版若有未完成的恢复日志，按该版帮助和日志核实 `recover finish` 或 `recover rollback`。已存在切换登记时改查 `cutover-status`。不要删除 `service.lock`、`restore.pending.json` 或 SQLite 旁文件。
 2. 确认 `zeek.db` 没有 `-wal`、`-shm`、`-journal`，再单独复制为 `cold.db`。复制件须与原文件字节一致，禁止硬链接和目录联接。另建纯数据目录，按原相对路径复制已有的 `blobs/`、`config.yaml`、`mcp.json`、`agents/`、`skills/`、`mcp/`、`commands/`、`home/.agents/skills/`、`workflows/`、`plugins/`。这里不放数据库、服务锁和维护日志。
-3. 新旧服务程序都要有独立、稳定的位置。切换前若装配脚本保护了旧运行目录，请另行准备完整的原生构建，保留旧程序不动。旧项目锁定的 Python 环境只用于离线导出。导出器只读 `current-26`，对 `current-11` 至 `current-25` 在临时副本上备份、验证并升级。`current-10` 先整理，未知版本停止。
+3. 在独立安装位置准备完整原生构建，保留旧程序不动。开发版用 `npm run prepare:sidecar` 和 `npm run build` 预先装配并核查 `desktop-resources/core-runtime`。若原运行目录仍被保护，换到已验证的独立源码副本装配。安装版请把示例中的 `core-dev` 改为 `core`，把 `$runtime` 指向该安装的 `resources/core-runtime`。
+4. 旧项目锁定的 Python 环境只用于离线导出。导出器只读 `current-26`，对 `current-11` 至 `current-25` 在临时副本上备份、验证并升级。`current-10` 先整理，未知版本停止。
 
 ~~~powershell
-$entry = Join-Path $env:LOCALAPPDATA 'dev.zeekagent.studio\core-dev'
+$profileRoot = if ($env:STUDIO_PROFILE_DIR) {
+  $env:STUDIO_PROFILE_DIR
+} else {
+  Join-Path $env:LOCALAPPDATA 'dev.zeekagent.studio'
+}
+$entry = Join-Path $profileRoot 'core-dev'
 $candidate = $entry + '.native'
-$runtime = Read-Host 'Verified native runtime directory'
+$runtime = (Resolve-Path -LiteralPath '.\desktop-resources\core-runtime' -ErrorAction Stop).Path
 $migrate = Join-Path $runtime 'zeekagent-migrate.exe'
 $server = Join-Path $runtime 'zeekagent-server.exe'
 $legacy = Read-Host 'Original service executable'
@@ -54,9 +62,10 @@ $copy = Read-Host 'Cold copy of zeek.db'
 $assets = Read-Host 'Data-only assets directory'
 $package = Read-Host 'New transfer directory'
 & $python -I -B tooling/migration/profile_export.py --stopped-copy $copy --assets $assets --output $package
+if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
 ~~~
 
-将 `manifest_sha256` 与导入包分开保存。`$candidate` 和 `$package` 均须使用全新路径。清单摘要只确认导入来源。
+将 `manifest_sha256` 与导入包分开保存。首次导入要为 `$candidate` 和 `$package` 选择全新路径。若中断后状态为 `loading`，只能用同一构建、同一完整包和原摘要重新执行 `import`。若来源、基线或关联不一致，保留现场，重新准备独立副本。
 
 ~~~powershell
 $manifest = Read-Host 'Saved manifest_sha256'
@@ -67,24 +76,27 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 
 ## 核对候选库
 
-在 `stage=review` 时核对 `review_sha256`、报告和 `blockers`，保留每次决定及其新摘要。每项处置都必须有对应记录，不能把未知结果当成成功。
+在 `stage=review` 时核对 `review_sha256`、报告和 `blockers`。每项处置后重新查 `status` 并另存新摘要。下表中的 `prepare-resume` 和 `apply-answer` 都要求 `--target`、`--package`、`--review-sha256`、`--session-id`、`--run-id`，一次只处理一个运行。
 
 | 情况 | 离线处置 |
 | --- | --- |
 | 遗留的服务商可用性测试中断 | 仅当 `interrupted_provider_probes` 明确列出、无其他归属和引用且人工查明后，执行 `archive-probe --target <候选库> --review-sha256 <当前摘要> --job-sha256 <单项摘要> --operator <操作人>`。只封存这一项，执行结果和用量仍未知。 |
-| 暂停中的任务或已接收的回答 | 分别使用 `prepare-resume` 或 `apply-answer`，均指定 `--target`、`--package`、`--review-sha256`、`--session-id` 与 `--run-id`。再次核对状态。准备游标不会启动任务。 |
+| 已暂停、待输入或待审批 | 对能核实检查点、来源、权限和全部先前效果的任务执行 `prepare-resume`。任务保持等待。激活后分别由用户明确继续、回答或重新决定这一次审批。 |
+| 已收到回答，尚未处理 | 可直接执行 `prepare-resume`。若先用 `apply-answer` 单独处理既有回答，仍须用返回的新摘要执行 `prepare-resume`。不要再次发送回答。 |
+| 其他未结作业、活动子任务、工作流、未确认的写入或进程 | 保持候选停用。切换登记前，回到原服务逐项核实结果并结清，再停服、重新冷备和导入。无法核实时保留阻碍。 |
 | 来源、权限、凭据或外部效果无法证实 | 保留原件和报告，继续调查。不要绕过阻碍或重发请求。 |
 
 ~~~powershell
 $review = Read-Host 'Approved review_sha256'
 & $migrate verify-profile --views --target $candidate --review-sha256 $review
+if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 ~~~
 
-需要在客户端核实时，单独运行 `& $server --data-dir $candidate --review-sha256 $review`，仅连接这次输出的本机端点。确认 `/readyz` 的 `mode` 为 `history-review`。检查原工作区、会话、消息、检查点、附件及权限。核对完整性和统计，关闭只读服务后再进行下一步。
+客户端核对时，单独运行 `& $server --data-dir $candidate --review-sha256 $review`，仅连接本次输出的本机端点。确认 `/readyz` 返回 `mode=history-review`。检查工作区、会话、消息、检查点、Diff 和历史权限。附件按历史记录中的引用和离线完整性校验结果核对。只读端不开放附件原文下载、凭据或写操作。核对完用 Ctrl+C 关闭服务，等待退出后再继续。
 
 ## 切换与回退
 
-由原系统用户确认没有未解决的阻碍，再建立绑定。旧程序指旧服务实际使用的可执行文件，新程序必须是观察期真正启动的那个文件。绑定后保持两个程序、两个数据目录、冷备和凭据不变。
+由原系统用户确认 `blockers=[]` 并核实旧服务仍已停止。`$legacy` 指旧服务实际使用的可执行文件。`$server` 必须是桌面端观察期实际启动的文件。即使摘要相同，单独复制的 `target/release` 程序也不能代替它。绑定后保留两端程序、数据目录、停服原库、冷备和凭据，观察期内避免重新构建或替换程序。
 
 ~~~powershell
 $operatorName = Read-Host 'Operator'
@@ -92,7 +104,7 @@ $operatorName = Read-Host 'Operator'
   --legacy-program $legacy --service-program $server --operator $operatorName --review-sha256 $review
 ~~~
 
-另存 `binding_sha256`。入口的 `restore.pending.json` 此时承载 `zeekagent.retired-writer.v1` 标记，防止旧服务取得写入权。准备中断时先检查登记，仅可用完全相同的材料重做同一项准备。
+另存 `binding_sha256`。入口的 `restore.pending.json` 此时承载 `zeekagent.retired-writer.v1` 标记，防止旧服务取得写入权。**不要用旧版 `recover` 处理该标记。** 准备中断时先检查登记，仅可用完全相同的材料重做同一项准备。
 
 ~~~powershell
 $binding = Read-Host 'Saved binding_sha256'
@@ -106,17 +118,17 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 & $migrate cutover-verify @pair
 ~~~
 
-核对返回值为 `verified` 后，单独决定是否激活。独立恢复用的 `activate` 无法代替这一步。
+`cutover-verify` 和 `cutover-activate` 都会复查原用户凭据、程序、目录身份、来源及备份。核对返回值为 `verified` 后再决定是否激活。独立恢复用的 `activate` 无法代替这一步。
 
 ~~~powershell
 & $migrate cutover-activate @pair
 ~~~
 
-确认 `active` 后按原入口启动已绑定的构建，例如开发版的 `npm run desktop:dev`。核对实际数据目录，打开原工作区、会话和检查点。再退出 Studio，检查 `cutover-status` 中的首次写入、外部效果与 `rollback_barrier`。即使只打开客户端，初始化也可能产生真实写入。
+确认 `active` 后通过原入口启动已绑定的构建。开发版可用预先构建好的 `npm run desktop:run`。使用 `npm run desktop:dev` 时，若检测到需要替换运行时，请停下核对构建。打开原工作区、会话和检查点，确认实际数据目录。再退出 Studio，检查 `cutover-status` 中的 `first_write`、`first_effect` 与 `rollback_barrier`。首次加载设置就可能发生真实写入。
 
 | 停服后的决定 | 命令与限制 |
 | --- | --- |
-| 回到旧服务 | `& $migrate cutover-rollback @pair`。只有能证明没有新写入或外部效果、绑定完整且观察未结束时才可回退。确认 `retired` 后才能启用原旧服务。 |
+| 回到旧服务 | `& $migrate cutover-rollback @pair`。须能证明没有新写入和外部效果、绑定完整且观察未结束。若已到 `retired` 但旧标记仍在，用相同命令完成释放。确认 `retired` 且标记已正常移除后再启动原服务。 |
 | 回退被阻止 | 若因新写入或效果进入 `held`，核验后用 `& $migrate cutover-resume @pair` 继续同一原生库。其他证据缺口先调查，保持两端停服。 |
 | 正式结束观察 | `& $migrate cutover-complete @pair` 永久关闭自动回退，旧写入者继续停用。此后可以更新程序，仍须保留原入口和标记。 |
 
@@ -142,4 +154,4 @@ $restored = Read-Host 'New inactive profile directory'
 & $migrate restore --backup $backup --target $restored --backup-sha256 $sealed
 ~~~
 
-用 `status --target <恢复目录>` 审阅恢复结果，再用新的 `review_sha256` 执行 `verify-profile --views --target <恢复目录> --review-sha256 <摘要>`。确认凭据、配置、权限和外部效果后，独立恢复的副本可用 `activate --target <恢复目录> --review-sha256 <摘要>` 激活。恢复不会改写原入口或自动恢复被暂停的任务。
+用 `status --target <恢复目录>` 审阅恢复结果，再用新的 `review_sha256` 执行 `verify-profile --views --target <恢复目录> --review-sha256 <摘要>`。存在未结作业、暂停任务、待批、无回执的模型请求或未知效果时，保持原服务和恢复副本隔离，按 `blockers` 逐项核对。恢复不会改写原入口。只有阻碍全部解除并核实原服务已停、凭据、配置和权限无误后，才用 `activate --target <恢复目录> --review-sha256 <摘要>` 激活独立副本。

@@ -38,7 +38,7 @@ reviewed: 2026-12-22
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f67e06b6ffd2 |
-| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | c203009edb7d |
+| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 07baa3f91e3d |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-19 | 3e9d82e465eb |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-22 | 16f40c1e7738 |
