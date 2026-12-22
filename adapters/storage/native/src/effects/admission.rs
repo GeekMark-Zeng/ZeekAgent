@@ -220,9 +220,16 @@ pub fn admit(
         "run_shell" | "run_validation" => "run_command",
         v => v,
     };
-    let action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
+    let mut action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
         "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only,
         "scope_digest":super::digest(&json!(scope))?});
+    if p.effect == Effect::FileRead
+        && p.targets == zeekagent_security::Targets::AllInside
+        && !p.high_risk
+        && p.tool == "read_file"
+    {
+        action["workspace_observation"] = json!(true);
+    }
     let op = register(
         db,
         req,

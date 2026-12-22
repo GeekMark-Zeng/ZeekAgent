@@ -219,6 +219,7 @@ fn configuration(
         .transpose()?
         .unwrap_or(Value::Null);
     let mut global = settings::read(conn)?;
+    settings::launch().advertise(&mut global);
     for key in ["memory", "search", "context"] {
         if let Some(override_value) = ws.get(key) {
             settings::merge(&mut global[key], override_value);
@@ -236,6 +237,8 @@ fn configuration(
     if !matches!(mode, "sim" | "standard") {
         return Err(invalid("Unknown harness mode."));
     }
+    let harness = settings::launch().select(mode, source)?;
+    let mode = nonempty(&harness, "mode")?;
     let level: zeekagent_security::PermissionLevel = serde_json::from_value(json!(
         sessions::permission(session.get("permission_level"))?
     ))?;
@@ -273,7 +276,7 @@ fn configuration(
         "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
         "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
         "available_harness_modes":global["available_harness_modes"],
-        "harness":{"mode":mode,"version":if mode=="sim"{2}else{1},"source":source}
+        "harness":harness
     }))
 }
 
@@ -368,22 +371,88 @@ fn record_turn(
          SELECT ?1,1,?2,?2,?3,coalesce(max(ordinal),0)+1,'queued',?4,?5 FROM zeek_turns WHERE session_id=?3",
         params![turn,req.now,session,data.to_string(),run]
     )?;
-    append_message(
-        conn,
-        req,
-        NewMessage {
-            session_id: session,
-            turn_id: Some(turn),
-            invocation_id: None,
-            attempt_id: None,
-            role: "user",
-            agent_name: None,
-            status: "completed",
-            blocks: message_blocks(data)?,
-            source_ids: origin.into_iter().map(String::from).collect(),
-        },
-    )?;
+    // Keep the complete turn for retry. Only its authenticated assignment
+    // message owns the mandate. Private instructions and answers remain
+    // separate user messages with no copied question or tool authority.
+    let replay = &req.prepared["replay"];
+    let split = replay
+        .get("input_parts")
+        .map(|layout| replay_parts(data, layout))
+        .transpose()?;
+    let parts = split
+        .as_deref()
+        .unwrap_or_else(|| std::slice::from_ref(data));
+    let anchor = match replay.get("instruction_index") {
+        Some(Value::Null) => None,
+        Some(index) => Some(
+            index
+                .as_u64()
+                .filter(|i| *i < parts.len() as u64)
+                .ok_or_else(Error::unavailable)?,
+        ),
+        None => Some(0),
+    };
+    for (index, part) in parts.iter().enumerate() {
+        append_message(
+            conn,
+            req,
+            NewMessage {
+                session_id: session,
+                turn_id: Some(turn),
+                invocation_id: None,
+                attempt_id: None,
+                role: "user",
+                agent_name: None,
+                status: "completed",
+                blocks: message_blocks(part)?,
+                source_ids: origin
+                    .filter(|_| anchor == Some(index as u64))
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+            },
+        )?;
+    }
     Ok(())
+}
+
+pub(crate) fn replay_parts(data: &Value, layout: &Value) -> Result<Vec<Value>> {
+    let mismatch = || conflict("The reviewed message boundaries changed.");
+    let blocks = data["content_blocks"].as_array().ok_or_else(mismatch)?;
+    let mut offset = 0usize;
+    let mut files = HashSet::new();
+    let mut parts = Vec::new();
+    for part in layout.as_array().ok_or_else(mismatch)? {
+        let count = part["count"]
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .ok_or_else(mismatch)?;
+        let end = offset
+            .checked_add(count)
+            .filter(|end| *end <= blocks.len())
+            .ok_or_else(mismatch)?;
+        let attachments = part["attachments"].as_array().ok_or_else(mismatch)?;
+        if count == 0 && attachments.is_empty() {
+            return Err(mismatch());
+        }
+        for file in attachments {
+            files.insert(file.as_str().ok_or_else(mismatch)?);
+        }
+        parts.push(json!({"content_blocks":blocks[offset..end],"attachments":attachments}));
+        offset = end;
+    }
+    if offset != blocks.len()
+        || parts.is_empty()
+        || data["attachments"]
+            .as_array()
+            .ok_or_else(mismatch)?
+            .iter()
+            .any(|v| !v.as_str().is_some_and(|id| files.remove(id)))
+        || !files.is_empty()
+    {
+        return Err(mismatch());
+    }
+    Ok(parts)
 }
 
 /// Preserve the explicit image representation when the same file also
@@ -609,6 +678,9 @@ fn admit_turn(
             frozen[key] = json!(nonempty(replay, key)?);
         }
         frozen["replay_permission_revision"] = replay["permission_revision"].clone();
+        if let Some(layout) = replay.get("input_parts") {
+            frozen["replay_input_parts"] = layout.clone();
+        }
         let current: zeekagent_security::PermissionLevel =
             serde_json::from_value(frozen["permission_level"].clone())?;
         let old: zeekagent_security::PermissionLevel =

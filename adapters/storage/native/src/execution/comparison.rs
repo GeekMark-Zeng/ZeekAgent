@@ -9,7 +9,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use similar::{DiffTag, TextDiff};
+use similar::{DiffOp, DiffTag, TextDiff};
 
 use crate::{Call, Error, Result, store::ReadView};
 
@@ -239,7 +239,7 @@ impl View {
     }
 }
 
-fn bounded(left: &[&str], right: &[&str]) -> bool {
+fn edges(left: &[&str], right: &[&str]) -> (usize, usize) {
     let shared = left.iter().zip(right).take_while(|(a, b)| a == b).count();
     let left = &left[shared..];
     let right = &right[shared..];
@@ -249,12 +249,17 @@ fn bounded(left: &[&str], right: &[&str]) -> bool {
         .zip(right.iter().rev())
         .take_while(|(a, b)| a == b)
         .count();
+    (shared, end)
+}
+
+fn bounded(left: &[&str], right: &[&str]) -> bool {
+    let (start, end) = edges(left, right);
     let mut count = HashMap::<&str, usize>::new();
-    for line in &right[..right.len() - end] {
+    for line in &right[start..right.len() - end] {
         *count.entry(*line).or_default() += 1;
     }
     let mut remaining = MAX_MATCHES;
-    for line in &left[..left.len() - end] {
+    for line in &left[start..left.len() - end] {
         let n = count.get(line).copied().unwrap_or(0);
         if n > remaining {
             return false;
@@ -278,6 +283,117 @@ pub(super) fn compare<'a, 'b>(
         .diff_slices(a, b);
     // Never publish an approximate edit script as measured counts.
     (Instant::now() < deadline).then_some(diff)
+}
+
+// A shortest edit script for high-distance inputs. Myers can spend its
+// entire time allowance on two large files even when they share no lines.
+// Hunt-Szymanski enumerates only actual matches, in reverse order per row:
+// a subsequence can never consume one source position twice. Keep the same
+// candidate and wall-clock limits as the small-file path. All positions
+// and back-references fit in u32 under the line and match caps.
+fn edits(a: &[&str], b: &[&str]) -> Option<Vec<DiffOp>> {
+    if a.len() + b.len() <= PREVIEW_LINES {
+        return Some(compare(a, b)?.ops().to_vec());
+    }
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let (start, end) = edges(a, b);
+    let left = &a[start..a.len() - end];
+    let right = &b[start..b.len() - end];
+    let flip = left.len() < right.len();
+    let (rows, columns) = if flip { (right, left) } else { (left, right) };
+    let mut head = HashMap::new();
+    const NONE: u32 = u32::MAX;
+    let previous = columns
+        .iter()
+        .enumerate()
+        .map(|(index, &column)| head.insert(column, index as u32).unwrap_or(NONE))
+        .collect::<Vec<_>>();
+    let mut candidates = 0;
+    let mut paths = Vec::<(u32, u32, u32)>::new();
+    let mut tails = Vec::<u32>::new();
+    for (i, &row) in rows.iter().enumerate() {
+        if i % 4096 == 0 && Instant::now() >= deadline {
+            return None;
+        }
+        let Some(mut j) = head.get(row).copied() else {
+            continue;
+        };
+        while j != NONE {
+            candidates += 1;
+            if candidates > MAX_MATCHES || (candidates % 4096 == 0 && Instant::now() >= deadline) {
+                return None;
+            }
+            let length = tails.partition_point(|&id| paths[id as usize].1 < j);
+            if length == tails.len() || paths[tails[length] as usize].1 != j {
+                let prev = if length == 0 { NONE } else { tails[length - 1] };
+                let id = paths.len() as u32;
+                paths.push((i as u32, j, prev));
+                if length == tails.len() {
+                    tails.push(id)
+                } else {
+                    tails[length] = id
+                }
+            }
+            j = previous[j as usize];
+        }
+    }
+    drop(head);
+    drop(previous);
+    let mut path = tails.last().copied().unwrap_or(NONE);
+    for id in tails.iter_mut().rev() {
+        *id = path;
+        path = paths[path as usize].2;
+    }
+    let mut ops = Vec::new();
+    if start > 0 {
+        ops.push(DiffOp::Equal {
+            old_index: 0,
+            new_index: 0,
+            len: start,
+        })
+    }
+    let mut cursor = (start, start);
+    let matched = tails.into_iter().map(|id| {
+        let (row, col, _) = paths[id as usize];
+        let (x, y) = if flip { (col, row) } else { (row, col) };
+        (start + x as usize, start + y as usize, 1)
+    });
+    for (x, y, count) in matched.chain(std::iter::once((a.len() - end, b.len() - end, end))) {
+        let (old_index, new_index) = cursor;
+        let (old_len, new_len) = (x - old_index, y - new_index);
+        match (old_len, new_len) {
+            (0, 0) => {}
+            (0, _) => ops.push(DiffOp::Insert {
+                old_index,
+                new_index,
+                new_len,
+            }),
+            (_, 0) => ops.push(DiffOp::Delete {
+                old_index,
+                new_index,
+                old_len,
+            }),
+            _ => ops.push(DiffOp::Replace {
+                old_index,
+                old_len,
+                new_index,
+                new_len,
+            }),
+        }
+        if count > 0 {
+            if let Some(DiffOp::Equal { len, .. }) = ops.last_mut() {
+                *len += count;
+            } else {
+                ops.push(DiffOp::Equal {
+                    old_index: x,
+                    new_index: y,
+                    len: count,
+                })
+            }
+        }
+        cursor = (x + count, y + count);
+    }
+    (Instant::now() < deadline).then_some(ops)
 }
 
 struct Document {
@@ -318,10 +434,10 @@ impl Document {
             }
             let a = lines(&doc.left.text).collect::<Vec<_>>();
             let b = lines(&doc.right.text).collect::<Vec<_>>();
-            let Some(comparison) = compare(&a, &b) else {
+            let Some(comparison) = edits(&a, &b) else {
                 return doc;
             };
-            for op in comparison.ops() {
+            for op in comparison {
                 let old = op.old_range();
                 let new = op.new_range();
                 if op.tag() == DiffTag::Equal {
@@ -395,9 +511,8 @@ impl Document {
 
 type Counts = (usize, usize);
 
-fn measured(diff: &TextDiff<'_, '_, '_, str>) -> Counts {
-    diff.ops()
-        .iter()
+fn measured(diff: &[DiffOp]) -> Counts {
+    diff.iter()
         .filter(|op| op.tag() != DiffTag::Equal)
         .fold((0, 0), |(a, d), op| {
             (a + op.new_range().len(), d + op.old_range().len())
@@ -419,7 +534,7 @@ fn counts(old: Vec<u8>, new: Vec<u8>) -> std::result::Result<Counts, &'static st
     }
     let a = lines(&old).collect::<Vec<_>>();
     let b = lines(&new).collect::<Vec<_>>();
-    Ok(measured(&compare(&a, &b).ok_or("comparison_limit")?))
+    Ok(measured(&edits(&a, &b).ok_or("comparison_limit")?))
 }
 
 fn preview(mut meta: Value, old: String, new: String, identical: bool) -> Value {
@@ -433,7 +548,7 @@ fn preview(mut meta: Value, old: String, new: String, identical: bool) -> Value 
         meta["omitted_reason"] = json!("comparison_limit");
         return meta;
     };
-    let (added, deleted) = measured(&comparison);
+    let (added, deleted) = measured(comparison.ops());
     meta["added_lines"] = json!(added);
     meta["deleted_lines"] = json!(deleted);
     if identical {
@@ -541,20 +656,54 @@ impl ChangeDocuments {
         let view =
             view(req)?.ok_or_else(|| Error::new(422, "invalid_request", "Choose a text view."))?;
         let offset = offset(req)?;
-        let doc = {
-            let mut entries = self.entries.lock().map_err(|_| Error::unavailable())?;
-            entries.retain(|e| e.seen.elapsed() < Duration::from_secs(900));
-            let index = entries
-                .iter()
-                .position(|e| e.token == *id && e.scope == *scope)
-                .ok_or_else(expired)?;
-            let mut entry = entries.remove(index).ok_or_else(expired)?;
-            entry.seen = Instant::now();
-            let doc = Arc::clone(&entry.doc);
-            entries.push_back(entry);
-            doc
-        };
+        let doc = self.lookup(scope, id)?.ok_or_else(expired)?;
         Ok(Some(doc.page(id, view, offset)))
+    }
+
+    fn lookup(&self, scope: &Value, token: &str) -> Result<Option<Arc<Document>>> {
+        let mut entries = self.entries.lock().map_err(|_| Error::unavailable())?;
+        entries.retain(|e| e.seen.elapsed() < Duration::from_secs(900));
+        let Some(index) = entries
+            .iter()
+            .position(|e| e.token == token && e.scope == *scope)
+        else {
+            return Ok(None);
+        };
+        let mut entry = entries.remove(index).ok_or_else(expired)?;
+        entry.seen = Instant::now();
+        let doc = Arc::clone(&entry.doc);
+        entries.push_back(entry);
+        Ok(Some(doc))
+    }
+
+    // An implicit reopen still reads authorized inputs. Compare the actual
+    // content outside the lock and recheck eviction before handing out a token.
+    fn reopen(
+        &self,
+        scope: &Value,
+        meta: &Value,
+        a: &str,
+        b: &str,
+        view: &str,
+    ) -> Result<Option<Value>> {
+        let candidates: Vec<_> = self
+            .entries
+            .lock()
+            .map_err(|_| Error::unavailable())?
+            .iter()
+            .rev()
+            .filter(|e| e.scope == *scope && e.doc.ready && e.doc.meta == *meta)
+            .map(|e| (e.token.clone(), Arc::clone(&e.doc)))
+            .collect();
+        for (token, doc) in candidates {
+            if doc.left.text == a
+                && doc.right.text == b
+                && let Some(current) = self.lookup(scope, &token)?
+            {
+                return Ok(Some(current.page(&token, view, 0)));
+            }
+        }
+        Ok(None)
     }
 
     pub(super) fn render(
@@ -579,6 +728,9 @@ impl ChangeDocuments {
         let Some(view) = view else {
             return Ok(preview(meta, a, b, same));
         };
+        if let Some(page) = self.reopen(&scope, &meta, &a, &b, view)? {
+            return Ok(page);
+        }
         let doc = Arc::new(Document::create(a, b, meta));
         if doc.bytes() > CACHE_BYTES {
             return Err(Error::new(

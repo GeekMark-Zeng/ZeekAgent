@@ -72,7 +72,7 @@ fn component(value: &str) -> bool {
             && stem.as_bytes()[3].is_ascii_digit())
 }
 
-pub(super) fn location(path: &Path, allow_new: bool) -> Result<PathBuf> {
+pub(super) fn local_name(path: &Path) -> Result<()> {
     if !path.is_absolute()
         || path.parent().is_none()
         || path.components().any(|part| match part {
@@ -92,6 +92,11 @@ pub(super) fn location(path: &Path, allow_new: bool) -> Result<PathBuf> {
             return Err(invalid());
         }
     }
+    Ok(())
+}
+
+pub(super) fn location(path: &Path, allow_new: bool) -> Result<PathBuf> {
+    local_name(path)?;
     for parent in path.ancestors() {
         if !plain(parent, true)? && !(allow_new && parent == path) {
             return Err(invalid());

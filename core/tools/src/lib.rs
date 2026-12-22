@@ -252,6 +252,13 @@ impl Surface {
         }
     }
 
+    /// Reveal the already intersected catalog when this actor cannot use discovery.
+    pub fn all_authorized(mut self) -> Self {
+        self.available.remove("search_tools");
+        self.selected.clone_from(&self.available);
+        self
+    }
+
     pub fn offered(&self) -> Vec<ToolDefinition> {
         let mut tools = BTreeMap::<&str, ToolDefinition>::new();
         for name in &self.selected {

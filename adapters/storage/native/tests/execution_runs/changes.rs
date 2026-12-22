@@ -116,6 +116,185 @@ async fn partial_run_change_is_immutable_and_only_notifies_once() {
 }
 
 #[tokio::test]
+async fn opening_an_unchanged_diff_reuses_the_view_but_a_new_revision_cannot_return_old_content() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        change(svc, &lease, "first", b"initial\n", b"current\n").await?;
+        let initial = diff(svc, &lease, &[("view", "diff")]).await?;
+        let original = &initial["page"]["document_id"];
+        let next = diff(svc, &lease, &[("view", "full")]).await?;
+        assert_eq!(next["page"]["document_id"], *original);
+        change(svc, &lease, "second", b"current\n", b"updated\n").await?;
+        let updated = diff(svc, &lease, &[("view", "full")]).await?;
+        assert_ne!(updated["page"]["document_id"], *original);
+        assert_eq!(updated["page"]["rows"][1]["content"], "updated");
+        let earlier = diff(
+            svc,
+            &lease,
+            &[
+                ("view", "full"),
+                ("document_id", original.as_str().unwrap()),
+            ],
+        )
+        .await?;
+        assert_eq!(earlier["page"]["rows"][1]["content"], "current");
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn large_projection_repeated_crossing_matches_choose_the_exact_longest_alignment() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        // A sparse five-line core has a longest common subsequence of
+        // length 4 (B A C D). A single left-to-right greedy scan gets 3.
+        let left = format!("{}A\nB\nA\nC\nD\nold\n", "removed\n".repeat(20001));
+        let right = "B\nA\nC\nA\nD\nnew\n";
+        change(svc, &lease, "sparse", left.as_bytes(), right.as_bytes()).await?;
+        let result = diff(svc, &lease, &[("view", "full")]).await?;
+        assert_eq!(result["page"]["total_rows"], 20009);
+        let token = result["page"]["document_id"].as_str().unwrap();
+        let page = diff(
+            svc,
+            &lease,
+            &[
+                ("view", "full"),
+                ("document_id", token),
+                ("offset", "20001"),
+            ],
+        )
+        .await?;
+        let rows = page["page"]["rows"].as_array().unwrap();
+        let preserved = rows
+            .iter()
+            .filter(|row| row["kind"] == "normal")
+            .map(|row| row["content"].as_str().unwrap())
+            .collect::<String>();
+        assert_eq!(preserved, "BACD");
+        let summary = query(svc, &lease, "getRunChanges", &[]).await?;
+        assert_eq!(summary["files"][0]["deleted_lines"], 20003);
+        assert_eq!(summary["files"][0]["added_lines"], 2);
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn large_projection_pages_eighty_thousand_disjoint_lines_without_a_timeout() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let body = |version: &str| {
+            (0..40_000)
+                .map(|index| format!("{index:06} | {version}\n"))
+                .collect::<String>()
+        };
+        change(
+            svc,
+            &lease,
+            "large",
+            body("before").as_bytes(),
+            body("after").as_bytes(),
+        )
+        .await?;
+        let result = diff(svc, &lease, &[("view", "diff")]).await?;
+        let page = &result["page"];
+        assert_eq!(page["comparison_status"], "ready");
+        assert_eq!(page["total_rows"], 80_000);
+        assert_eq!(
+            page["change_spans"],
+            json!([[0, 40000, 40000, 40000, 40000]])
+        );
+        let token = page["document_id"].as_str().unwrap();
+        for (offset, kind, number, expected) in [
+            ("0", "removed", 1, "000000 | before"),
+            ("39999", "removed", 40000, "039999 | before"),
+            ("40000", "added", 1, "000000 | after"),
+            ("79999", "added", 40000, "039999 | after"),
+        ] {
+            let next = diff(
+                svc,
+                &lease,
+                &[("view", "diff"), ("document_id", token), ("offset", offset)],
+            )
+            .await?;
+            let row = &next["page"]["rows"][0];
+            assert_eq!(row["number"], number);
+            assert_eq!(row["kind"], kind);
+            assert_eq!(row["content"], expected);
+        }
+        let list = query(svc, &lease, "getRunChanges", &[]).await?;
+        assert_eq!(list["files"][0]["added_lines"], 40000);
+        assert_eq!(list["files"][0]["deleted_lines"], 40000);
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn large_projection_keeps_ordered_ranges_and_original_line_coordinates_over_isolated_edits() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let common = (1..=30_000)
+            .map(|i| format!("row {i}\n"))
+            .collect::<String>();
+        let old = format!("old\n{common}end");
+        let new = format!("new alpha\nnew beta\n{common}final\n");
+        change(svc, &lease, "edges", old.as_bytes(), new.as_bytes()).await?;
+        let first = diff(svc, &lease, &[("view", "full")]).await?;
+        let page = &first["page"];
+        assert_eq!(
+            page["change_spans"],
+            json!([[0, 1, 2, 1, 2], [30003, 1, 1, 1, 1]])
+        );
+        let token = page["document_id"].as_str().unwrap();
+        let last = diff(
+            svc,
+            &lease,
+            &[
+                ("view", "full"),
+                ("document_id", token),
+                ("offset", "30002"),
+            ],
+        )
+        .await?;
+        let rows = &last["page"]["rows"];
+        assert_eq!(rows[0]["number"], 30002);
+        assert_eq!(rows[1]["number"], 30002);
+        assert_eq!(rows[1]["no_newline"], true);
+        assert_eq!(rows[2]["number"], 30003);
+        assert_eq!(rows[2]["no_newline"], false);
+        Ok(())
+    })
+    .await;
+}
+#[tokio::test]
+async fn large_projection_preserves_the_ambiguity_cap_and_each_unmodified_input() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let shared = "identical\n".repeat(20_000);
+        let old = format!("first\n{shared}old");
+        let new = format!("other\n{shared}new");
+        change(svc, &lease, "bounded", old.as_bytes(), new.as_bytes()).await?;
+        let result = diff(svc, &lease, &[("view", "diff")]).await?;
+        let page = &result["page"];
+        assert_eq!(page["comparison_status"], "unavailable");
+        let id = page["document_id"].as_str().unwrap();
+        for (view, expected) in [("before", "old"), ("after", "new")] {
+            let answer = diff(
+                svc,
+                &lease,
+                &[("view", view), ("document_id", id), ("offset", "20001")],
+            )
+            .await?;
+            assert_eq!(answer["page"]["rows"][0]["content"], expected);
+        }
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn frozen_checkpoint_paths_and_diff_never_follow_a_later_revision() {
     setup(async |svc| {
         let lease = activate(svc).await?;

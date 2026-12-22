@@ -38,10 +38,10 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-19 | 26abdb617cb2 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-20 | a4f12b6aa09b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | 0a1125944959 |
-| [Protect and recover data](guides/recovery.md) | current | 2026-12-19 | be46256a9fa7 |
+| [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 4fad6eed53a7 |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-19 | d88229b2d8a2 |
-| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 8549db190e60 |
+| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 95f67fb3ce28 |
 | [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-19 | 325fbcd8f81b |
 
 ## implementation/core-service
@@ -60,7 +60,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-19 | 5fced314832a |
+| [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-22 | 418e35becb3f |
 | [Dependencies and distribution](reference/third-party.md) | current | 2026-12-19 | e628d6112695 |
 
 ## reference/api
@@ -69,7 +69,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Subscribe to events](reference/api/api-events.md) | current | 2026-12-19 | 25f036c65e39 |
 | [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-19 | f4ab34c72cc5 |
-| [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-19 | c31b36035ca4 |
+| [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-22 | 9968bcebcf06 |
 | [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-19 | 7558e0971936 |
 
 ## reference/api/openapi
@@ -91,5 +91,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-22 | 72d27093f041 |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | acf80fadcce5 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | d94767c6a834 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

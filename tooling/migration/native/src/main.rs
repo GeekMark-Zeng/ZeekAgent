@@ -64,6 +64,13 @@ enum Command {
         #[arg(long)]
         operator: String,
     },
+    /// Check a trusted runtime location against both Studio profiles without resolving credentials.
+    CheckRuntimeUpdate {
+        #[arg(long)]
+        studio_home: PathBuf,
+        #[arg(long)]
+        runtime: PathBuf,
+    },
     /// Fence a stopped, exact legacy source and its independent native candidate.
     CutoverPrepare {
         #[arg(long)]
@@ -263,6 +270,10 @@ fn execute(command: Command) -> Result<Value, Error> {
             operator,
         } => history::archive_probe(&target, &review_sha256, &job_sha256, &operator)
             .map_err(stage("archive_probe")),
+        Command::CheckRuntimeUpdate {
+            studio_home,
+            runtime,
+        } => cutover::check_runtime_update(&studio_home, &runtime).map_err(stage("runtime_update")),
         Command::CutoverPrepare {
             source,
             target,

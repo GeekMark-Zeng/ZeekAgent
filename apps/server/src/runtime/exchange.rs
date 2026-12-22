@@ -75,7 +75,14 @@ impl Runs {
                 || access.coordinator && !access.single);
         let info = call(&self.store, "projectActor");
         let recall_query = view.input.join("\n");
-        let (model,skills,labels,recall)=self.store.read(move|db|{
+        let cycle = frame.cursor.cycle();
+        let note_for = (cycle > 0
+            && !access.disabled.contains("resource_feedback")
+            && (cycle.is_multiple_of(8) || cycle.is_multiple_of(3)))
+        .then(|| frame.invocation.clone());
+        let (model,skills,labels,recall,usage)=self.store.read(move|db|{
+            let usage=note_for.map(|id| execution::get_invocation(db,&id)
+                .map(|mut invocation|invocation["usage"].take())).transpose()?;
             let binding=run::run_binding(db,&owner)?;
             let recall=zeekagent_storage::memory::recall_for_run(db,&owner,&recall_query)?;
             let skills=zeekagent_storage::configuration::selected_skills(db,&owner.configuration)?;
@@ -86,7 +93,7 @@ impl Runs {
                     labels.push(json!({"label":format!("p{}",n+1),"criterion_id":p.criterion_id(),"requirement":p.text}));
                 }
             }
-            Ok((binding,skills,labels,recall))
+            Ok((binding,skills,labels,recall,usage))
         }).await?;
         let mut required = Vec::<String>::new();
         let agent = &config["agent_binding"];
@@ -151,7 +158,7 @@ impl Runs {
                 json!(labels)
             ));
         }
-        let input =
+        let mut input =
             match Input::build(
                 access,
                 &frame.cursor,
@@ -173,6 +180,9 @@ impl Runs {
                     return Ok(None);
                 }
             };
+        if let Some(current) = usage {
+            input.feedback(model.model().ok_or_else(invalid)?, cycle, &current);
+        }
         let mut delayed = false;
         let (pending, stream, attempt) = loop {
             let slot = self

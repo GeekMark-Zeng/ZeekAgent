@@ -4,7 +4,10 @@
 //! are bound before activation. This module never launches another process.
 mod files;
 mod monitor;
+mod studio;
 pub(crate) use monitor::{attach, install};
+pub use studio::check_runtime_update;
+pub(crate) use studio::claim_service;
 
 use super::{
     hash, invalid,
@@ -360,6 +363,7 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
     let profile = profile(request.target)?;
     let native = Directory::inspect(&profile.root)?;
     let legacy = Directory::inspect(request.source)?;
+    studio::check_layout(&legacy.path, &native.path)?;
     if native.path.starts_with(&legacy.path)
         || legacy.path.starts_with(&native.path)
         || native.identity == legacy.identity
@@ -372,6 +376,8 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
         request.legacy_program,
         request.service_program,
     )?;
+    studio::stable_program(&previous.path)?;
+    studio::stable_program(&service.path)?;
     if [&backup, &previous, &service]
         .iter()
         .any(|p| p.path.starts_with(&legacy.path) || p.path.starts_with(&native.path))

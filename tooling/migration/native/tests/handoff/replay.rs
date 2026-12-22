@@ -320,3 +320,133 @@ async fn managed_legacy_replay_rejects_a_task_still_marked_for_restore_review() 
     assert_eq!(refusal.status, 409);
     app.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+async fn adopted_legacy_replay_retains_the_exact_coordinator_instruction_and_the_narrower_limit() {
+    let case = Case::boundary("adopted");
+    let (app, run, item) = historical(&case).await;
+    let preview = replay(&app, &run, &item, None).await.unwrap();
+    let result = replay(&app, &run, &item, Some(&preview))
+        .await
+        .expect("active reviewed adoption");
+    let mut request = Call::new("claim");
+    request.epoch = app.epoch().to_owned();
+    app.write(move |db| {
+        let lease = execution::claim(db, &request, "restored", execution::Limits::new(1))?.unwrap();
+        assert_eq!(result["run_id"], lease.run_id);
+        assert_ne!(
+            run["execution_limit"]["id"],
+            lease.run["execution_limit"]["id"]
+        );
+        assert_eq!(
+            run["execution_limit"]["work_item_id"],
+            lease.run["execution_limit"]["work_item_id"]
+        );
+        assert_eq!(
+            lease.configuration["permission_level"],
+            "workspace_readonly"
+        );
+        assert_eq!(
+            lease.run["execution_limit"]["permission_level"],
+            "workspace_readonly"
+        );
+        assert_eq!(
+            lease.run["execution_limit"]["authorized_permission"],
+            "workspace_readonly"
+        );
+        let input: String = db.query_row(
+            "SELECT json_extract(input_json,'$.content_blocks') FROM zeek_turns WHERE id=?",
+            [&lease.turn_id],
+            |r| r.get(0),
+        )?;
+        let blocks: Value = serde_json::from_str(&input)?;
+        let texts = blocks
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["text"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            texts,
+            [
+                "Check the current inventory.",
+                "Review release.txt and cite its contents for acceptance."
+            ]
+        );
+        Ok(())
+    })
+    .await
+    .unwrap();
+    app.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_pre_adoption_checkpoint_cannot_receive_later_coordinator_authority() {
+    let case = Case::boundary("adopted");
+    let (app, run, _) = historical(&case).await;
+    let private = app
+        .read(|db| {
+            let raw: String = db.query_row(
+                "SELECT json_extract(snapshot_json,'$.reference') FROM zeek_run_checkpoints
+                WHERE generation=1 ORDER BY created_at DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )?;
+            Ok(json!({"checkpoint_ref": serde_json::from_str::<Value>(&raw)?}))
+        })
+        .await
+        .unwrap();
+    let preview = replay(&app, &run, &private, None).await.unwrap();
+    let denied = replay(&app, &run, &private, Some(&preview))
+        .await
+        .unwrap_err();
+    assert_eq!(denied.status, 409);
+    let count = app
+        .read(|db| {
+            Ok(db.query_row("SELECT count(*) FROM zeek_runs", [], |r| {
+                r.get::<_, usize>(0)
+            })?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+    app.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_lost_adoption_receipt_cannot_be_replaced_with_the_original_private_grant() {
+    let case = Case::boundary("adopted");
+    let (app, run, item) = historical(&case).await;
+    let preview = replay(&app, &run, &item, None).await.unwrap();
+    app.write(|db| {
+        assert_eq!(
+            db.execute(
+                "DELETE FROM zeek_history_rows WHERE table_name='zeek_hyper_run_grants'",
+                []
+            )?,
+            1
+        );
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let rejection = replay(&app, &run, &item, Some(&preview)).await.unwrap_err();
+    assert_eq!(rejection.status, 403);
+    app.read(|db| {
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM zeek_runs", [], |r| r
+                .get::<_, usize>(0))?,
+            1
+        );
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM zeek_hyper_instructions", [], |r| {
+                r.get::<_, usize>(0)
+            })?,
+            1
+        );
+        Ok(())
+    })
+    .await
+    .unwrap();
+    app.shutdown().await.unwrap();
+}

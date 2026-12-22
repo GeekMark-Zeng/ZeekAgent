@@ -5,6 +5,8 @@ mod access;
 mod browser;
 mod catalog;
 mod files;
+mod inspection;
+pub use inspection::InspectionServer;
 mod stream;
 mod transport;
 
@@ -79,7 +81,23 @@ pub struct Resources {
     pub controls: watch::Receiver<u64>,
 }
 
+#[derive(Clone, Copy)]
+pub struct DocumentLimits {
+    pub max_depth: usize,
+    pub max_items: usize,
+}
+
+impl Default for DocumentLimits {
+    fn default() -> Self {
+        Self {
+            max_depth: 64,
+            max_items: 100_000,
+        }
+    }
+}
+
 struct App {
+    documents: DocumentLimits,
     address: SocketAddr,
     origins: Vec<String>,
     catalog: Catalog,
@@ -103,6 +121,19 @@ impl Server {
         origins: Vec<String>,
         browser: BrowserHost,
     ) -> Result<Self> {
+        Self::bind_with_limits(address, data, origins, browser, DocumentLimits::default()).await
+    }
+
+    pub async fn bind_with_limits(
+        address: SocketAddr,
+        data: PathBuf,
+        origins: Vec<String>,
+        browser: BrowserHost,
+        documents: DocumentLimits,
+    ) -> Result<Self> {
+        if documents.max_depth == 0 || documents.max_items == 0 {
+            return Err(Error::invalid("Document limits must be positive."));
+        }
         if !address.ip().is_loopback() || !origins.iter().all(|s| access::valid_origin(s)) {
             return Err(Error::invalid(
                 "Expected a local listener and exact local origins.",
@@ -130,6 +161,7 @@ impl Server {
         let (stop, _) = watch::channel(false);
         let (release, released) = tokio::sync::oneshot::channel();
         let app = Arc::new(App {
+            documents,
             address,
             origins,
             store: Arc::new(store),

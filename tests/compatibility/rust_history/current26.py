@@ -28,6 +28,36 @@ NOTE = "First committed attachment.\n" * 128
 ANSWER = "Keep the note as it is."
 
 
+async def _publish_fragments(app) -> None:
+    from sqlalchemy import text
+
+    from zeekagent.adapters.storage.internal.application.message_streams import (
+        MessageStreams,
+        StreamFragment,
+    )
+
+    database = app.state.connections.business
+    async with database.engine.connect() as connection:
+        attempt = await connection.scalar(
+            text(
+                "SELECT s.attempt_id FROM zeek_message_streams s JOIN zeek_attempts a "
+                "ON s.attempt_id=a.id WHERE a.status='running'"
+            )
+        )
+    if attempt:
+        # Use the legacy stream journal itself. The oversized event identities
+        # deliberately span several independently compressed archive blocks.
+        await MessageStreams(database).append(
+            attempt,
+            [
+                StreamFragment(
+                    event_key=f"fixture-{'x' * 512}-{n}", block_index=0, kind="text", text="x"
+                )
+                for n in range(300)
+            ],
+        )
+
+
 async def _interrupt_probe(app, client, *, with_operation: bool) -> None:
     from tests.api.test_job_approvals import operation
     from tests.api.test_provider_tests import submit
@@ -53,11 +83,12 @@ async def capture(
     prune = state == "pruned"
     pre_harness = state in {"pre-harness", "pre-harness-paused"}
     metadata = state in {"metadata", "pre-harness"}
+    fragments = state == "fragments"
     if state == "pre-harness-paused":
         state = "paused"
     interrupted = state in {"probe", "probe-operation", "probe-workspace", "probe-pin"}
     has_operation = state == "probe-operation"
-    if prune or metadata or interrupted:
+    if prune or metadata or interrupted or fragments:
         state, finished = "", True
     profile = root / "profile"
     profile.mkdir()
@@ -85,6 +116,8 @@ async def capture(
         probe.outputs = [tool_stream([("read_file", {"path": str(original)})])]
 
     async def respond(request):
+        if fragments:
+            await _publish_fragments(app)
         if state == "paused":
             return httpx2.Response(
                 400,

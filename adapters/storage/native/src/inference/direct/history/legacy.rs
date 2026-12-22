@@ -56,6 +56,32 @@ fn verified(current: &Value, issued: &Value) -> bool {
             })
 }
 
+/// Legacy adoption never rewrites the original configuration. Either that
+/// immutable configuration or a later, generation-bound receipt can be the
+/// source of the ceiling, never a combination of the two.
+pub(crate) fn issued_limit(config: &Value, run: &Value, grant: Option<&Value>) -> Result<Value> {
+    let current = &run["execution_limit"];
+    let issued = if let Some(record) = grant {
+        if record["run_id"] != run["id"]
+            || !config["execution_limit"].is_null()
+            || record["session_id"] != run["session_id"]
+            || record["development_id"] != run["development_id"]
+            || record["config_digest"] != run["config_digest"]
+            || !matches!((record["source_generation"].as_i64(),run["generation"].as_i64()),
+                 (Some(source),Some(now)) if source>0&&source<now)
+        {
+            return Err(denied());
+        }
+        object(&record["issued_limit"])?
+    } else {
+        config["execution_limit"].clone()
+    };
+    if !verified(current, &issued) {
+        return Err(denied());
+    }
+    Ok(issued)
+}
+
 fn allowed(
     db: &Connection,
     config: &Value,
@@ -78,21 +104,7 @@ fn allowed(
     {
         return deny();
     }
-    let issued = if let Some(record) = grant {
-        if !config["execution_limit"].is_null()
-            || record["session_id"] != run["session_id"]
-            || record["development_id"] != run["development_id"]
-            || record["config_digest"] != run["config_digest"]
-            || !matches!((record["source_generation"].as_i64(),run["generation"].as_i64()),
-                 (Some(source),Some(now)) if source>0&&source<now)
-        {
-            return deny();
-        }
-        object(&record["issued_limit"])?
-    } else {
-        config["execution_limit"].clone()
-    };
-    if !verified(current, &issued) {
+    if issued_limit(config, run, grant).is_err() {
         return deny();
     }
     sources.authorized(db, config, run, a)

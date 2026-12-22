@@ -73,6 +73,35 @@ fn admit(package: &Package, target: &Path) -> Result<()> {
     Ok(())
 }
 
+// During loading the report slot holds only a private baseline. There is
+// no review digest or public report until projection commits atomically.
+fn loading_marker(db: &Connection, manifest: &str) -> Result<String> {
+    Ok(json!({
+        "format":"zeekagent.transfer-loading.v1",
+        "manifest_sha256":manifest,
+        "baseline_sha256":review::baseline(db)?
+    })
+    .to_string())
+}
+
+fn verify_loading(db: &Connection, package: &Package) -> Result<()> {
+    if !db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_history_transfer WHERE id=1 AND stage='loading'
+         AND manifest_digest=? AND manifest_json=? AND review_digest IS NULL
+         AND review_json=? AND activated_at IS NULL",
+        )?
+        .exists(params![
+            package.digest,
+            package.original,
+            loading_marker(db, &package.digest)?
+        ])?
+    {
+        return Err(stage("loading_baseline")(invalid()));
+    }
+    Ok(())
+}
+
 pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> {
     let package = Package::open(directory, expected).map_err(stage("manifest"))?;
     let target = location(target, true).map_err(stage("destination"))?;
@@ -90,9 +119,9 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
     if profile.fresh {
         crate::store::initialize(&tx, true, vec![])?;
         tx.execute(
-            "INSERT INTO zeek_history_transfer(id,manifest_digest,manifest_json,stage,created_at)
-             VALUES(1,?,?,'loading',?)",
-            params![package.digest, package.original, utc_now()],
+            "INSERT INTO zeek_history_transfer(id,manifest_digest,manifest_json,stage,created_at,review_json)
+             VALUES(1,?,?,'loading',?,?)",
+            params![package.digest, package.original, utc_now(), loading_marker(&tx, &package.digest)?],
         )?;
     } else {
         let (state,digest):(String,Option<String>)=tx.query_row(
@@ -105,7 +134,14 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
                 review::validate(&tx, &profile.root, &digest.ok_or_else(invalid)?)?;
                 return summary(&tx);
             }
-            "loading" => space(&package, &profile.root)?,
+            "loading" => {
+                verify_loading(&tx, &package)?;
+                // No missing owners may be filled in by the next chunk.
+                if tx.prepare("PRAGMA foreign_key_check")?.exists([])? {
+                    return Err(stage("loading_ownership")(invalid()));
+                }
+                space(&package, &profile.root)?;
+            }
             _ => return Err(invalid()),
         }
     }
@@ -113,6 +149,7 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
     stream::ingest(&mut db, &package).map_err(stage("entities"))?;
     super::graph::ingest(&mut db, &package).map_err(stage("checkpoints"))?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    verify_loading(&tx, &package)?;
     tx.pragma_update(None, "defer_foreign_keys", true)?;
     let boundaries = super::retention::authorize(&tx).map_err(stage("retention_proof"))?;
     stream::verify(&tx, &package.manifest).map_err(stage("row_integrity"))?;
@@ -263,7 +300,8 @@ fn finish_review(tx: &Connection, report: &mut Value, expected: &str) -> Result<
 
 fn summary(db: &Connection) -> Result<Value> {
     let (stage,manifest,digest,report):(String,String,Option<String>,Option<String>)=db.query_row(
-        "SELECT stage,manifest_digest,review_digest,review_json FROM zeek_history_transfer WHERE id=1",
+        "SELECT stage,manifest_digest,review_digest,CASE WHEN stage<>'loading' THEN review_json END
+         FROM zeek_history_transfer WHERE id=1",
         [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))
     ).optional()?.ok_or_else(invalid)?;
     if stage != "loading" {

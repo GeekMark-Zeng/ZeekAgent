@@ -53,19 +53,26 @@ pub(super) fn capacity(db: &Connection, limits: &Value) -> Result<Value> {
     )
 }
 
-fn state(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
+pub(crate) fn inspect_state(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
+    if !db.is_readonly("main")? || req.operation != "getHyperAgent" {
+        return Err(denied());
+    }
+    state(db, req, limits, true)
+}
+
+fn state(db: &Connection, req: &Call, limits: &Value, review: bool) -> Result<Reply> {
     let (revision,on,dispatch,max,explicit):(i64,bool,bool,i64,Option<String>)=db.query_row(
         "SELECT version,enabled,dispatch_enabled,ceiling,model_ref FROM zeek_hyper_config WHERE id=1",
         [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?;
     let effective = model(db)?;
     let status = match &effective {
         None => "unconfigured",
-        Some(name) if providers::load_binding(db, None, name).is_ok() => "ready",
+        Some(name) if !review && providers::load_binding(db, None, name).is_ok() => "ready",
         _ => "unavailable",
     };
     Ok(ok(
         json!({"coordinator_id":"hyperagent","database_epoch":req.epoch,"enabled":on,
-        "dispatch_enabled":dispatch,"max_active_work_items":max,"capacity":capacity(db,limits)?,
+        "dispatch_enabled":dispatch && !review,"max_active_work_items":max,"capacity":capacity(db,limits)?,
         "config_revision":revision,"coordinator_model_ref":explicit,"effective_model_ref":effective,
         "model_source":if explicit.is_some(){"explicit"}else{"user_default"},"model_status":status,
         "effective_from":"next_accepted_coordination_job"}),
@@ -169,10 +176,10 @@ fn preferences(db: &Connection, req: &Call) -> Result<Reply> {
 
 pub(super) fn handle(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
     match req.operation.as_str() {
-        "getHyperAgent" => state(db, req, limits),
+        "getHyperAgent" => state(db, req, limits, false),
         "updateHyperAgent" => {
             update(db, req)?;
-            state(db, req, limits)
+            state(db, req, limits, false)
         }
         "getHyperWorkspacePolicy" | "updateHyperWorkspacePolicy" => intake(db, req),
         "getHyperNotificationPreferences" | "updateHyperNotificationPreferences" => {

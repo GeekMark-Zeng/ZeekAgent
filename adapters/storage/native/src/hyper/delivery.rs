@@ -291,6 +291,59 @@ pub(super) fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
     notices::publish(db, req, goal, "final", &id, "recorded", &sources)
 }
 
+/// A provisional sibling cursor can only be restored from a terminal,
+/// formally verified read of the same physical workspace and source order.
+/// Restoration retains the sibling's original signed snapshot. A candidate
+/// tree or an intermediate capture can never confirm another order.
+fn confirm_readers(db: &Connection, task: &Value, proof: &Value) -> Result<()> {
+    if task["run_permission"] != "workspace_readonly" {
+        return Ok(());
+    }
+    db.execute(
+        "UPDATE zeek_copy_snapshot_cursors AS c SET
+             snapshot_epoch=CASE WHEN x.matches THEN c.effect_epoch ELSE NULL END,
+             snapshot_id=CASE WHEN x.matches THEN c.snapshot_id ELSE NULL END
+         FROM (
+             SELECT old.id,prev.working_copy_id,
+                json_extract(old.snapshot_json,'$.root_identity')=json_extract(now.snapshot_json,'$.root_identity')
+                AND json_extract(old.snapshot_json,'$.manifest')=json_extract(now.snapshot_json,'$.manifest')
+                AND json_extract(old.snapshot_json,'$.kind')=json_extract(now.snapshot_json,'$.kind')
+                AND json_extract(old.snapshot_json,'$.head') IS json_extract(now.snapshot_json,'$.head') AS matches
+             FROM zeek_hyper_work_items self
+             JOIN zeek_workspaces w ON w.id=self.workspace_id
+             JOIN zeek_sessions s ON s.id=self.session_id AND s.workspace_id=w.id
+             JOIN zeek_copy_snapshot_cursors latest ON latest.working_copy_id=s.working_copy_id
+                AND latest.snapshot_epoch=latest.effect_epoch
+             JOIN zeek_snapshots now ON now.id=latest.snapshot_id AND now.workspace_id=w.id
+                AND json_extract(now.snapshot_json,'$.root_identity')=json(w.root_identity)
+             JOIN zeek_capture_links checked ON checked.snapshot_id=?1 AND checked.stage='current'
+               AND checked.run_id=self.run_id AND checked.generation=?2 AND checked.working_copy_id=s.working_copy_id
+             JOIN zeek_capture_links live ON live.snapshot_id=now.id AND live.stage='current'
+               AND live.owner_digest=checked.owner_digest AND live.run_id=checked.run_id
+               AND live.working_copy_id=s.working_copy_id AND live.generation=checked.generation
+             JOIN zeek_hyper_work_items sibling ON sibling.workspace_id=w.id AND sibling.id<>self.id
+                AND sibling.objective_id=self.objective_id AND sibling.source_input_id=self.source_input_id
+                AND sibling.management_state='managed' AND sibling.intent='active'
+             JOIN zeek_sessions other ON other.id=sibling.session_id AND other.workspace_id=w.id
+             JOIN zeek_copy_snapshot_cursors prev ON prev.working_copy_id=other.working_copy_id
+               AND prev.snapshot_epoch IS NULL AND prev.snapshot_id IS NOT NULL
+             JOIN zeek_snapshots old ON old.id=prev.snapshot_id AND old.workspace_id=w.id
+             JOIN zeek_capture_links original ON original.snapshot_id=old.id AND original.stage='current'
+               AND original.run_id=sibling.run_id AND original.working_copy_id=other.working_copy_id
+             WHERE self.id=?3 AND json_extract(now.snapshot_json,'$.manifest.digest')=?4
+               AND NOT EXISTS(SELECT 1 FROM zeek_candidate_inputs ci WHERE ci.snapshot_id IN (now.id,old.id,?1))
+               AND NOT EXISTS (
+                 SELECT 1 FROM zeek_sessions s JOIN zeek_runs r ON r.session_id=s.id
+                 JOIN zeek_operations o ON o.run_id=r.id AND o.status IN ('running','unknown')
+                 WHERE s.workspace_id=w.id AND s.active_run_id IS NOT NULL
+               )
+         ) x WHERE c.working_copy_id=x.working_copy_id AND c.snapshot_id=x.id AND c.snapshot_epoch IS NULL",
+        params![field(proof,"snapshot_id")?,task["execution"]["generation"].as_i64(),
+            field(task,"id")?,field(proof,"snapshot_digest")?],
+    )?;
+    Ok(())
+}
+
 fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
     let work = field(task, "id")?;
     let run = field(task, "run_id")?;
@@ -331,6 +384,7 @@ fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
     }
     bind(db, task, &cfg["mandate"], &proof, &out, &report)?;
     handoffs::published(db, req, task, &proof, &out)?;
+    confirm_readers(db, task, &proof)?;
     complete(db, req, goal)?;
     Ok(())
 }

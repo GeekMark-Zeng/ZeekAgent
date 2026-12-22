@@ -73,12 +73,12 @@ pub async fn handle(
     result
 }
 
-fn limits(data: &Value) -> Result<()> {
+fn limits(data: &Value, bounds: super::DocumentLimits) -> Result<()> {
     let mut stack = vec![(data, 0)];
     let mut count = 0;
     while let Some((item, depth)) = stack.pop() {
         count += 1;
-        if depth > 64 || count > 100_000 {
+        if depth > bounds.max_depth || count > bounds.max_items {
             return Err(Error::new(
                 413,
                 "payload_too_large",
@@ -94,11 +94,11 @@ fn limits(data: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn parse_json(bytes: &[u8]) -> Result<Value> {
+pub(super) fn parse_json(bytes: &[u8], bounds: super::DocumentLimits) -> Result<Value> {
     let invalid = || Error::invalid("The request body is not valid JSON.");
     let raw = std::str::from_utf8(bytes).map_err(|_| invalid())?;
     let value = strict_json(raw).map_err(|_| invalid())?;
-    limits(&value)?;
+    limits(&value, bounds)?;
     Ok(value)
 }
 
@@ -211,12 +211,13 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
         let bytes = to_bytes(request.into_body(), UPLOAD_LIMIT)
             .await
             .map_err(|_| Error::new(413, "payload_too_large", "The request is too large."))?;
+        let bounds = app.documents;
         call.body = if bytes.len() > 64 * 1024 {
-            tokio::task::spawn_blocking(move || parse_json(&bytes))
+            tokio::task::spawn_blocking(move || parse_json(&bytes, bounds))
                 .await
                 .map_err(|_| Error::unavailable())??
         } else {
-            parse_json(&bytes)?
+            parse_json(&bytes, bounds)?
         };
         spec.validate(&call.body)?;
     }

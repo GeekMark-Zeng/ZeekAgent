@@ -9,6 +9,7 @@ mod adoption;
 pub(crate) mod registration;
 pub use registration::prepare as prepare_registration;
 mod config;
+pub(crate) use config::inspect_state;
 mod context;
 mod controls;
 mod conversations;
@@ -39,7 +40,7 @@ mod tasks;
 mod validity;
 pub(crate) use delivery::transition;
 pub(crate) use dispatch::{
-    Assignment, bind_continuation, bind_retry, continuation, retry_assignment,
+    Assignment, bind_continuation, bind_replay, bind_retry, continuation, retry_assignment,
 };
 pub use dispatch::{drive, validate_mandate};
 pub(crate) use notices::milestone;

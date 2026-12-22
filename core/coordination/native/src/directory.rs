@@ -112,3 +112,68 @@ pub fn choose<'a>(
         .any(|name| matches!(candidates(all,name).as_slice(),[only] if only.id==workspace.id));
     explicit.then_some((workspace, basis))
 }
+
+/// Only one independently addressed, complete source line can own each
+/// repeated inspection. Invented titles, directory aliases, fragments of a
+/// larger request and repeated references to one quotation cannot qualify.
+pub fn separate_inspections(
+    plan: &super::Plan,
+    source: &str,
+    claims: &[super::Assignment],
+    targets: &[&Workspace],
+) -> bool {
+    use std::collections::BTreeSet;
+    if !plan.dependencies.is_empty()
+        || targets.len() != plan.proposals.len()
+        || claims.len() != targets.len()
+        || plan
+            .source_assignments
+            .as_ref()
+            .is_none_or(|rows| rows.len() != claims.len())
+    {
+        return false;
+    }
+    let mut lines = source.lines().map(str::trim).filter(|s| !s.is_empty());
+    let mut assigned = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    for claim in claims {
+        let Some(owner) = claim.owner else {
+            return false;
+        };
+        let Some(workspace) = targets.get(owner) else {
+            return false;
+        };
+        if claim.revision != 1
+            || claim.participants != [owner]
+            || claim.separate_acceptance
+            || !assigned.insert(owner)
+            || lines.next() != Some(claim.text.as_str())
+        {
+            return false;
+        }
+        let Some(reference) = plan.proposals[owner].workspace_reference.as_deref() else {
+            return false;
+        };
+        let key = normalized(reference);
+        let line = normalized(&claim.text);
+        if (key != normalized(&workspace.id) && key != normalized(&workspace.root_path))
+            || !mentioned(&line, &key)
+            || line.matches(&key).count() != 1
+        {
+            return false;
+        }
+        let stripped = line.replace(&key, " ");
+        let subject = stripped
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !zeekagent_verification::substantive(&subject)
+            || super::independent::ORDER.is_match(&subject)
+            || !seen.insert((&workspace.id, subject))
+        {
+            return false;
+        }
+    }
+    lines.next().is_none()
+}

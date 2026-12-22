@@ -3498,6 +3498,7 @@ dependencies = [
  "tokio",
  "url",
  "zeekagent-browser",
+ "zeekagent-credentials",
  "zeekagent-domain",
  "zeekagent-processes",
  "zeekagent-sandbox",

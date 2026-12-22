@@ -73,6 +73,12 @@ fn pinned(path: &Path) -> Result<File> {
     Ok(f)
 }
 
+pub(super) fn registration_barrier(root: &Path) -> Result<File> {
+    let owner = pinned(&root.join("service.lock"))?;
+    owner.try_lock_shared().map_err(|_| changed())?;
+    Ok(owner)
+}
+
 #[cfg(windows)]
 fn identity(f: &File) -> Result<Value> {
     let meta = winapi_util::file::information(f).map_err(|_| changed())?;
@@ -267,8 +273,12 @@ pub(super) fn marker(root: &Path, digest: &str, install: bool) -> Result<File> {
     Ok(handle)
 }
 
+pub(super) fn guard_present(root: &Path) -> Result<bool> {
+    profile::plain(&root.join(GUARD), false)
+}
+
 pub(super) fn ensure_clear(root: &Path) -> Result<()> {
-    if profile::plain(&root.join(GUARD), false)? {
+    if guard_present(root)? {
         return Err(changed());
     }
     Ok(())

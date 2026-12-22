@@ -66,3 +66,73 @@ async def managed(directory: Path, complete: bool) -> Path:
         result = (await client.get(f"{ROOT}/objectives/{goal}")).raise_for_status().json()
         assert (result["closure"] == "completed") == complete
     return stopped_copy(profile / "zeek.db")
+
+
+async def adopted(directory: Path) -> Path:
+    """Start with a private workspace grant and narrow it on the same old run."""
+    from tests.api.test_hyperagent_live_adoptions import choose_live, start_private
+    from tests.api.test_hyperagent_planning import wait_plan
+
+    root = directory / "inventory"
+    profile = directory / "profile"
+    profile.mkdir()
+    private_text = "Check the current inventory."
+    instruction = "Review release.txt and cite its contents for acceptance."
+    plan = [{"outcome": instruction, "workspace_reference": None}]
+    owner = {
+        "input_revision": 1,
+        "quote": instruction,
+        "owner_index": 0,
+        "participant_indices": [0],
+    }
+    note = "Changes require an inventory check."
+    entered, release = asyncio.Event(), asyncio.Event()
+    replies = iter(
+        [
+            tool_stream([("read_file", {"path": "release.txt"})]),
+            tool_stream(
+                [
+                    (
+                        "submit_verification",
+                        {
+                            "finding": note,
+                            "citations": [{"path": "release.txt", "quote": note}],
+                        },
+                    )
+                ]
+            ),
+        ]
+    )
+
+    async def respond(body):
+        content = str(body["messages"])
+        if instruction in content and body.get("tools"):
+            return next(replies, chat_stream())
+        if not entered.is_set() and private_text in content and body.get("tools"):
+            entered.set()
+            await release.wait()
+        return chat_stream()
+
+    async with dispatch_service(
+        profile,
+        plan,
+        capacity=1,
+        source_assignments=[owner],
+        main_reply=respond,
+    ) as (_, client, *_):
+        workspace = await register(client, root, "Inventory")
+        (root / "release.txt").write_text(note, encoding="utf8")
+        epoch = await allow_dispatch(client, window=1)
+        goal = await accepted(client, epoch, instruction, "review")
+        await wait_plan(client, goal, "proposed")
+        run = await start_private(client, workspace, private_text)
+        try:
+            await asyncio.wait_for(entered.wait(), 8)
+            await choose_live(client, goal, epoch, workspace["id"], run, "running")
+        finally:
+            release.set()
+        done = await wait_status(client, run, "succeeded")
+        assert done["execution_limit"]["permission_level"] == "workspace_readonly"
+        result = (await client.get(f"{ROOT}/objectives/{goal}")).raise_for_status().json()
+        assert result["closure"] == "completed"
+    return stopped_copy(profile / "zeek.db")

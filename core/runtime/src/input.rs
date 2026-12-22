@@ -9,6 +9,8 @@ use zeekagent_tools::Surface;
 #[derive(Default)]
 pub struct Access {
     pub single: bool,
+    /// Frozen opt-outs for a development. They can hide features, never grant tools.
+    pub disabled: BTreeSet<String>,
     pub workspace: bool,
     pub can_write: bool,
     pub validation: bool,
@@ -35,6 +37,9 @@ impl Access {
             .into_iter()
             .map(String::from)
             .collect();
+        if self.disabled.contains("working_context") {
+            available.remove("manage_context");
+        }
         if self.workspace {
             if self.git {
                 available.extend(zeekagent_tools::GIT_READS.iter().copied().map(String::from));
@@ -119,12 +124,19 @@ impl Access {
         } else {
             &cursor.loaded
         };
-        if self.single {
+        let static_tools =
+            self.disabled.contains("dynamic_tools") || !available.contains("search_tools");
+        let surface = if self.single && !self.disabled.contains("simplified_execution") {
             zeekagent_minimal::surface(available, selected)
         } else {
             zeekagent_standard::surface(available, selected)
         }
-        .with_extensions(&self.extension_tools, &cursor.loaded)
+        .with_extensions(&self.extension_tools, &cursor.loaded);
+        if static_tools {
+            surface.all_authorized()
+        } else {
+            surface
+        }
     }
 }
 
@@ -159,7 +171,7 @@ impl Input {
         required: &[String],
         automatic_compression: bool,
     ) -> Result<Self, Error> {
-        let system = if access.single {
+        let system = if access.single && !access.disabled.contains("compact_prompts") {
             zeekagent_minimal::SYSTEM
         } else {
             zeekagent_standard::SYSTEM
@@ -195,5 +207,45 @@ impl Input {
             omitted,
             estimated_input: fixed.saturating_add(estimated_input),
         })
+    }
+}
+
+impl Input {
+    /// Attach one observation to the outgoing request only. The stable prefix,
+    /// saved conversation, model settings and tool-result pairs stay unchanged.
+    pub fn feedback(&mut self, profile: &ModelProfile, calls: u64, usage: &serde_json::Value) {
+        if calls == 0 || !matches!(self.request.messages.last(), Some(Message::Tool { .. })) {
+            return;
+        }
+        let Some(limit) = profile.input_capacity(profile.max_output_tokens) else {
+            return;
+        };
+        let used = self.estimated_input;
+        let remaining = limit.saturating_sub(used);
+        if remaining <= 512
+            || !(calls.is_multiple_of(8)
+                || calls.is_multiple_of(3) && used.saturating_mul(100) >= limit.saturating_mul(72))
+        {
+            return;
+        }
+        let mut fields = vec![
+            format!("Agent usage through {calls} calls"),
+            format!("context ~{used}/{limit}"),
+        ];
+        for (name, label) in [
+            ("input_tokens", "input"),
+            ("output_tokens", "output"),
+            ("cache_read_tokens", "cached input"),
+        ] {
+            if let Some(amount) = usage[name].as_u64() {
+                fields.push(format!("{label} {amount}"));
+            }
+        }
+        let note = Message::RuntimeContext(format!("[Runtime data only: {}]", fields.join(" | ")));
+        let cost = estimate(&note);
+        if cost <= remaining {
+            self.estimated_input += cost;
+            self.request.messages.push(note);
+        }
     }
 }

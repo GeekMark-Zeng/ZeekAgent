@@ -222,8 +222,15 @@ impl Store {
 
     pub async fn open_with_origins(path: PathBuf, origins: Vec<String>) -> Result<Self> {
         let (profile, admitted) = tokio::task::spawn_blocking(move || {
-            let mut profile = Profile::claim(path)?;
-            let admitted = crate::history::cutover::attach(&mut profile)?;
+            let mut profile = crate::history::cutover::claim_service(path)?;
+            let admitted = crate::history::cutover::attach(&mut profile).map_err(|err| {
+                if profile.studio_source.is_some() && err.details["reason"] != "data_directory_busy"
+                {
+                    crate::profile::incompatible()
+                } else {
+                    err
+                }
+            })?;
             Ok::<_, Error>((Arc::new(profile), admitted))
         })
         .await
@@ -266,6 +273,11 @@ impl Store {
 
     pub fn directory(&self) -> &Path {
         self.view.directory()
+    }
+
+    /// Studio can display the verified sibling without accepting a service-supplied path.
+    pub fn paired_profile(&self) -> bool {
+        self.view.readers.profile.studio_source.is_some()
     }
 
     pub fn subscribe(&self) -> CommitSignal {

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use zeekagent_models::Binding;
 
 mod legacy;
-pub(crate) use legacy::import_history;
+pub(crate) use legacy::{import_history, issued_limit};
 
 fn denied() -> Error {
     Error::new(
@@ -151,7 +151,7 @@ pub(crate) fn record_input(
            AND m.turn_id=?3 AND m.role='user' AND m.status='completed'
            AND l.inherited_from IS NULL AND l.frozen_version IS NULL AND l.context_visible=1
            AND (?4 IS NULL OR (m.id=?4 AND ?5 IS NOT NULL AND m.source_ids=json_array(?5)))
-        ORDER BY l.ordinal LIMIT 1",
+        ORDER BY (m.source_ids=json_array(?5)) DESC,l.ordinal LIMIT 1",
         )?
         .query_row(
             params![

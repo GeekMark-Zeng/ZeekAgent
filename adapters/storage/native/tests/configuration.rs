@@ -292,3 +292,32 @@ async fn disconnected_workspace_root_is_not_rebound_by_path() {
     })
     .await
 }
+
+#[tokio::test]
+async fn an_unchanged_initial_settings_projection_is_not_a_new_service_write() {
+    isolated(async |store, _| {
+        store
+            .write(|db| {
+                db.execute_batch(
+                    "CREATE TEMP TABLE no_op_writes(id INTEGER PRIMARY KEY);
+                 CREATE TEMP TRIGGER observe_no_op AFTER UPDATE ON main.zeek_settings
+                 WHEN old.version=new.version AND old.body=new.body
+                 BEGIN INSERT INTO no_op_writes(id) VALUES(NULL); END;",
+                )?;
+                Ok(())
+            })
+            .await?;
+        configuration::startup(store).await?;
+        let unchanged = store
+            .write(|db| {
+                Ok(db.query_row("SELECT count(*) FROM no_op_writes", [], |r| {
+                    r.get::<_, i64>(0)
+                })?)
+            })
+            .await?;
+        assert_eq!(unchanged, 0);
+        assert_eq!(get(store, None).await?.version, Some(1));
+        Ok(())
+    })
+    .await
+}

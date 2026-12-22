@@ -111,8 +111,111 @@ fn legacy_message(
     Ok(None)
 }
 
+/// A live adoption appends a public user instruction to an existing turn.
+/// Its receipt is an instruction, not a run input. Never promote the private
+/// coordinator envelope or reconstruct text from the current goal.
+fn delivered_instruction(
+    db: &Connection,
+    run: &Run,
+    item: &Value,
+    id: &str,
+) -> Result<Option<Value>> {
+    if !managed(run) || item["role"] != "user" || item["source_ids"] != json!([id]) {
+        return Ok(None);
+    }
+    let task = field(&run.snapshot["execution_limit"], "work_item_id")?;
+    let valid = db.prepare_cached(
+        "SELECT 1 FROM zeek_hyper_instructions h
+          JOIN zeek_hyper_inputs u ON u.id=h.input_id AND u.objective_id=h.objective_id AND u.issuer_kind='user'
+          JOIN zeek_messages m ON m.id=h.message_id AND m.owner_session_id=h.session_id AND m.role='user'
+             AND m.status='completed' AND m.version=h.message_version AND m.content_digest=h.message_digest
+             AND m.source_ids=json_array(u.id)
+          WHERE h.session_id=? AND h.run_id=? AND h.work_item_id=? AND h.input_id=?
+             AND m.turn_id=? AND h.message_id=? AND h.message_version=? AND h.message_digest=?"
+    )?.exists(params![run.session,run.id,task,id,run.turn,field(item,"id")?,
+        item["version"].as_i64(),field(item,"content_digest")?])?;
+    if !valid {
+        return Ok(None);
+    }
+    let blocks = item["content_blocks"].as_array().ok_or_else(changed)?;
+    if blocks.is_empty()
+        || blocks
+            .iter()
+            .any(|b| b["type"] != "text" || !b["text"].is_string())
+    {
+        return Err(changed());
+    }
+    let text = blocks
+        .iter()
+        .map(|b| json!({"type":"text","text":b["text"]}))
+        .collect::<Vec<_>>();
+    Ok(Some(json!({"content_blocks":text})))
+}
+
+fn additional(db: &Connection, run: &Run, item: &Value, generation: i64) -> Result<Option<Value>> {
+    let Some(id) = item["source_ids"][0].as_str() else {
+        return Ok(None);
+    };
+    let applied:Option<String>=db.prepare_cached(
+        "SELECT snapshot_json FROM zeek_run_inputs WHERE id=? AND run_id=? AND status='applied'"
+    )?.query_row([id,&run.id],|r|r.get(0)).optional()?;
+    let Some(raw) = applied else {
+        // The previous generation can have the same coarse timestamp as
+        // the transfer. A fresh mandate cannot apply to a private cursor.
+        if generation != run.generation {
+            return Ok(None);
+        }
+        return delivered_instruction(db, run, item, id);
+    };
+    let extra: Value = serde_json::from_str(&raw)?;
+    if extra["applied_generation"]
+        .as_i64()
+        .is_none_or(|g| g <= 0 || g > generation)
+    {
+        return Ok(None);
+    }
+    if managed(run) {
+        if item["role"] != "user"
+            || item["source_ids"] != json!([id])
+            || extra["id"] != id
+            || extra["run_id"] != run.id
+            || extra["status"] != "applied"
+            || !matches!(extra["kind"].as_str(), Some("answer" | "steer"))
+        {
+            return Err(changed());
+        }
+        let added = extra["input"]["content_blocks"]
+            .as_array()
+            .ok_or_else(changed)?;
+        let shown = item["content_blocks"].as_array().ok_or_else(changed)?;
+        if added.len() > shown.len()
+            || added.iter().zip(shown).any(|(a, b)| {
+                ["type", "text", "artifact_id"]
+                    .iter()
+                    .any(|key| a[*key] != b[*key])
+            })
+        {
+            return Err(changed());
+        }
+    }
+    Ok(Some(extra["input"].clone()))
+}
+
 fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
     let mut input = conversations::current(db, "turn", &run.turn)?["input"].clone();
+    let previous = run
+        .config
+        .get("replay_input_parts")
+        .map(|layout| admission::replay_parts(&input, layout))
+        .transpose()?
+        .unwrap_or_default();
+    let boundary = |data: &Value| -> Result<Value> {
+        let n = data["content_blocks"].as_array().ok_or_else(changed)?.len();
+        Ok(
+            json!({"count":n,"attachments":data["attachments"].as_array().map(Vec::as_slice).unwrap_or_default()}),
+        )
+    };
+    let mut parts = Vec::new();
     let settings = &settings::read(db)?["forks"];
     let mut bytes = settings["max_preview_bytes"]
         .as_u64()
@@ -173,7 +276,7 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
             (serde_json::from_str(raw)?, raw.len())
         };
         bytes = bytes.checked_sub(size as u64).ok_or_else(rejected)?;
-        if refs.len() as u64 >= count {
+        if (refs.len() + support.len()) as u64 >= count {
             return Err(rejected());
         }
         let same = row.get::<_, Option<String>>(1)?.as_deref() == Some(&run.turn);
@@ -188,29 +291,38 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
             }
         }
         if same && matches!(item["role"].as_str(), Some("user" | "coordinator")) {
-            if !original {
+            if !original || support.len() < previous.len() {
+                if item["role"] != "user" {
+                    return Err(changed());
+                }
+                if let Some(part) = previous.get(support.len()) {
+                    let blocks = part["content_blocks"].as_array().ok_or_else(changed)?;
+                    let actual = item["content_blocks"].as_array().ok_or_else(changed)?;
+                    if blocks.len() > actual.len()
+                        || blocks.iter().zip(actual).any(|(a, b)| {
+                            ["type", "text", "artifact_id"]
+                                .iter()
+                                .any(|k| a[*k] != b[*k])
+                        })
+                    {
+                        return Err(changed());
+                    }
+                    parts.push(boundary(part)?);
+                } else if managed(run) {
+                    parts.push(boundary(&input)?);
+                }
                 original = true;
                 support.push(item["id"].clone());
                 continue;
             }
-            let Some(id) = item["source_ids"][0].as_str() else {
+            let Some(extra) = additional(db, run, &item, generation)? else {
                 continue;
             };
-            let applied:Option<String>=db.prepare_cached(
-                "SELECT snapshot_json FROM zeek_run_inputs WHERE id=? AND run_id=? AND status='applied'"
-            )?.query_row([id,&run.id],|r|r.get(0)).optional()?;
-            let Some(text) = applied else {
-                continue;
-            };
-            let extra: Value = serde_json::from_str(&text)?;
-            if extra["applied_generation"]
-                .as_i64()
-                .is_none_or(|g| g <= 0 || g > generation)
-            {
-                continue;
+            if managed(run) {
+                parts.push(boundary(&extra)?);
             }
             for name in ["content_blocks", "attachments"] {
-                let Some(add) = extra["input"][name].as_array() else {
+                let Some(add) = extra[name].as_array() else {
                     continue;
                 };
                 if input[name].is_null() {
@@ -233,11 +345,16 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
             json!({"id":item["id"],"version":item["version"],"digest":item["content_digest"]}),
         );
     }
-    if !original {
+    if !original || support.len() < previous.len() {
         return Err(conflict("The original user input is no longer retained."));
     }
     admission::check_references(db, &input, Some(&run.session))?;
-    Ok(json!({"input":input,"message_sources":refs,"artifact_ids":files,"source_ids":support}))
+    let mut document =
+        json!({"input":input,"message_sources":refs,"artifact_ids":files,"source_ids":support});
+    if parts.len() > 1 {
+        document["input_parts"] = json!(parts);
+    }
+    Ok(document)
 }
 
 fn effects(db: &Connection, id: &str) -> Result<Vec<Value>> {
@@ -517,8 +634,21 @@ fn admit(
         ack
     } else if managed(run) {
         let grant = crate::hyper::retry_assignment(db, req, &run.id)?;
+        let transcript = &payload["transcript"];
+        let index = grant.instruction_index(db, &run.id, transcript)?;
+        next.prepared["replay"]["instruction_index"] = json!(index);
+        if let Some(parts) = transcript.get("input_parts") {
+            next.prepared["replay"]["input_parts"] = parts.clone();
+        }
         let ack = admission::admit_managed(db, &next, &grant)?;
-        crate::hyper::bind_retry(db, req, &run.id, &grant, field(&ack.body, "run_id")?)?;
+        crate::hyper::bind_replay(
+            db,
+            req,
+            &run.id,
+            &grant,
+            field(&ack.body, "run_id")?,
+            &payload["transcript"],
+        )?;
         ack
     } else {
         conversations::handle(db, &next)?

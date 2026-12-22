@@ -287,6 +287,56 @@ fn a_shortened_source_stream_restarts_only_from_the_same_complete_manifest() {
     assert_eq!(case.import()["review"]["records"]["zeek_sessions"], 1);
 }
 
+fn interrupted_after_entities() -> Case {
+    let case = Case::build(true);
+    let graph = case.package.join("checkpoints.ndjson");
+    let complete = fs::read(&graph).unwrap();
+    fs::write(&graph, []).unwrap();
+    assert!(history::import(&case.package, &case.target, &case.digest).is_err());
+    let status = history::status(&case.target).unwrap();
+    assert_eq!(status["stage"], "loading");
+    assert!(status["review_sha256"].is_null() && status["review"].is_null());
+    fs::write(graph, complete).unwrap();
+    case
+}
+
+#[test]
+fn an_interrupted_import_cannot_adopt_an_unrelated_event_floor() {
+    let case = interrupted_after_entities();
+    let db = rusqlite::Connection::open(case.target.join("native.sqlite3")).unwrap();
+    assert_eq!(
+        db.execute(
+            "UPDATE native_profile SET retention_floor=5000 WHERE id=1",
+            []
+        )
+        .unwrap(),
+        1
+    );
+    drop(db);
+    let error = history::import(&case.package, &case.target, &case.digest).unwrap_err();
+    assert_eq!(error.details["check"], "loading_baseline");
+    assert_eq!(history::status(&case.target).unwrap()["stage"], "loading");
+}
+
+#[test]
+fn an_interrupted_import_cannot_bind_a_historical_record_to_an_unrelated_session() {
+    let case = interrupted_after_entities();
+    let db = rusqlite::Connection::open(case.target.join("native.sqlite3")).unwrap();
+    let n = db
+        .execute(
+            "INSERT INTO zeek_history_owners(identity,table_name,ordinal)
+         SELECT 'unrelated-session',table_name,ordinal FROM zeek_history_rows
+         WHERE table_name='zeek_messages' ORDER BY ordinal LIMIT 1",
+            [],
+        )
+        .unwrap();
+    assert_eq!(n, 1);
+    drop(db);
+    let error = history::import(&case.package, &case.target, &case.digest).unwrap_err();
+    assert_eq!(error.details["check"], "loading_ownership");
+    assert_eq!(history::status(&case.target).unwrap()["stage"], "loading");
+}
+
 #[test]
 fn unsupported_business_tables_fail_even_when_the_manifest_hash_matches() {
     use sha2::{Digest, Sha256};
@@ -560,6 +610,9 @@ fn a_legacy_metadata_file_remains_a_frozen_record_and_never_becomes_a_workspace_
 
 #[path = "handoff/probes.rs"]
 mod probes;
+
+#[path = "handoff/fragments.rs"]
+mod fragments;
 
 #[path = "handoff/replay.rs"]
 mod replay;

@@ -2,7 +2,7 @@
 //! explicit retry or confirmed replay of the current effective execution may
 //! ask for a fresh, no-broader assignment. The archived receipt stays intact.
 use super::*;
-use crate::inference::direct::history::require_route;
+use crate::inference::direct::history::{issued_limit, require_route};
 
 fn original(db: &Connection, table: &str, column: &str, key: &str) -> Result<Value> {
     let mut found = None;
@@ -17,13 +17,22 @@ fn original(db: &Connection, table: &str, column: &str, key: &str) -> Result<Val
 
 fn authority(
     db: &Connection,
+    req: &Call,
     run: &Value,
     cfg: &Value,
     ticket: &Ticket,
 ) -> Result<zeekagent_security::PermissionLevel> {
     let current = &run["execution_limit"];
-    let issued = &cfg["execution_limit"];
     let source = field(run, "id")?;
+    let adopted = cfg["execution_limit"]
+        .is_null()
+        .then(|| original(db, "zeek_hyper_run_grants", "run_id", source))
+        .transpose()?;
+    let issued = &issued_limit(cfg, run, adopted.as_ref())?;
+    if let Some(record) = adopted {
+        let selected = (req.operation == "resumeRun").then_some(&req.body["checkpoint_ref"]);
+        crate::execution::legacy::verify_adoption(db, source, &record, selected)?;
+    }
     let assign = original(db, "zeek_hyper_assignments", "run_id", source)?;
     let prior = original(
         db,
@@ -136,7 +145,7 @@ pub(super) fn reissue(db: &Connection, req: &Call, run: &Value, cfg: &Value) -> 
     if rows.next()?.is_some() {
         return Err(denied());
     }
-    let previous = authority(db, run, cfg, &ticket)?;
+    let previous = authority(db, req, run, cfg, &ticket)?;
     let binding = providers::load_binding(db, Some(&ticket.workspace), model)?;
     require_route(
         db,

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::{
-    hash, invalid,
+    fragments, hash, invalid,
     package::{Manifest, Package},
     parse, text,
 };
@@ -32,7 +32,12 @@ fn check_table(table: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c == b'_' || c.is_ascii_digit())
 }
 
-fn entity(db: &Connection, line: &[u8], value: &Value) -> Result<()> {
+fn entity(
+    db: &Connection,
+    line: &[u8],
+    value: &Value,
+    streams: &mut fragments::Buffer,
+) -> Result<()> {
     let table = text(value, "table")?;
     let ordinal = value["ordinal"].as_u64().ok_or_else(invalid)?;
     let data = text(value, "entity_json")?;
@@ -45,17 +50,20 @@ fn entity(db: &Connection, line: &[u8], value: &Value) -> Result<()> {
     {
         return Err(invalid());
     }
-    db.prepare_cached(
-        "INSERT INTO zeek_history_rows(table_name,ordinal,entity_json,digest) VALUES(?,?,?,?)
+    if table == fragments::TABLE {
+        return streams.append(db, ordinal, &entity, data);
+    }
+    let fresh = db
+        .prepare_cached(
+            "INSERT INTO zeek_history_rows(table_name,ordinal,entity_json,digest) VALUES(?,?,?,?)
          ON CONFLICT(table_name,ordinal) DO NOTHING",
-    )?
-    .execute(params![table, ordinal, data, digest])?;
-    if !table.starts_with("zeek_hyper_") && !table.starts_with("zeek_memory_") {
-        let mut owner = db.prepare_cached(
-            "INSERT OR IGNORE INTO zeek_history_owners(identity,table_name,ordinal)
-             VALUES(?,?,?)",
-        )?;
-        for key in [
+        )?
+        .execute(params![table, ordinal, data, digest])?
+        == 1;
+    let keys: &[&str] = if table.starts_with("zeek_hyper_") || table.starts_with("zeek_memory_") {
+        &[]
+    } else {
+        &[
             "session_id",
             "owner_session_id",
             "run_id",
@@ -70,10 +78,40 @@ fn entity(db: &Connection, line: &[u8], value: &Value) -> Result<()> {
             "development_id",
             "process_id",
             "id",
-        ] {
-            if let Some(identifier) = entity[key].as_str().filter(|v| !v.is_empty()) {
-                owner.execute(params![identifier, table, ordinal])?;
+        ]
+    };
+    let labels = keys
+        .iter()
+        .filter_map(|&key| entity[key].as_str().filter(|s| !s.is_empty()));
+    if !fresh {
+        // A row and its complete ownership index commit together. Silently
+        // appending a missing owner on retry could hide a partial overwrite.
+        let mut expected: Vec<_> = labels.collect();
+        expected.sort_unstable();
+        expected.dedup();
+        let mut q = db.prepare_cached(
+            "SELECT identity FROM zeek_history_owners WHERE table_name=? AND ordinal=? ORDER BY identity",
+        )?;
+        let mut rows = q.query(params![table, ordinal])?;
+        for id in expected {
+            let row = rows
+                .next()?
+                .ok_or_else(|| super::stage("loading_ownership")(invalid()))?;
+            if row.get_ref(0)?.as_str().map_err(|_| invalid())? != id {
+                return Err(super::stage("loading_ownership")(invalid()));
             }
+        }
+        if rows.next()?.is_some() {
+            return Err(super::stage("loading_ownership")(invalid()));
+        }
+        return Ok(());
+    }
+    if !keys.is_empty() {
+        let mut owner = db.prepare_cached(
+            "INSERT OR IGNORE INTO zeek_history_owners(identity,table_name,ordinal) VALUES(?,?,?)",
+        )?;
+        for identifier in labels {
+            owner.execute(params![identifier, table, ordinal])?;
         }
     }
     Ok(())
@@ -86,6 +124,8 @@ pub(super) fn ingest(db: &mut Connection, package: &Package) -> Result<()> {
     let mut digest = Sha256::new();
     let mut line = Vec::new();
     let mut complete = false;
+    let mut streams = fragments::Buffer::default();
+    let mut next_fragment = 1u64;
     while !complete {
         let tx = db.transaction()?;
         let mut volume = 0;
@@ -105,8 +145,15 @@ pub(super) fn ingest(db: &mut Connection, package: &Package) -> Result<()> {
             volume += bytes;
             digest.update(&line);
             let value = parse(std::str::from_utf8(&line).map_err(|_| invalid())?)?;
-            entity(&tx, &line, &value)?;
+            if value["table"] == fragments::TABLE {
+                if value["ordinal"] != next_fragment {
+                    return Err(invalid());
+                }
+                next_fragment = next_fragment.checked_add(1).ok_or_else(invalid)?;
+            }
+            entity(&tx, &line, &value, &mut streams)?;
         }
+        streams.flush(&tx)?;
         tx.commit()?;
     }
     if hex::encode(digest.finalize()) != expected {
@@ -128,8 +175,24 @@ fn verify_entities(db: &Connection, manifest: &Manifest) -> Result<()> {
         *count = 0;
     }
     let mut digest = Sha256::new();
+    // Merge the packed table at its original position in the canonical
+    // inventory. Its row digests and the full manifest digest are unchanged.
+    let mut packed = Some(|stream: &mut Sha256| {
+        fragments::ordered(db, |i, body| {
+            stream.update(encoded(fragments::TABLE, i, body, &hash(body))?);
+            Ok(())
+        })
+    });
     while let Some(row) = rows.next()? {
         let name: String = row.get(0)?;
+        if name == fragments::TABLE {
+            return Err(invalid());
+        }
+        if name.as_str() > fragments::TABLE
+            && let Some(f) = packed.take()
+        {
+            counts.insert(fragments::TABLE.into(), f(&mut digest)?);
+        }
         let n = counts.get_mut(&name).ok_or_else(invalid)?;
         *n += 1;
         let body: String = row.get(2)?;
@@ -138,6 +201,9 @@ fn verify_entities(db: &Connection, manifest: &Manifest) -> Result<()> {
             return Err(invalid());
         }
         digest.update(encoded(&name, *n, &body, &expected)?);
+    }
+    if let Some(f) = packed {
+        counts.insert(fragments::TABLE.into(), f(&mut digest)?);
     }
     if counts != manifest.entities.counts
         || hex::encode(digest.finalize()) != manifest.entities.sha256

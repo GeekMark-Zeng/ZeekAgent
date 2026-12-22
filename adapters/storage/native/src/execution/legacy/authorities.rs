@@ -261,6 +261,11 @@ pub(crate) fn restrict_replay(
         return Err(refused());
     }
     let previous = &run.config;
+    if frozen.get("replay_preview_id").is_none()
+        && let Some(parts) = previous.get("replay_input_parts")
+    {
+        frozen["replay_input_parts"] = parts.clone();
+    }
     let legacy = run.snapshot["graph_version"] != "zeek-native-v1";
     let inherited = previous.get("historical_boundary");
     if !legacy && inherited.is_none() {

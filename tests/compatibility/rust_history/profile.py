@@ -20,7 +20,11 @@ def export_case(
 ) -> str:
     directory.mkdir()
     boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
-    if state in {"managed", "managed-open"}:
+    if state == "adopted":
+        from tests.compatibility.rust_history.managed import adopted
+
+        source = asyncio.run(adopted(directory))
+    elif state in {"managed", "managed-open"}:
         from tests.compatibility.rust_history.managed import managed
 
         source = asyncio.run(managed(directory, complete=state == "managed"))
@@ -109,12 +113,14 @@ if __name__ == "__main__":
                     "waiting_input",
                     "managed",
                     "managed-open",
+                    "adopted",
                     "waiting_approval",
                     "recovery_required",
                     "pruned",
                     "no-retention-proof",
                     "wrong-retention-proof",
                     "metadata",
+                    "fragments",
                     "pre-harness",
                     "pre-harness-paused",
                     "probe",

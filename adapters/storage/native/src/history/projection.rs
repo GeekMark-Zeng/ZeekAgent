@@ -44,7 +44,6 @@ pub(super) const DIRECT: &[&str] = &[
     "zeek_invocations",
     "zeek_attempts",
     "zeek_message_streams",
-    "zeek_stream_fragments",
     "zeek_usage_records",
     "zeek_contexts",
     "zeek_context_summaries",
@@ -337,6 +336,15 @@ pub(super) fn materialize(
         project_table(db, table, count)
             .map_err(|_| invalid().details(json!({"check":"legacy_table","table":table})))?;
     }
+    super::fragments::project(
+        db,
+        *manifest
+            .entities
+            .counts
+            .get(super::fragments::TABLE)
+            .ok_or_else(invalid)?,
+    )
+    .map_err(super::stage("fragment_owners"))?;
     idempotency(db).map_err(super::stage("idempotency"))?;
     db.execute("UPDATE zeek_sessions AS s SET context_revision=(
          SELECT max(c.version) FROM zeek_contexts c WHERE c.session_id=s.id

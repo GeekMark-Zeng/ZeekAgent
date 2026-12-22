@@ -140,6 +140,7 @@ fn audit_event(row: &Value, id: &str) -> Result<()> {
 /// receipts may name this probe. A secondary reference anywhere in the
 /// historical inventory is cause for review, even for a settled operation.
 fn isolated(db: &Connection, id: &str, provider: &str) -> Result<()> {
+    super::fragments::check_probe(db, id).map_err(|_| rejected())?;
     if db
         .prepare_cached(
             "SELECT 1 FROM zeek_operations WHERE job_id=?1

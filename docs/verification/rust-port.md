@@ -185,3 +185,26 @@ The Windows directory includes six native executables, the pinned Windows broker
 The original saturation runner creates a directory named `run`. A literal path containing that word incorrectly required an executed assertion for 26 inspections. The reverse error was possible with a directory named `read-only`. The intent check now excludes path tokens while preserving the exact original text, evidence, changed-file and process checks. The first debug retest still launched the old release executable and repeated the failure.
 
 After checking the release executable (SHA-256 prefix `199b146a44c3`), the same directory and timing gates reached 28/28 with 24 executions, ten model slots and 142 controlled requests in 7.40 s. The claim and writer queue P95 values were 90.79 ms and 170.73 ms. This was a regression run, separate from the alternating final comparison.
+
+### Standalone service, recovery and release checks
+
+- The standalone process again applies explicit data roots, local host and origin choices, document limits, the fallback model and disabled harness features. Owned launch ignores ambient standalone overrides. A nine-step scripted task received one transient usage observation after eight calls. It added no generation or stored user message.
+- A confirmed replay now distinguishes private instructions from a later managed assignment. A checkpoint from before adoption cannot borrow the newer grant. Two follow-ups replay once each through the last checkpoint. An earlier checkpoint includes only the first.
+- [Read-only inspection](../../adapters/api/native/src/inspection.rs) verifies the reviewed import before it opens a loopback port. It has no scheduler, credential route or control operations. The first Studio connection made 14 requests outside this subset. They were denied. UI verification is separate.
+- The profile binding keeps the old source paired to an independently verified sibling. Initial offline handover tests covered an absent or replaced root, interruption, stale program identity, rollback and upgrade after observation. The old database and its backup remained unchanged.
+
+### Storage cost on the same stopped data
+
+| Candidate | Database bytes | SQLite quick check | Foreign keys |
+| --- | ---: | ---: | ---: |
+| Original projection | 13,418,672,128 | 190.158 s | 108.885 s |
+| Chunked historical stream keys | 8,234,536,960 | 8.276 s | 45.822 s |
+| Narrow parent index and ordered ownership | 8,108,007,424 | 10.908 s | 3.041 s |
+
+The last projection retained all 8,892,661 historical stream keys, the full manifest and the same visibility boundaries. Conversion took 783.632 s with a 168,620,032-byte peak working set. The last pair of SQL checks took 18.597 s on a separate native host run. The table measures the SQLite portion only. Neither import time nor full offline verification is an application startup measurement.
+
+The 8.23 GB copy passed a read-only walk through 6 visible workspaces, 34 sessions, 4,108 messages, 66 runs, 631 checkpoints, 396 checkpoint paths and 2,350 evidence entries. Out of 98 changed files, 97 had readable diffs. The last had always been stored as metadata only.
+
+### Large historical sessions
+
+A zero-overlap comparison previously exhausted the two-second limit. The bounded sparse comparison now shows both ends of the 80,000-line diff. Reopening unchanged content reuses only a document from the same validated scope. Replacing the file invalidates that entry. The original two-window workload reached 20/20 with 481 messages and 24 trusted clicks. Two initial runs measured panel P95 at 65.6 and 65.4 ms, above the 60 ms target. Detail P95 was 65.6 and 65.5 ms. The 32 Hz environment measured 32.7 ms between idle frames. The original two-frame check is retained.

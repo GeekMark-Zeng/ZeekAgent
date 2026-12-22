@@ -53,7 +53,9 @@ impl Layout {
     }
 }
 
-fn decode(size: usize, stored: &[u8], expected: &[u8]) -> Result<Vec<u8>> {
+/// Verify a single data-only frame. The compressed stream must be fully
+/// consumed and the authenticated output is capped at 64 KiB.
+pub fn decode(size: usize, stored: &[u8], expected: &[u8]) -> Result<Vec<u8>> {
     if !(1..=MAX_CHUNK).contains(&size)
         || stored.is_empty()
         || stored.len() > size

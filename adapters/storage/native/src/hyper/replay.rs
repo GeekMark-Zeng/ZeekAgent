@@ -46,3 +46,56 @@ pub(crate) fn replay_boundary(db: &Connection, source_id: &str) -> Result<Value>
         "selection":selected});
     Ok(json!({"managed":true,"digest":crate::conversations::digest(&identity)?}))
 }
+
+/// The preview covers the exact user receipt. No earlier private checkpoint
+/// can acquire a later instruction simply because the run id was retained.
+pub(super) fn require_instruction(
+    db: &Connection,
+    source: &str,
+    task: &str,
+    input: &str,
+    transcript: &Value,
+) -> Result<Option<usize>> {
+    let mut stmt = db.prepare_cached(
+        "SELECT h.message_id,h.message_version,h.message_digest,m.turn_id=r.turn_id
+           FROM zeek_runs r
+           LEFT JOIN zeek_detached_executions d ON d.run_id=r.id AND d.task_id=?2
+           JOIN zeek_hyper_instructions h ON h.run_id=coalesce(d.source_run_id,r.id)
+              AND h.session_id=r.session_id AND h.work_item_id=?2 AND h.input_id=?3
+           JOIN zeek_messages m ON m.id=h.message_id AND m.owner_session_id=r.session_id
+              AND m.status='completed' AND m.role='user' AND m.source_ids=json_array(?3)
+              AND m.version=h.message_version AND m.content_digest=h.message_digest
+          WHERE r.id=?1",
+    )?;
+    let mut rows = stmt.query(params![source, task, input])?;
+    let row = rows
+        .next()?
+        .ok_or_else(|| conflict("replay_input_changed"))?;
+    let id: String = row.get(0)?;
+    let version: i64 = row.get(1)?;
+    let digest: String = row.get(2)?;
+    let position = if row.get::<_, bool>(3)? {
+        Some(
+            transcript["source_ids"]
+                .as_array()
+                .and_then(|items| items.iter().position(|value| *value == id))
+                .ok_or_else(|| conflict("replay_input_changed"))?,
+        )
+    } else {
+        if !transcript["message_sources"]
+            .as_array()
+            .is_some_and(|items| {
+                items
+                    .iter()
+                    .any(|r| r["id"] == id && r["version"] == version && r["digest"] == digest)
+            })
+        {
+            return Err(conflict("replay_input_changed"));
+        }
+        None
+    };
+    if rows.next()?.is_some() {
+        return Err(conflict("replay_input_changed"));
+    }
+    Ok(position)
+}

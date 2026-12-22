@@ -360,7 +360,7 @@ pub(super) fn publish(
             service["updated_at"] = json!(req.now);
         }
         db.execute(
-            "UPDATE zeek_settings SET version=?,body=? WHERE id=1",
+            "UPDATE zeek_settings SET version=?1,body=?2 WHERE id=1 AND (version<>?1 OR body<>?2)",
             params![version, service.to_string()],
         )?;
         version

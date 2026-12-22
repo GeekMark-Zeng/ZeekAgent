@@ -10,13 +10,16 @@ CREATE TABLE zeek_history_transfer(
     created_at TEXT NOT NULL,
     activated_at TEXT
 ) STRICT;
+-- A rowid table keeps the referenced composite key in its own small index.
+-- A WITHOUT ROWID parent would force every child-key check through pages
+-- containing the original, potentially multi-megabyte JSON bodies.
 CREATE TABLE zeek_history_rows(
     table_name TEXT NOT NULL,
     ordinal INTEGER NOT NULL CHECK(ordinal>0),
     entity_json TEXT NOT NULL CHECK(json_type(entity_json)='object'),
     digest TEXT NOT NULL CHECK(length(digest)=64),
     PRIMARY KEY(table_name,ordinal)
-) STRICT, WITHOUT ROWID;
+) STRICT;
 CREATE TABLE zeek_history_graph(
     ordinal INTEGER PRIMARY KEY CHECK(ordinal>0),
     kind TEXT NOT NULL,
@@ -75,10 +78,31 @@ CREATE TABLE zeek_history_owners(
     identity TEXT NOT NULL,
     table_name TEXT NOT NULL,
     ordinal INTEGER NOT NULL,
-    PRIMARY KEY(identity,table_name,ordinal),
+    PRIMARY KEY(table_name,ordinal,identity),
     FOREIGN KEY(table_name,ordinal) REFERENCES zeek_history_rows(table_name,ordinal) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX ix_history_owner_row ON zeek_history_owners(table_name,ordinal);
+CREATE INDEX ix_history_owner_identity ON zeek_history_owners(identity,table_name,ordinal);
+-- The raw attempt exists before its operational projection is materialized.
+-- Preserve the source FK during restartable ingest. A later purge of either
+-- representation removes all private chunks owned by this exact attempt.
+CREATE TABLE zeek_history_stream_chunks(
+    first_row INTEGER PRIMARY KEY CHECK(first_row>0),
+    attempt_id TEXT NOT NULL,
+    source_table TEXT NOT NULL DEFAULT 'zeek_attempts' CHECK(source_table='zeek_attempts'),
+    owner_ordinal INTEGER NOT NULL CHECK(owner_ordinal>0),
+    row_count INTEGER NOT NULL CHECK(row_count BETWEEN 1 AND 65536),
+    raw_bytes INTEGER NOT NULL CHECK(raw_bytes BETWEEN 1 AND 67108864),
+    digest BLOB NOT NULL CHECK(length(digest)=32),
+    stored BLOB NOT NULL CHECK(length(stored) BETWEEN 1 AND raw_bytes),
+    CHECK(raw_bytes<=65536 OR (row_count=1 AND length(stored)=raw_bytes)),
+    FOREIGN KEY(source_table,owner_ordinal) REFERENCES zeek_history_rows(table_name,ordinal) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX ix_history_stream_source ON zeek_history_stream_chunks(source_table,owner_ordinal);
+CREATE INDEX ix_history_stream_attempt ON zeek_history_stream_chunks(attempt_id,first_row);
+CREATE TRIGGER release_legacy_fragments AFTER DELETE ON zeek_attempts
+BEGIN
+    DELETE FROM zeek_history_stream_chunks WHERE attempt_id=old.id;
+END;
 CREATE TABLE zeek_history_objects(
     path TEXT PRIMARY KEY,
     size INTEGER NOT NULL CHECK(size>=0),

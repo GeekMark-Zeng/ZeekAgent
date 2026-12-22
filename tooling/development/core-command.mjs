@@ -18,6 +18,9 @@ function profile(args, root) {
       result.push(arg);
     }
   }
+  if (!explicit && args.some((arg) => /^--review-sha256(?:=|$)/.test(arg))) {
+    throw new Error("Read-only inspection requires an explicit candidate --data-dir.");
+  }
   if (!explicit && !args.includes("--surface")) {
     result.push("--data-dir", resolve(root, ".dev/core-service/local"));
   }
@@ -32,7 +35,7 @@ export function nativeCommand(task, args, root) {
       return ["test", "--locked", ...args];
     case "cli":
       if (args[0] === "database") return run("zeekagent-migrate", args.slice(1));
-      if (!/^--(?:host|port|allowed-origin|data-dir|surface)(?:=|$)/.test(args[0])) {
+      if (!/^--(?:host|port|allowed-origin|data-dir|review-sha256|surface)(?:=|$)/.test(args[0])) {
         return run("zeekagent", args);
       }
       return run("zeekagent-server", profile(args, root));

@@ -3,6 +3,7 @@
 //! can be admitted by normal startup.
 mod backup;
 pub mod cutover;
+mod fragments;
 mod graph;
 mod package;
 mod probes;
@@ -80,10 +81,13 @@ pub fn diagnostic(error: &Error) -> Value {
         "entities",
         "checkpoints",
         "row_integrity",
+        "loading_baseline",
+        "loading_ownership",
         "copy_objects",
         "verify_objects",
         "checkpoint_projection",
         "snapshot_inventory",
+        "fragment_owners",
         "model_routes",
         "probe_review",
         "projection",
@@ -148,6 +152,9 @@ pub(crate) fn retained(
     table: &str,
     mut project: impl FnMut(Value) -> Result<()>,
 ) -> Result<()> {
+    if table == fragments::TABLE {
+        return fragments::retained(db, project);
+    }
     let mut scan = db.prepare_cached(
         "SELECT entity_json,digest FROM zeek_history_rows WHERE table_name=? ORDER BY ordinal",
     )?;
@@ -190,7 +197,8 @@ pub(crate) fn ready(db: &Connection) -> Result<()> {
             OR review_digest IS NULL OR review_json IS NULL OR json_array_length(review_json,'$.blockers') IS NOT 0
          UNION ALL SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM zeek_history_transfer)
             AND (EXISTS(SELECT 1 FROM zeek_history_rows) OR EXISTS(SELECT 1 FROM zeek_history_graph)
-                 OR EXISTS(SELECT 1 FROM zeek_history_objects) OR EXISTS(SELECT 1 FROM zeek_history_chunks))"
+                 OR EXISTS(SELECT 1 FROM zeek_history_objects) OR EXISTS(SELECT 1 FROM zeek_history_chunks)
+                 OR EXISTS(SELECT 1 FROM zeek_history_stream_chunks))"
     )?.exists([])? {
         return Err(Error::new(409,"dependency_conflict",
             "Review the offline transfer before starting this profile.").details(json!({"reason":"migration_review"})));

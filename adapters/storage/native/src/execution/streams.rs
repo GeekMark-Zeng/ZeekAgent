@@ -182,7 +182,12 @@ pub fn append_deltas(
     let id = &first.attempt_id;
     let run = Run::leased(db, req, lease)?;
     let attempt = attempt(db, &run, id)?;
-    if attempt["kind"] != "model" {
+    if attempt["kind"] != "model"
+        || run.config["historical_boundary"].is_object()
+            && db
+                .prepare_cached("SELECT 1 FROM zeek_history_stream_chunks WHERE attempt_id=?")?
+                .exists([id])?
+    {
         return Err(changed());
     }
     let mut stream = load(db, &run, &attempt)?.unwrap_or_else(|| Stream {

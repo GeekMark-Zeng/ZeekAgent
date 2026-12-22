@@ -19,9 +19,10 @@ pub(crate) struct Profile {
     pub fresh: bool,
     _lock: File,
     pub(crate) switch_pins: Vec<File>,
+    pub(crate) studio_source: Option<PathBuf>,
 }
 
-fn incompatible() -> Error {
+pub(crate) fn incompatible() -> Error {
     Error::new(
         409,
         "dependency_conflict",
@@ -111,10 +112,18 @@ pub(crate) fn service_lock(root: &Path) -> Result<File> {
 
 impl Profile {
     pub fn claim(root: PathBuf) -> Result<Self> {
+        Self::claim_for(root, None)
+    }
+
+    /// Redirection may only open an existing, independently prepared database.
+    pub(crate) fn claim_for(root: PathBuf, studio_source: Option<PathBuf>) -> Result<Self> {
         if !root.is_absolute() || root.parent().is_none() {
             return Err(incompatible());
         }
         if !plain(&root, true)? {
+            if studio_source.is_some() {
+                return Err(incompatible());
+            }
             fs::create_dir_all(&root).map_err(|_| Error::unavailable())?;
         }
         let root = fs::canonicalize(&root).map_err(|_| Error::unavailable())?;
@@ -123,6 +132,9 @@ impl Profile {
         }
         let file = root.join(FILENAME);
         let fresh = !plain(&file, false)?;
+        if studio_source.is_some() && fresh {
+            return Err(incompatible());
+        }
         Self::validate_paths(&root, fresh)?;
         let lock = service_lock(&root)?;
         Self::validate_paths(&root, fresh)?;
@@ -144,6 +156,7 @@ impl Profile {
             fresh,
             _lock: lock,
             switch_pins: vec![],
+            studio_source,
         })
     }
 

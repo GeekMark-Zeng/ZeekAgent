@@ -53,3 +53,8 @@ test("a focused Rust test request stays limited to the requested package", async
   assert.deepEqual(nativeCommand("test", ["-p", "zeekagent-runtime"], root),
     ["test", "--locked", "-p", "zeekagent-runtime"]);
 });
+
+test("a review can never implicitly select the standalone development profile", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  assert.throws(() => nativeCommand("serve", ["--review-sha256", "a".repeat(64)], root), /explicit/);
+});

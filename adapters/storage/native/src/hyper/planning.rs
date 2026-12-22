@@ -132,6 +132,35 @@ fn prior_workspace(db: &Connection, goal: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+fn distinct_inspections(
+    db: &Connection,
+    plan: &Plan,
+    claims: &[Assignment],
+    targets: &[Value],
+    text: &str,
+) -> Result<bool> {
+    let available = directory::registered(db)?;
+    let mut resolved = Vec::with_capacity(targets.len());
+    for target in targets {
+        let Some(workspace) = available
+            .iter()
+            .find(|item| target["workspace"]["id"] == item.id)
+        else {
+            return Ok(false);
+        };
+        if !matches!(target["basis"].as_str(), Some("path" | "id"))
+            || target["existing_task_required"] == true
+            || target["workspace"] != serde_json::to_value(workspace)?
+        {
+            return Ok(false);
+        }
+        resolved.push(workspace);
+    }
+    Ok(zeekagent_coordination::directory::separate_inspections(
+        plan, text, claims, &resolved,
+    ))
+}
+
 pub(super) fn materialize(
     db: &Connection,
     req: &Call,
@@ -152,10 +181,10 @@ pub(super) fn materialize(
     if targets.iter().any(|item| item["work_item_id"].is_string()) {
         return Err(conflict("already_dispatched"));
     }
-    let raw: String = db.query_row(
-        "SELECT request_json FROM zeek_hyper_inputs WHERE id=? AND objective_id=?",
+    let (raw,text,initial):(String,String,bool) = db.query_row(
+        "SELECT request_json,text,issuer_kind='user' AND input_revision=1 FROM zeek_hyper_inputs WHERE id=? AND objective_id=?",
         [input, goal],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
     )?;
     let request: Value = serde_json::from_str(&raw)?;
     let mut settings = if request["execution_settings"].is_object() {
@@ -168,6 +197,19 @@ pub(super) fn materialize(
     }
     let mut items = vec![];
     let mut chosen = BTreeSet::new();
+    let distinct = targets
+        .iter()
+        .map(|t| field(&t["workspace"], "id"))
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .all(|id| chosen.insert(id));
+    if !distinct
+        && !(initial
+            && request["execution_settings"]["permission_level"] == "workspace_readonly"
+            && distinct_inspections(db, plan, claims, &targets, &text)?)
+    {
+        return Err(invalid("duplicate_workspace_assignment"));
+    }
     let mut deliveries = vec![];
     let requirement_ids: Vec<_> = claims.iter().map(|_| new_id("requirement")).collect();
     let current = objectives::get(db, goal)?;
@@ -179,9 +221,6 @@ pub(super) fn materialize(
         let wid = field(workspace, "id")?;
         let receiving = field(workspace, "name")?;
         let title = field(target, "outcome")?;
-        if !chosen.insert(wid.to_owned()) {
-            return Err(invalid("duplicate_workspace_assignment"));
-        }
         let dependencies = plan
             .dependencies
             .iter()

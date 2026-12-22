@@ -54,8 +54,10 @@ impl Runs {
                     && let Some(catalog)=owner.configuration["workflow_tools"].as_array(){
                     extension_tools.add_workflows(catalog).map_err(|_|invalid())?;
                 }
+                let disabled=owner.configuration["harness"].get("disabled").cloned()
+                    .map(serde_json::from_value).transpose().map_err(|_|invalid())?.unwrap_or_default();
                 Ok(Access {
-                    git,worktree,
+                    disabled,git,worktree,
                     web:cfg!(windows),
                     search:cfg!(windows)&&effects::web::search_enabled(db,&owner)?,
                     extension_tools,

@@ -128,6 +128,24 @@ impl Resources {
         if package.starts_with(&profile) || profile.starts_with(&package) {
             return Err(invalid());
         }
+        // Pin both ends before launching the server. The server verifies
+        // the offline binding and could still reject this directory.
+        if let Some(name) = data_dir.file_name().and_then(|s| s.to_str())
+            && (name.eq_ignore_ascii_case("core") || name.eq_ignore_ascii_case("core-dev"))
+        {
+            let sibling = data_dir.with_extension("native");
+            match sibling.symlink_metadata() {
+                Ok(_) => {
+                    location(&sibling, &mut guards)?;
+                    let candidate = sibling.canonicalize()?;
+                    if package.starts_with(&candidate) || candidate.starts_with(&package) {
+                        return Err(invalid());
+                    }
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+            }
+        }
         let server = root.join("zeekagent-server.exe");
         let file = OpenOptions::new()
             .read(true)

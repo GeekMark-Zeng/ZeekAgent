@@ -245,7 +245,9 @@ async fn refresh(
     }
     let owner = workspace.map(str::to_owned);
     let root = store.directory().to_owned();
-    let user_home = home.map(Path::to_owned);
+    let user_home = home
+        .map(Path::to_owned)
+        .or_else(|| crate::settings::launch().user_home.clone());
     let (mut scopes, old) = store
         .read(move |db| {
             let mut scopes = vec![Scope::load(db, &root, None, false)?];

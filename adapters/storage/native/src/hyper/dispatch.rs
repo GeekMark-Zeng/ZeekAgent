@@ -75,6 +75,20 @@ pub(crate) struct Assignment {
 }
 
 impl Assignment {
+    pub(crate) fn instruction_index(
+        &self,
+        db: &Connection,
+        source: &str,
+        transcript: &Value,
+    ) -> Result<Option<usize>> {
+        super::replay::require_instruction(
+            db,
+            source,
+            field(&self.mandate, "task_id")?,
+            self.origin()?,
+            transcript,
+        )
+    }
     pub(crate) fn origin(&self) -> Result<&str> {
         field(&self.mandate, "input_id")
     }
@@ -494,10 +508,11 @@ pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Res
            AND ((w.management_state='managed' AND g.intent='active' AND g.review_required=0 AND f.enabled
                  AND w.input_revision=g.input_revision)
               OR (w.management_state='detached' AND a.task_id=w.id))
-           AND NOT EXISTS(SELECT 1 FROM zeek_run_inputs WHERE run_id=r.id AND status IN ('pending','applied'))
+           AND NOT EXISTS(SELECT 1 FROM zeek_run_inputs WHERE run_id=r.id
+                 AND (status='pending' OR (status='applied' AND ?2=0)))
            AND NOT EXISTS(SELECT 1 FROM zeek_hyper_dependencies e JOIN zeek_hyper_work_items u ON u.id=e.downstream
                           WHERE e.upstream=w.id AND u.run_id IS NOT NULL)")?
-        .query_row([source],|r|Ok((r.get(0)?,r.get(1)?))).optional()?
+        .query_row(params![source,req.operation=="resumeRun"],|r|Ok((r.get(0)?,r.get(1)?))).optional()?
         .ok_or_else(||conflict("managed_assignment_superseded"))?;
     let run: Value = serde_json::from_str(&raw)?;
     let mut cfg: Value = serde_json::from_str(&frozen)?;
@@ -537,6 +552,23 @@ pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Res
     })
 }
 
+enum Renewal<'a> {
+    Retry,
+    Replay(&'a Value),
+    Personal,
+}
+
+pub(crate) fn bind_replay(
+    db: &Connection,
+    req: &Call,
+    source: &str,
+    grant: &Assignment,
+    run: &str,
+    transcript: &Value,
+) -> Result<()> {
+    bind_next(db, req, source, grant, run, Renewal::Replay(transcript))
+}
+
 pub(crate) fn bind_retry(
     db: &Connection,
     req: &Call,
@@ -544,7 +576,7 @@ pub(crate) fn bind_retry(
     grant: &Assignment,
     run: &str,
 ) -> Result<()> {
-    bind_next(db, req, source, grant, run, false)
+    bind_next(db, req, source, grant, run, Renewal::Retry)
 }
 
 pub(crate) fn bind_continuation(
@@ -554,7 +586,7 @@ pub(crate) fn bind_continuation(
     grant: &Assignment,
     run: &str,
 ) -> Result<()> {
-    bind_next(db, req, source, grant, run, true)
+    bind_next(db, req, source, grant, run, Renewal::Personal)
 }
 
 fn bind_next(
@@ -563,7 +595,7 @@ fn bind_next(
     source: &str,
     grant: &Assignment,
     run: &str,
-    personal: bool,
+    renewal: Renewal<'_>,
 ) -> Result<()> {
     let task = field(&grant.mandate, "task_id")?;
     let goal = field(&grant.mandate, "objective_id")?;
@@ -577,15 +609,20 @@ fn bind_next(
          JOIN zeek_turns b ON b.id=fresh.turn_id AND b.session_id=fresh.session_id
          WHERE old.id=? AND fresh.id=?",[source,run],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))
     ).optional()?.ok_or_else(||conflict("retry_input_changed"))?;
-    // Older serializers used a different key order and whitespace. Compare
-    // the full strict documents. Do not erase fields or normalize prose.
-    if !(personal && replay && same_owner) && before != after {
-        let parse = |text: &str| {
-            zeekagent_domain::strict_json(text).map_err(|_| conflict("retry_input_changed"))
-        };
-        if parse(&before)? != parse(&after)? {
-            return Err(conflict("retry_input_changed"));
+    let personal = matches!(renewal, Renewal::Personal);
+    let parse = |text: &str| {
+        zeekagent_domain::strict_json(text).map_err(|_| conflict("retry_input_changed"))
+    };
+    let mut renewed_input = false;
+    match renewal {
+        Renewal::Personal if replay && same_owner => {}
+        Renewal::Retry if !replay && (before == after || parse(&before)? == parse(&after)?) => {}
+        Renewal::Replay(transcript)
+            if replay && same_owner && parse(&after)? == transcript["input"] =>
+        {
+            renewed_input = grant.instruction_index(db, source, transcript)?.is_some();
         }
+        _ => return Err(conflict("retry_input_changed")),
     }
     if db.execute("INSERT INTO zeek_detached_executions(run_id,task_id,source_run_id)
         SELECT ?1,a.task_id,a.source_run_id FROM zeek_detached_executions a JOIN zeek_hyper_work_items w
@@ -597,7 +634,7 @@ fn bind_next(
     if grant.mandate["reissued_from"]==source{
         if personal{return Err(denied())}
         legacy::record(db,req,source,run,grant,replay)?;
-    }else if replay && !personal{
+    }else if renewed_input{
         if db.execute("INSERT INTO zeek_hyper_instructions(id,objective_id,work_item_id,input_id,session_id,run_id,
             message_id,message_version,message_digest,mandate_json,created_at)
             SELECT ?1,h.objective_id,h.work_item_id,h.input_id,h.session_id,r.id,

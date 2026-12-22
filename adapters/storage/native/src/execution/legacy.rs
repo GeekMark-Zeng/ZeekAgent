@@ -31,6 +31,43 @@ fn invalid() -> Error {
     conflict("The imported checkpoint cannot be verified.")
 }
 
+/// A queued adoption can predate the first checkpoint. A running
+/// adoption with an explicit boundary must still own that exact record.
+pub(crate) fn verify_adoption(
+    db: &Connection,
+    source: &str,
+    grant: &Value,
+    selected: Option<&Value>,
+) -> Result<()> {
+    if let Some(requested) = selected {
+        let generation: i64 = db
+            .prepare_cached(
+                "SELECT generation FROM zeek_run_checkpoints WHERE run_id=? AND checkpoint_id=?",
+            )?
+            .query_row([source, field(requested, "checkpoint_id")?], |row| {
+                row.get(0)
+            })
+            .map_err(|_| invalid())?;
+        if generation <= grant["source_generation"].as_i64().ok_or_else(invalid)? {
+            return Err(invalid());
+        }
+    }
+    let raw = &grant["source_checkpoint"];
+    let checkpoint = match raw.as_str() {
+        Some(s) => zeekagent_domain::strict_json(s).map_err(|_| invalid())?,
+        None => raw.clone(),
+    };
+    if checkpoint.is_null() {
+        return Ok(());
+    }
+    let owner = Run::load(db, source)?;
+    let saved = retained(db, &owner, field(&checkpoint, "checkpoint_id")?)?;
+    if saved["reference"] != checkpoint || saved["generation"] != grant["source_generation"] {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 fn reference(run: &Run, id: &str) -> Value {
     json!({"thread_id":run.thread,"checkpoint_ns":"","checkpoint_id":id,
         "graph_version":run.snapshot["graph_version"],"config_digest":run.snapshot["config_digest"]})

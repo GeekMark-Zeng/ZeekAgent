@@ -3,6 +3,7 @@
 
 #[cfg(windows)]
 mod copies;
+mod options;
 mod review;
 mod runtime;
 mod tasks;
@@ -11,7 +12,6 @@ mod workers;
 use std::{
     io::{BufRead, Read, Write},
     net::{IpAddr, SocketAddr},
-    path::PathBuf,
     process::ExitCode,
 };
 
@@ -21,30 +21,7 @@ use zeekagent_api::{BrowserHost, Server};
 use zeekagent_storage::{Error, Result};
 use zeroize::Zeroizing;
 
-#[derive(Parser)]
-#[command(
-    version,
-    about = "Run an isolated native ZeekAgent core service on loopback"
-)]
-struct Options {
-    #[arg(long, default_value = "127.0.0.1")]
-    host: String,
-    #[arg(long, default_value_t = 8765)]
-    port: u16,
-    /// A separate absolute native directory. No startup migration is performed.
-    #[arg(long, required_unless_present = "surface")]
-    data_dir: Option<PathBuf>,
-    #[arg(long = "allowed-origin")]
-    origins: Vec<String>,
-    #[arg(long, hide = true)]
-    nonce: Option<String>,
-    /// Print the registered operation inventory without opening a profile.
-    #[arg(long)]
-    surface: bool,
-    /// Enable aggregate timing samples over a paired test supervisor pipe.
-    #[arg(long, hide = true, requires = "nonce")]
-    measure: bool,
-}
+use options::Options;
 
 fn pair() -> Result<BrowserHost> {
     let mut input = Zeroizing::new(Vec::with_capacity(256));
@@ -105,24 +82,43 @@ fn announce(prefix: &str, value: serde_json::Value) -> Result<()> {
         .map_err(|_| Error::unavailable())
 }
 
-async fn start(options: Options) -> Result<()> {
+async fn start(mut options: Options) -> Result<()> {
     if options.surface {
         println!("{}", zeekagent_api::registered_surface()?);
         return Ok(());
     }
-    let ip = if options.host.eq_ignore_ascii_case("localhost") {
+    if let Some(review) = &options.review_sha256 {
+        let directory = options
+            .data_dir
+            .ok_or_else(|| Error::invalid("A candidate directory is required."))?;
+        let check = zeekagent_api::InspectionServer::bind(
+            SocketAddr::from(([127, 0, 0, 1], options.port.unwrap_or(0))),
+            directory,
+            review,
+        )
+        .await?;
+        announce(
+            "STUDIO_CORE_READY",
+            json!({
+                "pid":std::process::id(),"nonce":null,"endpoint":format!("http://{}",check.address()),"read_only":true
+            }),
+        )?;
+        return check
+            .serve(async {
+                let _ = tokio::signal::ctrl_c().await;
+            })
+            .await;
+    }
+    let documents = options.configure()?;
+    let host = options.host.as_deref().unwrap_or("127.0.0.1");
+    let ip = if host.eq_ignore_ascii_case("localhost") {
         IpAddr::from([127, 0, 0, 1])
     } else {
-        options
-            .host
-            .parse()
+        host.parse()
             .map_err(|_| Error::invalid("Invalid loopback host."))?
     };
     let (browser, managed) = if let Some(nonce) = &options.nonce {
-        if options.host != "127.0.0.1"
-            || options.port != 0
-            || !options.origins.is_empty()
-            || nonce.is_empty()
+        if nonce.is_empty()
             || nonce.len() > 128
             || !nonce
                 .bytes()
@@ -134,13 +130,14 @@ async fn start(options: Options) -> Result<()> {
     } else {
         (BrowserHost::new(None), false)
     };
-    let server = Server::bind_paired(
-        SocketAddr::new(ip, options.port),
+    let server = Server::bind_with_limits(
+        SocketAddr::new(ip, options.port.unwrap_or(8765)),
         options
             .data_dir
             .ok_or_else(|| Error::invalid("A data directory is required."))?,
         options.origins,
         browser,
+        documents,
     )
     .await?;
     let workers = workers::open(server.resources()).await?;
@@ -153,12 +150,13 @@ async fn start(options: Options) -> Result<()> {
     } else {
         None
     };
-    announce(
-        "STUDIO_CORE_READY",
-        json!({
-            "nonce":options.nonce, "pid":std::process::id(), "endpoint":format!("http://{}",server.address())
-        }),
-    )?;
+    let mut ready = json!({
+        "nonce":options.nonce, "pid":std::process::id(), "endpoint":format!("http://{}",server.address())
+    });
+    if server.resources().store.paired_profile() {
+        ready["paired_profile"] = json!(true);
+    }
+    announce("STUDIO_CORE_READY", ready)?;
     server
         .serve_with(
             async move {

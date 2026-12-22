@@ -4,6 +4,9 @@ use zeekagent_domain::default_limits;
 
 use crate::{Error, Reply, Result, utc_now};
 
+mod launch;
+pub use launch::{LaunchPolicy, launch};
+
 const SCHEMA: &str = r#"
 CREATE TABLE zeek_settings(
     id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL, body TEXT NOT NULL CHECK(json_valid(body))
@@ -71,6 +74,7 @@ pub fn resolve_model(
     let choice = requested
         .or(workspace_choice.as_deref())
         .or_else(|| global["default_model_ref"].as_str())
+        .or_else(|| launch().fallback_model.as_deref())
         .ok_or_else(|| {
             Error::new(
                 503,
@@ -119,6 +123,7 @@ pub(crate) fn response(conn: &Connection, running: &Value) -> Result<Reply> {
 }
 
 fn decorate(mut current: Value, version: i64, running: &Value) -> Result<Reply> {
+    launch().advertise(&mut current);
     if !running.is_object() {
         return Ok(Reply::json(200, current).version(version));
     }

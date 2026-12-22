@@ -89,11 +89,13 @@ async fn body(request: Request, limit: usize) -> Result<Value> {
         )
     })?;
     if bytes.len() > 64 * 1024 {
-        tokio::task::spawn_blocking(move || transport::parse_json(&bytes))
-            .await
-            .map_err(|_| Error::unavailable())?
+        tokio::task::spawn_blocking(move || {
+            transport::parse_json(&bytes, super::DocumentLimits::default())
+        })
+        .await
+        .map_err(|_| Error::unavailable())?
     } else {
-        transport::parse_json(&bytes)
+        transport::parse_json(&bytes, super::DocumentLimits::default())
     }
 }
 

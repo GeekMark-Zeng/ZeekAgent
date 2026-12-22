@@ -74,6 +74,8 @@ pub struct Ready {
     nonce: String,
     pid: u32,
     endpoint: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    paired_profile: bool,
 }
 
 #[derive(Serialize, Deserialize, PartialEq)]

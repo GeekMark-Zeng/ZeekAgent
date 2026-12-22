@@ -21,27 +21,68 @@ fn frame(sha: &mut Sha256, tag: u8, bytes: &[u8]) {
 /// A full checkpointed digest rather than a total row count. Table identifiers
 /// are from the freshly created or exactly verified native layout only.
 pub(super) fn digest(db: &Connection) -> Result<String> {
-    projection(db, false)
+    projection(db, Contents::Review)
 }
 
 /// An active native profile can legitimately have reclaimed old private
 /// rows. A backup must bind exactly what remains, including packed blocks
 /// that a normal initial conversion checks against its separate manifest.
 pub(super) fn backup_digest(db: &Connection) -> Result<String> {
-    projection(db, true)
+    projection(db, Contents::Backup)
 }
 
-fn projection(db: &Connection, backup: bool) -> Result<String> {
+/// A partial import may contain only the pristine profile and the rows
+/// replayed and authenticated by the two stream readers. In particular,
+/// settings, active queues and retention metadata must not have changed.
+pub(super) fn baseline(db: &Connection) -> Result<String> {
+    projection(db, Contents::Loading)
+}
+
+enum Contents {
+    Loading,
+    Review,
+    Backup,
+}
+
+impl Contents {
+    fn includes(&self, table: &str) -> bool {
+        match self {
+            Self::Loading => !matches!(
+                table,
+                "zeek_history_transfer"
+                    | "zeek_history_rows"
+                    | "zeek_history_owners"
+                    | "zeek_history_stream_chunks"
+                    | "zeek_history_graph"
+                    | "zeek_history_dependencies"
+                    | "zeek_history_chunks"
+                    | "zeek_history_chunk_references"
+            ),
+            Self::Review => !matches!(
+                table,
+                "zeek_backup_review"
+                    | "zeek_history_rows"
+                    | "zeek_history_chunks"
+                    | "zeek_history_transfer"
+                    | "zeek_cutover"
+                    | "zeek_cutover_history"
+            ),
+            Self::Backup => table != "zeek_backup_review",
+        }
+    }
+}
+
+fn projection(db: &Connection, scope: Contents) -> Result<String> {
     let mut sha = Sha256::new();
     let mut tables = db.prepare(
         "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'
-          AND name<>'zeek_backup_review'
-          AND (?1 OR name NOT IN ('zeek_history_rows','zeek_history_chunks','zeek_history_transfer',
-                                  'zeek_cutover','zeek_cutover_history'))
           AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name",
     )?;
-    for name in tables.query_map([backup], |r| r.get::<_, String>(0))? {
+    for name in tables.query_map([], |r| r.get::<_, String>(0))? {
         let name = name?;
+        if !scope.includes(&name) {
+            continue;
+        }
         if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
             return Err(invalid());
         }
@@ -128,15 +169,98 @@ pub(super) fn integrity(db: &Connection) -> Result<()> {
 
 /// A private profile reader. It cannot create commands, invoke the model,
 /// ask for permissions, load live file contents, or recover running work.
-pub struct Inspection(crate::store::ReadView);
+pub struct Inspection {
+    view: crate::store::ReadView,
+    limits: Value,
+    _pin: std::fs::File,
+}
+
+const CONVERSATIONS: &[&str] = &[
+    "getWorkspace",
+    "listWorkspaces",
+    "getSession",
+    "getSessionTree",
+    "getSessionActivity",
+    "listSessions",
+    "getWorkingCopy",
+    "listMessages",
+    "searchMessages",
+    "getMessage",
+    "getTurn",
+    "listTurns",
+    "listSessionRuns",
+    "listTurnRuns",
+    "listSessionDevelopments",
+    "getRunSnapshot",
+];
+const EXECUTION: &[&str] = &[
+    "listCheckpoints",
+    "getChangeSet",
+    "listChangeSets",
+    "listChangeFiles",
+    "getRunMetrics",
+    "getRunOutputRate",
+    "getCheckpointDetails",
+    "getInvocation",
+    "listRunQuestions",
+    "listAttempts",
+    "listRunInputs",
+    "listInvocations",
+];
+const COORDINATION: &[&str] = &[
+    "listHyperConversations",
+    "getHyperConversation",
+    "listHyperConversationTurns",
+    "listHyperConversationInputs",
+    "listHyperObjectives",
+    "getHyperObjective",
+    "listHyperObjectiveInputs",
+    "listHyperRequirements",
+    "getHyperObjectiveProgress",
+    "listHyperTasks",
+    "getHyperTask",
+    "listHyperTaskInstructions",
+    "getHyperInstructionSource",
+    "listHyperTaskDependencies",
+    "listHyperTaskReports",
+    "getHyperLatestProgressReport",
+    "listHyperDeliveryOutcomes",
+    "listHyperJointAttempts",
+    "getHyperReportReview",
+    "getHyperRestoreReview",
+    "listHyperNotifications",
+    "listHyperNotificationSources",
+    "listHyperTargetResolutions",
+];
 
 impl Inspection {
+    /// Only these data projections may be exposed by the maintenance listener.
+    /// Artifact exports, secrets, live files, model lookup and controls are excluded.
+    pub const READS: &[&[&str]] = &[
+        CONVERSATIONS,
+        EXECUTION,
+        COORDINATION,
+        crate::execution::CHANGE_READS,
+        &["getRun", "getHyperAgent"],
+    ];
+
     pub fn open(target: &Path, expected: &str) -> Result<Self> {
         let target = super::package::location(target, false)?;
         if !crate::profile::plain(&target.join("native.sqlite3"), false)? {
             return Err(invalid());
         }
         let profile = std::sync::Arc::new(crate::profile::Profile::claim(target)?);
+        // Windows keeps the verified file read-only until the last reader
+        // of this inactive candidate has drained.
+        let mut options = std::fs::File::options();
+        options.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            options.share_mode(1).custom_flags(0x00200000);
+        }
+        let pin = options.open(&profile.file).map_err(|_| invalid())?;
+        crate::profile::one_link(&pin)?;
         let mut db = crate::profile::Profile::reader(&profile.file)?;
         let tx = db.transaction()?;
         if super::backup::marker(&tx)?.is_some() {
@@ -147,9 +271,37 @@ impl Inspection {
         let epoch = tx.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
             r.get(0)
         })?;
+        let limits: String = tx.query_row(
+            "SELECT json_extract(body,'$.limits') FROM zeek_settings WHERE id=1",
+            [],
+            |r| r.get(0),
+        )?;
+        let limits = parse(&limits)?;
         tx.commit()?;
-        Ok(Self(crate::store::ReadView::new(profile, epoch)))
+        Ok(Self {
+            view: crate::store::ReadView::new(profile, epoch),
+            limits,
+            _pin: pin,
+        })
     }
+
+    pub fn limits(&self) -> &Value {
+        &self.limits
+    }
+
+    /// This sealed profile has no event publisher. A dormant subscription
+    /// validates the same scope and cursor as the live service without
+    /// exposing archived logs or manufacturing new business events.
+    pub async fn subscribe(
+        &self,
+        scope: crate::events::Subscription,
+        cursor: Option<String>,
+    ) -> Result<()> {
+        self.view
+            .read(move |db| scope.start(db, cursor.as_deref()).map(|_| ()))
+            .await
+    }
+
     pub async fn read(&self, mut request: crate::Call) -> Result<crate::Reply> {
         use crate::{conversations, execution};
         if request.body != Value::Null
@@ -159,41 +311,28 @@ impl Inspection {
             return Err(invalid());
         }
         request.now = crate::utc_now();
-        request.epoch = self.0.epoch().to_owned();
+        request.epoch = self.view.epoch().to_owned();
         if execution::CHANGE_READS.contains(&request.operation.as_str()) {
-            return execution::inspect_changes(&self.0, request).await;
+            return execution::inspect_changes(&self.view, request).await;
         }
-        self.0
+        let limits = self.limits.clone();
+        self.view
             .read(move |db| match request.operation.as_str() {
-                "getWorkspace"
-                | "listWorkspaces"
-                | "getSession"
-                | "getSessionTree"
-                | "getSessionActivity"
-                | "listSessions"
-                | "getWorkingCopy"
-                | "listMessages"
-                | "searchMessages"
-                | "getMessage"
-                | "getTurn"
-                | "listTurns"
-                | "listSessionRuns"
-                | "listTurnRuns"
-                | "listSessionDevelopments"
-                | "getRunSnapshot" => conversations::handle(db, &request),
-                "listCheckpoints"
-                | "getChangeSet"
-                | "listChangeSets"
-                | "listChangeFiles"
-                | "getRunMetrics"
-                | "getRunOutputRate"
-                | "listRunArtifacts"
-                | "getCheckpointDetails"
-                | "getInvocation"
-                | "listRunQuestions"
-                | "listAttempts"
-                | "listRunInputs"
-                | "listInvocations" => execution::handle(db, &request),
+                op if CONVERSATIONS.contains(&op) => conversations::handle(db, &request),
+                op if EXECUTION.contains(&op) || op == "listRunArtifacts" => {
+                    execution::handle(db, &request)
+                }
+                op if COORDINATION.contains(&op) => crate::hyper::handle(db, &request, &limits),
+                "getHyperAgent" => crate::hyper::inspect_state(db, &request, &limits),
+                "getRun" => {
+                    let id = request
+                        .parameter("run_id")
+                        .ok_or_else(crate::Error::missing)?;
+                    crate::visible_run(db, id)?;
+                    let run = conversations::current(db, "run", id)?;
+                    let version = run["version"].as_i64().ok_or_else(invalid)?;
+                    Ok(crate::Reply::json(200, run).version(version))
+                }
                 _ => Err(crate::Error::new(
                     403,
                     "permission_denied",

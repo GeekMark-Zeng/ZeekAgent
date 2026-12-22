@@ -1,5 +1,7 @@
 use super::*;
 use zeekagent_storage::{Call, history::cutover as service};
+#[path = "cutover/studio.rs"]
+mod studio;
 
 struct Exercise {
     case: Case,
@@ -12,12 +14,21 @@ struct Exercise {
 
 impl Exercise {
     fn new() -> Self {
-        let case = Case::boundary("cutover");
+        Self::layout(None)
+    }
+    fn layout(studio: Option<(&str, &str)>) -> Self {
+        let mut case = Case::boundary("cutover");
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .nth(3)
             .unwrap();
-        let source = case.source.join("profile");
+        let mut source = case.source.join("profile");
+        if let Some((name, target)) = studio {
+            let studio_root = case.source.join(name);
+            fs::rename(source, &studio_root).unwrap();
+            source = studio_root;
+            case.target = case.source.join(target);
+        }
         let backup = case.source.join("cold.db");
         let legacy = if cfg!(windows) {
             root.join(".venv/Scripts/python.exe")
