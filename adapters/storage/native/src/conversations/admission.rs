@@ -179,10 +179,11 @@ fn configuration(
         .as_str()
         .or_else(|| agent["definition"]["model_ref"].as_str());
     let model = settings::resolve_model(conn, workspace, requested)?;
+    let key = crate::providers::model_index(conn, workspace, &model)?;
     let (scope, revision, binding): (String, i64, String) = conn.query_row(
         "SELECT scope,version,binding_json FROM zeek_model_bindings
          WHERE model_ref=?1 AND scope IN ('',?2) ORDER BY scope<>'' DESC LIMIT 1",
-        params![model, workspace],
+        params![key.as_ref(), workspace],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     let index: Value = serde_json::from_str(&binding)?;
@@ -199,7 +200,7 @@ fn configuration(
     }
     let provider = selected.source();
     if index["provider_resource_id"] != provider.id
-        || index["model_ref"] != model
+        || index["model_ref"] != key.as_ref()
         || index["version"] != provider.version
         || u64::try_from(revision).ok() != Some(provider.version)
         || provider.workspace_id.as_deref().unwrap_or_default() != scope

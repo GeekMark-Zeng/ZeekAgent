@@ -86,11 +86,12 @@ pub fn resolve_model(
     if choice.trim().is_empty() {
         return Err(Error::invalid("A model reference cannot be empty."));
     }
+    let key = crate::providers::model_index(conn, workspace, choice)?;
     let enabled = conn
         .query_row(
             "SELECT enabled FROM zeek_model_bindings WHERE model_ref=?1 AND scope IN ('',?2)
          ORDER BY scope<>'' DESC LIMIT 1",
-            params![choice, workspace],
+            params![key.as_ref(), workspace],
             |r| r.get::<_, bool>(0),
         )
         .optional()?

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use rusqlite::{Connection, params};
 use serde_json::Value;
@@ -31,6 +31,46 @@ pub(super) fn selector(value: &str) -> Result<String> {
         output.push((digit()? * 16 + digit()?) as u8);
     }
     String::from_utf8(output).map_err(|_| invalid("Invalid encoded provider reference."))
+}
+
+fn provider_key<'a>(db: &Connection, owner: Option<&str>, key: &'a str) -> Result<Cow<'a, str>> {
+    if !key.contains('%') {
+        return Ok(Cow::Borrowed(key));
+    }
+    let name = selector(key)?;
+    if name.chars().any(|c| c == '/' || c.is_control())
+        || name
+            .as_bytes()
+            .windows(3)
+            .any(|w| w[0] == b'%' && w[1].is_ascii_hexdigit() && w[2].is_ascii_hexdigit())
+    {
+        return Err(invalid("Invalid encoded provider reference."));
+    }
+    // A literal key in either visible layer must not become a route to
+    // another service because a saved reference resembles a URI escape.
+    if db.prepare_cached(
+        "SELECT 1 FROM zeek_providers WHERE deleted=0 AND (workspace_id IS NULL OR workspace_id=?1)
+           AND ?2 IN (id,source_key,json_extract(entry_json,'$.id'))"
+    )?.exists(params![owner,key])? {
+        return Err(conflict("The encoded provider reference is ambiguous."));
+    }
+    Ok(Cow::Owned(name))
+}
+
+/// The catalog indexes source aliases in their original spelling. Look up
+/// that key while preserving the user's reference and the entire model ID.
+pub(crate) fn model_index<'a>(
+    db: &Connection,
+    owner: Option<&str>,
+    reference: &'a str,
+) -> Result<Cow<'a, str>> {
+    let Some((key, model)) = reference.split_once('/') else {
+        return Ok(Cow::Borrowed(reference));
+    };
+    match provider_key(db, owner, key)? {
+        Cow::Borrowed(_) => Ok(Cow::Borrowed(reference)),
+        Cow::Owned(name) => Ok(Cow::Owned(format!("{name}/{model}"))),
+    }
 }
 
 /// Resolve the provider before looking at the profile. A disabled or incomplete workspace
@@ -147,7 +187,13 @@ fn load_model(
         .split_once('/')
         .filter(|(key, name)| !key.is_empty() && !name.is_empty())
         .ok_or_else(|| invalid("Use provider/model for a model reference."))?;
-    resolve(db, owner, &selector(key)?, Some(reference), wrappers)
+    resolve(
+        db,
+        owner,
+        &provider_key(db, owner, key)?,
+        Some(reference),
+        wrappers,
+    )
 }
 
 pub fn load_binding(db: &Connection, owner: Option<&str>, reference: &str) -> Result<Binding> {
