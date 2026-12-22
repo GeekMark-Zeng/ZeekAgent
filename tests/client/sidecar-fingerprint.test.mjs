@@ -16,6 +16,8 @@ function fixture(t) {
     "apps/server/src/main.rs",
     "tooling/migration/native/src/main.rs",
     "contracts/api/openapi/openapi.json",
+    "contracts/events/stored-event.schema.json",
+    "contracts/schemas/verification-report.schema.json",
     "adapters/storage/native/src/layout.sql",
     "apps/server/main.py",
     "apps/cli/src/main.rs",
@@ -48,6 +50,8 @@ test("native build input changes invalidate the release cache", (t) => {
     "apps/supervisor/src/main.rs",
     "adapters/storage/native/src/layout.sql",
     "contracts/api/openapi/openapi.json",
+    "contracts/events/stored-event.schema.json",
+    "contracts/schemas/verification-report.schema.json",
   ]) {
     const before = digest();
     writeFileSync(join(root, input), "updated");

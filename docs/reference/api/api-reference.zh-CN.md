@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # CoreService HTTP 接口
@@ -19,6 +19,16 @@ Invoke-RestMethod "$base/api/v1/capabilities"
 $schema = Invoke-RestMethod "$base/openapi.json"
 $schema.info
 ~~~
+
+### 识别离线复核实例
+
+按[恢复指南](../../guides/recovery.zh-CN.md)启动已核对的候选库，使用进程报告的 `127.0.0.1` 地址和确切端口。此时 `/readyz` 返回 `mode: history-review`，响应头带有 `X-ZeekAgent-Mode: history-review`。读取资源前先看服务能力中的 `implemented_operations`。
+
+复核实例只接受受支持的 GET 请求，请求不能带正文、`If-Match` 或 `Idempotency-Key`。写请求返回 HTTP 403。事件流仅保活，服务不派工。再次离线维护或激活之前，先关闭复核进程。
+
+### 确认重放
+
+使用 `previewResume` 核对所选检查点、文件差异和先前操作。调用 `resumeRun` 并指定 `action=replay` 时，提交该预览的标识、影响摘要、检查点引用、执行代次和版本。创建新执行前，服务再次核实原始输入和任务归属。较早的检查点不能沿用后续答复，也不能提前使用接管后才授予的权限。结果未知的操作需要单独核对。
 
 ### 组装请求
 

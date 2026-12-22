@@ -52,7 +52,20 @@ npm run desktop:dev
 
 In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the renderer to the local Vite app. To debug Rust, choose **CoreService: Attach native** after startup. Use `fields.service_pid` from this launch’s `service_ready` event in `logs\studio-dev.log` under the profile. This is the verified `zeekagent-server.exe` process. Use matching symbols from `target\release` and keep the build that produced them.
 
-**Database changes.** When a revision or framework changes, follow [the offline migration checklist](recovery.md) for the existing development profile. Keep migration out of app startup.
+### Data directories and application updates
+
+When a revision or framework changes, follow [the offline migration checklist](recovery.md) for the existing development profile. Studio never runs a migration on startup.
+
+| Profile | Entry and fresh database | Sibling for an offline conversion |
+| --- | --- | --- |
+| Development | `core-dev` | `core-dev.native` |
+| Installed | `core` | `core.native` |
+
+Keep the entry and its sibling in the same Studio directory. The entry retains the old database and its retirement marker. Once the operator activates the conversion, the connection dialog shows the physical sibling that holds the database, protected credentials, settings and attachments. If either directory changes identity, the marker no longer matches or the candidate awaits review, stop and inspect the offline status. Do not recreate a missing directory.
+
+During observation, keep the exact service and previous program in place. A clean rollback releases the old writer only after both programs stop and the service proves there were no new writes or effects. If a rollback is held, resolve it through offline recovery. Completing observation permits program updates and permanently closes automatic rollback.
+
+`npm run prepare:sidecar` checks the default profile root and any `STUDIO_PROFILE_DIR` before replacing binaries. It verifies the installed receipt before discarding the previous build. After an interruption, rerun that command with Studio closed. Keep any unresolved `.swap` directory for recovery.
 
 **Startup errors.** An occupied directory belongs to another process. Check the owner before reconnecting. For an incompatible or unfamiliar database, the connection dialog points to the data and log paths and offers the offline tool’s help. Keep the original directory intact. An old provider reference cannot cause the desktop to load an interpreter or install dependencies.
 

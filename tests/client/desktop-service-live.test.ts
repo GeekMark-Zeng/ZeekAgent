@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  copyFile,
   mkdir,
   readFile,
   rm,
@@ -7,9 +8,10 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { nativeRuntime, desktopFixture } from "./helpers/native-runtime";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ServiceManager } from "../../apps/desktop/service/manager";
+import { bundledRuntime } from "../../apps/desktop/runtime/bundled";
 import { DiagnosticLog } from "../../apps/desktop/main/diagnostics";
 import { CoreClient } from "../../apps/desktop/transport/http";
 import type { ServicePaths } from "../../apps/desktop/service/paths";
@@ -167,6 +169,30 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       },
       30000,
     );
+
+    it("does not launch an uncommitted installation even when the complete executable set is present", async () => {
+      const { manager, paths, root } = await fixture();
+      paths.runtime = join(root, "core-runtime");
+      await mkdir(paths.runtime);
+      await mkdir(paths.runtime + ".swap");
+      for (const file of Object.values(bundledRuntime(nativeRuntime)))
+        await copyFile(file, join(paths.runtime, basename(file)));
+      await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "sidecar_missing" } });
+      await expect(stat(paths.dataDir)).rejects.toMatchObject({ code: "ENOENT" });
+    }, 30000);
+
+    it("cannot hide a sibling candidate by creating a missing Studio data directory", async () => {
+      const { manager, paths, root } = await fixture();
+      paths.dataDir = join(root, "core-dev");
+      const candidate = paths.dataDir + ".native";
+      await mkdir(candidate);
+      await writeFile(join(candidate, "native.sqlite3"), "not verified");
+      await expect(manager.connect()).rejects.toMatchObject({
+        detail: { code: "sidecar_database_incompatible" },
+      });
+      await expect(stat(paths.dataDir)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await readFile(join(candidate, "native.sqlite3"), "utf8")).toBe("not verified");
+    });
 
     it("does not interpret or change obsolete SDK files when reopening a native profile", async () => {
       const { manager, paths, log } = await fixture();

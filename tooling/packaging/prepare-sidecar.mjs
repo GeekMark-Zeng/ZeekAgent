@@ -3,12 +3,14 @@ import { dirname, join } from "node:path";
 import { layout } from "../layout.mjs";
 import {
   assertRuntimeStopped,
+  recoverGeneratedDirectory,
   replaceGeneratedDirectory,
 } from "../build/generated-directory.mjs";
 import { prepareBrowserSdk } from "./prepare-browser-sdk.mjs";
 import { sidecarFingerprint } from "./sidecar-fingerprint.mjs";
 import {
   checked,
+  checkStudioUpdate,
   prepareNative,
   target,
   verifyRuntime,
@@ -28,6 +30,8 @@ if (!compiler.split(/\r?\n/).includes("host: " + target)) {
   );
 }
 const fingerprint = () => sidecarFingerprint(repository, compiler, target);
+mkdirSync(dirname(destination), { recursive: true });
+recoverGeneratedDirectory(destination, dirname(destination));
 const sourceHash = fingerprint();
 if (
   !process.argv.includes("--force") &&
@@ -54,12 +58,13 @@ try {
   writeReceipt(staging, sourceHash, operations, compiler);
   if (!verifyRuntime(staging, sourceHash))
     throw new Error("The prepared runtime is incomplete.");
-  mkdirSync(dirname(destination), { recursive: true });
-  replaceGeneratedDirectory(
-    staging,
-    destination,
-    join(repository, "desktop-resources"),
-  );
+  replaceGeneratedDirectory(staging, destination, dirname(destination), {
+    beforeSwap: () => checkStudioUpdate(staging, destination),
+    verifyInstalled: (installed) => {
+      if (!verifyRuntime(installed, sourceHash) || fingerprint() !== sourceHash)
+        throw new Error("The installed CoreService failed verification. Retaining the previous runtime.");
+    },
+  });
   console.log(
     "Prepared bundled native CoreService (" + operations + " operations).",
   );

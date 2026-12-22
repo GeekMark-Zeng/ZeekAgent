@@ -61,7 +61,7 @@ reviewed: 2026-12-22
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [桌面桥接](reference/studio-ipc.zh-CN.md) | 现行 | 2026-12-22 | 03046925a6f6 |
-| [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-19 | 08ca3ff748e7 |
+| [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-22 | 7615b8cdcab5 |
 
 ## reference/api
 

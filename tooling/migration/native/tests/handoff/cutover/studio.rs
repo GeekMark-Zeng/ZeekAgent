@@ -54,6 +54,14 @@ fn prepare_rejects_a_studio_target_outside_the_reserved_sibling_without_fencing_
     assert!(service::status(&e.case.target).is_err());
 }
 
+#[test]
+fn prepare_does_not_bind_a_reserved_studio_sibling_to_an_unrelated_owner() {
+    let e = Exercise::layout(Some(("other-service", "core-dev.native")));
+    assert!(service::prepare(e.request()).is_err());
+    assert!(!e.marker().exists());
+    assert!(service::status(&e.case.target).is_err());
+}
+
 #[tokio::test]
 async fn completed_studio_switch_keeps_the_original_marker_and_both_physical_identities() {
     let e = Exercise::layout(Some(("core", "core.native")));
@@ -67,14 +75,22 @@ async fn completed_studio_switch_keeps_the_original_marker_and_both_physical_ide
         .await
         .unwrap();
     let marker = fs::read(e.marker()).unwrap();
+    Store::open(e.case.target.clone())
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
     fs::write(e.marker(), b"unknown guard").unwrap();
     assert!(Store::open(e.source.clone()).await.is_err());
+    assert!(Store::open(e.case.target.clone()).await.is_err());
     fs::write(e.marker(), &marker).unwrap();
     let original = e.case.source.join("preserved");
     fs::rename(&e.source, &original).unwrap();
     fs::create_dir(&e.source).unwrap();
     fs::write(e.marker(), marker).unwrap();
     assert!(Store::open(e.source.clone()).await.is_err());
+    assert!(Store::open(e.case.target.clone()).await.is_err());
     assert!(!e.source.join("native.sqlite3").exists());
 }
 

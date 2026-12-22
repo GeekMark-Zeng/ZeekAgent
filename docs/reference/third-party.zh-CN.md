@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # 第三方依赖与分发
@@ -10,9 +10,14 @@ reviewed: 2026-12-19
 | 组件 | 依据 |
 | --- | --- |
 | 桌面端、Electron 与打包 | [package.json](../../package.json) · [npm 锁文件](../../package-lock.json) |
-| Python 服务 | [pyproject.toml](../../pyproject.toml) · [uv.lock](../../uv.lock) · [运行时约束](../../requirements.lock.txt) |
-| 随包环境 | [装配脚本](../../tooling/packaging/prepare-sidecar.mjs) · [第三方文件](../../resources/vendor/) |
+| 原生服务、CLI、监督进程、退出监视器、浏览器工作进程和迁移工具 | [Cargo 工作区](../../Cargo.toml) · [Cargo.lock](../../Cargo.lock) |
+| 原生运行环境、隔离代理与浏览器 SDK | [装配脚本](../../tooling/packaging/prepare-sidecar.mjs) · [运行环境校验](../../tooling/packaging/native-runtime.mjs) · [第三方文件](../../resources/vendor/) |
+| 旧版离线导出与兼容测试样本 | [pyproject.toml](../../pyproject.toml) · [uv.lock](../../uv.lock) · [旧版依赖约束](../../requirements.lock.txt) |
 
-分批升级相关依赖。查看锁文件差异，重建受影响产物，检查服务启动、浏览器隔离、模型适配和数据兼容。分发时保留第三方声明与许可证，发布前按实际包内容复核。
+[构建 Studio](../guides/studio-development.zh-CN.md) 时使用根目录的 npm 和 Cargo 锁文件。随包核心服务运行时无需 Python，也不会临时安装模型 SDK。单独保留旧版锁定环境，供[离线导出](../guides/recovery.zh-CN.md)和兼容测试使用。实验项目独立管理依赖。
 
-在根目录用 npm 和 uv 分别管理前端与服务端依赖，各用一份锁文件。实验项目独立管理依赖。
+### 升级与发布核对
+
+1. 分批升级相关依赖。查看锁文件差异，重建受影响产物，检查服务启停、浏览器隔离、模型适配、旧数据和恢复。
+2. 核对装配后的 `core-runtime` 目录，包括正式构建的可执行文件、固定版本的 `wxc-exec.exe` 隔离代理、`browser_sdk/` 和安装清单。保留 `RUST-NOTICES.txt`、`MXC-LICENSE.md` 以及客户端和浏览器依赖随附的第三方声明。
+3. 按实际分发包复核文件、许可证和签名状态。切换数据目录的观察期内，保持已绑定的程序不变。

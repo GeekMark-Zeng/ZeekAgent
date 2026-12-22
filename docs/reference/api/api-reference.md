@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-22
 ---
 
 # CoreService HTTP API
@@ -19,6 +19,16 @@ Invoke-RestMethod "$base/api/v1/capabilities"
 $schema = Invoke-RestMethod "$base/openapi.json"
 $schema.info
 ~~~
+
+### Recognize an offline review
+
+Launch the verified candidate using the [recovery guide](../../guides/recovery.md). Use the exact `127.0.0.1` address and port reported by the process. On that listener, `/readyz` returns `mode: history-review` and responses carry `X-ZeekAgent-Mode: history-review`. Check `implemented_operations` in capabilities before reading a resource.
+
+Review accepts only supported GET requests without a body, `If-Match` or `Idempotency-Key`. Mutation requests receive HTTP 403. The event stream keeps the connection alive without dispatching work. Close the review process before offline maintenance or activation.
+
+### Confirm a replay
+
+Use `previewResume` to review the selected checkpoint, filesystem differences and previous effects. For `resumeRun` with `action=replay`, send the exact preview ID, impact digest, checkpoint reference, generation and version. The service rechecks the owner and original inputs before creating a new execution. Earlier checkpoints cannot borrow later answers or an assignment issued after the private work began. Resolve uncertain effects separately.
 
 ### Build a request
 

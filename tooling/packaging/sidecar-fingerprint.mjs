@@ -62,6 +62,8 @@ export function sidecarFingerprint(
   }
   for (const folder of [
     "contracts/api/openapi",
+    "contracts/events",
+    "contracts/schemas",
     "resources/vendor/mxc",
     "resources/browser_sdk",
     "resources/project-runners",

@@ -41,6 +41,27 @@ export function checked(root, file, args) {
   return result.stdout.trim();
 }
 
+// The helper is always from the newly verified staging tree. Neither
+// profile is allowed to select an executable, a command or a candidate.
+export function checkStudioUpdate(stage, destination, env = process.env) {
+  const local = env.LOCALAPPDATA || env.APPDATA;
+  if (!local || !isAbsolute(local) || (env.STUDIO_PROFILE_DIR && !isAbsolute(env.STUDIO_PROFILE_DIR)))
+    throw new Error("Studio profile locations must be absolute before refreshing CoreService.");
+  const homes = new Set([join(local, "dev.zeekagent.studio")]);
+  if (env.STUDIO_PROFILE_DIR) homes.add(env.STUDIO_PROFILE_DIR);
+  for (const home of homes) {
+    const probe = spawnSync(
+      join(stage, "zeekagent-migrate.exe"),
+      ["check-runtime-update", "--studio-home", home, "--runtime", destination],
+      { cwd: stage, windowsHide: true, encoding: "utf8", timeout: 15000, maxBuffer: 4096 },
+    );
+    if (probe.error || probe.status !== 0 || probe.stdout.trim() !== '{"replaceable":true}')
+      throw new Error(
+        "Studio cannot safely replace CoreService. Preserve the original programs and check the offline cutover status.",
+      );
+  }
+}
+
 function sha(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }

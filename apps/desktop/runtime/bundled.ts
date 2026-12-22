@@ -23,9 +23,10 @@ export function bundledRuntime(directory: string) {
 }
 
 export async function requireBundledFile(path: string) {
-  const [directory, entry] = await Promise.all([
+  const [directory, entry, pending] = await Promise.all([
     lstat(dirname(path)).catch(() => null),
     lstat(path).catch(() => null),
+    lstat(dirname(path) + ".swap").then(() => true, error => error.code !== "ENOENT"),
   ]);
-  if (!directory?.isDirectory() || !entry?.isFile() || !entry.size) throw missing();
+  if (pending || !directory?.isDirectory() || !entry?.isFile() || !entry.size) throw missing();
 }

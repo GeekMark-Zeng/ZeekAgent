@@ -110,7 +110,7 @@ export class ServiceManager {
     return {
       mode: "managed",
       endpoint: this.process.endpoint,
-      data_dir: this.paths.dataDir,
+      data_dir: this.process.dataDir,
       log_path: this.paths.logPath,
       diagnostic_log_path: this.paths.diagnosticPath,
     };
@@ -126,7 +126,7 @@ export class ServiceManager {
         "managed_service_required",
         "Local adapter inspection is available only for the active built-in service.",
       );
-    return this.paths;
+    return { ...this.paths, dataDir: this.process.dataDir };
   }
   browserPairingKey(endpoint: string): string | null {
     return !this.stop.signal.aborted &&

@@ -1,14 +1,50 @@
 import { bundledRuntime, requireBundledFile } from "../runtime/bundled";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { open, mkdir, stat, rename, rm } from "node:fs/promises";
+import { open, lstat, mkdir, stat, rename, rm } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ServicePaths } from "./paths";
 import { failure } from "../transport/errors";
 import type { DiagnosticLog } from "../main/diagnostics";
 import { ServiceError } from "../../../packages/client-sdk/protocol";
+
+async function directory(path: string) {
+  try {
+    return (await lstat(path)).isDirectory();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    return false;
+  }
+}
+
+async function prepareDirectory(dataDir: string) {
+  const paired = /^(core|core-dev)$/i.test(basename(dataDir))
+    ? await directory(dataDir + ".native")
+    : undefined;
+  if (paired === false || (paired && !(await directory(dataDir)))) {
+    throw failure(
+      "sidecar_database_incompatible",
+      "This data directory cannot be opened by the current service. Existing files were preserved. Check the service log.",
+    );
+  }
+  if (!paired) await mkdir(dataDir, { recursive: true });
+  return !!paired;
+}
+
+function reportFailure(error: unknown, paths: ServicePaths, migrate: string): never {
+  if (error instanceof ServiceError) {
+    error.detail.details = {
+      log_path: paths.logPath,
+      data_dir: paths.dataDir,
+      ...(error.code === "sidecar_database_incompatible" && {
+        migration_help_command: "& '" + migrate.replaceAll("'", "''") + "' --help",
+      }),
+    };
+  }
+  throw error;
+}
 
 export class OwnedService {
   private stopped = false;
@@ -19,6 +55,7 @@ export class OwnedService {
     readonly child: ChildProcessWithoutNullStreams,
     private diagnostic: DiagnosticLog,
     exited: Promise<void>,
+    readonly dataDir: string,
     readonly browserKey = "",
   ) {
     this.exited = exited;
@@ -40,7 +77,8 @@ export class OwnedService {
     const runtime = bundledRuntime(paths.runtime);
     await Promise.all(Object.values(runtime).map(requireBundledFile));
     if (stop.aborted) throw failure("studio_exiting", "Studio is shutting down.");
-    await mkdir(paths.dataDir, { recursive: true });
+    const paired = await prepareDirectory(paths.dataDir).catch(error => reportFailure(error, paths, runtime.migrate));
+    const dataDir = paired ? paths.dataDir + ".native" : paths.dataDir;
     await mkdir(dirname(paths.logPath), { recursive: true });
     if (
       ((await stat(paths.logPath).catch(() => null))?.size ?? 0) >
@@ -79,6 +117,7 @@ export class OwnedService {
       child,
       diagnostic,
       exited,
+      paths.dataDir,
       browserKey,
     );
     diagnostic.record("service_started", { pid: child.pid });
@@ -185,6 +224,7 @@ export class OwnedService {
             if (
               !childPid ||
               value.pid !== childPid ||
+              (value.paired_profile ?? false) !== paired ||
               !url.port
             )
               throw failure(
@@ -199,19 +239,10 @@ export class OwnedService {
         if (stop.aborted) abort();
       });
       diagnostic.record("service_ready", { pid: child.pid, service_pid: childPid });
-      return new OwnedService(endpoint, child, diagnostic, exited, browserKey);
+      return new OwnedService(endpoint, child, diagnostic, exited, dataDir, browserKey);
     } catch (error) {
       await temporary.shutdown();
-      if (error instanceof ServiceError) {
-        error.detail.details = {
-          log_path: paths.logPath,
-          data_dir: paths.dataDir,
-          ...(error.code === "sidecar_database_incompatible" && {
-            migration_help_command: "& '" + runtime.migrate.replaceAll("'", "''") + "' --help",
-          }),
-        };
-      }
-      throw error;
+      reportFailure(error, { ...paths, dataDir }, runtime.migrate);
     }
   }
 
