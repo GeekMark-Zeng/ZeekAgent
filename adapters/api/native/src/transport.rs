@@ -127,7 +127,12 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
         }
     }
     let (spec, mut call) = app.catalog.resolve(&path, method.as_str())?;
-    spec.parameters(&mut call, request.uri().query().unwrap_or(""))?;
+    if let Err(err) = spec.parameters(&mut call, request.uri().query().unwrap_or("")) {
+        if call.operation != "streamEvents" {
+            zeekagent_storage::conversations::check_container(&app.store, &call).await?;
+        }
+        return Err(err);
+    }
     call.epoch = app.store.epoch().into();
     if call.operation == "completeAuthorizationCallback" {
         if method != Method::GET
@@ -161,6 +166,20 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
             access::one(headers, "last-event-id")?.map(str::to_owned),
         )
         .await;
+    }
+    if matches!(
+        call.operation.as_str(),
+        "listProviderIntegrations" | "getProviderIntegration"
+    ) {
+        let mut reply = invoke(app, call, None, false).await?;
+        reply.body.sort_all_objects();
+        let digest = zeekagent_storage::effects::digest(&reply.body)?;
+        let mut out = response(reply)?;
+        out.headers_mut().insert(
+            header::ETAG,
+            HeaderValue::from_str(&format!("\"{digest}\"")).map_err(|_| Error::unavailable())?,
+        );
+        return Ok(out);
     }
     if call.operation == "getArtifactContent" {
         let artifact = call
@@ -201,7 +220,14 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
             )
             .await;
         }
-        if mime != "application/json" || call.operation == "uploadArtifact" {
+        if call.operation == "uploadArtifact" && mime == "application/json" {
+            return Err(Error::new(
+                422,
+                "invalid_request",
+                "One uploaded file is required.",
+            ));
+        }
+        if mime != "application/json" {
             return Err(Error::new(
                 415,
                 "unsupported_media_type",
@@ -219,7 +245,10 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
         } else {
             parse_json(&bytes, bounds)?
         };
-        spec.validate(&call.body)?;
+        if let Err(err) = spec.validate(&call.body) {
+            zeekagent_storage::conversations::check_container(&app.store, &call).await?;
+            return Err(err);
+        }
     }
     if write_epoch(&method, &call)
         && call.body["database_epoch"]

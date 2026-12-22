@@ -315,6 +315,34 @@ pub(crate) fn current(conn: &Connection, kind: &str, id: &str) -> Result<Value> 
     Ok(resource)
 }
 
+/// Preserve missing-container semantics on a rejected API request. Successful
+/// operations always check their own scope again inside the owning transaction.
+pub async fn check_container(store: &crate::Store, req: &Call) -> Result<()> {
+    let id = |field: &str| {
+        req.parameter(field)
+            .or_else(|| req.query.get(field).map(String::as_str))
+            .or_else(|| req.body[field].as_str())
+            .filter(|v| !v.is_empty())
+            .map(String::from)
+    };
+    let session = id("session_id");
+    let workspace = id("workspace_id");
+    if session.is_none() && workspace.is_none() {
+        return Ok(());
+    }
+    store
+        .read(move |db| {
+            if let Some(id) = session {
+                require_session(db, &id, false)?;
+            }
+            if let Some(id) = workspace {
+                require_workspace(db, &id, false)?;
+            }
+            Ok(())
+        })
+        .await
+}
+
 fn require_workspace(conn: &Connection, id: &str, writable: bool) -> Result<()> {
     let archived: bool = conn
         .query_row(
