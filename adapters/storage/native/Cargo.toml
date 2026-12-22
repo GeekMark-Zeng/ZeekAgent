@@ -15,6 +15,7 @@ getrandom = "0.4"
 ring = "0.17"
 hex.workspace = true
 hmac.workspace = true
+ignore = "0.4"
 jsonschema = { version = "0.37", default-features = false }
 rusqlite.workspace = true
 serde.workspace = true

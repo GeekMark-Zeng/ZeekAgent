@@ -194,6 +194,7 @@ pub(super) fn rebuild(db: &Connection, req: &Call, run: &Run, source: &Value) ->
     } else {
         old["harness"].clone()
     };
+    crate::verification::configured::inherit(&mut config, old, false)?;
     config["historical_boundary"] = json!({"source":source,"allowed_tools":permission_tools,
         "permission_revision":super::super::permission_revision(db,&run.session)?});
     config["workflow_tools"] = json!([]);
@@ -267,6 +268,7 @@ pub(crate) fn restrict_replay(
         frozen["replay_input_parts"] = parts.clone();
     }
     let legacy = run.snapshot["graph_version"] != "zeek-native-v1";
+    crate::verification::configured::inherit(frozen, previous, !legacy)?;
     let inherited = previous.get("historical_boundary");
     if !legacy && inherited.is_none() {
         return Ok(());

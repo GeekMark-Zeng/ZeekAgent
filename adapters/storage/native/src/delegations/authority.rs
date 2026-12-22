@@ -647,6 +647,15 @@ pub(crate) fn check_action(
     key: &str,
 ) -> Result<FileScope> {
     let scope = guard_keyed(db, lease, invocation, tool, key)?;
+    if let Some((_, name)) = key
+        .strip_prefix("verify/")
+        .and_then(|id| id.split_once("/project-check/"))
+    {
+        if tool != "run_validation" {
+            return Err(forbidden());
+        }
+        crate::verification::configured::validate_dispatch(db, lease, invocation, name, args)?;
+    }
     match tool {
         "delete_directory" => {
             let path = field(args, "path")?;

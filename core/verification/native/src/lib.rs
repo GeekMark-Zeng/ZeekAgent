@@ -21,8 +21,8 @@ mod report;
 pub use references::AssertionCatalog;
 mod requirements;
 pub use assessment::{
-    Assessment, CoverageReview, Issue, Item, Status, Witness, assess, assess_explicit,
-    replay_coverage,
+    Assessment, CoverageReview, Issue, Item, ProjectCommand, Status, Witness, assess,
+    assess_explicit, replay_coverage,
 };
 pub use browser::BrowserProof;
 pub use command::{

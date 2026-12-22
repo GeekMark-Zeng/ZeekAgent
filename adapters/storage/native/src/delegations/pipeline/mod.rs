@@ -54,37 +54,31 @@ fn configured(
     let mut plan: ModulePlan =
         serde_json::from_value(args["plan"].clone()).map_err(|_| conflict())?;
     plan.validate().map_err(translate)?;
-    let current = crate::settings::read(db)?;
-    let mut limit = 3;
-    for source in [&lease.configuration["pipeline"], &current["pipeline"]] {
-        let checks = &source["verification"];
-        limit = limit.min(checks["max_repairs"].as_u64().unwrap_or(3).min(3) as usize);
-        if checks["enabled"] == false {
+    let limit = usize::from(crate::verification::effective::Repairs::load(db, lease)?.ceiling);
+    let paths = plan
+        .modules
+        .iter()
+        .flat_map(|m| m.files.iter().map(String::as_str))
+        .collect::<Vec<_>>();
+    for required in crate::verification::configured::module_rules(db, lease, &paths)? {
+        if plan.scopes.iter().any(|scope| {
+            scope.required()
+                && scope.level != "module"
+                && scope.check == required
+                && scope.module_ids.len() == plan.modules.len()
+        }) {
             continue;
         }
-        for required in checks["checks"].as_array().into_iter().flatten() {
-            if required["enabled"] == false
-                || required["required"] == false
-                || plan.scopes.iter().any(|scope| {
-                    scope.required()
-                        && scope.level != "module"
-                        && scope.check == *required
-                        && scope.module_ids.len() == plan.modules.len()
-                })
-            {
-                continue;
-            }
-            let id = format!("required_{}", &digest(required)[7..31]);
-            plan.scopes.push(CheckScope {
-                id,
-                level: "overall".into(),
-                module_ids: plan.modules.iter().map(|m| m.id.clone()).collect(),
-                requirement_ids: vec![],
-                relationship_ids: vec![],
-                input_paths: vec![],
-                check: required.clone(),
-            });
-        }
+        let id = format!("required_{}", &digest(&required)[7..31]);
+        plan.scopes.push(CheckScope {
+            id,
+            level: "overall".into(),
+            module_ids: plan.modules.iter().map(|m| m.id.clone()).collect(),
+            requirement_ids: vec![],
+            relationship_ids: vec![],
+            input_paths: vec![],
+            check: required,
+        });
     }
     plan.validate().map_err(translate)?;
     let files = authority::constraints(db, lease)?
@@ -211,6 +205,9 @@ fn repair(
     command: &Command<'_>,
     key: &str,
 ) -> Result<Value> {
+    if !crate::verification::effective::Repairs::load(db, lease)?.available() {
+        return Err(conflict().details(json!({"reason":"repair_budget_exhausted"})));
+    }
     let modules: Vec<String> = serde_json::from_value(command.arguments["module_ids"].clone())?;
     let feedback = field(command.arguments, "feedback")?;
     let batch = new_id("repair");

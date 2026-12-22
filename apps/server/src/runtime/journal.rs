@@ -183,10 +183,11 @@ fn verdict(
     req: &Call,
     frame: &mut Frame,
     checked: Option<Decision>,
+    not_selected: bool,
 ) -> Result<Option<Delivery>> {
     let lease = &frame.owner;
     let Some(checked) = checked else {
-        if frame.cursor.step() == Step::Review || mandatory(db, lease)? {
+        if frame.cursor.step() == Step::Review && !not_selected || mandatory(db, lease)? {
             return Ok(Some(Delivery {
                 verdict: "blocked",
                 source: frame.invocation.clone(),
@@ -292,7 +293,9 @@ pub async fn deliver(
             if execution::transfer_at_boundary(db, &req, &frame.owner, &frame.invocation)? {
                 return Ok(None);
             }
-            let decision = match checked? {
+            let checked = checked?;
+            let not_selected = matches!(checked, Some(crate::review::Review::NotSelected));
+            let decision = match checked {
                 Some(crate::review::Review::EntryIncomplete) => {
                     frame
                         .cursor
@@ -302,9 +305,9 @@ pub async fn deliver(
                     return Ok(Some(frame));
                 }
                 Some(crate::review::Review::Decided(decision)) => Some(decision),
-                None => None,
+                Some(crate::review::Review::NotSelected) | None => None,
             };
-            let Some(result) = verdict(db, &req, &mut frame, decision)? else {
+            let Some(result) = verdict(db, &req, &mut frame, decision, not_selected)? else {
                 save(db, &req, &frame)?;
                 return Ok(Some(frame));
             };

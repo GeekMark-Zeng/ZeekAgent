@@ -220,6 +220,17 @@ pub(crate) async fn workspace_request(
     prompt: &str,
     check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
 ) {
+    workspace_policy(permission, mode, rejected, prompt, ("goal", None), check).await
+}
+
+pub(crate) async fn workspace_policy(
+    permission: &str,
+    mode: &str,
+    rejected: bool,
+    prompt: &str,
+    (strategy, policy): (&str, Option<Value>),
+    check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
     let project = temp.path().join("project");
@@ -233,6 +244,10 @@ pub(crate) async fn workspace_request(
     store.write(move |db|{
         providers::handle(db,&req)?;
         db.execute("UPDATE zeek_settings SET body=json_set(body,'$.default_model_ref','fixture/model')",[])?;
+        if let Some(policy)=policy {
+            db.execute("UPDATE zeek_settings SET body=json_set(body,'$.pipeline.verification',json(?))",
+                [policy.to_string()])?;
+        }
         Ok(())
     }).await.unwrap();
     let workspace = publish(&store, "createWorkspace", json!({"root_path":project}))
@@ -240,7 +255,7 @@ pub(crate) async fn workspace_request(
         .unwrap();
     publish(&store,"createSessionFromMessage",json!({
          "workspace_id":workspace["id"],"permission_level":permission,"execution_mode":"trusted_local",
-         "verification_strategy":"goal","harness_mode":mode,
+         "verification_strategy":strategy,"harness_mode":mode,
          "input":{"content_blocks":[{"type":"text","text":prompt}]}
     })).await.unwrap();
     let host = Host {

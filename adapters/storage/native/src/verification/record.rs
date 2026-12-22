@@ -44,9 +44,6 @@ fn history(db: &Connection, lease: &Lease, revision: u64) -> Result<ReviewHistor
         Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
     })? {
         let (op, key) = item?;
-        if op == "repair_product" {
-            history.repairs = history.repairs.saturating_add(1)
-        }
         if !matches!(op.as_str(), "independent_review" | "final_read_only_review") {
             history.read_only_followups.insert(key);
         }
@@ -76,8 +73,12 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     {
         return Ok(serde_json::from_value(doc["decision"].clone())?);
     }
-    let histories = history(db, lease, review.revision)?;
+    let mut histories = history(db, lease, review.revision)?;
+    let repairs = super::effective::Repairs::load(db, lease)?;
+    histories.repairs = repairs.spent;
     let mut decision = decide_review(plan, result, &histories);
+    repairs.constrain(&mut decision);
+    frozen.project.constrain(&mut decision, plan, result);
     if result.status == Status::Passed && decision.next != Next::Complete {
         return Err(conflict());
     }
@@ -166,6 +167,8 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     let doc = json!({
         "id":id,"version":revision,"round":round,"run_id":lease.run_id,"input_revision":review.revision,
         "evidence_watermark":watermark,
+        "project_policy":frozen.project.fingerprint,
+        "project_checks":frozen.project.selected,
         "requirement_key":digest(&json!(review.request.requirements)),
         "regression_obligations":plan.regression_obligations(),
         "requirements":review.request.requirements,
@@ -313,6 +316,15 @@ pub fn admit_repair(db: &Connection, req: &Call, lease: &Lease, parent: &str) ->
             == zeekagent_security::PermissionLevel::WorkspaceReadonly
     {
         return Err(conflict());
+    }
+    let repairs = super::effective::Repairs::load(db, lease)?;
+    if !repairs.available()
+        || doc["requirements"]["automatic"] != true
+        || doc["requirements"]["max_repairs"]
+            .as_u64()
+            .is_none_or(|n| n <= u64::from(repairs.spent))
+    {
+        return Ok(false);
     }
     admit(db, req, lease, &doc, &decision, None)
 }

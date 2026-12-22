@@ -253,6 +253,7 @@ pub fn verify_selection(db: &Connection, frozen: &Value) -> Result<()> {
     if current != frozen["agent_binding"] {
         return Err(conflict());
     }
+    crate::verification::configured::templates::verify(db, frozen)?;
     if let Some(candidates) = frozen["template_bindings"].as_array() {
         for expected in candidates {
             let reference = field(expected, "reference")?;

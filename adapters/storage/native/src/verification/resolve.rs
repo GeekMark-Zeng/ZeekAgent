@@ -177,6 +177,7 @@ impl Evaluated {
 }
 
 pub struct Materialized {
+    pub(super) project: super::configured::Checks,
     abbreviate: bool,
     pub(super) request: ReviewRequest,
     pub(super) key: String,
@@ -242,7 +243,8 @@ impl Materialized {
             return Ok(None);
         };
         let snapshot = &self.plan.snapshot;
-        if doc["attempt"]["scope"] != json!(self.plan.scope)
+        if doc["project_policy"] != json!(self.project.fingerprint)
+            || doc["attempt"]["scope"] != json!(self.plan.scope)
             || doc["parent"] != json!(self.plan.developer)
             || doc["snapshot_digest"] != snapshot.manifest.digest()
             || doc["environment_digest"] != snapshot.environment_digest
@@ -303,8 +305,15 @@ impl Materialized {
         } else {
             verify::assess_explicit
         };
-        let assessment = check(&self.plan, &self.facts, report)
-            .map_err(|why| Error::new(422, "invalid_request", &why.to_string()))?;
+        let report = self.project.proposal(report);
+        let assessment = if report.is_null() && self.project_only() {
+            Assessment::project_only(&self.plan, &self.facts, &self.project.commands)
+        } else {
+            check(&self.plan, &self.facts, report).and_then(|result| {
+                result.with_project_checks(&self.plan, &self.facts, &self.project.commands)
+            })
+        }
+        .map_err(|why| Error::new(422, "invalid_request", &why.to_string()))?;
         Ok(Evaluated {
             request: self.request,
             admission: self.key,
@@ -344,6 +353,7 @@ impl FrozenReview {
             None => manifest(dir, &self.metadata["manifest"])?,
         };
         let mut requirements = request.requirements.clone();
+        self.project.augment(&mut requirements)?;
         let rendered = current.files.keys().any(|key| {
             request.readable.contains(key)
                 && [".html", ".htm", ".jsx", ".tsx", ".vue"]
@@ -489,6 +499,7 @@ impl FrozenReview {
             }
         }
         Ok(Materialized {
+            project: self.project,
             abbreviate: self.abbreviate,
             request,
             key: self.key,

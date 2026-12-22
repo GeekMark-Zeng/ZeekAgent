@@ -104,8 +104,20 @@ async fn with_workspace_dirs(
     dirs: &[&str],
     check: impl AsyncFnOnce(&Trial) -> Result<()>,
 ) {
+    configured_workspace(goal, mode, permission, dirs, async |_| Ok(()), check).await
+}
+
+async fn configured_workspace(
+    goal: bool,
+    mode: &str,
+    permission: &str,
+    dirs: &[&str],
+    configure: impl AsyncFnOnce(&Store) -> Result<()>,
+    check: impl AsyncFnOnce(&Trial) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
+    configure(&store).await.unwrap();
     let project = temp.path().join("project");
     std::fs::create_dir(&project).unwrap();
     std::fs::write(project.join(SOURCE), BODY).unwrap();

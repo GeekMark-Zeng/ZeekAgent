@@ -328,3 +328,29 @@ async fn historical_comparison_never_rewinds_an_explicitly_changed_directory() {
     })
     .await
 }
+
+#[tokio::test]
+async fn retry_does_not_acquire_new_project_commands_or_relax_the_source_limit() {
+    setup(async |svc| {
+        svc.write(|db,_| {
+            db.execute("UPDATE zeek_settings SET body=json_set(body,'$.pipeline.verification.max_repairs',0)",[])?;
+            Ok(())
+        }).await?;
+        let first=svc.start("Keep the original checks",None,false).await?;
+        stop(svc,&first).await?;
+        svc.write(|db,_| {
+            let checks=json!([{"name":"new_check","instructions":"Added after the original request.",
+                "executor":"command","stage":"test","command":{"program":"node","argv":["--test"]}}]);
+            db.execute("UPDATE zeek_settings SET body=json_set(body,'$.pipeline.verification.max_repairs',3,
+                '$.pipeline.verification.checks',json(?))",[checks.to_string()])?;
+            Ok(())
+        }).await?;
+        svc.post(retry(svc,&first),"retry").await?;
+        let lease=svc.lease().await?;
+        let prior=&lease.configuration["pipeline"]["verification"];
+        assert_eq!(prior["checks"],json!([]));
+        assert_eq!(prior["max_repairs"],0);
+        assert!(lease.configuration.get("verification_templates").is_none());
+        Ok(())
+    }).await
+}

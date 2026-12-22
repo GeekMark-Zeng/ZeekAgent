@@ -7,6 +7,8 @@ use zeekagent_verification::digest;
 pub use zeekagent_verification::{Assessment, Decision, Next, Requirements};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
+pub(crate) mod configured;
+pub(crate) mod effective;
 mod evidence;
 pub mod module;
 mod policy;

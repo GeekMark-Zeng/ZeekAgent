@@ -532,3 +532,37 @@ async fn changing_a_versioned_plan_cannot_remove_a_required_check() {
     })
     .await
 }
+
+#[tokio::test]
+async fn a_live_module_policy_cannot_inject_a_new_command_after_admission() {
+    run(async |trial| {
+        trial.apply(|db,_,_|{
+            let checks=json!([{"name":"after","stage":"lint","executor":"command","required":true,
+                "instructions":"Only available to future tasks.","command":{"program":"node","argv":["--test"]}}]);
+            db.execute("UPDATE zeek_settings SET body=json_set(body,'$.pipeline.verification.checks',json(?))",
+                [checks.to_string()])?;
+            Ok(())
+        }).await?;
+        let result=configure(trial,proposal("main",SOURCE)).await;
+        assert!(matches!(result, Err(ref err) if err.status==409),"{result:?}");
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
+async fn a_module_command_never_expands_an_explicit_file_list() {
+    run(async |trial| {
+        std::fs::write(trial.project.join(LEAF),CONTENT).unwrap();
+        let mut selected=proposal("main",SOURCE);
+        selected["plan"]["modules"][0]["files"]=json!([SOURCE,LEAF]);
+        selected["plan"]["scopes"][0]["check"]=json!({
+            "name":"fixed","stage":"lint","executor":"command","instructions":"Check only the declared document.",
+            "command":{"program":"node","argv":["--check",SOURCE],"input_paths":[SOURCE]}
+        });
+        configure(trial,selected).await?;
+        deliver(trial,&trial.parent).await?;
+        let review=next(trial).await?.unwrap();
+        assert_eq!(review.command().unwrap()["input_paths"],json!([SOURCE]));
+        Ok(())
+    }).await
+}

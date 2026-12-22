@@ -82,17 +82,37 @@ fn command(s: &CheckScope, image: &Image) -> Result<Option<Value>> {
     if !raw["program"].is_string()
         || !raw["command"].is_null()
         || raw["shell"].as_str().is_some_and(|v| v != "default")
-        || raw["input_paths"].as_array().is_some_and(|list| {
-            list.iter().any(|v| {
-                v.as_str()
-                    .is_none_or(|name| name != "." && !image.files.contains_key(name))
-            })
-        })
     {
         return Ok(Some(Value::Null));
     }
+    // The module image is the upper bound. A configured command can narrow
+    // that view to named inputs, never make every adjacent file available.
+    let mut paths = BTreeSet::new();
+    let inputs = raw["input_paths"].as_array();
+    if inputs.is_none_or(Vec::is_empty) {
+        paths.extend(image.files.keys());
+    } else {
+        for input in inputs.into_iter().flatten() {
+            let Some(base) = input.as_str() else {
+                return Ok(Some(Value::Null));
+            };
+            let mut matches = image
+                .files
+                .keys()
+                .filter(|p| {
+                    base == "."
+                        || p.as_str() == base
+                        || p.strip_prefix(base).is_some_and(|s| s.starts_with('/'))
+                })
+                .peekable();
+            if matches.peek().is_none() {
+                return Ok(Some(Value::Null));
+            }
+            paths.extend(matches);
+        }
+    }
     let mut result = json!({"program":raw["program"],"argv":raw.get("argv").cloned().unwrap_or_else(||json!([])),
-        "cwd":raw["cwd"].as_str().unwrap_or("."),"input_paths":image.files.keys().collect::<Vec<_>>()});
+        "cwd":raw["cwd"].as_str().unwrap_or("."),"input_paths":paths});
     if raw["timeout_seconds"].is_number() {
         result["timeout_seconds"] = raw["timeout_seconds"].clone();
     }

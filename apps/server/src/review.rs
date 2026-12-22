@@ -14,6 +14,7 @@ use zeekagent_storage::{
 };
 use zeekagent_tools::{Mode, Surface};
 use zeekagent_verification::{digest, parse_submission, submission_schema};
+mod configured;
 mod journal;
 mod prompt;
 #[cfg(test)]
@@ -103,7 +104,7 @@ async fn resolve(
 
 fn context(view: &Materialized) -> String {
     let plan = view.plan();
-    plan.evidence_key(&json!([
+    let key = plan.evidence_key(&json!([
         plan.scope,
         plan.strategy,
         plan.observer,
@@ -117,7 +118,11 @@ fn context(view: &Materialized) -> String {
         plan.criteria,
         plan.coverage,
         plan.changed_paths
-    ]))
+    ]));
+    match view.project_fingerprint() {
+        Some(policy) => digest(&json!(["review-project/1", key, policy])),
+        None => key,
+    }
 }
 
 async fn conclude(
@@ -151,18 +156,31 @@ async fn ask(
     view: &Materialized,
     cancel: &Cancellation,
 ) -> Result<Value> {
+    let mut journal =
+        journal::Journal::new(store, lease.clone(), actor.into(), context(view), cancel);
+    let checks = configured::commands(host, &lease, view, &mut journal).await?;
+    if view.project_only() {
+        return Ok(Value::Null);
+    }
+    if checks.failed || view.blocked_project_review() {
+        return Ok(prompt::block(
+            "The host evaluates project checks from their sealed command receipts.",
+        ));
+    }
     let tools = prompt::allowed(host, &lease, view);
     let initial = view
         .task_start(store, call(store, "initialObservation"), lease.clone())
         .await?;
-    let changes = if host.tools(&lease).contains("read_file") {
+    let changes = if host.tools(&lease).contains("read_file")
+        && view.project_tools().is_none_or(|t| t.contains("read_file"))
+    {
         view.test_changes(store, call(store, "testRevisions"), lease.clone())
             .await?
     } else {
         None
     };
-    let request = prompt::request(&tools, view, initial, changes);
-    let journal = journal::Journal::new(store, lease, actor.into(), context(view), cancel);
+    let mut request = prompt::request(&tools, view, initial, changes);
+    checks.include(view, &mut request);
     inspect(host, tools, request, journal).await
 }
 
@@ -286,6 +304,7 @@ async fn independent(
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Review {
+    NotSelected,
     EntryIncomplete,
     Decided(Decision),
 }
@@ -303,6 +322,9 @@ pub(crate) async fn review(
         return Err(invalid());
     }
     let initial = resolve(host, store, lease.clone(), parent).await?;
+    if initial.skip_project_review() {
+        return Ok(Review::NotSelected);
+    }
     let initial = if readiness
         && host.python_validation()
         && report.as_ref().is_none_or(|v| v["status"] == "passed")

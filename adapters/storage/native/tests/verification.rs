@@ -1,6 +1,10 @@
 //! Formal read-only acceptance via real run admission, effect ownership,
 //! sealed artifact bytes, and the single-writer delivery projection.
 include!("verification/fixture.rs");
+#[path = "verification/configured.rs"]
+mod configured;
+#[path = "verification/effective.rs"]
+mod effective;
 use zeekagent_storage::verification::{self, Decision, Next, ReviewRequest};
 
 async fn run(goal: bool, check: impl AsyncFnOnce(&Trial) -> Result<()>) {

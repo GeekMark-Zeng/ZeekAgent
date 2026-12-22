@@ -80,6 +80,7 @@ pub(super) fn tools(
     s: &CheckScope,
 ) -> Result<Binding> {
     let mut allowed = authority::live_parent(db, lease, parent)?;
+    crate::verification::configured::verify_module_rule(db, lease, &s.check)?;
     let command = s.check["executor"] == "command";
     allowed.retain(|name| match name.as_str() {
         "read_file" | "list_directory" | "search_content" | "search_files" => !command,

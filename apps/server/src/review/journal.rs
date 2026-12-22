@@ -159,15 +159,41 @@ impl<'a> Journal<'a> {
         surface: &Surface,
         tool: &ToolCall,
     ) -> Result<Option<Message>> {
+        self.issue(host, surface, tool, None).await
+    }
+
+    pub async fn project(
+        &mut self,
+        host: &impl ReviewHost,
+        surface: &Surface,
+        tool: &ToolCall,
+        name: &str,
+    ) -> Result<Option<Message>> {
+        self.issue(host, surface, tool, Some(name)).await
+    }
+
+    async fn issue(
+        &mut self,
+        host: &impl ReviewHost,
+        surface: &Surface,
+        tool: &ToolCall,
+        project: Option<&str>,
+    ) -> Result<Option<Message>> {
         let signature = digest(&json!([tool.name, tool.arguments]));
         let count = self.repeated.entry(signature.clone()).or_default();
         if *count >= 2 {
             return Ok(None);
         }
         *count += 1;
-        let (key, resume) = self
-            .begin(json!(["inspect", tool.call_id, signature]))
-            .await?;
+        let identity = match project {
+            Some(name) => json!(["project", name, tool.call_id, signature]),
+            None => json!(["inspect", tool.call_id, signature]),
+        };
+        let (mut key, resume) = self.begin(identity).await?;
+        if let Some(name) = project {
+            key.push_str("/project-check/");
+            key.push_str(name);
+        }
         let response = match resume {
             Resume::Recorded(reply) => reply,
             Resume::Begin(slot) => {

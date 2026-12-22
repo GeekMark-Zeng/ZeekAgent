@@ -334,6 +334,9 @@ impl Runs {
                     )
                     .await
                     {
+                        Ok(crate::review::Review::NotSelected) => {
+                            Observation::success(&name, json!({"action":"not_required"}))
+                        }
                         Ok(crate::review::Review::EntryIncomplete) => {
                             let note = frame
                                 .cursor

@@ -13,7 +13,7 @@ class Checks(unittest.TestCase):
             int('bad')
 "#;
 
-fn host(store: Arc<Store>) -> Result<(Runs, watch::Sender<u64>)> {
+pub(super) fn host(store: Arc<Store>) -> Result<(Runs, watch::Sender<u64>)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(2)

@@ -282,6 +282,7 @@ fn configuration(
         "available_harness_modes":global["available_harness_modes"],
         "harness":harness
     });
+    crate::verification::configured::templates::freeze(conn, &mut configuration)?;
     crate::inference::run::freeze_fallbacks(conn, workspace, &selected, &mut configuration)?;
     Ok((configuration, Some(selected)))
 }

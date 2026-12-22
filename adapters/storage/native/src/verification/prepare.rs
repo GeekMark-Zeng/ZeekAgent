@@ -29,6 +29,7 @@ pub struct ReviewRequest {
 }
 
 pub struct FrozenReview {
+    pub(super) project: super::configured::Checks,
     pub(super) abbreviate: bool,
     pub(super) epoch: String,
     pub(super) key: String,
@@ -261,17 +262,25 @@ pub fn prepare(
     }
     let records = evidence::load(db, lease, input, scope.permission_revision, only)?;
     let mut failures = BTreeSet::new();
-    if let Some(last) = super::current(db, &lease.run_id)? {
+    let prior = super::current(db, &lease.run_id)?;
+    if let Some(last) = &prior {
         if last["status"] == "failed"
             && last["harness_only"] == false
             && last["snapshot_digest"] == metadata["manifest"]["digest"]
         {
-            failures.insert(field(&last, "version")?.to_owned());
+            failures.insert(field(last, "version")?.to_owned());
         }
         if last["requirement_key"] != digest(&json!(request.requirements)) {
             return Err(conflict());
         }
     }
+    let project = super::configured::Checks::select(
+        db,
+        lease,
+        &changes,
+        &request.requirements,
+        prior.as_ref(),
+    )?;
     let keys = records
         .iter()
         .map(|p| (&p.hash, p.sequence))
@@ -289,7 +298,9 @@ pub fn prepare(
         changes["revision"],
         metadata["manifest"]
     ]));
+    let key = project.bind(key);
     Ok(FrozenReview {
+        project,
         abbreviate: super::abbreviations(lease),
         epoch: req.epoch.clone(),
         key,
@@ -332,6 +343,7 @@ pub fn required_for_run(db: &Connection, req: &Call, lease: &Lease) -> Result<Re
             .iter()
             .any(|(_, text)| Requirements::requests_execution(text));
     let mut selected = requirements(db, req, lease, needs)?;
+    super::effective::Repairs::load(db, lease)?.apply(&mut selected);
     selected.select_entry(&keys);
     if let Some(current) = super::current(db, &lease.run_id)? {
         let prior: Requirements = serde_json::from_value(current["requirements"].clone())?;

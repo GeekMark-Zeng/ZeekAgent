@@ -14,9 +14,7 @@ use zeekagent_security::{FileEffect, PermissionLevel};
 fn automatic(config: &Value) -> bool {
     let pipeline = &config["pipeline"];
     let verification = &pipeline["verification"];
-    pipeline["enabled"] == true
-        && verification["enabled"] == true
-        && verification["automatic"] == true
+    super::effective::automatic(config)
         && verification["max_repairs"]
             .as_u64()
             .is_some_and(|count| count > 0)
@@ -32,6 +30,7 @@ impl Materialized {
         paths: &BTreeSet<String>,
     ) -> Result<bool> {
         if !automatic(&settings::read(db)?)
+            || !super::effective::Repairs::load(db, lease)?.available()
             || db
                 .prepare_cached(
                     "SELECT 1 FROM zeek_verification_reviews WHERE run_id=? AND generation=?",

@@ -8,6 +8,7 @@ pub(super) fn allowed(host: &impl ReviewHost, lease: &Lease, work: &Materialized
     let declared = host.tools(lease);
     let selected = declared
         .into_iter()
+        .filter(|s| work.project_tools().is_none_or(|tools| tools.contains(s)))
         .filter(|s| match s.as_str() {
             "list_directory" | "read_file" | "search_content" | "search_files"
             | "read_artifact" => true,
