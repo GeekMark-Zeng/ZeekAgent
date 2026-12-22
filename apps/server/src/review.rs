@@ -28,6 +28,10 @@ pub(crate) struct Scope {
 }
 
 pub(crate) trait ReviewHost: Send + Sync {
+    fn python_validation(&self) -> bool {
+        false
+    }
+
     fn tools(&self, _lease: &Lease) -> BTreeSet<String> {
         [
             "read_file",
@@ -274,6 +278,12 @@ async fn independent(
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Review {
+    EntryIncomplete,
+    Decided(Decision),
+}
+
 pub(crate) async fn review(
     host: &impl ReviewHost,
     store: &Store,
@@ -281,11 +291,29 @@ pub(crate) async fn review(
     parent: &str,
     cancel: &Cancellation,
     report: Option<Value>,
-) -> Result<Decision> {
+    readiness: bool,
+) -> Result<Review> {
     if cancel.cancelled() {
         return Err(invalid());
     }
     let initial = resolve(host, store, lease.clone(), parent).await?;
+    let initial = if readiness
+        && host.python_validation()
+        && report.as_ref().is_none_or(|v| v["status"] == "passed")
+    {
+        let (view, missing) = initial
+            .readiness(store, call(store, "checkEntryReadiness"), lease.clone())
+            .await?;
+        if cancel.cancelled() {
+            return Err(invalid());
+        }
+        if missing {
+            return Ok(Review::EntryIncomplete);
+        }
+        view
+    } else {
+        initial
+    };
     let mut decision = if let Some(report) = report {
         conclude(store, lease.clone(), initial, report, false).await?
     } else {
@@ -316,5 +344,5 @@ pub(crate) async fn review(
         }
         decision = independent(host, store, lease.clone(), parent, cancel).await?;
     }
-    Ok(decision)
+    Ok(Review::Decided(decision))
 }

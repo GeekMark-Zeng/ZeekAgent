@@ -1,0 +1,148 @@
+use serde_json::json;
+use zeekagent_context::{Owner, Source, View};
+use zeekagent_model_api::{Completion, Message, ModelProfile, ModelResponse, ToolCall};
+use zeekagent_runtime::{Access, Cursor, Input, Step};
+
+fn response(calls: Vec<ToolCall>) -> ModelResponse {
+    ModelResponse {
+        response_id: None,
+        text: "Transferred.".into(),
+        reasoning_summary: String::new(),
+        usage: Default::default(),
+        completion: Completion::Completed { tool_calls: calls },
+    }
+}
+
+fn pending() -> Cursor {
+    let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+    cursor.accepted(&response(vec![]), "draft").unwrap();
+    cursor.note_transition_gap(None).unwrap();
+    cursor
+}
+
+fn restore(cursor: &Cursor) -> Cursor {
+    Cursor::resume(cursor.checkpoint().unwrap(), "run", 1, "developer").unwrap()
+}
+
+fn projection(cursor: &Cursor) -> Input {
+    let model: ModelProfile =
+        serde_json::from_value(json!({"name":"fixture","context_window_tokens":50000,
+        "max_output_tokens":5000,"tool_calling":true,"vision":false,"structured_output":false}))
+        .unwrap();
+    let mut view = View::new(
+        Owner {
+            session_id: "s".into(),
+            turn_id: "t".into(),
+            run_id: "run".into(),
+            generation: 1,
+            invocation_id: "developer".into(),
+            context_epoch: 0,
+            access_revision: "r".into(),
+        },
+        Default::default(),
+    )
+    .unwrap();
+    view.add(
+        vec![Source {
+            session_id: "s".into(),
+            message_id: "original".into(),
+            version: 1,
+            context_epoch: 0,
+            digest: "input".into(),
+            message: Message::user("Verify recovery on invalid writes."),
+        }],
+        false,
+    )
+    .unwrap();
+    let access = Access {
+        workspace: true,
+        can_write: true,
+        validation: true,
+        python: true,
+        ..Default::default()
+    };
+    Input::build(&access, cursor, &view, &model, &[], true).unwrap()
+}
+
+#[test]
+fn a_recovered_reminder_is_projected_once_without_becoming_a_new_instruction() {
+    let mut cursor = restore(&pending());
+    assert_eq!(cursor.step(), Step::Model);
+    assert!(cursor.delivery.is_none());
+    let input = projection(&cursor);
+    assert_eq!(input.source_ids, ["original"]);
+    assert!(matches!(input.request.messages.last(),
+        Some(Message::RuntimeContext(line)) if line.contains("next valid operation")
+    ));
+    let key = cursor.model_key();
+    cursor.accepted(&response(vec![]), "next").unwrap();
+    let mut after = restore(&cursor);
+    assert_eq!(after.step(), Step::Review);
+    assert!(after.formal);
+    assert_eq!(after.delivery.as_deref(), Some("next"));
+    assert!(after.note_transition_gap(None).is_err());
+    assert_ne!(key, after.model_key());
+    assert!(
+        !projection(&after)
+            .request
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::RuntimeContext(_)))
+    );
+}
+
+#[test]
+fn a_user_followup_supersedes_a_pending_notice_without_resetting_its_allowance() {
+    let mut cursor = pending();
+    cursor.input_changed().unwrap();
+    let after = restore(&cursor);
+    assert!(!after.readiness_available());
+    assert!(
+        !projection(&after)
+            .request
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::RuntimeContext(_)))
+    );
+}
+
+#[test]
+fn an_explicit_submission_gets_its_notice_only_via_the_matching_tool_result() {
+    let mut cursor = Cursor::start("run", 1, "developer", false).unwrap();
+    let mut tool = ToolCall {
+        call_id: "t".into(),
+        name: "submit_verification".into(),
+        arguments: Default::default(),
+    };
+    cursor.accepted(&response(vec![tool.clone()]), "m").unwrap();
+    tool.call_id = "other".into();
+    assert!(cursor.note_transition_gap(Some(&tool)).is_err());
+    tool.call_id = "t".into();
+    let hint = cursor.note_transition_gap(Some(&tool)).unwrap();
+    assert!(hint.contains("Reuse equivalent"));
+    cursor
+        .settled(&tool, "submit_verification", false, "receipt")
+        .unwrap();
+    let after = restore(&cursor);
+    assert!(!after.readiness_available());
+    assert_eq!(after.step(), Step::Model);
+    assert!(after.formal);
+    assert!(
+        !projection(&after)
+            .request
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::RuntimeContext(_)))
+    );
+}
+
+#[test]
+fn applying_a_reminder_cannot_interrupt_a_repair_or_relabel_a_user_request() {
+    let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+    cursor.accepted(&response(vec![]), "m").unwrap();
+    cursor.repair = Some(json!({"issues":["failed"]}));
+    assert!(cursor.note_transition_gap(None).is_err());
+    let mut malformed = cursor.checkpoint().unwrap();
+    malformed["readiness"] = "pending".into();
+    assert!(Cursor::resume(malformed, "run", 1, "developer").is_err());
+}

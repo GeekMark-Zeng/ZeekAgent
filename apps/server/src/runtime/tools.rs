@@ -308,10 +308,21 @@ impl Runs {
                         &frame.invocation,
                         stop,
                         Some(arguments),
+                        frame.cursor.readiness_available(),
                     )
                     .await
                     {
-                        Ok(decision) => {
+                        Ok(crate::review::Review::EntryIncomplete) => {
+                            let note = frame
+                                .cursor
+                                .note_transition_gap(Some(&proposal))
+                                .map_err(|_| invalid())?;
+                            Observation::success(
+                                &name,
+                                json!({"action":"entry_incomplete","guidance":note}),
+                            )
+                        }
+                        Ok(crate::review::Review::Decided(decision)) => {
                             let owner = frame.owner.clone();
                             let report = self
                                 .store

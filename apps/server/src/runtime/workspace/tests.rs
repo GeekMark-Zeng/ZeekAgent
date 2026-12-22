@@ -55,6 +55,7 @@ const PID: &str = "process_stoppable";
 mod fixture;
 mod network;
 mod owned;
+mod readiness;
 mod reconciliation;
 mod repository;
 const EXEC: &str = "browser_stoppable";

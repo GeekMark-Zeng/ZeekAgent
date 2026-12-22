@@ -190,6 +190,12 @@ impl Input {
             .iter()
             .map(estimate)
             .fold(0u64, u64::saturating_add);
+        let reminder = cursor
+            .transition_hint()
+            .map(|text| Message::RuntimeContext(text.into()));
+        if let Some(note) = &reminder {
+            fixed = fixed.saturating_add(estimate(note));
+        }
         let mut offer_scope = None;
         if model.tool_calling {
             let surface = access.tools(cursor);
@@ -211,6 +217,7 @@ impl Input {
             estimated_input,
         } = view.project(window)?;
         request.messages.extend(messages);
+        request.messages.extend(reminder);
         Ok(Self {
             offer_scope,
             offers: Default::default(),

@@ -7,6 +7,13 @@ use zeekagent_model_api::{Message, ModelRequest, ModelResponse};
 use zeekagent_tools::{Mode, Surface};
 
 impl ReviewHost for Runs {
+    fn python_validation(&self) -> bool {
+        self.programs
+            .get()
+            .and_then(|p| p.sandbox.as_ref())
+            .is_some_and(|sandbox| sandbox.programs().any(|name| name == "python"))
+    }
+
     fn tools(&self, lease: &Lease) -> BTreeSet<String> {
         let permitted = &lease.configuration["agent_binding"]["effective_tools"];
         let mut names = BTreeSet::new();

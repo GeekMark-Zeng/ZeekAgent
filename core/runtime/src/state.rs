@@ -17,6 +17,20 @@ pub enum Step {
     Complete,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Readiness {
+    Pending,
+    Sent,
+}
+
+const TRANSITION_HINT: &str = concat!(
+    "Before review, no current named test was recognized with both a rejection and a later check. ",
+    "Reuse equivalent current evidence if available. For an actual gap, check preserved state, ",
+    "the next valid operation and reopening where applicable. Stay within the assignment. ",
+    "Do not repeat passing checks. This is a reminder, not an acceptance result."
+);
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cursor {
@@ -40,6 +54,8 @@ pub struct Cursor {
     pub repair: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reviewed: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    readiness: Option<Readiness>,
     // A repeated failure cannot silently be reinterpreted as success.
     last_failure: Option<String>,
     repeated: u8,
@@ -94,6 +110,7 @@ impl Cursor {
             observed: false,
             repair: None,
             reviewed: None,
+            readiness: None,
             last_failure: None,
             repeated: 0,
         })
@@ -108,6 +125,8 @@ impl Cursor {
             return Err(Error::Identity);
         }
         if !data.valid_bindings()
+            || data.readiness == Some(Readiness::Pending)
+                && (data.step != Step::Model || !data.formal)
             || data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
             || (matches!(data.step, Step::Complete | Step::Review) != data.delivery.is_some())
         {
@@ -195,6 +214,50 @@ impl Cursor {
     pub fn step(&self) -> Step {
         self.step
     }
+    pub fn readiness_available(&self) -> bool {
+        self.readiness.is_none() && self.reviewed.is_none() && self.repair.is_none()
+    }
+
+    /// Leave counters, limits and all evidence untouched. A submitted tool
+    /// receives the notice in its result. A text delivery needs a single
+    /// runtime message on the next normal developer request.
+    pub fn note_transition_gap(
+        &mut self,
+        proposal: Option<&ToolCall>,
+    ) -> Result<&'static str, Error> {
+        if !self.readiness_available() {
+            return Err(Error::Invalid);
+        }
+        if let Some(tool) = proposal {
+            self.verify(tool)?;
+            if self.step != Step::Tools
+                || self.expected.len() != 1
+                || self.tool_index != 0
+                || tool.name != "submit_verification"
+            {
+                return Err(Error::Proposal);
+            }
+            self.readiness = Some(Readiness::Sent);
+        } else {
+            if self.step != Step::Review || self.delivery.take().is_none() {
+                return Err(Error::Invalid);
+            }
+            self.readiness = Some(Readiness::Pending);
+            self.step = Step::Model;
+        }
+        self.require_review();
+        Ok(TRANSITION_HINT)
+    }
+
+    pub(crate) fn transition_hint(&self) -> Option<&'static str> {
+        (self.readiness == Some(Readiness::Pending)).then_some(TRANSITION_HINT)
+    }
+
+    fn consume_hint(&mut self) {
+        if self.readiness == Some(Readiness::Pending) {
+            self.readiness = Some(Readiness::Sent);
+        }
+    }
     pub fn require_review(&mut self) {
         self.formal = true;
         if self.step == Step::Complete {
@@ -238,6 +301,7 @@ impl Cursor {
             .map(signature)
             .collect::<Result<Vec<_>, _>>()?;
         self.cycle = self.cycle.checked_add(1).ok_or(Error::Invalid)?;
+        self.consume_hint();
         self.tool_index = 0;
         self.expected = pending;
         self.selections.clear();
@@ -328,6 +392,7 @@ impl Cursor {
             return Err(Error::Invalid);
         }
         self.delivery = None;
+        self.consume_hint();
         self.reviewed = None;
         self.repair = None;
         self.step = Step::Model;

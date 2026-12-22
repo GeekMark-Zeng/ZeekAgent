@@ -260,6 +260,7 @@ pub async fn deliver(
             &frame.invocation,
             stop,
             None,
+            frame.cursor.readiness_available(),
         )
         .await
         .map(Some)
@@ -267,7 +268,7 @@ pub async fn deliver(
         Ok(None)
     };
     #[cfg(not(windows))]
-    let checked: Result<Option<Decision>> = Ok(None);
+    let checked: Result<Option<crate::review::Review>> = Ok(None);
     if stop.cancelled() {
         return Err(invalid());
     }
@@ -291,7 +292,19 @@ pub async fn deliver(
             if execution::transfer_at_boundary(db, &req, &frame.owner, &frame.invocation)? {
                 return Ok(None);
             }
-            let Some(result) = verdict(db, &req, &mut frame, checked?)? else {
+            let decision = match checked? {
+                Some(crate::review::Review::EntryIncomplete) => {
+                    frame
+                        .cursor
+                        .note_transition_gap(None)
+                        .map_err(|_| invalid())?;
+                    save(db, &req, &frame)?;
+                    return Ok(Some(frame));
+                }
+                Some(crate::review::Review::Decided(decision)) => Some(decision),
+                None => None,
+            };
+            let Some(result) = verdict(db, &req, &mut frame, decision)? else {
                 save(db, &req, &frame)?;
                 return Ok(Some(frame));
             };

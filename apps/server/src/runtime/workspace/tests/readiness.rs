@@ -1,0 +1,194 @@
+//! Exercise the same immutable Python command receipts as a live run. The
+//! provider semaphore is closed so no generation can ever reach a provider.
+use super::*;
+use crate::tasks::TaskHost;
+use std::path::{Path, PathBuf};
+use zeekagent_model_api::{Completion, ModelResponse};
+use zeekagent_verification::digest;
+
+const SOURCE: &str = r#"import unittest
+class Checks(unittest.TestCase):
+    def test_rejected(self):
+        with self.assertRaises(ValueError):
+            int('bad')
+"#;
+
+fn host(store: Arc<Store>) -> Result<(Runs, watch::Sender<u64>)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap();
+    let cfg = std::fs::read_to_string(root.join(".venv/pyvenv.cfg")).unwrap();
+    let home = PathBuf::from(
+        cfg.lines()
+            .find_map(|line| line.strip_prefix("home = "))
+            .unwrap(),
+    );
+    let sandbox = native::Sandbox::probe(
+        &root.join("resources/vendor/mxc/win32-x86_64/wxc-exec.exe"),
+        [native::Toolchain {
+            name: "python".into(),
+            executable: home.join("python.exe"),
+            installation: Some(home),
+        }],
+    )
+    .expect("PSEC Python fixture");
+    let fingerprint = sandbox.fingerprint().unwrap();
+    let gate = Arc::new(Semaphore::new(0));
+    gate.close();
+    let (tx, rx) = watch::channel(0);
+    let runs = Runs::new(store, gate, 1, rx, BrowserHost::new(None))?;
+    assert!(
+        runs.programs
+            .set(Programs {
+                sandbox: Some(sandbox),
+                digest: digest(&json!(["readiness", fingerprint]))
+            })
+            .is_ok()
+    );
+    Ok((runs, tx))
+}
+
+fn draft(cursor: &mut Cursor) {
+    let reply = ModelResponse {
+        response_id: None,
+        text: "The rejection check passed.".into(),
+        reasoning_summary: String::new(),
+        usage: Default::default(),
+        completion: Completion::Completed { tool_calls: vec![] },
+    };
+    cursor.accepted(&reply, "draft").unwrap();
+    assert_eq!(cursor.step(), Step::Review);
+}
+
+async fn fixture(source: &str, check: impl AsyncFnOnce(&Runs, Frame) -> Result<()>) {
+    crate::review::tests::workspace_request(
+        "workspace_full",
+        "sim",
+        false,
+        "Implement a database update and check recovery after invalid writes.",
+        async |fixture, owner, actor| {
+            let (engine, _tx) = host(fixture.store.clone())?;
+            let cancel = Cancellation::new();
+            for (name, args) in [
+                (
+                    "write_file",
+                    json!({"path":"test_change.py","content":source}),
+                ),
+                (
+                    "run_validation",
+                    json!({"program":"python","argv":["-B","-m","unittest","-v","test_change"],
+                    "input_paths":["test_change.py"]}),
+                ),
+            ] {
+                let action = ToolCall {
+                    call_id: name.into(),
+                    name: name.into(),
+                    arguments: args.as_object().unwrap().clone(),
+                };
+                let result =
+                    TaskHost::inspect(&engine, owner.clone(), actor, &action, name, &cancel)
+                        .await?;
+                assert!(result["error"].is_null(), "{name}: {result}");
+                if name == "run_validation" {
+                    assert_eq!(result["exit_code"], 0, "{result}");
+                    assert!(result["stderr"].as_str().unwrap().contains("test_rejected"));
+                }
+            }
+            let mut cursor = Cursor::start(&owner.run_id, owner.generation, actor, true).unwrap();
+            cursor.edited = true;
+            draft(&mut cursor);
+            check(
+                &engine,
+                Frame {
+                    owner,
+                    invocation: actor.to_owned(),
+                    cursor,
+                },
+            )
+            .await
+        },
+    )
+    .await
+}
+
+// The independent reviewer must be admitted once. Its first model request is
+// intentionally stopped by the closed semaphore, before an effect can start.
+async fn reaches_review(engine: &Runs, frame: Frame) -> Result<()> {
+    let outcome = journal::deliver(engine, frame, &Cancellation::new()).await;
+    assert!(matches!(outcome, Err(ref e) if e.code == "dependency_unavailable"));
+    engine.store.read(move |db| {
+        let counts: (i64, i64, i64) = db.query_row(
+            "SELECT (SELECT count(*) FROM zeek_verification_reviews),
+                    (SELECT count(*) FROM zeek_verification_admissions WHERE invocation_id IS NOT NULL),
+                    (SELECT count(*) FROM zeek_model_requests)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        assert_eq!(counts, (1, 1, 0));
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
+async fn an_observed_rejection_without_a_followup_returns_to_development_before_any_review() {
+    fixture(SOURCE, async |engine, frame| {
+        let owner = frame.owner.clone();
+        let mut next = journal::deliver(engine, frame, &Cancellation::new())
+            .await
+            .expect(
+                "a genuine missing check should return to the developer before any model admission",
+            )
+            .expect("a writable assignment can still collect the missing check");
+        assert_eq!(next.cursor.step(), Step::Model);
+        let checkpoint = engine
+            .store
+            .read(move |db| {
+                assert!(
+                    !db.prepare_cached("SELECT 1 FROM zeek_verification_reviews")?
+                        .exists([])?
+                );
+                assert!(
+                    !db.prepare_cached("SELECT 1 FROM zeek_verification_admissions")?
+                        .exists([])?
+                );
+                assert!(
+                    !db.prepare_cached("SELECT 1 FROM zeek_model_requests")?
+                        .exists([])?
+                );
+                Ok(execution::checkpoint(db, &owner)?.unwrap()["state"].clone())
+            })
+            .await?;
+        assert_eq!(checkpoint, next.cursor.checkpoint().unwrap());
+        next.cursor = Cursor::resume(
+            checkpoint,
+            &next.owner.run_id,
+            next.owner.generation,
+            &next.invocation,
+        )
+        .unwrap();
+        draft(&mut next.cursor);
+        reaches_review(engine, next).await
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_current_followup_goes_straight_to_independent_review() {
+    let source = format!("{SOURCE}        self.assertEqual(int('7'),7)\n");
+    fixture(&source, reaches_review).await
+}
+
+#[tokio::test]
+async fn a_live_opt_out_suppresses_the_reminder_without_skipping_review() {
+    fixture(SOURCE, async |engine, frame| {
+        engine.store.write(move |db| {
+            db.execute(
+                "UPDATE zeek_settings SET body=json_set(body,'$.pipeline.verification.automatic',json('false'))",
+                [],
+            )?;
+            Ok(())
+        }).await?;
+        reaches_review(engine, frame).await
+    }).await
+}

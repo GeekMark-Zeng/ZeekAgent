@@ -178,8 +178,8 @@ impl Evaluated {
 
 pub struct Materialized {
     abbreviate: bool,
-    request: ReviewRequest,
-    key: String,
+    pub(super) request: ReviewRequest,
+    pub(super) key: String,
     revision: u64,
     plan: Plan,
     pub(super) facts: Facts,

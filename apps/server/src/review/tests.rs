@@ -210,6 +210,16 @@ pub(crate) async fn workspace_mode(
     rejected: bool,
     check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
 ) {
+    workspace_request(permission, mode, rejected, PROMPT, check).await
+}
+
+pub(crate) async fn workspace_request(
+    permission: &str,
+    mode: &str,
+    rejected: bool,
+    prompt: &str,
+    check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
     let project = temp.path().join("project");
@@ -231,7 +241,7 @@ pub(crate) async fn workspace_mode(
     publish(&store,"createSessionFromMessage",json!({
          "workspace_id":workspace["id"],"permission_level":permission,"execution_mode":"trusted_local",
          "verification_strategy":"goal","harness_mode":mode,
-         "input":{"content_blocks":[{"type":"text","text":PROMPT}]}
+         "input":{"content_blocks":[{"type":"text","text":prompt}]}
     })).await.unwrap();
     let host = Host {
         store: Arc::new(store),
@@ -273,9 +283,24 @@ pub(crate) async fn workspace_mode(
 async fn a_confirmed_goal_is_recovered_without_a_second_call_or_read() {
     fixture(false, async |host, lease, parent| {
         let cancel = Cancellation::new();
-        let first = review(host, &host.store, lease.clone(), parent, &cancel, None).await?;
-        assert_eq!(first.next, Next::Complete);
-        let repeated = review(host, &host.store, lease, parent, &cancel, None).await?;
+        let first = review(
+            host,
+            &host.store,
+            lease.clone(),
+            parent,
+            &cancel,
+            None,
+            true,
+        )
+        .await?;
+        assert!(matches!(
+            first,
+            Review::Decided(Decision {
+                next: Next::Complete,
+                ..
+            })
+        ));
+        let repeated = review(host, &host.store, lease, parent, &cancel, None, true).await?;
         assert_eq!(repeated, first);
         assert_eq!(host.tools.load(Ordering::SeqCst), 1);
         assert_eq!(host.requests.load(Ordering::SeqCst), 2);
@@ -287,8 +312,23 @@ async fn a_confirmed_goal_is_recovered_without_a_second_call_or_read() {
 #[tokio::test]
 async fn repeated_prohibited_writes_do_not_reach_the_host() {
     fixture(true, async |host, lease, parent| {
-        let decision = review(host, &host.store, lease, parent, &Cancellation::new(), None).await?;
-        assert_eq!(decision.next, Next::Preserve);
+        let decision = review(
+            host,
+            &host.store,
+            lease,
+            parent,
+            &Cancellation::new(),
+            None,
+            true,
+        )
+        .await?;
+        assert!(matches!(
+            decision,
+            Review::Decided(Decision {
+                next: Next::Preserve,
+                ..
+            })
+        ));
         assert_eq!(host.tools.load(Ordering::SeqCst), 0);
         assert_eq!(host.requests.load(Ordering::SeqCst), 3);
         Ok(())

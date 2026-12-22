@@ -12,6 +12,7 @@ pub mod module;
 mod policy;
 mod prepare;
 mod provenance;
+mod readiness;
 mod record;
 mod resolve;
 mod steps;

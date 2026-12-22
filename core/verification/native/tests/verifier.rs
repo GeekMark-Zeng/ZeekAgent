@@ -11,6 +11,8 @@ mod command;
 mod finalization;
 #[path = "verifier/operations.rs"]
 mod operations;
+#[path = "verifier/readiness.rs"]
+mod readiness;
 #[path = "verifier/reads.rs"]
 mod reads;
 #[path = "verifier/references.rs"]
