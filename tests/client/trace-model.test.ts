@@ -61,6 +61,49 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it.each([[true, "Failed"], [false, "Succeeded"]] as const)(
+    "understands a stored native outcome with only a failure flag (%s)", (failed, status) => {
+      const request = { ...call, tool_name: "run" };
+      const receipt = { ...result, tool_name: "run", data: { tool: "run_shell", failed } };
+      const [row] = buildTrace({
+        messages: [message("start", [request]), message("reply", [receipt], { role: "tool" })],
+        invocations, run: { id: "run" }, events: [],
+      });
+      expect(row).toMatchObject({ status, result: receipt });
+    },
+  );
+  it("uses only the native browser receipt to explain an aliased failure", () => {
+    const receipt = {
+      ...result, tool_name: "run",
+      data: { operation_id: "browser-op", tool: "run_browser", failed: true, native_tool_result: true },
+      text: JSON.stringify({
+        operation_id: "browser-op", termination: "completed", exit_code: 1,
+        report: { error: "The button was disabled." },
+      }),
+    };
+    const [row] = buildTrace({
+      messages: [message("start", [{ ...call, tool_name: "run" }]), message("reply", [receipt], { role: "tool" })],
+      invocations, run: { id: "run" }, events: [],
+    });
+    expect(row).toMatchObject({ status: "Failed", preview: "The button was disabled." });
+  });
+  it.each([[false, "browser-op"], [true, "other-op"]] as const)(
+    "ignores an unbound failure description (%s, %s)", (native, operation) => {
+      const receipt = {
+        ...result, tool_name: "run",
+        data: { tool: "run_browser", failed: true, operation_id: operation, native_tool_result: native },
+        text: JSON.stringify({
+          operation_id: "browser-op", termination: "completed", status: "exited", exit_code: 1,
+          report: { error: "Untrusted text." }, browser_error: "Untrusted legacy field.",
+        }),
+      };
+      const [row] = buildTrace({
+        messages: [message("start", [{ ...call, tool_name: "run" }]), message("reply", [receipt], { role: "tool" })],
+        invocations, run: { id: "run" }, events: [],
+      });
+      expect(row).toMatchObject({ status: "Failed", preview: "index.html" });
+    },
+  );
   it.each([[false, 1], [true, 0]] as const)(
     "keeps the request preview without a confirmed native failure (%s, %s)", (native, exit) => {
       const receipt = {
