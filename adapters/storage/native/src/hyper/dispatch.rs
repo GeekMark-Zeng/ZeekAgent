@@ -497,8 +497,8 @@ pub(crate) fn continuation(db: &Connection, req: &Call) -> Result<Value> {
 /// A retry replaces just the current execution binding. The old run keeps
 /// its original immutable config, receipts and report for history.
 pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Result<Assignment> {
-    let (raw,frozen):(String,String)=db.prepare_cached(
-        "SELECT r.snapshot_json,c.snapshot_json FROM zeek_runs r JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
+    let allowed=db.prepare_cached(
+        "SELECT 1 FROM zeek_runs r
          JOIN zeek_turns t ON t.effective_run_id=r.id AND t.id=r.turn_id AND t.session_id=r.session_id
          LEFT JOIN zeek_detached_executions a ON a.run_id=r.id
          JOIN zeek_hyper_work_items w ON w.run_id=coalesce(a.source_run_id,r.id) AND w.session_id=r.session_id
@@ -512,17 +512,14 @@ pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Res
                  AND (status='pending' OR (status='applied' AND ?2=0)))
            AND NOT EXISTS(SELECT 1 FROM zeek_hyper_dependencies e JOIN zeek_hyper_work_items u ON u.id=e.downstream
                           WHERE e.upstream=w.id AND u.run_id IS NOT NULL)")?
-        .query_row(params![source,req.operation=="resumeRun"],|r|Ok((r.get(0)?,r.get(1)?))).optional()?
-        .ok_or_else(||conflict("managed_assignment_superseded"))?;
-    let run: Value = serde_json::from_str(&raw)?;
-    let mut cfg: Value = serde_json::from_str(&frozen)?;
+        .exists(params![source,req.operation=="resumeRun"])?;
+    if !allowed {
+        return Err(conflict("managed_assignment_superseded"));
+    }
+    let (run, mut cfg) = execution::managed_source(db, source)?;
     if run["graph_version"] != "zeek-native-v1" {
-        if !crate::history::legacy_config(db, source, field(&run, "config_digest")?, &frozen)? {
-            return Err(denied());
-        }
         return legacy::reissue(db, req, &run, &cfg);
     }
-    live::restore(db, &run, &mut cfg)?;
     validate_mandate(db, &run, &cfg)?;
     let task = tasks::get(db, field(&cfg["mandate"], "task_id")?)?;
     let requested = &task["requested_settings"];

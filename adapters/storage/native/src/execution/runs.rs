@@ -44,6 +44,7 @@ pub(super) struct Run {
     pub config: Value,
     pub permission: PermissionLevel,
     pub enabled: bool,
+    imported: bool,
     clock_epoch: Option<String>,
     clock_ns: Option<i64>,
 }
@@ -54,6 +55,21 @@ fn malformed() -> Error {
         "dependency_unavailable",
         "The stored run requires an integrity review.",
     )
+}
+
+/// Loading a managed source must check the same frozen configuration,
+/// generation and adoption receipt as claiming the original execution.
+pub(crate) fn managed_source(db: &Connection, id: &str) -> Result<(Value, Value)> {
+    let run = Run::load(db, id)?;
+    // An authenticated archive can provide evidence for explicit reissue.
+    // The archived run itself remains disabled.
+    if !run.status.terminal() || (!run.enabled && !run.imported) {
+        return Err(conflict("The managed source is not available."));
+    }
+    if !run.imported && run.snapshot["graph_version"] != "zeek-native-v1" {
+        return Err(malformed());
+    }
+    Ok((run.snapshot, run.config))
 }
 
 impl Run {
@@ -123,6 +139,7 @@ impl Run {
             status: serde_json::from_value(snapshot["status"].clone())?,
             permission: granted.min(session),
             enabled: !imported && row.get(12)?,
+            imported,
             clock_epoch: row.get(13)?,
             clock_ns: row.get(14)?,
             snapshot,
