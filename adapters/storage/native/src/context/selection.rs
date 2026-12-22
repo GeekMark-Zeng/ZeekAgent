@@ -13,6 +13,7 @@ type SessionBinding = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 pub(super) struct Session {
@@ -24,16 +25,17 @@ pub(super) struct Session {
     pub policy: Value,
     permission_revision: u64,
     model: Option<String>,
+    effort: Value,
     frozen: Option<Value>,
 }
 
 impl Session {
     pub fn load(db: &Connection, id: &str, write: bool) -> Result<Self> {
         conversations::require_session(db, id, write)?;
-        let (workspace, epoch, revision, permission_revision, selected, active, snapshot): SessionBinding=db
+        let (workspace, epoch, revision, permission_revision, selected, active, snapshot, effort): SessionBinding=db
             .prepare_cached(
                 "SELECT s.workspace_id,s.context_epoch,s.context_revision,s.permission_revision,
-                 s.model_ref,s.active_run_id,c.snapshot_json FROM zeek_sessions s
+                 s.model_ref,s.active_run_id,c.snapshot_json,s.reasoning_effort FROM zeek_sessions s
                  LEFT JOIN zeek_runs r ON r.id=s.active_run_id AND r.session_id=s.id
                  LEFT JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
                  WHERE s.id=? AND s.deleted_at IS NULL",
@@ -47,6 +49,7 @@ impl Session {
                     r.get(4)?,
                     r.get(5)?,
                     r.get(6)?,
+                    r.get(7)?,
                 ))
             })?;
         let frozen = snapshot
@@ -72,6 +75,10 @@ impl Session {
             .and_then(|s| s["model_ref"].as_str())
             .map(str::to_string)
             .or(selected);
+        let effort = frozen
+            .as_ref()
+            .map(|cfg| cfg["reasoning_effort"].clone())
+            .unwrap_or_else(|| json!(effort));
         Ok(Self {
             id: id.to_owned(),
             workspace,
@@ -79,6 +86,7 @@ impl Session {
             revision,
             permission_revision,
             model,
+            effort,
             active: active.filter(|_| frozen.is_some()),
             policy,
             frozen,
@@ -97,7 +105,7 @@ impl Session {
         }) {
             return Err(changed());
         }
-        Ok(binding)
+        providers::with_effort(binding, &self.effort)
     }
     pub fn live(&self) -> bool {
         self.frozen.as_ref().is_some_and(|cfg| {
@@ -171,6 +179,7 @@ impl Selection {
             s.epoch,
             s.revision,
             s.permission_revision,
+            s.effort,
             s.active,
             s.policy,
             context["id"],

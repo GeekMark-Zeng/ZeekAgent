@@ -34,7 +34,8 @@ impl Selection {
         let owner = authority[0].as_str();
         let epoch = authority[1].as_u64().ok_or_else(changed)?;
         let revision = authority[2].as_u64().ok_or_else(changed)?;
-        let execution = providers::load_binding(db, owner, primary)?;
+        let execution =
+            providers::with_effort(providers::load_binding(db, owner, primary)?, &authority[5])?;
         let policy = settings::read(db)?;
         let model = if let Some(name) = policy["pipeline"]["intent_model_ref"].as_str() {
             let selected = providers::load_binding(db, owner, name)?;

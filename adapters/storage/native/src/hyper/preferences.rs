@@ -71,12 +71,8 @@ pub(crate) fn validate_route(
     if allowed != selected.source().id {
         return Err(denied().details(json!({"reason":"required_source_route_denied"})));
     }
-    if let Some(effort) = prefs["reasoning_effort"].as_str() {
-        let model = selected.model().ok_or_else(Error::missing)?;
-        if !model.reasoning || !model.reasoning_effort_levels.iter().any(|x| x == effort) {
-            return Err(invalid("unsupported_reasoning_effort"));
-        }
-    }
+    providers::with_effort(selected, &prefs["reasoning_effort"])
+        .map_err(|_| invalid("unsupported_reasoning_effort"))?;
     Ok(name)
 }
 

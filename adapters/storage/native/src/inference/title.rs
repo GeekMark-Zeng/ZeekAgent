@@ -23,7 +23,7 @@ pub(super) fn binding(db: &Connection, job: &JobLease) -> Result<Binding> {
     {
         return Err(conflict());
     }
-    Ok(result)
+    providers::with_effort(result, &cfg["reasoning_effort"])
 }
 
 fn verify(db: &Connection, job: &JobLease) -> Result<Vec<Value>> {

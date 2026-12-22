@@ -96,6 +96,7 @@ export function Composer({
     !!session.workspace_id && directoryState !== "available";
   const storage = useRef(storageKey);
   storage.current = storageKey;
+  const explicitModel = useRef("");
   const alive = useRef(true);
   const pending = useRef(false);
   const pendingCancellation = useRef("");
@@ -291,6 +292,7 @@ export function Composer({
         if (alive.current)
           openAction({
             operation: "executeCommand",
+            ...(name === "model" && { onSuccess: () => { explicitModel.current = storageKey; } }),
             initial: {
               name,
               args,
@@ -341,6 +343,13 @@ export function Composer({
         return;
       }
       const operation = steering ? "submitRunInput" : "createTurn";
+      // A work item can stage a new model while its session keeps its own
+      // default. Let the service resolve that choice unless the user selected one.
+      const inheritWorkItem = run.session_id === sessionId &&
+        !!text(record(run.execution_limit).work_item_id) &&
+        taskRelation?.development_action !== "new" &&
+        (!taskRelation?.development_id || taskRelation.development_id === run.development_id) &&
+        explicitModel.current !== storageKey;
       const options: RequestOptions = steering
         ? {
             path: { run_id: text(run.id) },
@@ -355,7 +364,7 @@ export function Composer({
             path: { session_id: sessionId },
             body: {
               input,
-              model_ref: session.model_ref ?? null,
+              ...(!inheritWorkItem && { model_ref: session.model_ref ?? null }),
               busy_action: busy ? "queue" : "reject",
               ...(selectedMode && { harness_mode: selectedMode }),
               ...(taskRelation || { development_action: "auto" }),
@@ -387,7 +396,10 @@ export function Composer({
       requestIds.delete(identity);
       const accepted = record(response.data);
       if (!steering) harness.accept(accepted, selectedMode);
-      if (!steering) goal.resetDraft();
+      if (!steering) {
+        goal.resetDraft();
+        if (explicitModel.current === storageKey) explicitModel.current = "";
+      }
       drafts.delete(storageKey);
       skillDrafts.delete(storageKey);
       creations.delete(storageKey);
@@ -610,6 +622,7 @@ export function Composer({
             session={session}
             disabled={sending || (!sessionId && creationStarted)}
             onBusyChange={setUpdatingSettings}
+            onModelChoice={() => { explicitModel.current = storageKey; }}
             onDraftChange={onDraftChange}
             toolbarTarget={toolbarTarget}
             running={busy}

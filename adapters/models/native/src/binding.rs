@@ -257,6 +257,7 @@ pub struct Binding {
     definition: Arc<ProviderDefinition>,
     source: ProviderSource,
     model_index: Option<usize>,
+    effective_profile: Option<Arc<ModelProfile>>,
     fingerprint: [u8; 32],
     selection: Option<String>,
     dependencies: BTreeMap<String, Binding>,
@@ -302,6 +303,7 @@ impl Binding {
             definition: Arc::new(definition),
             source,
             model_index,
+            effective_profile: None,
             fingerprint: hasher.finalize().into(),
             selection: None,
             dependencies: BTreeMap::new(),
@@ -387,7 +389,26 @@ impl Binding {
     }
 
     pub fn model(&self) -> Option<&ModelProfile> {
-        self.model_index.map(|i| &self.definition.profiles[i])
+        self.effective_profile
+            .as_deref()
+            .or_else(|| self.model_index.map(|i| &self.definition.profiles[i]))
+    }
+
+    /// A turn may refine only the effort of its already authorized model.
+    /// The versioned provider document and route fingerprint stay immutable.
+    /// Wrappers must support this choice on every possible concrete route.
+    pub fn with_reasoning_effort(&self, effort: &str) -> Result<Self> {
+        let mut profile = self.model().ok_or(ConfigError::Profile)?.clone();
+        profile.reasoning_effort = Some(effort.into());
+        if !profile.is_valid() {
+            return Err(ConfigError::Capability);
+        }
+        let mut selected = self.clone();
+        for child in selected.dependencies.values_mut() {
+            *child = child.with_reasoning_effort(effort)?;
+        }
+        selected.effective_profile = Some(Arc::new(profile));
+        Ok(selected)
     }
 
     pub fn model_ref(&self) -> Option<String> {

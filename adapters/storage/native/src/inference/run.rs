@@ -53,7 +53,7 @@ fn configured_binding(db: &Connection, lease: &Lease, cfg: &Value) -> Result<Bin
     {
         return Err(conflict());
     }
-    Ok(binding)
+    providers::with_effort(binding, &cfg["reasoning_effort"])
 }
 
 pub fn prepare_run(

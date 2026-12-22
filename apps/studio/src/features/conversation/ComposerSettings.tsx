@@ -24,6 +24,7 @@ export function ComposerSettings({
   session,
   disabled,
   onBusyChange,
+  onModelChoice,
   onDraftChange,
   children,
   toolbarTarget,
@@ -34,6 +35,7 @@ export function ComposerSettings({
   session: RecordValue;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
+  onModelChoice?: () => void;
   onDraftChange?: (value: RecordValue) => void;
   toolbarTarget?: HTMLElement | null;
   running: boolean;
@@ -126,8 +128,10 @@ export function ComposerSettings({
       });
       if (!isCurrent()) return;
       const latest = record(api.snapshot(api.key("getSession", { path })).data);
-      if (number(record(response.data).version) >= number(latest.version))
+      if (number(record(response.data).version) >= number(latest.version)) {
         api.set("getSession", { path }, response.data);
+        if ("model_ref" in body) onModelChoice?.();
+      }
     } catch (error) {
       if (isCurrent()) {
         notice(error instanceof Error ? error.message : String(error));

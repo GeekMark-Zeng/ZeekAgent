@@ -134,3 +134,33 @@ async fn rejected_leaf_cannot_fall_back_to_another_route() {
     assert_eq!(gate.observed.lock().unwrap().len(), 1);
     router.done().await;
 }
+
+#[tokio::test]
+async fn a_session_override_follows_the_selected_leaf_without_changing_route_or_profile_defaults() {
+    let router = Stub::serve(vec![document(json!({"model_id":"one","trace_id":"local"}))]).await;
+    let leaf = Stub::serve(vec![answer("done")]).await;
+    let default = routed(&router.url, &leaf.url);
+    let selected = default.with_reasoning_effort("low").unwrap();
+    assert_eq!(default.fingerprint(), selected.fingerprint());
+    assert_eq!(
+        default.dependencies()["one"]
+            .model()
+            .unwrap()
+            .reasoning_effort
+            .as_deref(),
+        Some("high")
+    );
+    let client = Client::open(selected, Gate::default(), ClientOptions::default()).unwrap();
+    client
+        .generate(
+            &invocation("selected"),
+            &chat(),
+            &[],
+            None,
+            &Cancellation::new(),
+        )
+        .await
+        .unwrap();
+    let _ = router.done().await;
+    assert_eq!(leaf.done().await[0].body["reasoning_effort"], "low");
+}

@@ -228,6 +228,34 @@ it("keeps a draft and waits for the model update before sending with the new sel
   );
 });
 
+it("does not pin the old session default over a staged model on a managed continuation", async () => {
+  setup({ id: "managed", session_id: "s1", status: "succeeded", execution_limit: { work_item_id: "work" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Continue." } });
+  const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  await waitFor(() => expect(bridge.request.mock.calls.some(([op]) => op === "createTurn")).toBe(true));
+  const [, options] = bridge.request.mock.calls.find(([op]) => op === "createTurn")!;
+  expect(options.body.development_action).toBe("auto");
+  expect(options.body).not.toHaveProperty("model_ref");
+});
+
+it("retains a deliberate model choice on a managed follow-up so the server can validate it", async () => {
+  const { mutate } = setup({
+    id: "managed", session_id: "s1", status: "succeeded", execution_limit: { work_item_id: "work" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  await waitFor(() => expect(mutate).toHaveBeenCalled());
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Continue." } });
+  const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("createTurn", expect.objectContaining({
+    body: expect.objectContaining({ model_ref: "p1/code-model" }),
+  })));
+});
+
 it("restores the confirmed selection and reports a rejected settings change", async () => {
   const { mutate, context } = setup();
   mutate.mockRejectedValueOnce(new Error("Session version changed"));

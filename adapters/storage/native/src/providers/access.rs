@@ -155,6 +155,25 @@ pub fn load_binding(db: &Connection, owner: Option<&str>, reference: &str) -> Re
     load_model(db, owner, reference, true)
 }
 
+/// Apply one session's choice after resolving its versioned route. An omitted
+/// or reset choice uses the provider profile, including its own default.
+pub(crate) fn with_effort(binding: Binding, effort: &Value) -> Result<Binding> {
+    if effort.is_null() {
+        return Ok(binding);
+    }
+    let model = binding.model().ok_or_else(changed)?;
+    effort
+        .as_str()
+        .and_then(|name| binding.with_reasoning_effort(name).ok())
+        .ok_or_else(|| {
+            invalid("The selected model does not support the requested reasoning effort.").details(
+                serde_json::json!({"reason":"reasoning_effort_unsupported","field":"reasoning_effort",
+                    "model_ref":binding.model_ref(),"reasoning":model.reasoning,
+                    "allowed_levels":model.reasoning_effort_levels}),
+            )
+        })
+}
+
 /// Memory embeddings always use the user-selected provider. A project
 /// cannot redirect private queries to a like-named workspace provider.
 pub(crate) fn load_embedding(db: &Connection, reference: &str) -> Result<Binding> {

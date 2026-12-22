@@ -138,7 +138,7 @@ fn configuration(
     req: &Call,
     session: &Value,
     workspace: Option<&str>,
-) -> Result<Value> {
+) -> Result<(Value, Option<zeekagent_models::Binding>)> {
     let agent = crate::configuration::bind_agent(conn, workspace, "zeekagent")?;
     let bindings = crate::configuration::attach(conn, workspace, &agent, &req.body["input"])?;
     if req.operation == "runWorkflowTurn" && req.prepared["workflow"]["primary_model"].is_null() {
@@ -155,19 +155,22 @@ fn configuration(
         if !matches!(mode, "trusted_local" | "isolated") {
             return Err(invalid("Invalid execution mode."));
         }
-        return Ok(json!({
-           "format":"zeek.native-run/1","model_ref":null,"model_scope":null,"model_revision":null,
-           "model_source_id":null,"model_binding_digest":null,"agent_binding":agent,
-           "workspace_id":workspace,"permission_level":level,"execution_mode":mode,
-           "selected_skills":bindings.selected,"available_skills":bindings.available,
-           "template_bindings":bindings.templates,"settings_revision":global["version"],
-           "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
-           "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
-           "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
-           "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
-           "available_harness_modes":global["available_harness_modes"],
-           "harness":{"mode":"standard","version":1,"source":"user"}
-        }));
+        return Ok((
+            json!({
+               "format":"zeek.native-run/1","model_ref":null,"model_scope":null,"model_revision":null,
+               "model_source_id":null,"model_binding_digest":null,"agent_binding":agent,
+               "workspace_id":workspace,"permission_level":level,"execution_mode":mode,
+               "selected_skills":bindings.selected,"available_skills":bindings.available,
+               "template_bindings":bindings.templates,"settings_revision":global["version"],
+               "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
+               "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
+               "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+               "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
+               "available_harness_modes":global["available_harness_modes"],
+               "harness":{"mode":"standard","version":1,"source":"user"}
+            }),
+            None,
+        ));
     }
     let requested = req
         .body
@@ -263,21 +266,24 @@ fn configuration(
     } else {
         json!([])
     };
-    Ok(json!({
-        "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
-        "extraction_target":extraction,"workflow_tools":workflows,
-        "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
-        "template_bindings":bindings.templates,
-        "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
-        "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
-        "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
-        "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
-        "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
-        "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
-        "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
-        "available_harness_modes":global["available_harness_modes"],
-        "harness":harness
-    }))
+    Ok((
+        json!({
+            "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
+            "extraction_target":extraction,"workflow_tools":workflows,
+            "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
+            "template_bindings":bindings.templates,
+            "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+            "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
+            "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
+            "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
+            "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
+            "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
+            "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
+            "available_harness_modes":global["available_harness_modes"],
+            "harness":harness
+        }),
+        Some(selected),
+    ))
 }
 
 fn admission_request<'a>(conn: &Connection, req: &'a Call) -> Result<(Option<&'a str>, Value)> {
@@ -329,7 +335,7 @@ pub(crate) fn prepare(conn: &Connection, req: &Call) -> Result<Value> {
         .map(|id| workspaces::probe(conn, id, true))
         .transpose()?;
     check_references(conn, &data, session_id)?;
-    let frozen = configuration(conn, req, &session, workspace)?;
+    let (frozen, _) = configuration(conn, req, &session, workspace)?;
     Ok(json!({
         "workspace":probe, "session_version":session["version"], "config":frozen
     }))
@@ -614,7 +620,7 @@ fn admit_turn(
         workspaces::check_probe(conn, id, &req.prepared["workspace"], true)?;
     }
     check_references(conn, &data, existing)?;
-    let mut frozen = configuration(conn, req, &seed, workspace)?;
+    let (mut frozen, selected) = configuration(conn, req, &seed, workspace)?;
     if req.prepared["config"] != frozen || req.prepared["session_version"] != seed["version"] {
         return Err(conflict(
             "The session or execution settings changed during admission.",
@@ -689,6 +695,11 @@ fn admit_turn(
     }
     if let Some(grant) = managed {
         grant.bind(conn, id, &mut frozen)?;
+    }
+    // A staged work item can override or reset a session's default effort.
+    // Validate the final pair before any run or title request can be committed.
+    if let Some(binding) = selected {
+        crate::providers::with_effort(binding, &frozen["reasoning_effort"])?;
     }
     if let Some(replay) = req.prepared.get("replay") {
         crate::execution::legacy::restrict_replay(
