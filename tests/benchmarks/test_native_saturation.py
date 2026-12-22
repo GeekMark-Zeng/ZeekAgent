@@ -17,7 +17,7 @@ import pytest
 
 from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch
-from tests.benchmarks.native_service import initialize, memory, sample, service, watch_tree
+from tests.benchmarks.native_service import initialize, memory, sample, service, tree_memory
 from tests.benchmarks.test_hyperagent_saturation import (
     SLOTS,
     PairedRelease,
@@ -109,7 +109,6 @@ async def exercise(root: Path):
     pair = PairedRelease(root / "projects")
     fixture = Loopback(pair)
     profile = root / "service"
-    peaks = {}
     with local_model(fixture) as (endpoint, calls):
         await asyncio.to_thread(initialize, profile, endpoint, SLOTS)
         async with service(profile, root / "host") as (proc, client, group):
@@ -121,15 +120,12 @@ async def exercise(root: Path):
             target = (profile / "native.sqlite3").as_uri() + "?mode=ro"
             with closing(sqlite3.connect(target, uri=True)) as db:
                 start = sample(proc)
-                running = asyncio.create_task(watch_tree(proc, group, peaks))
                 try:
-                    result = await observe(pair, client, db, epoch)
+                    async with tree_memory(proc.pid, group) as peaks:
+                        result = await observe(pair, client, db, epoch)
                 except BaseException:
                     diagnose(db)
                     raise
-                finally:
-                    running.cancel()
-                    await asyncio.gather(running, return_exceptions=True)
                 end = sample(proc)
                 result.update(end["writes"])
                 result["claims"] = claim_latencies(db)
@@ -137,7 +133,6 @@ async def exercise(root: Path):
                 assert result["model_requests"] == fixture.count == 142
                 result["service_mib"] = memory(proc.pid)
                 result["service_and_browser_peak_mib"] = peaks
-                assert peaks["samples"] > 0
                 result["start"] = start["memory"]
                 result["end"] = end["memory"]
                 result["runtime"] = (BIN / "zeekagent-server.exe").name

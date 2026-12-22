@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 import httpx
 import pytest
 
+from tests.benchmarks.native_service import runtime_identity
 from tests.compatibility.native_service import ROOT as STUDIO
 from tests.compatibility.native_service import local_model, resource
 from tests.compatibility.test_native_coordination import (
@@ -58,7 +59,7 @@ def digest(path):
 
 def identity():
     assert RELEASE.is_relative_to(RELEASES.resolve()) and (RELEASE / "app.asar").is_file()
-    result = {}
+    result = runtime_identity(build=BUILD, release=RELEASE)
     for name in (
         "zeekagent-server.exe",
         "zeekagent-supervisor.exe",
@@ -371,11 +372,11 @@ async def test_two_studio_windows_share_one_native_service():
     assert digest(BUILD / "adapters/storage/native/tests/studio_workload.rs") == digest(
         STUDIO / "adapters/storage/native/tests/studio_workload.rs"
     )
+    build = identity()
     parent = BUILD / ".dev/studio-client/tmp"
     parent.mkdir(exist_ok=True, parents=True)
     root = Path(mkdtemp(prefix="native-mixed-", dir=parent))
     print(f"Isolated workload: {root}", flush=True)
-    build = identity()
     model = Inspections(root)
     with local_model(route(model.model)) as (endpoint, requests):
         await seed(root, endpoint)

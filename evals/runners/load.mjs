@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { layout } from "../../tooling/layout.mjs";
+import { checkedRuntime, runtime } from "./runtime.mjs";
 
 const { repository: core } = layout();
 const flags = process.argv.slice(2);
@@ -17,7 +18,6 @@ if (process.platform !== "win32") throw new Error("The saturation gate requires 
 
 // The paired host always launches a private worker. A missing supervisor used
 // to leave both browser orders blocked until the end of the business timeout.
-const runtime = join(core, "desktop-resources/core-runtime");
 if (!existsSync(join(runtime, "zeekagent-browser-worker.exe"))) {
   throw new Error("The isolated browser runtime is missing. Run npm run prepare:sidecar before eval:load.");
 }
@@ -25,12 +25,8 @@ if (!existsSync(join(core, "node_modules/electron/dist/electron.exe"))) {
   throw new Error("The Electron host is missing. Run npm run setup:electron before eval:load.");
 }
 
-const { verifyRuntime } = await import("../../tooling/packaging/native-runtime.mjs");
-const receipt = JSON.parse(readFileSync(join(runtime, "studio-runtime.json"), "utf8"));
-if (!verifyRuntime(runtime, receipt.sourceHash)) {
-  throw new Error("The isolated runtime has changed. Run npm run prepare:sidecar first.");
-}
-console.log("Workload:", baseline ? "legacy" : "native", "Peer image:", receipt.sourceHash);
+const receipt = checkedRuntime();
+console.log("Workload:", baseline ? "legacy" : "native", "Peer image:", receipt.sourceHash, "Manifest:", receipt.receiptHash);
 
 // Keep Git discovery and other pytest owners outside the measured workspaces.
 const parent = realpathSync(tmpdir());
@@ -49,6 +45,9 @@ try {
     },
   });
   if (result.error) throw result.error;
+  if (result.status === 0 && checkedRuntime().receiptHash !== receipt.receiptHash) {
+    throw new Error("The packaged runtime changed during measurement. Discard this sample.");
+  }
   process.exitCode = result.status ?? 1;
 } finally {
   if (dirname(scratch) !== parent || realpathSync(scratch) !== scratch) {

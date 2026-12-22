@@ -24,12 +24,20 @@ Use a temporary profile. Open a workspace, inspect a previous task and diff, swi
 
 ### Compare workloads
 
-Run `npm run fixtures:setup` and `npm run prepare:sidecar` first. On Windows use `npm run eval:load` for the native package and `npm run eval:load -- --legacy` for the previous service. Both use the same browser worker and SDK. Each run creates a temporary directory, checks two groups of 14 work orders with 24 execution slots, ten model slots, 142 local requests and the original deadlines, then removes the directory.
+Use the Windows x64 host with the MSVC Rust toolchain, Node, Electron and the locked Python fixtures. Run `npm run fixtures:setup` and `npm run prepare:sidecar` from the repository root. Use `node evals/runners/runtime.mjs` to check the current sources, compiler, Node version and packaged files without running a workload. Keep the same checkout and package throughout the comparison. Reject runs with changed source or manifest hashes.
+
+| Command | Service and driver |
+| --- | --- |
+| `npm run eval:load` | The native service runs in its own process. The Python driver and local model communicate with it over loopback HTTP. |
+| `npm run eval:load -- --legacy` | The previous service runs from the locked fixtures. Its process includes the Python driver, in-process ASGI requests and a simulated model transport. The old desktop launcher is unnecessary. |
+
+Both use the same packaged browser worker, SDK and [workload](../../tests/benchmarks/test_hyperagent_saturation.py). Each run checks two groups of 14 work orders, 24 execution slots, ten model slots and 142 local requests. The workload has 120 seconds and the child process has 200 seconds. Alternate the starting order across at least three pairs. Retain failures and take the median of the individual P95 values.
+
+Report the service peak separately from `service_and_browser_peak_mib`, sampled every 50 ms across the service and the browser job. Check `max_gap_ms` for sampling delays. The `event_loop` metric follows the Python driver in both runs. Only the previous service shares that loop. Process memory and CPU therefore have different measurement boundaries.
 
 `npm run eval:room -- sundial-0123a` only prints the fixed prompt. It does not submit a task. Choose a fresh directory for every run and verify model and mode in Studio.
 
 - Keep the model, prompt, permission, acceptance requirements, worker count and timeouts fixed. Use independent workspaces. Keep manual interventions separate.
-- Run offline saturation with `ZEEK_HYPER_SATURATION=1` and [the saturation test](../../tests/benchmarks/test_hyperagent_saturation.py). It needs Windows and the local Electron host.
 - For [event replay](../../tests/runtime/test_hyperagent_event_replay.py), set `ZEEK_HYPER_REPLAY` to `smoke` for two boards or `burst` for 40 consecutive boards. The latter restarts after 20, checks database integrity after each stop and records browser cleanup. Only `24h` can qualify long-term resource use. Enable `ZEEK_HYPER_NATIVE_HEAP=1` to compare live allocations and committed heap space. The SQLite counter covers the loaded process and can be unavailable on static builds.
 - A provider test sends data and may be billed. Record actual usage, cached input and provider errors separately from offline results. Do not save keys or unrestricted payloads.
 
@@ -37,11 +45,22 @@ Run `npm run fixtures:setup` and `npm run prepare:sidecar` first. On Windows use
 
 Use a fresh PowerShell session at the repository root. Each board dispatches ten real work orders with a deterministic local model and a paired Electron browser. The journal under the new temporary directory includes the restart, resource samples and final status. Always choose a new test directory because pytest clears its base directory.
 
+After round 20 the native service restarts. Resubmitting the preceding request must return its completed objective without another model call. Expect 41 local requests per round plus 13 injected rate-limit responses across 40 rounds, for 1,653 total. Both stops must pass SQLite integrity and foreign key checks and leave no browser processes.
+
 ```powershell
 $env:ZEEK_NATIVE_ENDURANCE = '1'
 $env:ZEEK_TEST_PACKAGED = '1'
 $run = Join-Path $env:TEMP ('zeek-replay-' + [guid]::NewGuid())
 npm.cmd run fixtures:test -- -q -s --basetemp=$run tests/benchmarks/test_native_endurance.py -k service_restart
+```
+
+### Check two Studio windows
+
+Use a fresh PowerShell session with the locked Cargo dependencies available offline. Run `npm run desktop:pack` first. Keep the default build and release directories. The check compares the installed runtime, the package and the sources before and after the test. One window opens 481 messages and an 80,000-line diff while the other handles 20 read-only orders across five workspaces. The test measures 24 trusted clicks.
+
+```powershell
+$env:ZEEK_HYPER_STUDIO_LOAD = '1'
+npm.cmd run fixtures:test -- -q -s tests/benchmarks/native_studio_workload.py
 ```
 
 [Windows stability](stability.md) · [Meeting-room results](results.md) · [Test fixtures](../../tests/evaluation/tide/fixtures/)

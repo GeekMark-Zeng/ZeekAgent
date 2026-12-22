@@ -13,7 +13,7 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_hyperagent_dispatch import allow_dispatch, task_rows
 from tests.api.test_hyperagent_objectives import ROOT
-from tests.benchmarks.native_service import initialize, memory, sample, service
+from tests.benchmarks.native_service import initialize, memory, runtime_identity, sample, service
 from tests.benchmarks.test_native_saturation import Loopback, diagnose
 from tests.compatibility.native_service import API, local_model
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
@@ -193,11 +193,23 @@ def counters(proc):
     }
 
 
+async def verify_restart(client, board, epoch, cycle, previous, fixture):
+    """Replay the original key after process restart without paying for new model work."""
+    before = fixture.count
+    retried = await submit(client, board, epoch, cycle)
+    assert retried.status_code == 202 and retried.json()["objective_id"] == previous
+    saved = await client.get(f"{ROOT}/objectives/{previous}")
+    assert saved.raise_for_status().json()["closure"] == "completed"
+    assert fixture.count == before, "Restart or idempotent replay issued a model request"
+
+
 async def boards(root, rounds):
     profile = root / "service"
     board = Release(root / "projects")
     fixture = Loopback(board)
     path = profile / "native.sqlite3"
+    expected = 0
+    previous = None
     with local_model(fixture) as (endpoint, calls):
         await asyncio.to_thread(initialize, profile, endpoint, 5)
         for epoch_index in range(2 if rounds > 1 else 1):
@@ -212,20 +224,29 @@ async def boards(root, rounds):
                 if epoch_index == 0:
                     await board.register(client)
                     epoch = await allow_dispatch(client)
+                else:
+                    assert previous is not None
+                    await verify_restart(client, board, epoch, indices.start - 1, previous, fixture)
+                    print(json.dumps({"restart": indices.start, "new_requests": 0}), flush=True)
                 with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
                     for cycle in indices:
-                        before = len(calls)
+                        assert not calls and fixture.count == expected
                         try:
-                            await complete_board(
+                            previous = await complete_board(
                                 profile, client, db, board, epoch, cycle, filename=path.name
                             )
                         except BaseException:
                             diagnose(db)
                             raise
+                        # One plan, then scope, read, verification and final response
+                        # for every task. Every third cycle adds a single HTTP 429.
+                        requests = 1 + 4 * len(board.paths) + int(cycle % 3 == 1)
+                        expected += requests
+                        assert len(calls) == requests and fixture.count == expected
                         stats = {
                             "cycle": cycle,
                             "sample": counters(proc),
-                            "requests": len(calls) - before,
+                            "requests": len(calls),
                         }
                         print(json.dumps(stats), flush=True)
                         calls.clear()
@@ -238,8 +259,12 @@ async def boards(root, rounds):
                 assert db.execute(
                     "select count(*) from zeek_runs where status='succeeded'"
                 ).fetchone()[0] == 10 * (indices.stop)
-    assert fixture.count >= rounds * 41
+            assert not calls and fixture.count == expected
+    assert fixture.count == rounds * 41 + board.rate_limits
 
 
 def test_service_restart_and_endurance(tmp_path):
+    release = runtime_identity()
     asyncio.run(boards(tmp_path, 40))
+    assert runtime_identity() == release
+    print(json.dumps({"verified_runtime": release}), flush=True)

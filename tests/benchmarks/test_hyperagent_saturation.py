@@ -21,6 +21,7 @@ from tests.api.hyperagent_paired_browser import loopback_listener, paired_browse
 from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, task_rows
 from tests.api.test_hyperagent_objectives import ROOT
+from tests.benchmarks.native_service import tree_memory
 from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
 from tests.runtime.test_file_tools import tool_stream
@@ -234,7 +235,9 @@ async def exercise(root):
                     patch.object(business, "_begin_write", timed_begin),
                     patch.object(business, "_notify_committed", timed_notify),
                 ):
-                    facts = await observe(pair, client, db, epoch)
+                    async with tree_memory(os.getpid(), group) as peaks:
+                        facts = await observe(pair, client, db, epoch)
+                facts["service_and_browser_peak_mib"] = peaks
                 facts["core_cpu_seconds"] = round(process_time() - cpu, 2)
                 facts["writer_queue"] = latency(waits)
                 # Includes checkout. A bulk operation can release this gate before WAL commit.

@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sidecarFingerprint } from "../../tooling/packaging/sidecar-fingerprint.mjs";
-import { nativePrograms, verifyRuntime, writeReceipt } from "../../tooling/packaging/native-runtime.mjs";
+import { nativePrograms, target, verifyRuntime, writeReceipt } from "../../tooling/packaging/native-runtime.mjs";
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "studio-fingerprint-"));
@@ -122,4 +123,96 @@ test("refreshing a package receipt cannot hide a missing Node license", (t) => {
   rmSync(join(dir, "browser_sdk/NODE-LICENSE.txt"));
   writeReceipt(dir, "fingerprint", 243, "rustc");
   assert.equal(verifyRuntime(dir, "fingerprint"), false);
+});
+
+// Exercise the real launcher against an isolated checkout. The only reachable
+// fixture driver prints its arguments and never starts Electron or a workload.
+function benchmark(t) {
+  const { root } = fixture(t);
+  const source = join(import.meta.dirname, "../..");
+  const runners = "evals/runners";
+  mkdirSync(join(root, runners), { recursive: true });
+  for (const name of [
+    "tooling/layout.mjs", "tooling/packaging/native-runtime.mjs", "tooling/packaging/sidecar-fingerprint.mjs",
+    ...readdirSync(join(source, runners)).filter((name) => name.endsWith(".mjs")).map((name) => join(runners, name)),
+  ]) copyFileSync(join(source, name), join(root, name));
+  const electron = join(root, "node_modules/electron/dist/electron.exe");
+  mkdirSync(dirname(electron), { recursive: true });
+  writeFileSync(electron, "fixture");
+  writeFileSync(join(root, "tooling/core.mjs"), `
+    const env = process.env;
+    console.log(JSON.stringify({ file: process.argv.at(-1), worker: env.ZEEK_TEST_NATIVE_BROWSER,
+      packaged: env.ZEEK_TEST_PACKAGED, legacy: env.ZEEK_HYPER_SATURATION, native: env.ZEEK_NATIVE_SATURATION }));
+  `);
+  const runtime = join(root, "desktop-resources/core-runtime");
+  cpSync(distribution(t), runtime, { recursive: true });
+  const compiler = execFileSync("rustc", ["-vV"], { encoding: "utf8", windowsHide: true }).trim();
+  const fingerprint = sidecarFingerprint(root, compiler, target);
+  writeReceipt(runtime, fingerprint, 243, compiler);
+  assert.ok(verifyRuntime(runtime, fingerprint));
+  function launch(...flags) {
+    return spawnSync(process.execPath, [join(root, runners, "load.mjs"), ...flags], {
+      cwd: root, encoding: "utf8", windowsHide: true, timeout: 15000,
+    });
+  }
+  return { root, runtime, launch };
+}
+
+const windows = { skip: process.platform !== "win32" };
+test("both saturation samples require a package built from the current sources", windows, (t) => {
+  const { root, launch } = benchmark(t);
+  writeFileSync(join(root, "apps/server/src/main.rs"), "a newer service");
+  for (const flags of [[], ["--legacy"]]) {
+    const result = launch(...flags);
+    assert.notEqual(result.status, 0, "A valid receipt from stale sources admitted a workload.");
+    assert.match(result.stderr, /prepare:sidecar/);
+    assert.doesNotMatch(result.stdout, /tests\/benchmarks/);
+  }
+});
+
+test("legacy and native saturation fixtures share the selected packaged worker", windows, (t) => {
+  const { runtime, launch } = benchmark(t);
+  for (const flags of [[], ["--legacy"]]) {
+    const result = launch(...flags);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout.trim().split("\n").at(-1)), {
+      file: flags.length ? "tests/benchmarks/test_hyperagent_saturation.py" : "tests/benchmarks/test_native_saturation.py",
+      worker: runtime, packaged: "1", legacy: "1", native: flags.length ? "0" : "1",
+    });
+  }
+});
+
+test("Studio load checks the shipped browser SDK even when program and receipt bytes match", windows, (t) => {
+  const { root, runtime } = benchmark(t);
+  const release = join(root, "release");
+  cpSync(runtime, join(release, "core-runtime"), { recursive: true });
+  const check = () => spawnSync(process.execPath, [
+    join(root, "evals/runners/runtime.mjs"), "--build", root, "--release", release,
+  ], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 15000 });
+  const ready = check();
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.match(JSON.parse(ready.stdout).receiptHash, /^[0-9a-f]{64}$/);
+  writeFileSync(join(release, "core-runtime/browser_sdk/launch.cjs"), "other bytes");
+  assert.match(check().stderr, /desktop:pack/);
+});
+
+test("an older seed executable cannot be built from a different checkout for a load test", windows, (t) => {
+  const { root } = benchmark(t);
+  const old = fixture(t);
+  const result = spawnSync(process.execPath, [join(root, "evals/runners/runtime.mjs"), "--build", old.root], {
+    cwd: root, encoding: "utf8", windowsHide: true, timeout: 15000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /fixture build differs/);
+});
+
+test("a successful drive is discarded when its package changes mid-measurement", windows, (t) => {
+  const { root, launch } = benchmark(t);
+  writeFileSync(join(root, "tooling/core.mjs"), `
+    import { writeFileSync } from "node:fs";
+    writeFileSync("desktop-resources/core-runtime/zeekagent-server.exe", "other bytes");
+  `);
+  const result = launch();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /prepare:sidecar/);
 });

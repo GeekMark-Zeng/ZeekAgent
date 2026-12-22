@@ -9,13 +9,36 @@ import json
 import os
 import secrets
 import subprocess
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, contextmanager, suppress
 from pathlib import Path
+from time import perf_counter
 
 import httpx
 
 from tests.compatibility.native_service import API, BIN, PACKAGED, ROOT, native_client, provider
 from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
+
+
+def runtime_identity(*, build=ROOT, release=None):
+    """Compare every registered byte to the source tree before and after measurement."""
+    if release is None and not PACKAGED:
+        raise RuntimeError("Select the installed release with ZEEK_TEST_PACKAGED=1.")
+    args = ["node", str(ROOT / "evals/runners/runtime.mjs"), "--build", str(build)]
+    if release is not None:
+        args.extend(("--release", str(release)))
+    result = subprocess.run(
+        args,
+        cwd=ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr[:2048])
+    receipt = json.loads(result.stdout)
+    assert len(receipt["receiptHash"]) == len(receipt["sourceHash"]) == 64
+    return receipt
 
 
 def initialize(directory: Path, endpoint: str, slots: int):
@@ -112,19 +135,39 @@ def memory(pid):
         return {}
 
 
-async def watch_tree(proc, group, peaks):
-    while True:
-        service = memory(proc.pid)
-        if "WorkingSetSize" not in service:
-            raise RuntimeError("The measured service exited.")
-        members = group.members()
-        pages = list(map(memory, members))
-        if all(pages) and members == group.members():
-            for field in ("WorkingSetSize", "PagefileUsage"):
-                total = round(sum(page[field] for page in pages) + service[field], 2)
-                peaks[field] = max(total, peaks.get(field, 0))
-            peaks["samples"] = peaks.get("samples", 0) + 1
-        await asyncio.sleep(0.05)
+@asynccontextmanager
+async def tree_memory(service_pid, group):
+    """Sample both runtimes' service and complete browser job at the same instants."""
+    peaks = {"samples": 0, "max_gap_ms": 0}
+
+    async def watch():
+        last = perf_counter()
+        while True:
+            service = memory(service_pid)
+            if not service:
+                raise RuntimeError("The measured service exited.")
+            members = group.members()
+            if service_pid in members:
+                raise RuntimeError("The service would be counted twice.")
+            pages = list(map(memory, members))
+            if group.pid in members and all(pages) and members == group.members():
+                now = perf_counter()
+                peaks["max_gap_ms"] = max(peaks["max_gap_ms"], round((now - last) * 1000, 2))
+                last = now
+                for field in ("WorkingSetSize", "PagefileUsage"):
+                    total = round(sum(page[field] for page in pages) + service[field], 2)
+                    peaks[field] = max(total, peaks.get(field, 0))
+                peaks["samples"] += 1
+            await asyncio.sleep(0.05)
+
+    watcher = asyncio.create_task(watch())
+    try:
+        yield peaks
+    finally:
+        watcher.cancel()
+        with suppress(asyncio.CancelledError):
+            await watcher
+    assert peaks["samples"] > 0
 
 
 async def compile_host(helper: Path):
