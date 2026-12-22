@@ -28,10 +28,12 @@ def export_case(
         from tests.compatibility.rust_history.managed import adopted
 
         source = asyncio.run(adopted(directory))
-    elif state in {"managed", "managed-open"}:
+    elif state in {"managed", "managed-open", "managed-pin"}:
         from tests.compatibility.rust_history.managed import managed
 
-        source = asyncio.run(managed(directory, complete=state == "managed"))
+        source = asyncio.run(
+            managed(directory, complete=state != "managed-open", explicit=state == "managed-pin")
+        )
     else:
         source = asyncio.run(capture(directory, answer=answer, finished=finished, state=boundary))
     if state in {"probe-workspace", "probe-pin"}:
@@ -117,6 +119,7 @@ if __name__ == "__main__":
                     "waiting_input",
                     "managed",
                     "managed-open",
+                    "managed-pin",
                     "adopted",
                     "browser",
                     "waiting_approval",

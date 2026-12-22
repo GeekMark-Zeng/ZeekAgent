@@ -617,6 +617,9 @@ mod fragments;
 #[path = "handoff/browser.rs"]
 mod browser;
 
+#[path = "handoff/coordinator.rs"]
+mod coordinator;
+
 #[path = "handoff/replay.rs"]
 mod replay;
 

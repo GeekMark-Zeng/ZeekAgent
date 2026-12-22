@@ -9,7 +9,7 @@ mod adoption;
 pub(crate) mod registration;
 pub use registration::prepare as prepare_registration;
 mod config;
-pub(crate) use config::inspect_state;
+pub(crate) use config::{coordinator, inspect_state};
 mod context;
 mod controls;
 mod conversations;

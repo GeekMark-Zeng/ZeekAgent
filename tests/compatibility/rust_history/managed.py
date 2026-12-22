@@ -17,7 +17,7 @@ from tests.integration.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 
 
-async def managed(directory: Path, complete: bool) -> Path:
+async def managed(directory: Path, complete: bool, *, explicit=False) -> Path:
     root = directory / "inventory"
     profile = directory / "profile"
     profile.mkdir()
@@ -57,6 +57,14 @@ async def managed(directory: Path, complete: bool) -> Path:
         if complete:
             (root / "release.txt").write_text(note, encoding="utf8")
         epoch = await allow_dispatch(client)
+        if explicit:
+            from tests.api.test_hyperagent_planning import choose
+
+            state = (await client.get(ROOT)).raise_for_status().json()
+            picked = (
+                await choose(client, state, state["effective_model_ref"], "pin")
+            ).raise_for_status()
+            assert picked.json()["model_source"] == "explicit"
         goal = await accepted(client, epoch, text, "review")
         await asyncio.wait_for(entered.wait(), 10)
         (task,) = await task_rows(client, goal)

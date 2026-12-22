@@ -1,7 +1,7 @@
 //! Personal coordination preferences are distinct from user memories. Only
 //! evidence from the original instruction and route may enter a new plan.
 use super::*;
-use crate::{cursor::Signing, providers};
+use crate::cursor::Signing;
 use zeekagent_memory::explicit_preference;
 
 struct Origin {
@@ -13,25 +13,17 @@ struct Origin {
 }
 
 fn current_route(db: &Connection) -> Result<Option<(String, String)>> {
-    let (enabled, name): (bool, Option<String>) = db.query_row(
-        "SELECT enabled,model_ref FROM zeek_hyper_config WHERE id=1",
+    if !db.query_row(
+        "SELECT enabled FROM zeek_hyper_config WHERE id=1",
         [],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    if !enabled {
+        |row| row.get::<_, bool>(0),
+    )? {
         return Ok(None);
     }
-    let selected = name.or_else(|| {
-        settings::read(db).ok()?["default_model_ref"]
-            .as_str()
-            .map(str::to_owned)
-    });
-    let Some(name) = selected else {
-        return Ok(None);
-    };
-    Ok(providers::load_binding(db, None, &name)
+    Ok(crate::hyper::coordinator(db)
         .ok()
-        .map(|b| (name, hex::encode(b.fingerprint()))))
+        .flatten()
+        .map(|(name, route)| (name, hex::encode(route.fingerprint()))))
 }
 
 fn origin(db: &Connection, item: &Value) -> Result<Origin> {

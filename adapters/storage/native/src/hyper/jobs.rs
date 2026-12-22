@@ -1,8 +1,8 @@
 use super::*;
 
 pub(super) fn payload(db: &Connection, mut facts: Value, text: &str) -> Result<Value> {
-    let model = config::model(db)?.ok_or_else(|| conflict("model_not_configured"))?;
-    let route = providers::load_binding(db, None, &model)?;
+    let (model, route) =
+        config::coordinator(db)?.ok_or_else(|| conflict("model_not_configured"))?;
     facts["model_ref"] = json!(model);
     facts["fingerprint"] = json!(hex::encode(route.fingerprint()));
     let prefs = crate::memory::coordination(db, text, &facts, 10)?;
@@ -19,19 +19,22 @@ pub(super) fn queue(db: &Connection, req: &Call, receipt: &Value) -> Result<()> 
     job["control_epoch"] = current["control_epoch"].clone();
     let mut planning = json!({"input_revision":receipt["input_revision"],"status":"blocked","job_id":null,
         "model_ref":null,"reason":"model_not_configured"});
-    if config::model(db)?.is_some() {
+    {
         let text: String = db.query_row(
             "SELECT text FROM zeek_hyper_inputs WHERE id=?",
             [input],
             |r| r.get(0),
         )?;
-        if let Ok(task) = payload(db, job, &text) {
-            let model = task["model_ref"].clone();
-            let ack = execution::enqueue_job(db, req, "hyper_coordination", task, "restart", None)?;
-            planning = json!({"input_revision":receipt["input_revision"],"status":"queued",
-                "job_id":ack["job_id"],"model_ref":model});
-        } else {
-            planning["reason"] = json!("model_unavailable");
+        match payload(db, job, &text) {
+            Ok(task) => {
+                let model = task["model_ref"].clone();
+                let ack =
+                    execution::enqueue_job(db, req, "hyper_coordination", task, "restart", None)?;
+                planning = json!({"input_revision":receipt["input_revision"],"status":"queued",
+                    "job_id":ack["job_id"],"model_ref":model});
+            }
+            Err(error) if error.details["reason"] == "model_not_configured" => {}
+            Err(_) => planning["reason"] = json!("model_unavailable"),
         }
     }
     db.execute(

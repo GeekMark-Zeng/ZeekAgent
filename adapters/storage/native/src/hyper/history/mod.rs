@@ -43,7 +43,7 @@ fn settings(db: &Connection) -> Result<()> {
                 let doc = decode(&row["value_json"])?;
                 db.execute("UPDATE zeek_hyper_config SET version=?,enabled=?,dispatch_enabled=?,ceiling=?,model_ref=?
                     WHERE id=1",params![int(&row,"version")?,flag(&doc,"enabled"),flag(&doc,"dispatch_enabled"),
-                    doc["max_active_work_items"].as_i64().unwrap_or(5),doc["model_ref"].as_str()])?;
+                    doc["max_active_work_items"].as_i64().unwrap_or(5),config::original_choice(&doc)?])?;
             }
             Some("hyperagent.notification_preferences") => {
                 let mut doc = decode(&row["value_json"])?;

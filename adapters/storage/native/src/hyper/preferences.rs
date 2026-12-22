@@ -62,11 +62,8 @@ pub(crate) fn validate_route(
             .id
             .clone()
     } else {
-        let coordinator = config::model(db)?.ok_or_else(denied)?;
-        providers::load_binding(db, None, &coordinator)?
-            .source()
-            .id
-            .clone()
+        let (_, coordinator) = config::coordinator(db)?.ok_or_else(denied)?;
+        coordinator.source().id.clone()
     };
     if allowed != selected.source().id {
         return Err(denied().details(json!({"reason":"required_source_route_denied"})));

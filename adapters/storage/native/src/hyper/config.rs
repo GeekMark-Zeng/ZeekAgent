@@ -6,19 +6,105 @@ pub(super) fn enabled(db: &Connection) -> Result<bool> {
         .query_row([], |row| row.get(0))?)
 }
 
-pub(super) fn model(db: &Connection) -> Result<Option<String>> {
-    let explicit: Option<String> = db.query_row(
-        "SELECT model_ref FROM zeek_hyper_config WHERE id=1",
+use zeekagent_models::Binding;
+
+/// Explicit selections include the resource identity. The prefix cannot be
+/// entered as a model reference. Never derive an existing pin from a live name.
+const PIN_FORMAT: &str = "zeek.coordinator/1\n";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Explicit {
+    model_ref: String,
+    provider_id: Option<String>,
+}
+
+impl Explicit {
+    fn encode(&self) -> Result<String> {
+        Ok(format!("{PIN_FORMAT}{}", serde_json::to_string(self)?))
+    }
+
+    fn stored(db: &Connection, version: i64, raw: &str) -> Result<Self> {
+        if let Some(contents) = raw.strip_prefix(PIN_FORMAT) {
+            return Ok(serde_json::from_str(contents)?);
+        }
+        // Early candidates projected only the display reference. Recover the
+        // missing owner only from the matching authenticated import record.
+        let mut owner = None;
+        let mut seen = false;
+        crate::history::retained(db, "zeek_service_meta", |row| {
+            if row["key"] != "hyperagent.coordinator_model" {
+                return Ok(());
+            }
+            if seen {
+                return Err(Error::unavailable());
+            }
+            seen = true;
+            if row["version"] == version {
+                let record: Value = match row["value_json"].as_str() {
+                    Some(data) => serde_json::from_str(data)?,
+                    None => row["value_json"].clone(),
+                };
+                if record["model_ref"] == raw {
+                    owner = record["provider_id"].as_str().map(String::from);
+                }
+            }
+            Ok(())
+        })?;
+        Ok(Self {
+            model_ref: raw.into(),
+            provider_id: owner,
+        })
+    }
+}
+
+pub(super) fn original_choice(doc: &Value) -> Result<Option<String>> {
+    doc["model_ref"]
+        .as_str()
+        .map(|name| {
+            Explicit {
+                model_ref: name.into(),
+                provider_id: doc["provider_id"].as_str().map(String::from),
+            }
+            .encode()
+        })
+        .transpose()
+}
+
+fn selected(db: &Connection, explicit: Option<&Explicit>) -> Result<Option<(String, Binding)>> {
+    if let Some(pin) = explicit {
+        let route = providers::load_binding(db, None, &pin.model_ref)?;
+        if pin.provider_id.as_ref() != Some(&route.source().id) {
+            return Err(Error::new(
+                503,
+                "dependency_unavailable",
+                "Select the coordinator provider again.",
+            )
+            .details(json!({"reason":"coordinator_binding_changed"})));
+        }
+        return Ok(Some((pin.model_ref.clone(), route)));
+    }
+    let defaults = settings::read(db)?;
+    let Some(name) = defaults["default_model_ref"].as_str() else {
+        return Ok(None);
+    };
+    Ok(Some((
+        name.into(),
+        providers::load_binding(db, None, name)?,
+    )))
+}
+
+pub(crate) fn coordinator(db: &Connection) -> Result<Option<(String, Binding)>> {
+    let (version, raw): (i64, Option<String>) = db.query_row(
+        "SELECT version,model_ref FROM zeek_hyper_config WHERE id=1",
         [],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    Ok(explicit.or_else(|| {
-        settings::read(db)
-            .ok()?
-            .get("default_model_ref")?
-            .as_str()
-            .map(String::from)
-    }))
+    let explicit = raw
+        .as_deref()
+        .map(|name| Explicit::stored(db, version, name))
+        .transpose()?;
+    selected(db, explicit.as_ref())
 }
 
 pub(super) fn capacity(db: &Connection, limits: &Value) -> Result<Value> {
@@ -64,18 +150,30 @@ fn state(db: &Connection, req: &Call, limits: &Value, review: bool) -> Result<Re
     let (revision,on,dispatch,max,explicit):(i64,bool,bool,i64,Option<String>)=db.query_row(
         "SELECT version,enabled,dispatch_enabled,ceiling,model_ref FROM zeek_hyper_config WHERE id=1",
         [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?;
-    let effective = model(db)?;
-    let status = match &effective {
-        None => "unconfigured",
-        Some(name) if !review && providers::load_binding(db, None, name).is_ok() => "ready",
-        _ => "unavailable",
+    let saved = explicit
+        .as_deref()
+        .map(|s| Explicit::stored(db, revision, s))
+        .transpose()?;
+    let explicit = saved.as_ref().map(|choice| choice.model_ref.as_str());
+    let (effective, status, reason) = if review {
+        (None, "unavailable", Some("read_only_review".to_string()))
+    } else {
+        match selected(db, saved.as_ref()) {
+            Ok(None) => (None, "unconfigured", Some("model_not_configured".into())),
+            Ok(Some((name, _))) => (Some(name), "ready", None),
+            Err(e) => (
+                None,
+                "unavailable",
+                Some(e.details["reason"].as_str().unwrap_or(&e.code).to_owned()),
+            ),
+        }
     };
     Ok(ok(
         json!({"coordinator_id":"hyperagent","database_epoch":req.epoch,"enabled":on,
         "dispatch_enabled":dispatch && !review,"max_active_work_items":max,"capacity":capacity(db,limits)?,
         "config_revision":revision,"coordinator_model_ref":explicit,"effective_model_ref":effective,
         "model_source":if explicit.is_some(){"explicit"}else{"user_default"},"model_status":status,
-        "effective_from":"next_accepted_coordination_job"}),
+        "model_reason":reason,"effective_from":"next_accepted_coordination_job"}),
     )
     .version(revision))
 }
@@ -86,11 +184,20 @@ fn update(db: &Connection, req: &Call) -> Result<()> {
         [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?;
     version(req, v)?;
     let next = match req.body.get("coordinator_model_ref") {
-        None => model,
+        None => model
+            .as_deref()
+            .map(|s| Explicit::stored(db, v, s)?.encode())
+            .transpose()?,
         Some(Value::Null) => None,
         Some(Value::String(id)) => {
-            providers::load_binding(db, None, id)?;
-            Some(id.clone())
+            let binding = providers::load_binding(db, None, id)?;
+            Some(
+                Explicit {
+                    model_ref: id.clone(),
+                    provider_id: Some(binding.source().id.clone()),
+                }
+                .encode()?,
+            )
         }
         _ => return Err(invalid("coordinator_model")),
     };

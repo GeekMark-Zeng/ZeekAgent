@@ -213,13 +213,20 @@ pub(super) fn finish(
     match public["status"].as_str() {
         Some("verified") => p.append(db, outcomes),
         Some("awaiting_evidence") => {
-            let Some(name) = config::model(db)? else {
-                p.block(db, req, "model_not_configured")?;
-                return Ok(false);
-            };
-            let Ok(binding) = providers::load_binding(db, None, &name) else {
-                p.block(db, req, "model_unavailable")?;
-                return Ok(false);
+            let (name, binding) = match config::coordinator(db) {
+                Ok(Some(selected)) => selected,
+                missing => {
+                    p.block(
+                        db,
+                        req,
+                        if missing.is_err() {
+                            "model_unavailable"
+                        } else {
+                            "model_not_configured"
+                        },
+                    )?;
+                    return Ok(false);
+                }
             };
             let Ok(rows) = materials(db, goal, &binding) else {
                 p.block(db, req, "missing_decision_source")?;
@@ -282,10 +289,10 @@ fn active(db: &Connection, job: &JobLease) -> Result<(Binding, Pending, Vec<Valu
         return Err(conflict("decision_changed"));
     }
     let name = field(payload, "model_ref")?;
-    if config::model(db)?.as_deref() != Some(name) {
+    let (current, binding) = config::coordinator(db)?.ok_or_else(denied)?;
+    if current != name {
         return Err(denied());
     }
-    let binding = providers::load_binding(db, None, name)?;
     if hex::encode(binding.fingerprint()) != payload["fingerprint"] {
         return Err(denied());
     }

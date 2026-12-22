@@ -95,13 +95,16 @@ fn enqueue(
         });
         return Ok(None);
     }
-    let Some(reference) = config::model(db)? else {
-        receipt["reason"] = json!("model_not_configured");
-        return Ok(None);
-    };
-    let Ok(model) = providers::load_binding(db, None, &reference) else {
-        receipt["reason"] = json!("model_unavailable");
-        return Ok(None);
+    let (reference, model) = match config::coordinator(db) {
+        Ok(Some(selected)) => selected,
+        missing => {
+            receipt["reason"] = json!(if missing.is_err() {
+                "model_unavailable"
+            } else {
+                "model_not_configured"
+            });
+            return Ok(None);
+        }
     };
     let rows = materials(db, goal, &model)?;
     if rows.is_empty() {
@@ -193,7 +196,6 @@ fn active(db: &Connection, job: &JobLease) -> Result<(String, Binding, Vec<Value
         || current["control_epoch"] != p["control_epoch"]
         || current["context_epoch"] != p["context_epoch"]
         || p["review_id"] != p["input_id"]
-        || config::model(db)?.as_deref() != p["model_ref"].as_str()
     {
         return Err(conflict("coordination_superseded"));
     }
@@ -207,7 +209,10 @@ fn active(db: &Connection, job: &JobLease) -> Result<(String, Binding, Vec<Value
         .query_row([field(p, "review_id")?, goal, &job.job_id], |r| r.get(0))
         .optional()?
         .ok_or_else(denied)?;
-    let model = providers::load_binding(db, None, field(p, "model_ref")?)?;
+    let (reference, model) = config::coordinator(db)?.ok_or_else(denied)?;
+    if reference != field(p, "model_ref")? {
+        return Err(conflict("coordination_superseded"));
+    }
     if p["fingerprint"] != hex::encode(model.fingerprint())
         || p["question_digest"] != digest(&json!(text))
     {
