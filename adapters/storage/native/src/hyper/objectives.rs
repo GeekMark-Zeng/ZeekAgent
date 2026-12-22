@@ -297,7 +297,7 @@ pub(super) fn create_input(
             json!({"objective_id":id,"input_id":input,"input_revision":rev,"version":version}),
         );
     }
-    handoffs::register(db, req, &id, &input, body)?;
+    handoffs::register(db, req, &id, &input, &stored)?;
     if plan {
         adoption::capture(db, &input, text)?;
     }
