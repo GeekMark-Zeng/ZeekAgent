@@ -16,6 +16,8 @@ reviewed: 2026-12-22
 
 Use the root npm and Cargo lockfiles for [Studio builds](../guides/studio-development.md). The shipped core runs without Python or dynamically installed model SDKs. Keep the locked legacy environment separately for [offline export](../guides/recovery.md) and compatibility tests. Experiments manage their own dependencies.
 
+The Windows [Node lock](../../resources/browser_sdk/node-runtime.json) records the version and SHA-256 digests of the executable and license. Workspace tools prefer the registered system Node. If it is absent, the assembled service grants the isolated process access only to the verified `browser_sdk/node.exe`. The SDK directory stays private. Python and npm still require separate trusted installations.
+
 ### Update and release checks
 
 1. Upgrade one dependency family at a time. Inspect the lockfile changes and rebuild the affected artifacts. Test startup and shutdown, browser isolation, model adapters, old data and recovery.

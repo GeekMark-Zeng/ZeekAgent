@@ -245,11 +245,12 @@ export function verifyRuntime(directory, sourceHash) {
       "RUST-NOTICES.txt",
       "MXC-LICENSE.md",
       "browser_sdk/node.exe",
+      "browser_sdk/NODE-LICENSE.txt",
       "browser_sdk/electron.cjs",
       "browser_sdk/launch.cjs",
       "browser_sdk/schemas.json",
     ]) {
-      if (!previous.files[name]) return false;
+      if (!previous.files[name]?.bytes) return false;
     }
     return (
       JSON.stringify(previous.files) === JSON.stringify(inventory(directory))

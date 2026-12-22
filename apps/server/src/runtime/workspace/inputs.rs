@@ -37,7 +37,8 @@ impl Programs {
             .nth(2)
             .ok_or(native::Error::Unsupported)?;
         let dev = dir.parent() == Some(source.join("target").as_path());
-        let broker = if installed.is_file() {
+        let packaged = installed.is_file();
+        let broker = if packaged {
             installed
         } else if dev {
             source.join("resources/vendor/mxc/win32-x86_64/wxc-exec.exe")
@@ -82,12 +83,37 @@ impl Programs {
         }) {
             add("python", home, "python.exe");
         }
+        Self::select(&broker, tools, packaged)
+    }
+
+    fn select(broker: &Path, tools: Vec<Toolchain>, packaged: bool) -> native::Result<Sandbox> {
+        if packaged && !tools.iter().any(|tool| tool.name == "node") {
+            // Compile the build's pin into the service. Do not trust a digest
+            // read from the installed directory or from a workspace.
+            let manifest: Value = serde_json::from_str(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../resources/browser_sdk/node-runtime.json"
+            )))
+            .map_err(|_| native::Error::Unsupported)?;
+            let mut expected = [0; 32];
+            hex::decode_to_slice(
+                manifest["sha256"]
+                    .as_str()
+                    .ok_or(native::Error::Unsupported)?,
+                &mut expected,
+            )
+            .map_err(|_| native::Error::Unsupported)?;
+            return Sandbox::probe_bundled(broker, tools, expected);
+        }
         if tools.is_empty() {
             return Err(native::Error::Unsupported);
         }
-        Sandbox::probe(&broker, tools)
+        Sandbox::probe(broker, tools)
     }
 }
+
+#[cfg(test)]
+mod bundled_node;
 
 impl Runs {
     pub(in crate::runtime) async fn programs(&self) -> Result<&Programs> {

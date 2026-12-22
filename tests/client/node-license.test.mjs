@@ -60,3 +60,21 @@ test("a matching cached Node notice permits an offline rebuild", async (t) => {
     /offline/,
   );
 });
+
+test("a generic neighboring notice cannot stand in for a pinned Node license", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "zeek-notice-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const output = join(root, "output");
+  mkdirSync(output);
+  writeFileSync(join(root, "LICENSE"), "Unrelated component");
+  writeFileSync(join(output, "NODE-LICENSE.txt"), "previous");
+  await assert.rejects(
+    prepareNodeLicense(join(root, "node.exe"), output, root, {
+      version: "v26.15.0",
+      expectedNotice: "a".repeat(64),
+      fetcher: async () => new Response("Node.js is licensed under the MIT license.\n"),
+    }),
+    /license/i,
+  );
+  assert.equal(readFileSync(join(output, "NODE-LICENSE.txt"), "utf8"), "previous");
+});

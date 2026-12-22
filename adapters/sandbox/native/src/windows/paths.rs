@@ -202,6 +202,14 @@ impl Pins {
     }
 
     pub fn executable(&mut self, path: &Path) -> Result<(Target, [u8; 32])> {
+        self.verified_executable(path, None)
+    }
+
+    pub(super) fn verified_executable(
+        &mut self,
+        path: &Path,
+        expected: Option<[u8; 32]>,
+    ) -> Result<(Target, [u8; 32])> {
         let path = absolute(path)?;
         if !path
             .extension()
@@ -220,11 +228,19 @@ impl Pins {
             .open(&path)?;
         let target = Target {
             path: absolute(&path.canonicalize()?)?,
-            identity: identity(&image, false)?,
+            identity: if expected.is_some() {
+                unique_file(&image)?
+            } else {
+                identity(&image, false)?
+            },
         };
         let mut hash = Sha256::new();
         io::copy(&mut image, &mut hash)?;
+        let sha256 = hash.finalize().into();
+        if expected.is_some_and(|pin| pin != sha256) {
+            return Err(Error::Unsupported);
+        }
         self.0.push(image);
-        Ok((target, hash.finalize().into()))
+        Ok((target, sha256))
     }
 }

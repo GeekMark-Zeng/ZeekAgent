@@ -80,6 +80,24 @@ impl Sandbox {
     /// Resolve only bundled host resources and independently registered toolchain bindings.
     /// The model never chooses a broker or grants an installation directory.
     pub fn probe(binary: &Path, tools: impl IntoIterator<Item = Toolchain>) -> Result<Self> {
+        Self::open(binary, tools, None)
+    }
+
+    /// Register only the installed, pinned image when no system Node was selected.
+    /// Never expose its companion scripts, package cache or service directory.
+    pub fn probe_bundled(
+        binary: &Path,
+        tools: impl IntoIterator<Item = Toolchain>,
+        expected_node: [u8; 32],
+    ) -> Result<Self> {
+        Self::open(binary, tools, Some(expected_node))
+    }
+
+    fn open(
+        binary: &Path,
+        tools: impl IntoIterator<Item = Toolchain>,
+        expected_node: Option<[u8; 32]>,
+    ) -> Result<Self> {
         let mut pins = Pins::default();
         let (broker, digest) = pins.executable(binary)?;
         if hex::encode(digest) != policy::MXC_SHA256 {
@@ -110,6 +128,24 @@ impl Sandbox {
                 },
             );
         }
+        if let Some(pin) = expected_node
+            && !programs.contains_key("node")
+        {
+            let root = broker.path.parent().ok_or(Error::Unsupported)?;
+            let node = root.join("browser_sdk/node.exe");
+            if let Ok((binary, sha256)) = pins.verified_executable(&node, Some(pin)) {
+                programs.insert(
+                    "node".into(),
+                    Image {
+                        binary,
+                        sha256,
+                        installation: None,
+                    },
+                );
+            } else if programs.is_empty() {
+                return Err(Error::Unsupported);
+            }
+        }
         let backend = Backend {
             broker,
             windows,
@@ -133,6 +169,14 @@ impl Sandbox {
         if denied.iter().any(|p| root.path.starts_with(&p.path))
             || overlaps(&root.path, &self.0.windows.path)
             || self.0.broker.path.starts_with(&root.path)
+            || self.0.programs.values().any(|image| {
+                image.installation.is_none()
+                    && image
+                        .binary
+                        .path
+                        .parent()
+                        .is_some_and(|dir| overlaps(dir, &root.path))
+            })
         {
             return Err(Error::Invalid(
                 "The workspace overlaps a protected location.",

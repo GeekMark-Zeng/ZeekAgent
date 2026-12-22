@@ -16,6 +16,8 @@ reviewed: 2026-12-22
 
 [构建 Studio](../guides/studio-development.zh-CN.md) 时使用根目录的 npm 和 Cargo 锁文件。随包核心服务运行时无需 Python，也不会临时安装模型 SDK。单独保留旧版锁定环境，供[离线导出](../guides/recovery.zh-CN.md)和兼容测试使用。实验项目独立管理依赖。
 
+Windows 随包的 [Node 锁定清单](../../resources/browser_sdk/node-runtime.json)记录版本、可执行文件和许可证的 SHA-256。工作区优先使用已登记的系统 Node。系统未安装 Node 时，已装配的服务只向隔离进程开放通过校验的 `browser_sdk/node.exe`，不开放 SDK 目录。Python 和 npm 仍需单独的受信任安装。
+
 ### 升级与发布核对
 
 1. 分批升级相关依赖。查看锁文件差异，重建受影响产物，检查服务启停、浏览器隔离、模型适配、旧数据和恢复。

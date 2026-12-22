@@ -61,7 +61,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-22 | 418e35becb3f |
-| [Dependencies and distribution](reference/third-party.md) | current | 2026-12-22 | 15cee5df929e |
+| [Dependencies and distribution](reference/third-party.md) | current | 2026-12-22 | c1e5858a5f98 |
 
 ## reference/api
 
