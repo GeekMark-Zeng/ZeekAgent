@@ -35,6 +35,7 @@ import { useTheme } from "./use-theme";
 const SettingsPage = lazy(() =>
   import("./features/settings/SettingsPage").then(module => ({ default: module.SettingsPage })),
 );
+const HistoryReview = lazy(() => import("./features/history/HistoryReview"));
 const HyperAgentPage = lazy(() =>
   import("./features/hyperagent/HyperAgentPage").then(module => ({ default: module.HyperAgentPage })),
 );
@@ -61,6 +62,22 @@ const rail: [Page, IconName, string][] = [
   ["activity", "activity", "Activity"],
 ];
 export default function App() {
+  const { profileAccess, api, notice } = useClient();
+  if (profileAccess !== "history" && profileAccess !== "checking") return <LiveStudio />;
+  const pending = (
+    <div className="app desktop-window" aria-busy>
+      <header className="topbar" data-desktop-drag-region>
+        <span className="topbar-spacer" />
+        <WindowControls onError={notice} />
+      </header>
+    </div>
+  );
+  return profileAccess === "checking" ? pending : (
+    <Suspense fallback={pending}><HistoryReview key={api.connectionGeneration} /></Suspense>
+  );
+}
+
+function LiveStudio() {
   const client = useClient();
   const t = useTranslation();
   const notices = useNoticeCounts();

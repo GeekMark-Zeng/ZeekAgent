@@ -55,6 +55,7 @@ function CheckpointRow({
 }) {
   const t = useTranslation();
   const detailsId = useId();
+  const { profileAccess } = useClient();
   const step = checkpointStep(item, t);
   const nodes = checkpointNodes(item);
   const title = checkpointTitle(item, nodes, step, t);
@@ -149,10 +150,8 @@ function CheckpointRow({
                   )}
                 </dl>
               </details>
-              <CheckpointRecoveryPreview
-                checkpoint={item}
-                sessionId={sessionId}
-              />
+              {profileAccess !== "history" &&
+                <CheckpointRecoveryPreview checkpoint={item} sessionId={sessionId} />}
             </div>
           </>
         )}

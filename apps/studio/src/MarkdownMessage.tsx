@@ -159,12 +159,18 @@ const markdownComponents: Components = {
   ),
   img: ({ alt }) => <span className="muted">{alt || "Image"}</span>,
 };
+const recordedComponents: Components = {
+  ...markdownComponents,
+  a: ({ children }) => <span>{children}</span>,
+};
 export const MarkdownMessage = memo(function MarkdownMessage({
   text,
   streaming = false,
+  inertLinks = false,
 }: {
   text: string;
   streaming?: boolean;
+  inertLinks?: boolean;
 }) {
   return (
     <div
@@ -174,7 +180,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkStrongLabels]}
         skipHtml
-        components={markdownComponents}
+        components={inertLinks ? recordedComponents : markdownComponents}
       >
         {text}
       </ReactMarkdown>

@@ -3,6 +3,7 @@ import type { IconName } from "../../../../../packages/design-system/ui";
 import { records, text, type RecordValue } from "../../../../../packages/client-core/records";
 
 const tools: Record<string, [string, IconName]> = {
+  ask_user: ["Ask a question", "chat"],
   read_file: ["Read file", "file"],
   write_file: ["Write file", "edit"],
   edit_file: ["Edit file", "edit"],

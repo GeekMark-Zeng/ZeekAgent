@@ -27,9 +27,15 @@ import { ToastRegion } from "../features/notifications/ToastRegion";
 import { useNotifications } from "../features/notifications/use-notifications";
 import { reportClientError } from "../../../../packages/desktop-bridge/diagnostics";
 import type { ConnectionInfo, ConnectionMode } from "../../../../packages/client-sdk/protocol";
+import { profileAllows, reviewSignal, type ProfileAccess } from "./profile-access";
 
 export function ClientProvider({ children }: { children: ReactNode }) {
-  const api = useMemo(() => new CoreApi(request), []);
+  const [profileAccess, setProfileAccess] = useState<ProfileAccess>(() => desktopAvailable() ? "checking" : "live");
+  const access = useRef(profileAccess);
+  const api = useMemo(() => new CoreApi((operation, options) =>
+    profileAllows(access.current, operation)
+      ? request(operation, options)
+      : Promise.reject(new Error("The connected profile is read-only."))), []);
   const [page, setPage] = useState<Page>("sessions");
   const [objectiveLocation, setObjectiveLocation] = useState<{
     source: ObjectiveInputLocation; generation: number; scope: string;
@@ -74,6 +80,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       const attempt = new AbortController();
       const { signal } = attempt;
       activeConnection.current = attempt;
+      access.current = "checking";
       api.clear();
       setConnected(false);
       setConnecting(true);
@@ -102,8 +109,23 @@ export function ClientProvider({ children }: { children: ReactNode }) {
             : configured.endpoint,
         );
         api.sessionActivity.useConnection(scope);
-        await api.read("getHealth");
+        const health = reviewSignal(await api.read("getHealth"));
         if (signal.aborted) return;
+        if (health !== "absent") setProfileAccess("history");
+        const capabilities = reviewSignal(await api.read("getCapabilities"));
+        if (signal.aborted) return;
+        if (health !== "absent" || capabilities !== "absent") {
+          setProfileAccess("history");
+          if ([health, capabilities].includes("invalid"))
+            throw new Error("The read-only history diagnostic is invalid.");
+          access.current = "history";
+          api.sessionActivity.view("");
+          setConnected(true);
+          connectionNotified.current = false;
+          return;
+        }
+        access.current = "live";
+        setProfileAccess("live");
         await new Promise<void>((resolve, reject) => {
           let opened = false;
           let stop: (() => void) | undefined;
@@ -181,7 +203,6 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         if (signal.aborted) return;
         // Each catalog owns its loading and error state after the event stream is connected.
         void Promise.allSettled([
-          api.read("getCapabilities"),
           api.read("listWorkspaces"),
           api.read("listSessions"),
           api.read("listProviders"),
@@ -193,6 +214,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           error instanceof Error ? error : new Error(String(error)),
         );
         setConnected(false);
+        setProfileAccess(current => current === "checking" ? "live" : current);
         const maintenance = mode !== "external" && connectionMaintenance(error);
         notifyConnectionFailure(
           maintenance
@@ -251,6 +273,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         startSessionDraft,
         endpoint,
         serviceConnection,
+        profileAccess,
         connected,
         connecting,
         connectionError,

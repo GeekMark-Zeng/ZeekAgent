@@ -49,7 +49,7 @@ export function FileChangeDetails({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
-  const { api, connected, endpoint } = useClient();
+  const { api, connected, endpoint, profileAccess } = useClient();
   const visible = usePanelVisible();
   const t = useTranslation();
   const path = text(file.path);
@@ -183,7 +183,7 @@ export function FileChangeDetails({
               {t(omissions[reason] || "No text preview available.")}
             </p>
           )}
-          {source === "agent" &&
+          {profileAccess !== "history" && source === "agent" &&
             !!reason &&
             reason !== "metadata_only" &&
             reason !== "snapshot_unavailable" &&

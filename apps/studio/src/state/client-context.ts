@@ -4,6 +4,7 @@ import type { RequestOptions } from "../../../../packages/desktop-bridge/channel
 import type { CoreApi } from "../../../../packages/client-core/api";
 import type { RecordValue } from "../../../../packages/client-core/records";
 import type { ConnectionInfo, ConnectionMode } from "../../../../packages/client-sdk/protocol";
+import type { ProfileAccess } from "./profile-access";
 export type Page =
   | "sessions"
   | "hyperagent"
@@ -64,6 +65,7 @@ export interface ClientContext {
   startSessionDraft: (workspaceId: string) => void;
   endpoint: string;
   serviceConnection: ConnectionInfo | null;
+  profileAccess?: ProfileAccess;
   connected: boolean;
   connecting: boolean;
   connectionError: Error | null;
