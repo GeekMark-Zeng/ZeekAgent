@@ -39,17 +39,21 @@ fn database_directory(db: &Connection) -> Result<&Path> {
         .ok_or_else(Error::unavailable)
 }
 
+const STUDIO_FOLDER: &str = "dev.zeekagent.studio";
+
+fn explicit_home(home: &Path) -> bool {
+    std::env::var_os("STUDIO_PROFILE_DIR")
+        .is_some_and(|v| Path::new(&v).is_absolute() && key(Path::new(&v)) == key(home))
+}
+
 /// The name "core" on its own does not give this service authority over
 /// sibling folders. Desktop startup prepares the log and Electron home
 /// before launching the service, including under a custom profile.
 fn studio_home(profile: &Path) -> Option<PathBuf> {
     let (name, electron) = studio::slot(profile)?;
     let home = profile.parent()?;
-    if home
-        .file_name()?
-        .eq_ignore_ascii_case("dev.zeekagent.studio")
-        || std::env::var_os("STUDIO_PROFILE_DIR")
-            .is_some_and(|v| Path::new(&v).is_absolute() && key(Path::new(&v)) == key(home))
+    if home.file_name()?.eq_ignore_ascii_case(STUDIO_FOLDER)
+        || explicit_home(home)
         || (crate::profile::plain(&home.join(electron), true).ok() == Some(true)
             && crate::profile::plain(&home.join("logs"), true).ok() == Some(true)
             && crate::profile::plain(&home.join("logs").join(format!("{name}.log")), false).ok()
@@ -59,6 +63,20 @@ fn studio_home(profile: &Path) -> Option<PathBuf> {
     } else {
         None
     }
+}
+
+/// Desktop stores its connection separately in roaming AppData only for
+/// the default local profile. An explicit profile unifies both paths.
+fn studio_connection(home: &Path) -> PathBuf {
+    if !explicit_home(home)
+        && let Some(local) = std::env::var_os("LOCALAPPDATA")
+        && key(&Path::new(&local).join(STUDIO_FOLDER)) == home
+        && let Some(roaming) = std::env::var_os("APPDATA").map(PathBuf::from)
+        && roaming.is_absolute()
+    {
+        return key(&roaming.join(STUDIO_FOLDER).join("connection.json"));
+    }
+    home.join("connection.json")
 }
 
 const STUDIO: &[&str] = &[
@@ -79,7 +97,6 @@ const STUDIO: &[&str] = &[
     "logs/studio-dev.log",
     "logs/studio-dev.log.process.log",
     "client-state-transfer.json",
-    "connection.json",
 ];
 
 /// Admissions and package imports also cover the separately verified
@@ -115,6 +132,7 @@ impl PrivatePaths {
         }
         for home in homes {
             roots.extend(STUDIO.iter().map(|name| home.join(name)));
+            roots.push(studio_connection(&home));
         }
         Ok(Self {
             roots,

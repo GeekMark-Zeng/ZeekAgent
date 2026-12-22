@@ -53,6 +53,32 @@ def test_standalone_data_directory_named_core_does_not_reserve_its_siblings(tmp_
         assert len(resource(client, "/workspaces")["items"]) == 3
 
 
+@pytest.mark.parametrize("mode", ["default", "custom", "explicit_local", "unrelated_override"])
+def test_only_default_studio_profiles_reserve_the_roaming_connection_file(
+    tmp_path, monkeypatch, mode
+):
+    local = directory(tmp_path, "local")
+    roaming = directory(tmp_path, "roaming")
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.setenv("APPDATA", str(roaming))
+    monkeypatch.delenv("STUDIO_PROFILE_DIR", raising=False)
+    home = directory(local, "dev.zeekagent.studio")
+    settings = directory(roaming, "dev.zeekagent.studio")
+    if mode == "custom":
+        home = directory(tmp_path, "custom/dev.zeekagent.studio")
+    if mode == "unrelated_override":
+        monkeypatch.setenv("STUDIO_PROFILE_DIR", str(directory(tmp_path, "other")))
+    elif mode != "default":
+        monkeypatch.setenv("STUDIO_PROFILE_DIR", str(home))
+    (settings / "connection.json").write_text("{}", encoding="utf-8")
+    uses_roaming = mode in ("default", "unrelated_override")
+    with native_client(home / "core-dev") as client:
+        work(client, settings, 403 if uses_roaming else 201)
+        if uses_roaming:
+            work(client, directory(settings, "project"))
+        assert len(resource(client, "/workspaces")["items"]) == 1
+
+
 def test_custom_studio_profile_blocks_reassociation_through_a_canonical_alias(tmp_path):
     home = directory(tmp_path, "custom")
     directory(home, "logs").joinpath("core-dev.log").touch()
