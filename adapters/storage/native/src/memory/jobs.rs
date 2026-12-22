@@ -5,7 +5,7 @@ use crate::{conversations::pages::Page, effects, execution};
 use zeekagent_kernel::JobLease;
 use zeekagent_models::client::Cancellation;
 
-pub const JOB_KINDS: &[&str] = &["index_rebuild", "memory_extraction"];
+pub const JOB_KINDS: &[&str] = &["index_rebuild", "memory_extraction", experience::KIND];
 
 pub(super) fn enqueue(db: &Connection, req: &Call) -> Result<Reply> {
     validate_api("IndexRebuild", &req.body)?;
@@ -84,7 +84,8 @@ pub(super) fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let mut stmt=db.prepare_cached("SELECT c.id,c.position,c.body FROM zeek_catalog_versions c
         JOIN zeek_jobs j ON j.id=c.id
         WHERE c.kind='memory_job' AND c.revision<=?1 AND (c.superseded IS NULL OR c.superseded>?1)
-        AND c.deleted=0 AND c.owner=?2 AND (?3 IS NULL OR c.relation=?3)
+        AND c.deleted=0 AND (c.owner=?2 OR (?2='memory_extraction' AND ?3 IS NULL AND c.owner='hyper_experience'))
+        AND (?3 IS NULL OR c.relation=?3)
         AND (?4 IS NULL OR json_extract(c.body,'$.status')=?4)
         AND (c.position,c.id)>(?5,?6)
         AND (json_extract(j.payload_json,'$.session_id') IS NULL OR EXISTS(
@@ -110,7 +111,8 @@ pub(super) fn list(db: &Connection, req: &Call) -> Result<Reply> {
         let id: String = row.get(0)?;
         crate::visible_job(db, &id)?;
         let data: Value = serde_json::from_str(&row.get::<_, String>(2)?)?;
-        if data["id"] != id || data["kind"] != kind {
+        let experience = !index && filter.is_none() && data["kind"] == experience::KIND;
+        if data["id"] != id || (data["kind"] != kind && !experience) {
             return Err(conflict());
         }
         items.push(data);
@@ -183,6 +185,9 @@ fn keyword(db: &Connection, job: &JobLease, cancel: &Cancellation) -> Result<Val
 }
 
 pub(crate) fn verify_binding(db: &Connection, job: &JobLease) -> Result<zeekagent_models::Binding> {
+    if job.kind == experience::KIND {
+        return experience::binding(db, job);
+    }
     if job.kind == "memory_extraction" {
         return extraction::binding(db, job);
     }
@@ -335,7 +340,9 @@ pub async fn execute_job(
         return Err(conflict());
     }
     let job = Arc::new(lease);
-    let result = if job.kind == "memory_extraction" {
+    let result = if job.kind == experience::KIND {
+        experience::execute(&store, &job, &cancel).await
+    } else if job.kind == "memory_extraction" {
         extraction::execute(&store, &job, &cancel).await
     } else if job.payload["index_name"] == "memory_keyword" {
         let own = job.clone();

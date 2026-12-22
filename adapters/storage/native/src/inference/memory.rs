@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     Store, configuration,
-    memory::{jobs as work, semantic::Batch},
+    memory::{experience, jobs as work, semantic::Batch},
 };
 use zeekagent_models::{
     Completion, ModelRequest,
@@ -62,6 +62,9 @@ impl Delivery {
                     len.checked_sub(vectors.len()).ok_or_else(conflict)?,
                     usage,
                 )
+            }
+            Self::Text(text) if task.kind == experience::KIND => {
+                experience::prepare(db, task, ordinal, &text)
             }
             Self::Text(text) => crate::memory::extraction::prepare(db, task, ordinal, &text, usage),
             Self::Refused => Err(conflict()),
@@ -127,10 +130,12 @@ async fn exchange(
         },
         Err(e)=>Err(e),
     };
-    let current = result.is_err()
-        || configuration::refresh(&store, inv.workspace_id.as_deref())
-            .await
-            .is_ok();
+    let source = if job.kind == experience::KIND {
+        job.payload["source_workspace"].as_str()
+    } else {
+        inv.workspace_id.as_deref()
+    };
+    let current = result.is_err() || configuration::refresh(&store, source).await.is_ok();
     let stop = cancel.clone();
     store
         .write(move |db| {
@@ -147,6 +152,13 @@ async fn exchange(
                         effects::Outcome::Succeeded,
                         json!({"response_digest":receipt.response_digest,"usage":usage}),
                     )?;
+                    // Keep metering a physical response even if authorization changed in flight.
+                    // A null draft records a rejected response, never permission to call again.
+                    if job.kind == experience::KIND
+                        && let Err(error) = work::record(db, &job, ordinal, 0, 1, usage.clone())
+                    {
+                        return Ok(Err(error));
+                    }
                     if !current
                         || stop.cancelled()
                         || scope.verify(db, &req).is_err()

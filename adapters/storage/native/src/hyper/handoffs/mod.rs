@@ -19,6 +19,7 @@ mod reads;
 mod restore;
 mod retained;
 mod rules;
+pub(crate) use access::permits_report_model;
 pub use access::{check_route, has_history};
 pub(super) use access::{declarations, validate_mandate};
 pub(super) use issue::{consumed, published, ready_to_close, reconcile};

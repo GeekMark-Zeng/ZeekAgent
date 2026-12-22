@@ -288,7 +288,8 @@ pub(super) fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
          '$.completions',json_array(json(?))) WHERE objective_id=? AND input_revision=?",
         params![notice.to_string(), goal, current["input_revision"].as_i64()],
     )?;
-    notices::publish(db, req, goal, "final", &id, "recorded", &sources)
+    notices::publish(db, req, goal, "final", &id, "recorded", &sources)?;
+    crate::memory::experience::enqueue(db, req, goal)
 }
 
 /// A provisional sibling cursor can only be restored from a terminal,

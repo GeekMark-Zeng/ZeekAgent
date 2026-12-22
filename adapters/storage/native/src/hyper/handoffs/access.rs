@@ -59,6 +59,36 @@ pub(super) fn source_binding(db: &Connection, run: &str) -> Result<Binding> {
     Ok(model)
 }
 
+/// Report-derived facts may only use routes granted to both participants.
+/// Provider wrappers must have every nested destination in that intersection.
+pub(crate) fn permits_report_model(
+    db: &Connection,
+    run: &str,
+    coordinator: &Binding,
+    target: &Binding,
+) -> Result<()> {
+    let (goal, task): (String, String) = db
+        .query_row(
+            "SELECT objective_id,id FROM zeek_hyper_work_items WHERE run_id=? AND management_state='managed'",
+            [run], |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(denied)?;
+    if !super::issue::consumed(db, &goal, Some(&task))? {
+        return Err(denied());
+    }
+    let workspace = routes(&source_binding(db, run)?)?;
+    let accepted = routes(coordinator)?;
+    let selected = routes(target)?;
+    if !permits(&workspace, &accepted)
+        || !permits(&accepted, &selected)
+        || !permits(&workspace, &selected)
+    {
+        return Err(denied());
+    }
+    Ok(())
+}
+
 fn direct(db: &Connection, id: &str) -> Result<Value> {
     // Pause gates dispatch and publication. It does not revoke an already
     // running reader. Stop, detachment and withdrawal still revoke access.

@@ -229,7 +229,9 @@ pub(super) fn hyper_matches(
 
 pub(super) fn event(db: &Connection, req: &Call, snapshot: &Value, payload: &Value) -> Result<()> {
     let id = field(snapshot, "id")?;
-    if snapshot["kind"] == "workspace_registration" {
+    if snapshot["kind"] == crate::memory::experience::KIND {
+        crate::memory::experience::event(db, snapshot)?;
+    } else if snapshot["kind"] == "workspace_registration" {
         crate::hyper::registration::sync(db, req, snapshot, payload)?;
     } else if snapshot["kind"] == "workspace_import"
         || snapshot["kind"] == "git" && payload["session_id"].is_null()

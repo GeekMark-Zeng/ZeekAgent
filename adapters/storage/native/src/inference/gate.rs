@@ -199,6 +199,10 @@ impl Authority for Gate {
             Scope::Run { .. } => {
                 crate::configuration::refresh_resources(&self.store, workspace, None).await
             }
+            Scope::Job(job) if job.kind == crate::memory::experience::KIND => {
+                crate::configuration::refresh(&self.store, job.payload["source_workspace"].as_str())
+                    .await
+            }
             Scope::Job(job)
                 if matches!(
                     job.kind.as_str(),

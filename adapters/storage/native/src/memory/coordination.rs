@@ -10,6 +10,7 @@ struct Origin {
     fingerprint: Option<String>,
     proposed: bool,
     current: bool,
+    workspace: Option<String>,
 }
 
 fn current_route(db: &Connection) -> Result<Option<(String, String)>> {
@@ -48,24 +49,27 @@ fn origin(db: &Connection, item: &Value) -> Result<Origin> {
             fingerprint: None,
             proposed: false,
             current: false,
+            workspace: None,
         });
     };
     let raw: Option<String> = row.get(5)?;
     let mut current = false;
+    let mut workspace = None;
     if let Some(raw) = raw {
         let start = basis["start_offset"].as_u64().unwrap_or(u64::MAX) as usize;
         let end = basis["end_offset"].as_u64().unwrap_or(0) as usize;
         current = digest(&json!(raw))? == basis["input_digest"]
             && start < end
-            && end <= raw.chars().count()
+            && (basis.get("report").is_some() || end <= raw.chars().count())
             && digest(&item["content"])? == row.get::<_, String>(4)?;
         if basis["strength"] == "user_statement" {
             current &= explicit_preference(&raw).is_some_and(|matched| {
                 matched.start == start && matched.end == end && item["content"] == matched.content
             });
         }
-        if let Some(report) = basis.get("report") {
-            current &= available_report(db, report, basis)?;
+        if basis.get("report").is_some() {
+            workspace = experience::available(db, basis)?;
+            current &= workspace.is_some();
         }
     }
     Ok(Origin {
@@ -74,37 +78,20 @@ fn origin(db: &Connection, item: &Value) -> Result<Origin> {
         fingerprint: row.get(2)?,
         proposed: row.get(3)?,
         current,
+        workspace,
     })
 }
 
-fn available_report(db: &Connection, report: &Value, basis: &Value) -> Result<bool> {
-    let raw: Option<String> = db
-        .query_row(
-            "SELECT r.detail_json FROM zeek_hyper_workspace_reports r
-        JOIN zeek_runs run ON run.id=r.run_id AND run.generation=r.generation
-        JOIN zeek_sessions s ON s.id=run.session_id AND s.deleted_at IS NULL
-        JOIN zeek_workspaces w ON w.id=s.workspace_id AND w.deleted_at IS NULL
-        WHERE r.id=? AND r.work_item_id=? AND r.run_id=? AND r.generation=? AND r.kind=?
-          AND s.id=? AND w.id=? AND r.objective_id=?",
-            params![
-                report["id"].as_str(),
-                report["task_id"].as_str(),
-                report["run_id"].as_str(),
-                report["generation"].as_i64(),
-                report["kind"].as_str(),
-                report["session_id"].as_str(),
-                report["workspace_id"].as_str(),
-                basis["objective_id"].as_str()
-            ],
-            |r| r.get(0),
-        )
-        .optional()?;
-    let Some(raw) = raw else { return Ok(false) };
-    let detail: Value = serde_json::from_str(&raw)?;
-    Ok(detail["version"] == report["version"] && digest(&detail)? == report["digest"])
+fn display_source(db: &Connection, item: &mut Value) -> Result<()> {
+    let source = origin(db, item)?;
+    item["source_available"] = json!(source.current);
+    if let Some(name) = source.workspace {
+        item["basis"]["report"]["workspace_name"] = json!(name);
+    }
+    Ok(())
 }
 
-fn attach(
+pub(super) fn attach(
     db: &Connection,
     req: &Call,
     item: &Value,
@@ -271,7 +258,7 @@ pub(super) fn read(db: &Connection, req: &Call) -> Result<Reply> {
             true,
             false,
         )?;
-        item["source_available"] = json!(origin(db, &item)?.current);
+        display_source(db, &mut item)?;
         let version = facts::version(&item)?;
         return Ok(Reply::json(200, item).version(version));
     }
@@ -322,7 +309,7 @@ pub(super) fn read(db: &Connection, req: &Call) -> Result<Reply> {
                 )?);
             break;
         }
-        item["source_available"] = json!(origin(db, &item)?.current);
+        display_source(db, &mut item)?;
         items.push(item);
         marker = row.get::<_, i64>(0)?;
     }

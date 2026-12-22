@@ -135,7 +135,10 @@ impl Scope {
             Self::Embedding(_, batch) => batch.validate(db)?,
             Self::Job(l) => {
                 execution::validate_job_lease(db, req, l)?;
-                if l.kind == "memory_extraction" {
+                if matches!(
+                    l.kind.as_str(),
+                    "memory_extraction" | crate::memory::experience::KIND
+                ) {
                     crate::memory::jobs::verify_binding(db, l)?;
                 }
                 if l.kind == "session_title" {

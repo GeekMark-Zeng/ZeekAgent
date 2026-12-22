@@ -1,5 +1,6 @@
 //! User, workspace and coordinator memories share storage, never authority.
 //! The full-text and vector indexes contain only rebuildable projections.
+pub(crate) mod experience;
 mod facts;
 mod input;
 mod recall;
