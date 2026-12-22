@@ -146,7 +146,8 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
                 _ => "blocked",
             };
             json!({"status":status,"requirement":item.requirement,"evidence":item.evidence,
-            "criterion_id":item.criterion_id,"coverage_id":item.coverage_id,"issues":item.issues,
+            "criterion_id":item.criterion_id,"coverage_id":item.coverage_id,"obligation_id":item.obligation_id,
+            "issues":item.issues,
             "dependency_paths":item.dependency_paths,"process_ids":item.process_ids})
         })
         .collect::<Vec<_>>();
@@ -166,6 +167,7 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         "id":id,"version":revision,"round":round,"run_id":lease.run_id,"input_revision":review.revision,
         "evidence_watermark":watermark,
         "requirement_key":digest(&json!(review.request.requirements)),
+        "regression_obligations":plan.regression_obligations(),
         "requirements":review.request.requirements,
         "attempt":attempt,"observed_by":actor,"parent":plan.developer,
         "snapshot_id":snap.snapshot_id,"snapshot_digest":attempt.snapshot_digest,

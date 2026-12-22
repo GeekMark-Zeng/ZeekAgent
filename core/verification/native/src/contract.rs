@@ -326,6 +326,10 @@ pub struct Plan {
     pub readable: BTreeSet<String>,
     #[serde(default)]
     pub changed_paths: BTreeSet<String>,
+    /// Digests before the first accepted change in this run. Absent
+    /// entries are new files. These are service inputs, never proposals.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub previous_versions: BTreeMap<String, String>,
     #[serde(default)]
     pub original: BTreeMap<String, String>,
     #[serde(default)]
@@ -342,7 +346,7 @@ pub struct Plan {
 
 impl Plan {
     pub fn independent_required(&self) -> bool {
-        self.strategy == Strategy::Goal || self.requires_independent
+        self.strategy == Strategy::Goal || self.requires_independent || self.high_risk_changes()
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -366,6 +370,10 @@ impl Plan {
             || self.criteria.len() > 40
             || self.coverage.len() > 12
             || self.changed_paths.iter().any(|p| !path(p))
+            || self
+                .previous_versions
+                .iter()
+                .any(|(p, v)| !self.changed_paths.contains(p) || !hex_id(v, "sha256:"))
             || self.readable.iter().any(|p| !path(p))
             || self
                 .cli_entry

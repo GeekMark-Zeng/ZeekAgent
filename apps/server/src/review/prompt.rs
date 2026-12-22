@@ -57,6 +57,15 @@ pub(super) fn request(
         "entry":plan.cli_entry,"post_recovery_write":plan.post_recovery_write,
         "policy":plan.strategy,
     });
+    let changes = plan.regression_obligations();
+    if !changes.is_empty() {
+        description["regression_obligations"] = json!(changes);
+        description["coverage_review"] = json!(concat!(
+            "Account for every changed test exactly once using obligation_id on its acceptance item. ",
+            "Explain what coverage remains. Cite current replacement test paths and their executed assertions. ",
+            "List removed originals only in affected_paths. Block or fail missing coverage."
+        ));
+    }
     if let Some(start) = initial {
         description["task_start"] = start;
     }

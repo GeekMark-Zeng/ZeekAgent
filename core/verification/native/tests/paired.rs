@@ -252,6 +252,7 @@ fn replay(root: &Path, meta: &Value, scenario: &Value) -> usize {
         snapshot,
         readable: inputs.into_iter().collect(),
         changed_paths: BTreeSet::new(),
+        previous_versions: Default::default(),
         original: BTreeMap::new(),
         passages: Vec::new(),
         criteria,

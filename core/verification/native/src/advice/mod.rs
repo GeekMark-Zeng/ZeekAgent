@@ -32,16 +32,6 @@ pub struct FileAdvice {
     pub groups: Option<TestGroups>,
 }
 
-fn tests(path: &str, stem: &str) -> bool {
-    path.split('/')
-        .any(|p| matches!(p, "tests" | "test" | "spec" | "specs" | "__tests__" | "e2e"))
-        || stem.starts_with("test_")
-        || ["test", "tests", "spec"].iter().any(|s| stem.ends_with(s))
-        || [".test.", ".spec.", "_test.", "_spec."]
-            .iter()
-            .any(|s| path.rsplit('/').next().is_some_and(|n| n.contains(s)))
-}
-
 fn direct(base: &Expr) -> bool {
     name(base) == Some("TestCase")
         || matches!(base, Expr::Attribute(field)
@@ -116,7 +106,7 @@ pub fn python_advice(path: &str, source: &str) -> FileAdvice {
     if path.contains(['*', '?', '[', ']']) || !crate::path(path) || source.len() > 256 * 1024 {
         return FileAdvice::default();
     }
-    let test_file = tests(&path.to_ascii_lowercase(), &stem.to_ascii_lowercase());
+    let test_file = crate::regression::test_source(path);
     let examples = source.len() <= 128 * 1024 && (!test_file || source.contains("sqlite3"));
     let split = path.contains('/') && stem.starts_with("test_");
     if !split && !examples {

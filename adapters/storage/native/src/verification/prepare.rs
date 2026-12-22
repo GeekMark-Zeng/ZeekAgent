@@ -243,6 +243,22 @@ pub fn prepare(
     if changes["active_operations"] != 0 || changes["unknown_operations"] != 0 {
         return Err(Error::outstanding());
     }
+    // A deleted leaf no longer appears in the current manifest. Its earlier
+    // version is still private and must pass the same live read boundary.
+    let grants = crate::delegations::constraints(db, lease)?
+        .restrict(zeekagent_security::FileScope::default())
+        .map_err(|_| conflict())?;
+    for file in changes["files"].as_array().ok_or_else(conflict)? {
+        let path = field(file, "path")?;
+        let leaf = zeekagent_security::PathTarget::file(path).map_err(|_| conflict())?;
+        if !grants.allows_input(&leaf)
+            || file["before_hash"].is_string()
+                && file["after_hash"].is_string()
+                && !request.readable.contains(path)
+        {
+            return Err(conflict());
+        }
+    }
     let records = evidence::load(db, lease, input, scope.permission_revision, only)?;
     let mut failures = BTreeSet::new();
     if let Some(last) = super::current(db, &lease.run_id)? {

@@ -41,6 +41,7 @@ pub enum Issue {
     Browser,
     Recovery,
     UncoveredChange,
+    Regression,
     Independent,
     Blocked,
     Failure,
@@ -70,6 +71,8 @@ pub struct Item {
     pub requirement: String,
     pub criterion_id: Option<String>,
     pub coverage_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub obligation_id: Option<String>,
     pub evidence: String,
     pub dependency_paths: Vec<String>,
     pub process_ids: Vec<String>,
@@ -90,6 +93,7 @@ impl Item {
             requirement: value["requirement"].as_str().unwrap_or_default().into(),
             criterion_id: value["criterion_id"].as_str().map(String::from),
             coverage_id: value["coverage_id"].as_str().map(String::from),
+            obligation_id: value["obligation_id"].as_str().map(String::from),
             evidence: value["evidence"].as_str().unwrap_or_default().into(),
             dependency_paths: words(&value["dependency_paths"]),
             process_ids: words(&value["process_ids"]),
@@ -106,7 +110,7 @@ impl Item {
         row
     }
 
-    fn issue(&mut self, why: Issue) {
+    pub(crate) fn issue(&mut self, why: Issue) {
         self.status = self.status.max(why.level());
         self.issues.insert(why);
     }
@@ -651,6 +655,7 @@ fn evaluate(
             }
         }
     }
+    crate::regression::enforce(plan, &index, &mut items, &mut issues);
     CoverageReview { items, issues }
 }
 
@@ -713,10 +718,16 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
     {
         issues.insert(Issue::Unknown);
     }
+    let affected = words(&report["affected_paths"])
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    let replacements = crate::regression::replaced_deletions(plan, &items);
     if words(&report["dependency_paths"])
         .iter()
-        .chain(words(&report["affected_paths"]).iter())
         .any(|p| !plan.readable.contains(p))
+        || affected
+            .iter()
+            .any(|p| !plan.readable.contains(p) && !replacements.contains(p.as_str()))
     {
         issues.insert(Issue::Permission);
     }
@@ -767,6 +778,9 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
         issues.insert(Issue::Assertion);
     }
     if plan.changed_paths.iter().any(|p| {
+        if !plan.snapshot.manifest.files.contains_key(p) {
+            return !affected.contains(p) || !replacements.contains(p.as_str());
+        }
         !items.iter().any(|item| {
             item.status == Status::Passed
                 && item.dependency_paths.iter().any(|d| crate::covers(d, p))
@@ -826,7 +840,7 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
             })
             .map(|r| digest(&json!([r.path, r.digest, r.start_line, r.text]))),
     );
-    let evidence_version = digest(&json!([
+    let evidence_version = plan.evidence_key(&json!([
         plan.scope,
         plan.snapshot.manifest.digest(),
         plan.snapshot.capture_digest,

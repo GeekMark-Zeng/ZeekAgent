@@ -87,6 +87,7 @@ fn source() -> (Plan, Facts, Value) {
         max_repairs: 2,
         readable: [README.into()].into(),
         changed_paths: Default::default(),
+        previous_versions: Default::default(),
         original: [(passage.input_id.clone(), inquiry.into())].into(),
         passages: vec![passage],
         criteria: vec![],
@@ -205,3 +206,6 @@ fn review(plan: &mut Plan, facts: &mut Facts, role: Role) {
         record.actor = plan.observer.clone();
     }
 }
+
+#[path = "verifier/regression.rs"]
+mod regression;

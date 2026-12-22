@@ -103,7 +103,7 @@ async fn resolve(
 
 fn context(view: &Materialized) -> String {
     let plan = view.plan();
-    digest(&json!([
+    plan.evidence_key(&json!([
         plan.scope,
         plan.strategy,
         plan.observer,

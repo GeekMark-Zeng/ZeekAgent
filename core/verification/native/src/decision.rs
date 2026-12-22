@@ -139,6 +139,7 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
                 | Issue::MissingRequirement
                 | Issue::Read
                 | Issue::UncoveredChange
+                | Issue::Regression
                 | Issue::Receipt
         )
     });
@@ -183,7 +184,7 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
     // run. Goal cannot use it and an existing independent decision stands.
     if distinct.len() == 2
         && plan.scope.development_id.is_some()
-        && ((plan.requires_independent && !independent_current) || unbound)
+        && ((plan.independent_required() && !independent_current) || unbound)
     {
         return next(Next::FinalReadOnlyReview);
     }

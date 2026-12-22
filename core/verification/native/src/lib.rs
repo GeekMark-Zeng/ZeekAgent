@@ -15,6 +15,8 @@ mod measurement;
 mod readiness;
 mod receipts;
 mod references;
+mod regression;
+pub use regression::TestChange;
 mod report;
 pub use references::AssertionCatalog;
 mod requirements;

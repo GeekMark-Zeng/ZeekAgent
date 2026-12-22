@@ -251,6 +251,15 @@ impl Materialized {
         {
             return Ok(None);
         }
+        let replacements = self.plan.regression_obligations();
+        if (!replacements.is_empty() || doc["regression_obligations"].is_array())
+            && doc["regression_obligations"] != json!(replacements)
+            || self.plan.independent_required()
+                && doc["status"] == "passed"
+                && doc["observed_by"]["role"] == "developer"
+        {
+            return Ok(None);
+        }
         let decision: super::Decision = serde_json::from_value(doc["decision"].clone())?;
         if decision.next == super::Next::Complete {
             super::require_pass(db, &self.plan.scope.run_id, field(&doc, "version")?)?;
@@ -345,12 +354,16 @@ impl FrozenReview {
             .protect(self.strategy, rendered)
             .map_err(|_| conflict())?;
         let mut changed_paths = BTreeSet::new();
+        let mut previous_versions = BTreeMap::new();
         for entry in self.changes["files"].as_array().ok_or_else(conflict)? {
             let key = field(entry, "path")?;
             if entry["continuous"] != true
                 || entry["after_hash"] != json!(current.files.get(key).map(|v| &v.digest))
             {
                 return Err(conflict());
+            }
+            if let Some(prior) = entry["before_hash"].as_str() {
+                previous_versions.insert(key.into(), prior.into());
             }
             changed_paths.insert(key.into());
         }
@@ -374,6 +387,7 @@ impl FrozenReview {
             },
             readable: request.readable.clone(),
             changed_paths,
+            previous_versions,
             original: requirements.original,
             passages: requirements.passages,
             criteria: requirements.criteria,

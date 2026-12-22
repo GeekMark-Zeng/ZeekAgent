@@ -47,6 +47,7 @@ fn description(issue: Issue) -> &'static str {
         Issue::Launch => "The actual command entry could not be verified.",
         Issue::Browser => "A browser action, viewport or result could not be verified.",
         Issue::Recovery => "The full recovery sequence has not been verified.",
+        Issue::Regression => "A changed or removed test needs verified replacement coverage.",
         Issue::UncoveredChange => "The evidence does not cover all modified files.",
         Issue::Independent => "The independent decision is still outstanding.",
         Issue::Blocked => "The observer reported an unresolved check.",
@@ -133,6 +134,23 @@ impl Assessment {
                 );
             }
         }
+        let obligations = plan.regression_obligations();
+        if !obligations.is_empty() {
+            out.push_str("## Existing test changes\n\n");
+            for change in obligations {
+                literal(
+                    &mut out,
+                    &format!(
+                        "{}  {}\n{}\n{} -> {}",
+                        change.change,
+                        change.path,
+                        change.id,
+                        change.before,
+                        change.after.unwrap_or("deleted")
+                    ),
+                );
+            }
+        }
         out.push_str("## Evidence\n\n");
         for (n, row) in self.items.iter().enumerate() {
             let _ = writeln!(out, "### Observation {} · {}", n + 1, state(row.status));
@@ -141,6 +159,9 @@ impl Assessment {
                 literal(&mut out, id)
             }
             if let Some(id) = &row.coverage_id {
+                literal(&mut out, id)
+            }
+            if let Some(id) = &row.obligation_id {
                 literal(&mut out, id)
             }
             literal(&mut out, &row.evidence);
