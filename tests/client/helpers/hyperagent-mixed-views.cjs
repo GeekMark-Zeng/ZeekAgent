@@ -34,6 +34,7 @@ function installMixedViews() {
   };
   const historyName = "Mixed load - long history";
   async function openHistory() {
+    (await wait(() => document.querySelector(".brand-mark"), "home")).click();
     await openSession(historyName);
     await wait(() => document.querySelectorAll(".message").length >= 480, "480 mounted messages");
     const inspector = document.querySelector(".inspector-toggle");
@@ -96,6 +97,58 @@ function installMixedViews() {
     }, "twenty work items");
   }
   let measurement;
+  const observations = { interaction: [], frames: [], measured: [] };
+  const installed = [];
+  function observePerformance(type, capture) {
+    if (!PerformanceObserver.supportedEntryTypes.includes(type)) return;
+    const observer = new PerformanceObserver((list) => list.getEntries().forEach(capture));
+    observer.observe({ type, ...(type === "event" && { durationThreshold: 16 }) });
+    installed.push({ observer, capture });
+  }
+  function startTiming() {
+    observePerformance("event", (entry) => {
+      if (!["click", "pointerdown", "pointerup"].includes(entry.name)) return;
+      observations.interaction.push({
+        type: entry.name,
+        interaction: entry.interactionId,
+        start: entry.startTime,
+        duration: entry.duration,
+        processingMs: entry.processingEnd - entry.processingStart,
+      });
+    });
+    observePerformance("long-animation-frame", (entry) => {
+      observations.frames.push({
+        start: entry.startTime,
+        duration: entry.duration,
+        blocking: entry.blockingDuration,
+        layoutStart: entry.styleAndLayoutStart,
+        scripts: entry.scripts.map((script) => ({
+          file: script.sourceURL?.split("/").at(-1),
+          offset: script.sourceCharPosition,
+          name: script.sourceFunctionName,
+          duration: script.duration,
+          layout: script.forcedStyleAndLayoutDuration,
+        })),
+      });
+    });
+  }
+  async function readTiming() {
+    // Sample the idle clock *after* the measured clicks, keeping the original
+    // cold click and its two-frame observation unchanged.
+    const ticks = [];
+    for (let i = 0; i < 13; i++) ticks.push(await new Promise(requestAnimationFrame));
+    for (const { observer, capture } of installed) {
+      observer.takeRecords().forEach(capture);
+      observer.disconnect();
+    }
+    return {
+      intervals: ticks.slice(1).map((tick, index) => tick - ticks[index]),
+      events: observations.measured.map(({ start, end }) => ({
+        timings: observations.interaction.filter((e) => e.start >= start - 0.1 && e.start <= end),
+        frames: observations.frames.filter((f) => f.start + f.duration >= start && f.start <= end),
+      })),
+    };
+  }
   async function prepareClick(outcome) {
     const back = document.querySelector(".hyper-activity-header > button:not(.hyper-activity-filter)");
     if (back) back.click();
@@ -120,25 +173,37 @@ function installMixedViews() {
             return;
           }
           let feedback;
+          let shell;
+          let frameIntervalMs;
+          const queueMs = performance.now() - event.timeStamp;
           let feedbackQueued = false;
-          const observe = () => {
+          const observe = (tick) => {
             const panel = document.querySelector(".hyper-activity-panel");
             const expanded = !row.isConnected &&
               visible(panel?.querySelector(".hyper-activity-header > button:not(.hyper-activity-filter)"));
             if (expanded && !feedbackQueued) {
+              shell = performance.now() - event.timeStamp;
               feedbackQueued = true;
-              requestAnimationFrame(() => {
+              requestAnimationFrame((paint) => {
                 feedback = performance.now() - event.timeStamp;
+                frameIntervalMs = paint - tick;
               });
             }
             const detail = panel?.querySelector(".hyper-activity-detail");
             if (expanded && visible(detail) && detail.textContent.includes(outcome)) {
+              const contentMs = performance.now() - event.timeStamp;
               // The second frame follows a render opportunity for the verified content.
               requestAnimationFrame(() => {
                 clearTimeout(deadline);
+                observations.measured.push({ start: event.timeStamp, end: performance.now() });
                 resolve({
                   outcome,
                   trusted: event.isTrusted,
+                  clickStartMs: performance.timeOrigin + event.timeStamp,
+                  queueMs,
+                  shellMs: shell,
+                  frameIntervalMs,
+                  contentMs,
                   expandedMs: feedback,
                   detailMs: performance.now() - event.timeStamp,
                 });
@@ -150,7 +215,7 @@ function installMixedViews() {
         { once: true },
       );
     });
-    return { x, y };
+    return { id: row.dataset.activityId, x, y };
   }
   globalThis.hyperMixed = {
     openHistory,
@@ -159,6 +224,8 @@ function installMixedViews() {
     openBoard,
     switchWorkspace,
     prepareClick,
+    startTiming,
+    readTiming,
     measured: () => measurement,
     diagnostic: () => ({
       title: document.title,
