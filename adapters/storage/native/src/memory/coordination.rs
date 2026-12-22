@@ -176,6 +176,53 @@ pub fn remember_preference(db: &Connection, req: &Call, input_id: &str) -> Resul
     Ok(Some(item))
 }
 
+// References never carry preference text. The policy version belongs to
+// the original instruction and must survive later configuration changes.
+fn preference_source(item: &Value) -> Result<Value> {
+    let basis = &item["basis"];
+    let positive = |key: &str| basis[key].as_i64().filter(|n| *n > 0).ok_or_else(conflict);
+    Ok(json!({
+        "kind":"memory","resource_id":field(item,"id")?,
+        "version":facts::version(item)?,"digest":digest(&item["content"])?,
+        "input_id":field(basis,"input_id")?,"input_revision":positive("input_revision")?,
+        "input_digest":field(basis,"input_digest")?,"policy_revision":positive("policy_revision")?,
+        "included":true,"retrieval_method":"keyword"
+    }))
+}
+
+pub(crate) fn preference_sources(items: &[Value]) -> Result<Vec<Value>> {
+    items.iter().map(preference_source).collect()
+}
+
+pub(crate) fn preference_available(
+    db: &Connection,
+    epoch: &str,
+    decision: &Value,
+    source: &Value,
+) -> Result<bool> {
+    let id = field(source, "resource_id")?;
+    let (_, item) = match facts::current(db, id, true, false) {
+        Ok(item) => item,
+        Err(error) if matches!(error.status, 403 | 404) => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if item["status"] != "active" || item["version"] != source["version"] {
+        return Ok(false);
+    }
+    let context = origin(db, &item)?;
+    Ok(context.current
+        && !context.proposed
+        && context.epoch == epoch
+        && context
+            .model
+            .as_deref()
+            .is_some_and(|v| decision["model_ref"] == v)
+        && context
+            .fingerprint
+            .is_some_and(|v| decision["endpoint_ref"] == format!("sha256:{v}"))
+        && preference_source(&item)? == *source)
+}
+
 /// A model binding change, correction or source withdrawal invalidates reuse.
 pub fn coordination(
     db: &Connection,

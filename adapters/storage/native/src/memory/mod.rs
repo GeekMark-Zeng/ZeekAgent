@@ -24,6 +24,7 @@ use crate::{
     emit, new_id, settings,
 };
 pub use coordination::{coordination, remember_preference};
+pub(crate) use coordination::{preference_available, preference_sources};
 pub use recall::relevant;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};

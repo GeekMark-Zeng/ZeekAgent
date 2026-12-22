@@ -53,6 +53,10 @@ pub const KINDS: &[&str] = &["hyper_coordination", "hyper_conversation", "hyper_
 /// Recheck the actual selected job before the first request, each continuation
 /// and publication. Neither a model name nor an old epoch grants access.
 pub(crate) fn binding(db: &Connection, job: &JobLease) -> Result<Binding> {
+    selection(db, job).map(|(model, _)| model)
+}
+
+fn selection(db: &Connection, job: &JobLease) -> Result<(Binding, Vec<Value>)> {
     if !db
         .prepare_cached(
             "SELECT 1 FROM zeek_jobs j JOIN zeek_hyper_config c ON c.id=1 AND c.enabled=1
@@ -68,10 +72,12 @@ pub(crate) fn binding(db: &Connection, job: &JobLease) -> Result<Binding> {
         return Err(conflict("coordination_disabled"));
     }
     if job.kind == "hyper_review" {
-        if job.payload["synthesis"].is_string() {
-            return synthesis::binding(db, job);
-        }
-        return handoffs::inquiry::binding(db, job);
+        let route = if job.payload["synthesis"].is_string() {
+            synthesis::binding(db, job)?
+        } else {
+            handoffs::inquiry::binding(db, job)?
+        };
+        return Ok((route, Vec::new()));
     }
     let p = &job.payload;
     let valid=match job.kind.as_str(){
@@ -113,7 +119,7 @@ pub(crate) fn binding(db: &Connection, job: &JobLease) -> Result<Binding> {
     if p["memory_digest"] != crate::conversations::digest(&json!(prefs))? {
         return Err(conflict("coordination_memory_changed"));
     }
-    Ok(model)
+    Ok((model, prefs))
 }
 
 fn current_turn(db: &Connection, job: &JobLease) -> Result<Value> {
@@ -144,7 +150,14 @@ const CHAT: &str = concat!(
     "A reply to a previous message does not itself authorize execution. The nested plan follows this contract. "
 );
 
-pub(crate) fn request(db: &Connection, job: &JobLease) -> Result<ModelRequest> {
+/// Use the same selection to prepare the request and its source references.
+/// Admission and delivery independently recheck that selection.
+pub(crate) fn prepare(db: &Connection, job: &JobLease) -> Result<(Binding, ModelRequest)> {
+    let (model, preferences) = selection(db, job)?;
+    Ok((model, request(db, job, &preferences)?))
+}
+
+fn request(db: &Connection, job: &JobLease, prefs: &[Value]) -> Result<ModelRequest> {
     if job.kind == "hyper_review" {
         if job.payload["synthesis"].is_string() {
             return synthesis::request(db, job);
@@ -172,7 +185,6 @@ pub(crate) fn request(db: &Connection, job: &JobLease) -> Result<ModelRequest> {
         .collect();
     let mut context =
         json!({"message":text,"workspaces":selected,"reply_to":original["reply_to"].take()});
-    let prefs = crate::memory::coordination(db, &text, p, 10)?;
     if !prefs.is_empty() {
         context["preferences_for_reference_only"] =
             json!(prefs.iter().map(|v| &v["content"]).collect::<Vec<_>>());
@@ -221,7 +233,7 @@ pub(crate) fn request(db: &Connection, job: &JobLease) -> Result<ModelRequest> {
             for (id, rev, s) in prior {
                 sources.push(context::user_source(&id, rev, &s, 2048)?)
             }
-            sources.extend(context::memory_sources(&prefs)?);
+            sources.extend(crate::memory::preference_sources(prefs)?);
             context::record(db, job, goal, field(p, "input_id")?, sources)?;
         }
     }
@@ -255,7 +267,13 @@ pub(crate) fn request(db: &Connection, job: &JobLease) -> Result<ModelRequest> {
     ]))
 }
 
-fn complete_chat(db: &Connection, req: &Call, job: &JobLease, raw: Value) -> Result<()> {
+fn complete_chat(
+    db: &Connection,
+    req: &Call,
+    job: &JobLease,
+    raw: Value,
+    prefs: &[Value],
+) -> Result<()> {
     let mut original = current_turn(db, job)?;
     let text = field(&original, "text")?.to_owned();
     let p = &job.payload;
@@ -312,6 +330,7 @@ fn complete_chat(db: &Connection, req: &Call, job: &JobLease, raw: Value) -> Res
                     sources.push(context::user_source(&key, rev, &line, 2048)?);
                 }
             }
+            sources.extend(crate::memory::preference_sources(prefs)?);
             context::record(db, job, &id, field(&input, "input_id")?, sources)?;
             planning::record(db, req, job, &input, plan)?;
             ("delegated", Some(id))
@@ -340,7 +359,7 @@ pub(crate) fn publish(
     reply: &str,
     usage: Value,
 ) -> Result<Value> {
-    binding(db, job)?;
+    let (_, preferences) = selection(db, job)?;
     if job.kind == "hyper_review" {
         if job.payload["synthesis"].is_string() {
             return synthesis::publish(db, req, job, reply, usage);
@@ -352,7 +371,7 @@ pub(crate) fn publish(
     let p = &job.payload;
     let mut result = json!({"kind":job.kind,"model_ref":p["model_ref"],"usage":usage});
     if job.kind == "hyper_conversation" {
-        complete_chat(db, req, job, raw)?;
+        complete_chat(db, req, job, raw, &preferences)?;
         result["turn_id"] = p["turn_id"].clone();
     } else {
         let rev = p["input_revision"]
@@ -365,6 +384,37 @@ pub(crate) fn publish(
         result["input_revision"] = p["input_revision"].clone();
     }
     Ok(result)
+}
+
+/// A confirmed but stale direct plan can be replaced only for the same
+/// active input, not on another route, after cancellation or on uncertainty.
+/// The planner checks the original job and revisions before comparing memory.
+pub(crate) fn refresh_plan(db: &Connection, req: &Call, job: &JobLease) -> Result<bool> {
+    if job.kind != "hyper_coordination" {
+        return Ok(false);
+    }
+    // A failed setup returns to the queue in a separate transaction. The
+    // original input must still be current and only memory may differ.
+    if execution::validate_job_lease(db, req, job).is_err()
+        || !matches!(selection(db, job), Err(e) if e.details["reason"] == "coordination_memory_changed")
+    {
+        return Ok(false);
+    }
+    let Some((name, route)) = config::coordinator(db).ok().flatten() else {
+        return Ok(false);
+    };
+    let old = &job.payload;
+    if old["model_ref"] != name || old["fingerprint"] != hex::encode(route.fingerprint()) {
+        return Ok(false);
+    }
+    crate::effects::ensure_settled(db, None, Some(&job.job_id))?;
+    let original = copy(
+        old,
+        &["objective_id", "input_id", "input_revision", "version"],
+    );
+    queue(db, req, &original)?;
+    objectives::changed(db, req, field(old, "objective_id")?)?;
+    Ok(true)
 }
 
 pub(crate) fn reject(db: &Connection, req: &Call, job: &JobLease, reason: &str) -> Result<()> {

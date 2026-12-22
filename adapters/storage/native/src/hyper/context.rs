@@ -19,17 +19,6 @@ pub(super) fn user_source(id: &str, rev: i64, text: &str, cut: usize) -> Result<
     Ok(row)
 }
 
-pub(super) fn memory_sources(prefs: &[Value]) -> Result<Vec<Value>> {
-    prefs
-        .iter()
-        .map(|p| {
-            Ok(json!({"kind":"memory","resource_id":field(p,"id")?,
-        "version":p["version"].as_i64().unwrap_or(1),"digest":digest(&p["content"])?,
-        "included":true,"policy_revision":1,"retrieval_method":"keyword"}))
-        })
-        .collect()
-}
-
 pub(super) fn record(
     db: &Connection,
     job: &JobLease,
@@ -252,7 +241,7 @@ fn input(db: &Connection, goal: &str, source: &Value) -> Result<Option<String>> 
     Ok(None)
 }
 
-fn sources(db: &Connection, req: &Call, goal: &str) -> Result<Reply> {
+fn sources(db: &Connection, req: &Call, goal: &str, review: bool) -> Result<Reply> {
     let raw: String = db
         .prepare_cached(
             "SELECT details_json FROM zeek_hyper_receipts WHERE objective_id=? AND id=?",
@@ -267,6 +256,8 @@ fn sources(db: &Connection, req: &Call, goal: &str) -> Result<Reply> {
             let id = row["resource_id"].as_str();
             row["available"]=json!(match row["kind"].as_str(){
                 Some("user_input")=>input(db,goal,row)?.is_some(),
+                Some("memory") if !review =>
+                    crate::memory::preference_available(db, &req.epoch, &doc["decision"], row)?,
                 Some("workspace_report")=>db.prepare_cached("SELECT 1 FROM zeek_hyper_workspace_reports r
                     JOIN zeek_hyper_work_items t ON t.id=r.work_item_id AND t.management_state<>'source_retired'
                     WHERE r.id=? AND r.objective_id=? AND json_extract(r.detail_json,'$.digest')=?")?
@@ -330,7 +321,7 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
     match req.operation.as_str() {
         "clearHyperObjectiveContext" => return clear(db, req, goal, &current),
         "getHyperObjectiveContext" => (),
-        _ => return sources(db, req, goal),
+        _ => return sources(db, req, goal, current["review_required"] != false),
     }
     let mut stmt=db.prepare_cached("SELECT json_extract(details_json,'$.decision') FROM zeek_hyper_receipts
         WHERE objective_id=?1 AND (?2 IS NULL OR json_extract(details_json,'$.decision.decision_id')=?2)

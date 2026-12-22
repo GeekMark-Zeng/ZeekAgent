@@ -43,9 +43,8 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
     let setup = store
         .write(move |db| {
             let req = call(&original, "prepareCoordinator");
-            admission.verify(db, &req)?;
-            let binding = hyper::jobs::binding(db, &original)?;
-            let request = hyper::jobs::request(db, &original)?;
+            execution::validate_job_lease(db, &req, &original)?;
+            let (binding, request) = hyper::jobs::prepare(db, &original)?;
             let key = match original.payload.get("restart_after") {
                 Some(id) => format!("provider/reactivate/{}", id.as_str().ok_or_else(conflict)?),
                 None => "provider/job".to_owned(),
@@ -72,7 +71,12 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
                     {
                         return Ok(held);
                     }
-                    hyper::jobs::reject(db, &req, &job, reason)?;
+                    if unknown
+                        || reason != "coordination_memory_changed"
+                        || !hyper::jobs::refresh_plan(db, &req, &job)?
+                    {
+                        hyper::jobs::reject(db, &req, &job, reason)?;
+                    }
                     jobs::finish_failure(
                         db,
                         &req,
@@ -98,62 +102,95 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
         Err(e) => Err(e),
     };
     let current = reply.is_err() || crate::configuration::refresh(&store, None).await.is_ok();
-    store.write(move|db|{
-        let req=call(&job,"settleCoordinator");
-        match reply{
-            Ok(out)=>{
-                receipts.verify(db,&inv,std::slice::from_ref(&out.receipt))?;
-                let consumed=usage(&out.response.usage);
-                effects::settle(db,&req,scope.owner(),&inv.operation_id,effects::Outcome::Succeeded,
-                   json!({"response_digest":out.receipt.response_digest,"usage":consumed}))?;
-                let confirmed=current && !cancel.cancelled() && matches!(out.response.completion,
-                   Completion::Completed{ref tool_calls} if tool_calls.is_empty())
-                   && gate::authorized_at_delivery(db,&inv,&binding,Purpose::Inference)?;
-                if confirmed && let Some(held)=execution::park_coordination(db,&req,&job,Some(&inv.operation_id))?{
-                    return Ok(held);
-                }
-                let released=confirmed && scope.verify(db,&req).is_ok();
-                let consumed=total_usage(db,&job,&out.response.usage)?;
-                let body=if released{
-                    // A rejected graph cannot leave a first assignment behind.
-                    db.execute_batch("SAVEPOINT coordinator_publication")?;
-                    let candidate=hyper::jobs::publish(db,&req,&job,&out.response.text,consumed.clone());
-                    if candidate.is_ok(){db.execute_batch("RELEASE coordinator_publication")?;}
-                    else{db.execute_batch("ROLLBACK TO coordinator_publication; RELEASE coordinator_publication")?;}
-                    candidate
-                }else{Err(conflict())};
-                match body{
-                    Ok(result)=>execution::complete_job(db,&req,&job,"succeeded",result,vec![]),
-                    Err(error)=>{
-                        let reason=error.details["reason"].as_str().unwrap_or("coordination_response_invalid");
-                        hyper::jobs::reject(db,&req,&job,reason)?;
-                        let mut result=json!({"kind":job.kind,"model_ref":job.payload["model_ref"],"usage":consumed,
-                            "reason":reason});
-                        let ids:&[&str]=match job.kind.as_str(){
-                            "hyper_conversation"=>&["turn_id"],
-                            "hyper_review"=>&["objective_id","review_id"],
-                            _=>&["objective_id","input_revision"],
-                        };
-                        for key in ids{
-                            result[key]=job.payload[key].clone();
-                        }
-                        execution::complete_job(db,&req,&job,"failed",result,vec![json!({
-                            "code":"invalid_coordination_output","severity":"error","message":error.message,
-                            "details":{"reason":reason}
-                        })])
+    store
+        .write(move |db| {
+            let req = call(&job, "settleCoordinator");
+            match reply {
+                Ok(out) => {
+                    receipts.verify(db, &inv, std::slice::from_ref(&out.receipt))?;
+                    let observed = &out.response.usage;
+                    effects::settle(
+                        db, &req, scope.owner(), &inv.operation_id, effects::Outcome::Succeeded,
+                        json!({"response_digest":out.receipt.response_digest, "usage":usage(observed)}),
+                    )?;
+                    let confirmed = current && !cancel.cancelled()
+                        && matches!(out.response.completion,
+                            Completion::Completed { ref tool_calls } if tool_calls.is_empty())
+                        && gate::authorized_at_delivery(db, &inv, &binding, Purpose::Inference)?;
+                    if confirmed && let Some(held) =
+                        execution::park_coordination(db, &req, &job, Some(&inv.operation_id))?
+                    {
+                        return Ok(held);
                     }
+                    finish_reply(db, &req, &job, confirmed, &out.response.text, observed)
+                }
+                Err(e) => {
+                    receipts.flush(db, &inv)?;
+                    let unknown = failure(db, &req, &scope, &inv, e.outcome)?;
+                    if !unknown && e.outcome == Outcome::NotSent
+                        && let Some(held) = execution::park_coordination(db, &req, &job, None)?
+                    {
+                        return Ok(held);
+                    }
+                    let reason = if unknown { "operation_result_unknown" } else { "model_failed" };
+                    hyper::jobs::reject(db, &req, &job, reason)?;
+                    jobs::finish_failure(db, &req, &job, unknown, jobs::message(&e))
                 }
             }
-            Err(e)=>{
-                receipts.flush(db,&inv)?;
-                let unknown=failure(db,&req,&scope,&inv,e.outcome)?;
-                if !unknown && e.outcome==Outcome::NotSent
-                    && let Some(held)=execution::park_coordination(db,&req,&job,None)? {
-                    return Ok(held)
-                }
-                hyper::jobs::reject(db,&req,&job,if unknown{"operation_result_unknown"}else{"model_failed"})?;
-                jobs::finish_failure(db,&req,&job,unknown,jobs::message(&e))
-            }
+        })
+        .await
+}
+
+fn finish_reply(
+    db: &Connection,
+    req: &Call,
+    job: &JobLease,
+    confirmed: bool,
+    text: &str,
+    observed: &Usage,
+) -> Result<Value> {
+    let consumed = total_usage(db, job, observed)?;
+    let admitted = confirmed && execution::validate_job_lease(db, req, job).is_ok();
+    let publication = if admitted {
+        // Verify current bindings, sources and policy inside the transaction.
+        // Rejection must not leave even the first assignment behind.
+        db.execute_batch("SAVEPOINT coordinator_publication")?;
+        let candidate = hyper::jobs::publish(db, req, job, text, consumed.clone());
+        if candidate.is_err() {
+            db.execute_batch("ROLLBACK TO coordinator_publication")?;
         }
-    }).await
+        db.execute_batch("RELEASE coordinator_publication")?;
+        candidate
+    } else {
+        Err(conflict())
+    };
+    let error = match publication {
+        Ok(result) => return execution::complete_job(db, req, job, "succeeded", result, vec![]),
+        Err(error) => error,
+    };
+    let reason = error.details["reason"]
+        .as_str()
+        .unwrap_or("coordination_response_invalid");
+    let replaced = admitted
+        && reason == "coordination_memory_changed"
+        && hyper::jobs::refresh_plan(db, req, job)?;
+    if !replaced {
+        hyper::jobs::reject(db, req, job, reason)?;
+    }
+    let mut result = json!({
+        "kind":job.kind, "model_ref":job.payload["model_ref"], "usage":consumed, "reason":reason
+    });
+    let ids: &[&str] = match job.kind.as_str() {
+        "hyper_conversation" => &["turn_id"],
+        "hyper_review" => &["objective_id", "review_id"],
+        _ => &["objective_id", "input_revision"],
+    };
+    for key in ids {
+        result[key] = job.payload[key].clone();
+    }
+    let diagnostic = json!({
+        "code":"invalid_coordination_output", "severity":"error", "message":error.message,
+        "details":{"reason":reason}
+    });
+    execution::complete_job(db, req, job, "failed", result, vec![diagnostic])
 }
