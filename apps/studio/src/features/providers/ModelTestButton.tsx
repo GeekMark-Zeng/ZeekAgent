@@ -5,11 +5,11 @@ import { useJobStatus } from "../shared/use-job-status";
 
 export type ModelProbe = "sending" | "failed" | { jobId: string };
 
-export function ModelTestButton({ probe, disabled, onTest, onOpenSdk }: {
+export function ModelTestButton({ probe, disabled, onTest, onOpenAdapter }: {
   probe?: ModelProbe;
   disabled: boolean;
   onTest: () => void;
-  onOpenSdk?: () => void;
+  onOpenAdapter?: () => void;
 }) {
   const t = useTranslation();
   const id = typeof probe === "object" ? probe.jobId : "";
@@ -18,8 +18,8 @@ export function ModelTestButton({ probe, disabled, onTest, onOpenSdk }: {
   const refresh = !!id && !settled && !!job.error;
   const running = probe === "sending" || (!!id && !settled && !refresh);
   const available = status === "succeeded" && result.valid === true;
-  const missingSdk = onOpenSdk && status === "succeeded" && result.valid === false &&
-    records(result.diagnostics).some(item => item.code === "dependency_unavailable" && (
+  const unavailableAdapter = onOpenAdapter && status === "succeeded" && result.valid === false &&
+    records(result.diagnostics).some(item => item.code === "model_capability_unsupported" || item.code === "dependency_unavailable" && (
       record(item.details).reason === "sdk_runtime_not_installed" ||
       item.message === "Install the locked SDK runtime before use."
     ));
@@ -31,7 +31,7 @@ export function ModelTestButton({ probe, disabled, onTest, onOpenSdk }: {
   }[state];
   return (
     <div className="model-probe">
-      {missingSdk && <IconButton icon="settings" label="Open SDK settings" onClick={onOpenSdk} />}
+      {unavailableAdapter && <IconButton icon="settings" label="Open adapter settings" onClick={onOpenAdapter} />}
       <button
         type="button"
         className="model-probe-action"

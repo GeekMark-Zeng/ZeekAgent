@@ -1,165 +1,78 @@
+import { execFile } from "node:child_process";
 import type { RuntimeRequest } from "../../../contracts/ipc/bridge";
-import { bundledRuntime } from "../runtime/bundled";
-import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
 import catalog from "../../../packages/client-sdk/generated/provider-support.json";
+import { bundledRuntime, requireBundledFile } from "../runtime/bundled";
 import { failure } from "../transport/errors";
 import type { ServicePaths } from "./paths";
 
-const support: Record<string, { sdkPlatforms: string[] }> = catalog;
-export function validateRuntimeRequest(request: RuntimeRequest) {
-  if (
-    !request ||
-    Object.keys(request).some(
-      (key) => !["integration_id", "action", "proxy_env"].includes(key),
-    ) ||
-    !["inspect", "install", "upgrade"].includes(request.action)
-  )
-    throw failure("invalid_sdk_request", "Choose a declared SDK action.");
-  if (!support[request.integration_id]?.sdkPlatforms.length)
-    throw failure(
-      "sdk_not_supported",
-      "This integration has no bundled SDK installer.",
-    );
-  if (
-    request.proxy_env != null &&
-    (typeof request.proxy_env !== "string" ||
-      !/^[a-z_][a-z0-9_]{0,99}$/i.test(request.proxy_env))
-  )
-    throw failure(
-      "invalid_proxy_variable",
-      "Choose an environment variable name, not a proxy URL.",
-    );
-  if (
-    process.platform !== "win32" ||
-    process.arch !== "x64" ||
-    !support[request.integration_id].sdkPlatforms.includes("win32-amd64")
-  )
-    throw failure(
-      "sdk_platform_unavailable",
-      "Bundled SDK installation currently supports Windows x64. Install a matching platform lock with CoreService CLI.",
-    );
-}
-export function validateRuntimeResult(data: unknown, request: RuntimeRequest) {
-  const result = data as Record<string, unknown>;
-  if (
-    !result ||
-    result.integration_id !== request.integration_id ||
-    (result.sdk_runtime_ref !== null &&
-      (typeof result.sdk_runtime_ref !== "string" ||
-        !/^sdk_[a-f0-9]{64}$/.test(result.sdk_runtime_ref))) ||
-    (result.installed && !result.sdk_runtime_ref) ||
-    typeof result.installed !== "boolean" ||
-    (request.action !== "inspect" && !result.installed)
-  )
-    throw failure(
-      "sdk_installer_identity",
-      "SDK installer returned an unexpected environment identity.",
-    );
-  return result;
+const support: Record<string, { protocols: string[]; catalogRevision: string }> = catalog;
+
+function fields(value: unknown, names: string[]): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === names.length && names.every((key) => Object.hasOwn(value, key));
 }
 
-export async function providerRuntime(
-  paths: ServicePaths,
-  request: RuntimeRequest,
-  signal: AbortSignal,
-) {
+// Keep the existing IPC channel, but never let an older renderer initiate
+// installation, dependency upgrades, proxy selection or profile access.
+export function validateRuntimeRequest(request: RuntimeRequest) {
+  if (!fields(request, ["integration_id", "action"]) ||
+      request.action !== "inspect" ||
+      typeof request.integration_id !== "string" ||
+      !Object.hasOwn(support, request.integration_id))
+    throw failure("invalid_provider_runtime_request", "Select a declared local adapter to inspect.");
+}
+
+function validRoute(entry: unknown, protocol: string) {
+  return fields(entry, ["protocol", "available", "restriction"]) && entry.protocol === protocol &&
+    ((entry.available === true && entry.restriction === null) ||
+     (entry.available === false && typeof entry.restriction === "string" &&
+       /^[a-z_]{1,64}$/.test(entry.restriction)));
+}
+
+export function validateRuntimeResult(data: unknown, request: RuntimeRequest) {
   validateRuntimeRequest(request);
-  const cancellation = () =>
-    failure(
-      "sdk_install_cancelled",
-      "SDK setup cancelled. No provider was created by the installer.",
-    );
-  if (signal.aborted) throw cancellation();
-  const runtime = bundledRuntime(paths.runtime);
-  const installed = await stat(runtime.supervisor).catch(() => null);
-  if (signal.aborted) throw cancellation();
-  if (!installed?.isFile())
-    throw failure(
-      "sdk_installer_missing",
-      "Update the bundled CoreService runtime before installing provider dependencies.",
-    );
-  return await new Promise<Record<string, unknown>>((resolve, reject) => {
-    const args = [
-      ...runtime.sdk,
-      "--data-dir",
-      paths.dataDir,
-      "--nonce",
-      randomUUID(),
-      "--action",
-      request.action,
-      "--integration",
-      request.integration_id,
-    ];
-    if (request.proxy_env) args.push("--proxy-env", request.proxy_env);
-    const child = spawn(runtime.executable, args, {
-      cwd: paths.dataDir,
+  const source = support[request.integration_id];
+  if (
+    !fields(data, ["format", "adapter", "integration_id", "version", "catalog_revision",
+      "protocols", "restricted_identities"]) ||
+    data.format !== "zeek.provider-runtime/1" || data.adapter !== "native" ||
+    data.integration_id !== request.integration_id ||
+    data.catalog_revision !== source.catalogRevision ||
+    typeof data.version !== "string" || !/^[a-z0-9][a-z0-9.+-]{0,63}$/i.test(data.version) ||
+    !Array.isArray(data.protocols) || data.protocols.length !== source.protocols.length ||
+    data.protocols.some((entry, index) => !validRoute(entry, source.protocols[index])) ||
+    !Array.isArray(data.restricted_identities) ||
+    !data.restricted_identities.every((id) => typeof id === "string" && /^[a-z_]{1,64}$/.test(id))
+  )
+    throw failure("provider_runtime_identity", "The local adapter identity did not match the selected integration.");
+  return data;
+}
+
+export async function providerRuntime(paths: ServicePaths, request: RuntimeRequest, signal: AbortSignal) {
+  validateRuntimeRequest(request);
+  const cancelled = () => failure("provider_runtime_cancelled", "Local adapter check cancelled.");
+  if (signal.aborted) throw cancelled();
+  const { cli } = bundledRuntime(paths.runtime);
+  await requireBundledFile(cli);
+  if (signal.aborted) throw cancelled();
+  return new Promise<Record<string, unknown>>((resolve, reject) => {
+    const child = execFile(cli, ["provider-runtime", "--integration", request.integration_id], {
+      cwd: paths.runtime,
+      env: { SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR },
       windowsHide: true,
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    let bytes = Buffer.alloc(0);
-    let problem: unknown;
-    const stop = (error: unknown) => {
-      problem ??= error;
-      if (child.pid !== undefined && !child.killed) child.kill();
-    };
-    const abort = () => stop(cancellation());
-    const timer = setTimeout(
-      () =>
-        stop(
-          failure(
-            "sdk_install_timeout",
-            "SDK setup timed out. Retry to resume installation of the same locked environment.",
-          ),
-        ),
-      request.action !== "inspect" ? 960000 : 30000,
-    );
-    const clear = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", abort);
-      child.stdin.destroy();
-    };
-    signal.addEventListener("abort", abort, { once: true });
-    child.stdin.on("error", () => {});
-    child.stdout.on("data", (chunk) => {
-      if (problem) return;
-      if (bytes.length + chunk.length > 32768)
-        stop(
-          failure(
-            "sdk_installer_output",
-            "SDK installer exceeded its output limit.",
-          ),
-        );
-      else bytes = Buffer.concat([bytes, chunk]);
-    });
-    child.once("error", () => {
-      clear();
-      reject(problem ?? failure("sdk_install_failed", "Unable to start SDK setup."));
-    });
-    child.once("close", (code) => {
-      clear();
-      if (problem) {
-        reject(problem);
-        return;
-      }
-      if (code !== 0) {
-        reject(
-          failure(
-            "sdk_install_failed",
-            "SDK setup failed. Check SDK compatibility, platform wheels, network, and the selected proxy environment variable, then retry.",
-          ),
-        );
-        return;
-      }
+      encoding: "utf8",
+      maxBuffer: 32768,
+      timeout: 30000,
+      signal,
+    }, (error, output) => {
+      if (signal.aborted) return reject(cancelled());
+      if (error) return reject(failure("provider_runtime_failed", "The local adapter could not be inspected."));
       try {
-        resolve(
-          validateRuntimeResult(JSON.parse(bytes.toString("utf8")), request),
-        );
-      } catch (error) {
-        reject(error);
+        resolve(validateRuntimeResult(JSON.parse(output), request));
+      } catch {
+        reject(failure("provider_runtime_identity", "The local adapter identity did not match the selected integration."));
       }
     });
-    if (signal.aborted) abort();
+    child.stdin?.end();
   });
 }

@@ -213,53 +213,50 @@ it("checks transferred preferences against the source digest", async () => {
   await expect(readTransferredState(path)).rejects.toThrow("integrity");
 });
 
-it("cancels SDK setup during runtime lookup before launching the installer", async () => {
+it("cancels inspection while locating the trusted executable", async () => {
   const root = await directory();
   const paths = servicePaths({ localData: root, config: root, resources: root, packaged: true });
   await mkdir(paths.runtime);
-  await writeFile(join(paths.runtime, "studio_supervisor.py"), "");
+  await writeFile(join(paths.runtime, "zeekagent.exe"), "not executable");
   const controller = new AbortController();
-  const pending = providerRuntime(paths, { integration_id: "chatopenai", action: "install" }, controller.signal);
+  const pending = providerRuntime(paths, { integration_id: "chatopenai", action: "inspect" }, controller.signal);
   controller.abort();
-  await expect(pending).rejects.toMatchObject({ detail: { code: "sdk_install_cancelled" } });
+  await expect(pending).rejects.toMatchObject({ detail: { code: "provider_runtime_cancelled" } });
 });
 
-it("retains SDK platform, command and result-identity restrictions", () => {
-  const id = Object.entries(
-    catalog as Record<string, { sdkPlatforms: string[] }>,
-  ).find(([, info]) => info.sdkPlatforms.includes("win32-amd64"))![0];
-  const request = { integration_id: id, action: "inspect" as const };
-  expect(() => validateRuntimeRequest(request)).not.toThrow();
-  expect(() =>
-    validateRuntimeRequest({ ...request, proxy_env: "https://secret" }),
-  ).toThrow("variable name");
-  expect(() =>
-    validateRuntimeRequest({ ...request, integration_id: "unknown" }),
-  ).toThrow("no bundled");
-  expect(() =>
-    validateRuntimeRequest({
-      ...request,
-      executable: "cmd.exe",
-    } as typeof request),
-  ).toThrow("declared");
-  expect(() =>
-    validateRuntimeResult(
-      {
-        integration_id: "other",
-        installed: true,
-        sdk_runtime_ref: "sdk_" + "a".repeat(64),
-      },
-      request,
-    ),
-  ).toThrow("identity");
-  expect(
-    validateRuntimeResult(
-      {
-        integration_id: id,
-        installed: false,
-        sdk_runtime_ref: "sdk_" + "a".repeat(64),
-      },
-      request,
-    ).installed,
-  ).toBe(false);
+const inspect = { integration_id: "chatopenai", action: "inspect" as const };
+it.each([
+  { action: "install" },
+  { action: "upgrade" },
+  { proxy_env: "SYNTHETIC_PROXY" },
+  { integration_id: "__proto__" },
+  { integration_id: ["chatopenai"] },
+  { executable: "cmd.exe" },
+])("rejects untrusted adapter requests %j", (extra) => {
+  expect(() => validateRuntimeRequest({ ...inspect, ...extra } as typeof inspect)).toThrow();
+});
+
+const report = {
+  format: "zeek.provider-runtime/1",
+  adapter: "native",
+  version: "0.1.0",
+  integration_id: inspect.integration_id,
+  catalog_revision: catalog.chatopenai.catalogRevision,
+  restricted_identities: ["azure_cli"],
+  protocols: catalog.chatopenai.protocols.map((protocol) => ({ protocol, available: true, restriction: null })),
+};
+it("accepts an exact local adapter report with declared protocol identities", () => {
+  expect(validateRuntimeResult(report, inspect)).toEqual(report);
+});
+it.each([
+  { adapter: "sdk" },
+  { installed: true },
+  { integration_id: "other" },
+  { catalog_revision: "stale" },
+  { protocols: [report.protocols[0], report.protocols[0]] },
+  { protocols: [{ ...report.protocols[0], restriction: "unavailable" }, report.protocols[1]] },
+  { protocols: [{ ...report.protocols[0], available: false }, report.protocols[1]] },
+  { protocols: [report.protocols[0], { ...report.protocols[1], secret: "no" }] },
+])("rejects an inconsistent or unrelated runtime report %j", (patch) => {
+  expect(() => validateRuntimeResult({ ...report, ...patch }, inspect)).toThrow("identity");
 });

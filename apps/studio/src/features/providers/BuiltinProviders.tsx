@@ -6,11 +6,6 @@ import { Badge, Button, Field, IconButton, Tabs } from "../../../../../packages/
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { ProviderMark } from "./ProviderMark";
 import { builtinPresets } from "../../../../../packages/client-core/providers/builtin-presets";
-import {
-  canInstallSdk,
-  providerSupport,
-  sdkIntegrations,
-} from "../../../../../packages/client-core/providers/provider-definition";
 import { initialTargetOptions } from "../../../../../packages/client-core/providers/provider-options";
 import { openExternal } from "../../../../../packages/desktop-bridge/channel-client";
 
@@ -21,7 +16,7 @@ export function BuiltinProviders({
   providers: RecordValue[];
   onConnected: (provider: RecordValue) => void;
 }) {
-  const { openAction, workspaceId, notice, serviceConnection } = useClient();
+  const { openAction, workspaceId, notice } = useClient();
   const catalog = useQuery("listProviderIntegrations");
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("Available");
@@ -116,8 +111,7 @@ export function BuiltinProviders({
         />
         <p className="muted small">
           Choose an integration and configure its credentials or identity. Some
-          providers also require an explicit cloud target, deployment or local
-          runtime.
+          providers also require a cloud target or deployment.
         </p>
         {catalog.error && (
           <p className="error-panel" role="alert">
@@ -151,16 +145,9 @@ export function BuiltinProviders({
                 <p className="muted small">
                   {integration.implementation_status !== "available"
                     ? "This adapter is not executable in the current CoreService."
-                    : sdkIntegrations.has(id)
-                      ? canInstallSdk(id)
-                        ? providerSupport[id]?.bundled &&
-                          serviceConnection?.mode === "managed"
-                          ? "SDK included with Studio. No download needed."
-                          : "Downloads the current compatible SDK on first connection."
-                        : "Requires a matching platform and installed SDK runtime."
-                      : preset
-                        ? "Connect, then discover account models or add a model ID."
-                        : "Requires endpoint or model configuration."}
+                    : preset
+                      ? "Connect, then discover account models or add a model ID."
+                      : "Requires endpoint or model configuration."}
                 </p>
                 <div className="builtin-provider-card-actions">
                   {linked.length > 0 && (

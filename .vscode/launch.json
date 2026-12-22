@@ -3,7 +3,7 @@
   "compounds": [
     {
       "name": "ZeekAgent: Full stack",
-      "configurations": ["Studio: Desktop", "CoreService: Managed Python"],
+      "configurations": ["Studio: Desktop"],
       "stopAll": true
     }
   ],
@@ -16,7 +16,6 @@
       "program": "${workspaceFolder}/tooling/development/start-desktop.mjs",
       "args": ["--debug"],
       "env": {
-        "STUDIO_DEBUGPY": "${extensionInstallFolder:ms-python.debugpy}/bundled/libs/debugpy",
         "ELECTRON_RUN_AS_NODE": null
       },
       "autoAttachChildProcesses": true,
@@ -44,79 +43,18 @@
       "presentation": { "hidden": true }
     },
     {
-      "name": "CoreService: Managed Python",
-      "type": "debugpy",
+      "name": "CoreService: Attach native",
+      "type": "cppvsdbg",
       "request": "attach",
-      "listen": { "host": "127.0.0.1", "port": 5678 },
-      "pathMappings": [
-        {
-          "localRoot": "${workspaceFolder}/core/coordination",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/coordination"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/verification",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/verification"
-        },
-        {
-          "localRoot": "${workspaceFolder}/evals",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/evaluation"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/workflows",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/workflows"
-        },
-        {
-          "localRoot": "${workspaceFolder}/harnesses",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/harnesses"
-        },
-        {
-          "localRoot": "${workspaceFolder}/resources",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/resources"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/security",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/security"
-        },
-        {
-          "localRoot": "${workspaceFolder}/adapters",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/adapters"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/context",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/context"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/domain",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/domain"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/kernel",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/kernel"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/memory",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/memory"
-        },
-        {
-          "localRoot": "${workspaceFolder}/core/ports",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/ports"
-        },
-        {
-          "localRoot": "${workspaceFolder}/apps/cli",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/cli"
-        },
-        {
-          "localRoot": "${workspaceFolder}/apps/server/zeekagent",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent"
-        },
-        {
-          "localRoot": "${workspaceFolder}/apps/desktop/sidecar",
-          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime"
-        }
-      ],
-      "justMyCode": false,
-      "subProcess": false,
-      "presentation": { "hidden": true }
+      "processId": "${input:managedServicePid}",
+      "symbolSearchPath": "${workspaceFolder}/target/release"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "managedServicePid",
+      "type": "promptString",
+      "description": "Enter this Studio launch's zeekagent-server.exe PID (service_ready.fields.service_pid in studio-dev.log)"
     }
   ]
 }

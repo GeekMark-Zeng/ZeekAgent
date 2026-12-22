@@ -72,39 +72,39 @@ it("shows the preserved data directory when the bundled service cannot open its 
   expect(screen.getByText("C:/studio/logs/core-dev.log")).toBeTruthy();
 });
 
-it("shows the offline maintenance command for a supported database without starting the service", () => {
+it("offers migration instructions without starting the service or modifying a database", () => {
   const command =
-    "& 'C:/Studio/python.exe' -I -m zeekagent database --data-dir 'C:/Studio/User''s data' upgrade";
+    "& 'C:/Studio/zeekagent-migrate.exe' --help";
   const context = setup(
     new ServiceError({
-      code: "sidecar_database_upgrade_required",
-      message: "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.",
+      code: "sidecar_database_incompatible",
+      message: "Close Studio before migrating.",
       retryable: false,
       details: {
         data_dir: "C:/Studio/User's data",
-        maintenance_command: command,
+        migration_help_command: command,
       },
     }),
   );
-  expect(screen.getByRole("alert").textContent).toContain("The local database needs an offline upgrade.");
+  expect(screen.getByRole("alert").textContent).toContain("Review the local database before starting Studio.");
   expect(screen.getByText(command).tagName).toBe("CODE");
   expect(context.connect).not.toHaveBeenCalled();
 });
 
 it("copies the host command verbatim only in built-in mode", () => {
-  const command = "& 'C:/Studio/python.exe' -I -m zeekagent database --data-dir 'C:/User''s data' compact";
+  const command = "& 'C:/Studio/zeekagent-migrate.exe' --help";
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   setup(new ServiceError({
-    code: "sidecar_database_compaction_required",
+    code: "sidecar_database_incompatible",
     message: "Close Studio before maintenance.",
     retryable: false,
-    details: { maintenance_command: command },
+    details: { migration_help_command: command },
   }));
-  fireEvent.click(screen.getByRole("button", { name: "Copy maintenance command" }));
+  fireEvent.click(screen.getByRole("button", { name: "Copy migration help command" }));
   expect(writeText).toHaveBeenCalledWith(command);
   fireEvent.click(screen.getByRole("button", { name: "Service mode" }));
   fireEvent.click(screen.getByRole("option", { name: "External service" }));
   expect(screen.queryByText(command)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Copy maintenance command" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Copy migration help command" })).toBeNull();
 });

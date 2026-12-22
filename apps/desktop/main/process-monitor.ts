@@ -1,4 +1,4 @@
-import { bundledRuntime } from "../runtime/bundled";
+import { bundledRuntime, requireBundledFile } from "../runtime/bundled";
 import { spawn } from "node:child_process";
 import { dirname } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -11,15 +11,15 @@ export function startProcessMonitor(
 ) {
   const control = `${path}.${process.pid}.${randomUUID()}.shutdown`;
   const ready = (async () => {
+    const { monitor } = bundledRuntime(runtime);
+    await requireBundledFile(monitor);
     await mkdir(dirname(path), { recursive: true });
     await new Promise<void>((resolve, reject) => {
       // Electron waits for registered subprocesses during native window teardown.
       // Own only the short launcher; the independent watcher owns its own lifetime.
-      const adapter = bundledRuntime(runtime);
       const child = spawn(
-        adapter.executable,
+        monitor,
         [
-          ...adapter.monitor,
           "--pid",
           String(process.pid),
           "--log",
@@ -30,7 +30,7 @@ export function startProcessMonitor(
           `${control}.ready`,
           "--detach",
         ],
-        { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+        { cwd: runtime, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
       );
       let output = "";
       let error = "";

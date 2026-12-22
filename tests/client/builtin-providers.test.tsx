@@ -16,8 +16,8 @@ import { ProviderRuntimeSetup } from "../../apps/studio/src/features/providers/P
 import { builtinPresets } from "../../packages/client-core/providers/builtin-presets";
 import {
   providerDefinitionIssues,
-  runtimeInstalls,
 } from "../../packages/client-core/providers/provider-definition";
+import { adapterReport } from "./helpers/provider-report";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../../apps/studio/src/preferences";
 
@@ -91,11 +91,7 @@ function setup(id = "chatopenai", managed = true) {
           ? { id: "credential_saved" }
           : { id: "provider_saved", ...(options?.body as object) },
     }));
-  runtime.providerRuntime.mockResolvedValue({
-    installed: true,
-    sdk_runtime_ref: `sdk_${"b".repeat(64)}`,
-    integration_id: id,
-  });
+  runtime.providerRuntime.mockImplementation(async (key) => adapterReport(key));
   const view = render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -108,16 +104,12 @@ function setup(id = "chatopenai", managed = true) {
   });
   return { context, mutate, definition, ...view };
 }
-it("creates a provider without inventing models after installing its SDK", async () => {
+it("creates a provider without inventing a model or SDK installation", async () => {
   const { context, mutate, definition } = setup();
-  expect(
-    screen.getByText(
-      "SDK included with Studio. First connection prepares it locally without a download.",
-    ),
-  ).toBeTruthy();
+  expect(screen.queryByText(/install SDK/i)).toBeNull();
   expect(screen.queryByText("Integration requirements")).toBeNull();
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
   expect(mutate.mock.calls.map((call) => call[0])).toEqual([
@@ -128,87 +120,99 @@ it("creates a provider without inventing models after installing its SDK", async
     definition: {
       ...definition,
       credential_ref: "credential_saved",
-      sdk_runtime_ref: `sdk_${"b".repeat(64)}`,
     },
     write_scope: { scope: "user" },
     enabled: true,
   });
   expect(runtime.providerRuntime).toHaveBeenCalledWith(
     "chatopenai",
-    "install",
-    "",
     expect.any(AbortSignal),
   );
   expect(JSON.stringify(mutate.mock.calls[1])).not.toContain("test-api-key");
 });
-it("installs the SDK before saving credentials and binds its real reference", async () => {
+it("checks the local adapter before saving credentials", async () => {
   const { context, mutate } = setup("chatgroq");
   runtime.providerRuntime.mockImplementation(async () => {
     expect(mutate).not.toHaveBeenCalled();
-    return { installed: true, sdk_runtime_ref: `sdk_${"c".repeat(64)}` };
+    return adapterReport("chatgroq");
   });
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
   expect(runtime.providerRuntime).toHaveBeenCalledWith(
     "chatgroq",
-    "install",
-    "",
     expect.any(AbortSignal),
   );
   expect(mutate.mock.calls[1][1]?.body).toMatchObject({
     definition: {
-      sdk_runtime_ref: `sdk_${"c".repeat(64)}`,
       protocol: "openai_chat",
       integration_id: "chatgroq",
     },
   });
 });
-it("does not write a provider or credential when SDK installation fails", async () => {
+it("does not write a provider or credential when the local adapter cannot be checked", async () => {
   const { mutate } = setup("chatgroq");
-  runtime.providerRuntime.mockRejectedValue(new Error("SDK network failure"));
+  runtime.providerRuntime.mockRejectedValue(new Error("Local adapter missing"));
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
-    "SDK network failure",
+    "Local adapter missing",
   );
   expect(mutate).not.toHaveBeenCalled();
   expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe(
     "test-api-key",
   );
 });
-it("cancels dependency installation without starting credential creation", async () => {
+it("cancels a local adapter check without starting credential creation", async () => {
   const { mutate } = setup("chatgroq");
   runtime.providerRuntime.mockImplementation(
-    (_id, _action, _proxy, signal: AbortSignal) =>
+    (_id, signal: AbortSignal) =>
       new Promise((_resolve, reject) =>
         signal.addEventListener("abort", () =>
-          reject(new Error("SDK cancelled")),
+          reject(new Error("Local adapter check cancelled.")),
         ),
       ),
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Cancel setup" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel check" }));
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
-    "SDK cancelled",
+    "Local adapter check cancelled.",
   );
   expect(mutate).not.toHaveBeenCalled();
 });
-it("requires an external runtime reference without installing into the wrong service", async () => {
-  const { mutate } = setup("chatgroq", false);
+it("uses the external service catalog without launching a local command", async () => {
+  const { context, mutate } = setup("chatgroq", false);
+  fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
+  await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
+  expect(runtime.providerRuntime).not.toHaveBeenCalled();
+  expect(mutate.mock.calls.map((item) => item[0])).toEqual(["createCredential", "createProvider"]);
+});
+
+it("does not save a credential when the adapter omits the selected protocol", async () => {
+  const { mutate } = setup();
+  runtime.providerRuntime.mockResolvedValue({ ...adapterReport("chatopenai"), protocols: [] });
   fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
   expect(await screen.findByRole("alert")).toHaveProperty(
-    "textContent",
-    "Install or select the SDK runtime before saving this integration.",
+    "textContent", "This protocol is unavailable in the built-in service.",
   );
-  expect(runtime.providerRuntime).not.toHaveBeenCalled();
   expect(mutate).not.toHaveBeenCalled();
+});
+
+it("does not write across a reconnect to the same service while checking the adapter", async () => {
+  const { context, mutate } = setup();
+  runtime.providerRuntime.mockImplementation(async () => {
+    context.api.clear();
+    return adapterReport("chatopenai");
+  });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Connect provider" })); });
+  expect(mutate).not.toHaveBeenCalled();
+  expect(context.closeDialog).not.toHaveBeenCalled();
 });
 it("rechecks live catalog availability before creating the provider", async () => {
   const { context, mutate } = setup();
@@ -220,7 +224,7 @@ it("rechecks live catalog availability before creating the provider", async () =
     ),
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
@@ -228,7 +232,7 @@ it("rechecks live catalog availability before creating the provider", async () =
   );
   expect(mutate).not.toHaveBeenCalled();
 });
-it("does not continue provider setup when the service changes during installation", async () => {
+it("does not continue provider setup when the service changes during inspection", async () => {
   const { context, mutate, rerender } = setup("chatgroq");
   let finish!: (value: object) => void;
   runtime.providerRuntime.mockImplementation(
@@ -238,7 +242,7 @@ it("does not continue provider setup when the service changes during installatio
       }),
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   rerender(
     <PreferencesProvider>
@@ -250,7 +254,7 @@ it("does not continue provider setup when the service changes during installatio
     </PreferencesProvider>,
   );
   await act(async () =>
-    finish({ installed: true, sdk_runtime_ref: `sdk_${"a".repeat(64)}` }),
+    finish(adapterReport("chatgroq")),
   );
   expect(mutate).not.toHaveBeenCalled();
   expect(context.closeDialog).not.toHaveBeenCalled();
@@ -346,155 +350,55 @@ it("keeps every reviewed preset valid without treating it as tested or discovere
           base_url: preset.baseUrl || "https://example.com",
           model_profiles: [],
         },
-        true,
       ),
     ).toEqual([]);
   }
 });
 
-it("checks the bundled SDK without replacing a different saved runtime reference", async () => {
-  localStorage.setItem(
-    "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
-  );
+function inspector() {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext({
     serviceConnection: {
-      mode: "managed",
-      endpoint: "http://localhost:8765",
-      data_dir: "C:/isolated",
-      log_path: null,
+      mode: "managed", endpoint: "http://localhost:8765", data_dir: "C:/isolated", log_path: null,
     },
   });
-  const onReference = vi.fn();
-  const installed = {
-    installed: true,
-    packages: 35,
-    sdk_runtime_ref: `sdk_${"b".repeat(64)}`,
-  };
-  runtime.providerRuntime.mockResolvedValue(installed);
-  render(
+  const definition = Object.freeze({
+    integration_id: "chatgroq", protocol: "openai_chat", sdk_runtime_ref: "sdk_" + "a".repeat(64),
+  });
+  return render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <ProviderRuntimeSetup
-          definition={{
-            integration_id: "chatgroq",
-            sdk_runtime_ref: `sdk_${"a".repeat(64)}`,
-          }}
-          onReference={onReference}
-        />
+        <ProviderRuntimeSetup definition={definition} />
       </ClientTestContext>
     </PreferencesProvider>,
   );
+}
+
+it("checks the local adapter without replacing a saved runtime or testing an account", async () => {
+  runtime.providerRuntime.mockResolvedValue(adapterReport("chatgroq"));
+  inspector();
   expect(runtime.providerRuntime).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Check SDK" }));
-  await screen.findByRole("status");
-  expect(onReference).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Install SDK" }));
-  await waitFor(() =>
-    expect(onReference).toHaveBeenCalledWith(installed.sdk_runtime_ref),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Check local adapter" }));
+  expect((await screen.findByRole("status")).textContent).toContain("Local adapter available");
+  expect(runtime.providerRuntime).toHaveBeenCalledWith("chatgroq", expect.any(AbortSignal));
+  expect(bridge.request).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /install|upgrade/i })).toBeNull();
 });
 
-it("does not apply a late SDK reference after leaving the connection editor", async () => {
-  localStorage.setItem(
-    "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
-  );
-  const context = clientContext({
-    serviceConnection: {
-      mode: "managed",
-      endpoint: "http://localhost:8765",
-      data_dir: "C:/isolated",
-      log_path: null,
-    },
-  });
-  const onReference = vi.fn();
+it("aborts the local adapter lookup when leaving the connection editor", async () => {
   let complete!: (value: object) => void;
-  runtime.providerRuntime.mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        complete = resolve;
-      }),
-  );
-  const { unmount } = render(
-    <PreferencesProvider>
-      <ClientTestContext value={context}>
-        <ProviderRuntimeSetup
-          definition={{ integration_id: "chatgroq" }}
-          onReference={onReference}
-        />
-      </ClientTestContext>
-    </PreferencesProvider>,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Install SDK" }));
-  const signal = runtime.providerRuntime.mock.calls[0][3] as AbortSignal;
+  runtime.providerRuntime.mockImplementation(() => new Promise((resolve) => { complete = resolve; }));
+  const { unmount } = inspector();
+  fireEvent.click(screen.getByRole("button", { name: "Check local adapter" }));
+  const signal = runtime.providerRuntime.mock.calls[0][1] as AbortSignal;
   unmount();
   expect(signal.aborted).toBe(true);
-  await act(async () =>
-    complete({ installed: true, sdk_runtime_ref: `sdk_${"b".repeat(64)}` }),
-  );
-  expect(onReference).not.toHaveBeenCalled();
+  await act(async () => complete(adapterReport("chatgroq")));
+  expect(bridge.request).not.toHaveBeenCalled();
 });
 
 it("does not advertise a static model list for any built-in provider", () => {
   for (const preset of Object.values(builtinPresets)) {
     expect(preset).not.toHaveProperty("models");
   }
-});
-
-it("applies a manual SDK upgrade only to the unsaved connection draft", async () => {
-  localStorage.setItem(
-    "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
-  );
-  const context = clientContext({
-    serviceConnection: {
-      mode: "managed",
-      endpoint: "http://localhost:8765",
-      data_dir: "C:/isolated",
-      log_path: null,
-    },
-  });
-  const original = {
-    integration_id: "chatopenai",
-    sdk_runtime_ref: `sdk_${"a".repeat(64)}`,
-  };
-  const onReference = vi.fn();
-  runtime.providerRuntime.mockResolvedValue({
-    installed: true,
-    packages: 30,
-    sdk_runtime_ref: `sdk_${"b".repeat(64)}`,
-    version: "2.0.0",
-  });
-  const mutate = vi.spyOn(context.api, "mutate");
-  render(
-    <PreferencesProvider>
-      <ClientTestContext value={context}>
-        <ProviderRuntimeSetup definition={original} onReference={onReference} />
-      </ClientTestContext>
-    </PreferencesProvider>,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Upgrade SDK" }));
-  await waitFor(() =>
-    expect(onReference).toHaveBeenCalledWith(`sdk_${"b".repeat(64)}`),
-  );
-  expect(runtime.providerRuntime).toHaveBeenCalledWith(
-    "chatopenai",
-    "upgrade",
-    "",
-    expect.any(AbortSignal),
-  );
-  expect(original.sdk_runtime_ref).toBe(`sdk_${"a".repeat(64)}`);
-  expect(mutate).not.toHaveBeenCalled();
-});
-
-it("does not schedule an optional SDK migration when editing an existing core connection", () => {
-  const definition = {
-    integration_id: "chatopenai",
-    protocol: "openai_responses",
-  };
-  expect(runtimeInstalls(definition, true, false)).toEqual([]);
-  expect(runtimeInstalls(definition, true)).toEqual([
-    { id: "chatopenai", target: "provider" },
-  ]);
 });

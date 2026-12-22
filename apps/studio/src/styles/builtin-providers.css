@@ -125,22 +125,6 @@
 .builtin-preset-summary h4 {
   margin: 0 0 12px;
 }
-.builtin-sdk-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  color: var(--muted);
-  font-size: calc(11rem / 14);
-  line-height: 1.8;
-  padding: 12px;
-  border-radius: var(--ui-radius);
-  background: var(--inset);
-}
-.builtin-sdk-note > svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--blue);
-}
 .builtin-provider-fields > details > summary {
   margin-bottom: 16px;
 }

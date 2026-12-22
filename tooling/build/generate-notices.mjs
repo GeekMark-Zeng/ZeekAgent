@@ -2,7 +2,7 @@ import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "../..");
 const lock = JSON.parse(await readFile(resolve(root, "package-lock.json"), "utf8"));
-const sections = ["ZeekAgent Studio third-party notices", "Generated from the locked production dependencies. Electron and Python runtime licenses are distributed alongside their respective runtimes."];
+const sections = ["ZeekAgent Studio third-party notices", "Generated from the locked production dependencies. Electron, Rust, Microsoft eXecution Container and Node notices are included alongside the respective binaries."];
 for (const [location, entry] of Object.entries(lock.packages).sort(([a], [b]) => a.localeCompare(b))) {
   if (!location.startsWith("node_modules/") || entry.link || entry.dev) continue;
   const directory = resolve(root, location);

@@ -10,6 +10,7 @@ import {
   type RecordValue,
 } from "../../../../../packages/client-core/records";
 import { validateBody } from "../../../../../packages/client-core/settings/schema-tools";
+import { captureConnection } from "../../../../../packages/client-core/service-scope";
 import { ServiceError } from "../../../../../packages/client-sdk/protocol";
 import { Button, DialogTitle, IconButton } from "../../../../../packages/design-system/ui";
 import { useModalFocus } from "../shared/use-modal-focus";
@@ -23,13 +24,11 @@ import {
   providerIntegrationIssues,
   providerUsesCredential,
   providerWriteScope,
-  runtimeInstalls,
-  validationRuntime,
 } from "../../../../../packages/client-core/providers/provider-definition";
 import { credentialHint } from "../../../../../packages/client-core/providers/provider-options";
 import { useQuery } from "../../state/queries";
 import { BuiltinProviderFields } from "./BuiltinProviderFields";
-import { providerRuntime } from "../../../../../packages/desktop-bridge/provider-runtime-client";
+import { inspectLocalAdapter } from "./ProviderRuntimeSetup";
 
 export function ProviderEditorDialog({
   provider: currentProvider,
@@ -73,8 +72,7 @@ export function ProviderEditorDialog({
     { path: { integration_id: builtinId } },
     !!builtinId,
   );
-  const [proxyEnv, setProxyEnv] = useState("");
-  const installer = useRef<AbortController | null>(null);
+  const inspection = useRef<AbortController | null>(null);
   const [body, setBody] = useState<RecordValue>(() => ({
     ...initial,
     definition: {
@@ -111,39 +109,29 @@ export function ProviderEditorDialog({
   const panel = useRef<HTMLElement>(null);
   const pending = useRef(false);
   const generation = useRef(0);
-  const connectionAtOpen = useRef({
-    api,
-    endpoint,
-    connected,
-    serviceConnection,
-  });
+  const [connectionAtOpen] = useState(() => captureConnection({ api, endpoint, serviceConnection }));
+  const [connectedAtOpen] = useState(connected);
+  const connectionEpoch = api.connectionGeneration;
   const providerAttempt = useRef({ signature: "", requestId: "" });
   const scopeKey = stableKey(body.write_scope);
   const credentialRequestId = useMemo(
     () => crypto.randomUUID(),
     [auth, scopeKey],
   );
+  const invalidate = () => {
+    setConnectionChanged(true);
+    setAuth({ mode: "none", secret: "", reference: "", envVar: "" });
+    setError("The service connection changed. Reopen this form before continuing.");
+  };
   useEffect(() => {
     generation.current++;
-    const previous = connectionAtOpen.current;
-    if (
-      pending.current ||
-      (editing &&
-        (previous.api !== api ||
-          previous.endpoint !== endpoint ||
-          previous.connected !== connected ||
-          previous.serviceConnection !== serviceConnection))
-    ) {
-      setConnectionChanged(true);
-      setError(
-        "The service connection changed. Reopen this form before continuing.",
-      );
-    }
+    if (!connectionAtOpen({ api, endpoint, serviceConnection }) || connectedAtOpen !== connected)
+      invalidate();
     return () => {
       generation.current++;
-      installer.current?.abort();
+      inspection.current?.abort();
     };
-  }, [api, endpoint, connected, serviceConnection]);
+  }, [api, endpoint, connected, serviceConnection, connectionEpoch]);
   useModalFocus(panel, () => {
     if (!pending.current) closeDialog();
   });
@@ -170,6 +158,7 @@ export function ProviderEditorDialog({
 
   const save = async () => {
     if (pending.current || connectionChanged) return;
+    if (!connectionAtOpen({ api, endpoint, serviceConnection })) return invalidate();
     setError("");
     const invalid = [
       ...(panel.current?.querySelectorAll<
@@ -190,11 +179,6 @@ export function ProviderEditorDialog({
             : null,
       },
     };
-    const installs = runtimeInstalls(
-      submitted.definition,
-      serviceConnection?.mode === "managed",
-      !editing,
-    );
     if (
       builtinId &&
       (!integration.loaded ||
@@ -228,18 +212,7 @@ export function ProviderEditorDialog({
               env_var: auth.envVar,
             }
           : null;
-    // Required SDK references are validated with local placeholders before
-    // installation; only the real references returned by the host are submitted.
     const checked = structuredClone(submitted);
-    for (const task of installs) {
-      if (task.target === "provider")
-        checked.definition.sdk_runtime_ref = validationRuntime;
-      else
-        checked.definition.cloud_identity = {
-          ...record(checked.definition.cloud_identity),
-          sdk_runtime_ref: validationRuntime,
-        };
-    }
     if (credentialBody)
       checked.definition.credential_ref = "credential_pending";
     const errors = [
@@ -259,42 +232,14 @@ export function ProviderEditorDialog({
     pending.current = true;
     setBusy(true);
     const started = generation.current;
-    const isCurrent = () => started === generation.current;
+    const isCurrent = () => started === generation.current && connectionAtOpen({ api, endpoint, serviceConnection });
     try {
-      for (const task of installs) {
-        setPhase("Installing SDK…");
+      if (serviceConnection?.mode === "managed" && submitted.definition.integration_id) {
         const controller = new AbortController();
-        installer.current = controller;
-        const runtime = await providerRuntime(
-          task.id,
-          "install",
-          proxyEnv.trim(),
-          controller.signal,
-        );
+        inspection.current = controller;
+        setPhase("Checking adapter…");
+        await inspectLocalAdapter(submitted.definition, controller.signal);
         if (!isCurrent()) return;
-        if (!runtime.installed)
-          throw new Error("The SDK environment did not become ready.");
-        if (task.target === "provider")
-          submitted.definition.sdk_runtime_ref = runtime.sdk_runtime_ref;
-        else
-          submitted.definition.cloud_identity = {
-            ...record(submitted.definition.cloud_identity),
-            sdk_runtime_ref: runtime.sdk_runtime_ref,
-          };
-        setBody((current) => ({
-          ...current,
-          definition: {
-            ...record(current.definition),
-            ...(task.target === "provider"
-              ? { sdk_runtime_ref: runtime.sdk_runtime_ref }
-              : {
-                  cloud_identity: {
-                    ...record(record(current.definition).cloud_identity),
-                    sdk_runtime_ref: runtime.sdk_runtime_ref,
-                  },
-                }),
-          },
-        }));
       }
       if (credentialBody) {
         setPhase("Saving credential…");
@@ -355,7 +300,7 @@ export function ProviderEditorDialog({
         );
       }
     } finally {
-      installer.current = null;
+      inspection.current = null;
       pending.current = false;
       setBusy(false);
       setPhase("");
@@ -405,8 +350,6 @@ export function ProviderEditorDialog({
                   value={body}
                   onChange={setBody}
                   integration={integration.row}
-                  proxyEnv={proxyEnv}
-                  onProxyChange={setProxyEnv}
                 >
                   {authentication}
                 </BuiltinProviderFields>
@@ -479,9 +422,9 @@ export function ProviderEditorDialog({
             )}
           </div>
           <footer>
-            {busy && phase === "Installing SDK…" && (
-              <Button onClick={() => installer.current?.abort()}>
-                Cancel setup
+            {busy && phase === "Checking adapter…" && (
+              <Button onClick={() => inspection.current?.abort()}>
+                Cancel check
               </Button>
             )}
             <Button disabled={busy} onClick={closeDialog}>
@@ -501,12 +444,7 @@ export function ProviderEditorDialog({
                 : editing
                   ? "Save provider"
                   : builtinId
-                    ? runtimeInstalls(
-                        record(body.definition),
-                        serviceConnection?.mode === "managed",
-                      ).length > 0
-                      ? "Connect and install SDK"
-                      : "Connect provider"
+                    ? "Connect provider"
                     : "Create provider"}
             </Button>
           </footer>

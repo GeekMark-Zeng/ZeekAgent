@@ -5,7 +5,7 @@ import { Localized } from "../../../../../packages/design-system/i18n";
 import { Field } from "../../../../../packages/design-system/ui";
 import { ProviderSelect } from "./ProviderSelect";
 import { SchemaFields } from "../shared/SchemaFields";
-import { ProviderRuntimeSetup } from "./ProviderRuntimeSetup";
+import { useClient } from "../../state/client-context";
 import {
   cloudModes,
   initialTargetOptions,
@@ -21,6 +21,7 @@ export function ProviderTargetFields({
   definition: RecordValue;
   onChange: (definition: RecordValue) => void;
 }) {
+  const { serviceConnection } = useClient();
   const id = text(definition.integration_id);
   const match = optionForIntegration(id);
   const identity = record(definition.cloud_identity);
@@ -81,6 +82,7 @@ export function ProviderTargetFields({
                   ...available.map(([value, mode]) => ({
                     value,
                     label: mode.label,
+                    disabled: value === "azure_cli" && serviceConnection?.mode === "managed",
                   })),
                 ]}
                 onChange={(mode) => {
@@ -120,47 +122,23 @@ export function ProviderTargetFields({
                     </Field>
                   ))}
                 </div>
-                <details className="provider-create-advanced">
-                  <summary>Authentication runtime</summary>
+                {(serviceConnection?.mode === "external" || !!identity.sdk_runtime_ref) && (
                   <Field label="Authentication SDK runtime reference">
                     <input
                       value={text(identity.sdk_runtime_ref)}
+                      readOnly={serviceConnection?.mode !== "external"}
                       spellCheck={false}
-                      placeholder={
-                        id === "azurechatopenai"
-                          ? "Install or enter the Azure identity SDK reference"
-                          : "Use provider SDK when empty"
-                      }
                       onChange={(event) =>
                         change({
                           ...definition,
-                          cloud_identity: {
-                            ...identity,
-                            sdk_runtime_ref: event.target.value || null,
-                          },
+                          cloud_identity: { ...identity, sdk_runtime_ref: event.target.value || null },
                         })
                       }
                     />
                   </Field>
-                  {id === "azurechatopenai" && (
-                    <ProviderRuntimeSetup
-                      definition={{
-                        integration_id: "azureaichatcompletionsmodel",
-                        sdk_runtime_ref: identity.sdk_runtime_ref,
-                      }}
-                      onReference={(sdk_runtime_ref) =>
-                        change({
-                          ...definition,
-                          cloud_identity: { ...identity, sdk_runtime_ref },
-                        })
-                      }
-                    />
-                  )}
-                </details>
+                )}
                 <p className="muted small">
-                  Identity runs on the CoreService host. Use absolute or ~/
-                  paths on that host; existing CLI/profile login must already be
-                  available.
+                  Identity is resolved on the service host. Use an absolute path or a path starting with ~/.
                 </p>
               </>
             )}

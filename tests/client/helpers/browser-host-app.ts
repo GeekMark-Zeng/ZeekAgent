@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { queryObjects } from "node:v8";
 import { BrowserHost } from "../../../apps/desktop/browser/host";
-import { installedBrowserWorker, nativeBrowserWorker } from "../../../apps/desktop/browser/worker-process";
+import { installedBrowserWorker } from "../../../apps/desktop/browser/worker-process";
 import { DiagnosticLog } from "../../../apps/desktop/main/diagnostics";
 import { ownedPreviewCommands } from "./owned-preview-commands";
 import { CoreClient } from "../../../apps/desktop/transport/http";
@@ -58,12 +58,10 @@ void app
       studioContents: studio.webContents,
       studioView: studio,
     });
-    const bundled = resolve("desktop-resources/core-runtime");
-    const worker = process.env.ZEEK_TEST_NATIVE_BROWSER
-      ? nativeBrowserWorker(process.env.ZEEK_TEST_NATIVE_BROWSER)
-      : process.argv.includes("--isolated-pages") ? {
-      ...installedBrowserWorker(bundled), supervisor: __filename.replace(/\.cjs$/, ".supervisor.py"),
-    } : undefined;
+    const bundle = process.env.ZEEK_TEST_NATIVE_RUNTIME || resolve("desktop-resources/core-runtime");
+    const worker = process.env.ZEEK_TEST_NATIVE_BROWSER || process.argv.includes("--isolated-pages")
+      ? installedBrowserWorker(process.env.ZEEK_TEST_NATIVE_BROWSER || bundle)
+      : undefined;
     const diagnostic = worker ? new DiagnosticLog(join(root, "worker-diagnostic.jsonl")) : undefined;
     const scratch = process.env.STUDIO_TEST_BROWSER_SCRATCH || join(root, "scratch");
     const host = new BrowserHost(owner as never, sdk, scratch, diagnostic, worker);

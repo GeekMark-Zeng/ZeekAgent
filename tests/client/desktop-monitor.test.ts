@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
-import { readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { tmpdir } from "node:os";
+import { desktopFixture, nativeRuntime } from "./helpers/native-runtime";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
 
 it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
   "a normal Electron exit is not held open by its independent monitor",
   async () => {
-    const directory = await mkdtemp(join(tmpdir(), "studio-monitor-"));
+    const directory = await desktopFixture("studio-monitor");
     const bundle = join(directory, "monitor.cjs");
     const log = join(directory, "exit.log");
     await build({
@@ -30,12 +30,14 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
     });
     const script = `
     const { app } = require('electron');
+    app.setPath("userData", ${JSON.stringify(join(directory, "profile"))});
+    app.setPath("sessionData", app.getPath("userData"));
     const report = (event, fields) => require('node:fs').appendFileSync(
       ${JSON.stringify(diagnostics)}, JSON.stringify({ event, fields }) + '\\n');
     process.on('uncaughtException', error => report('exception', error.stack));
     app.whenReady().then(async () => {
       const { startProcessMonitor } = require(${JSON.stringify(bundle)});
-      const monitor = startProcessMonitor(${JSON.stringify(resolve("desktop-resources/core-runtime"))}, ${JSON.stringify(log)}, report);
+      const monitor = startProcessMonitor(${JSON.stringify(nativeRuntime)}, ${JSON.stringify(log)}, report);
       await monitor.ready;
       const { createStudioWindow, closeStudioContents } = require(${JSON.stringify(windowBundle)});
       const window = createStudioWindow(${JSON.stringify(resolve("dist-desktop/preload.cjs"))}, ${JSON.stringify(resolve("apps/desktop/build-resources/icon.ico"))});
@@ -58,7 +60,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
     await writeFile(entry, script);
     const child = spawn(
       resolve("node_modules/electron/dist/electron.exe"),
-      [entry],
+      [entry, `--user-data-dir=${join(directory, "profile")}`],
       { windowsHide: true, stdio: "ignore" },
     );
     const exited = new Promise<number | null>((resolve) =>

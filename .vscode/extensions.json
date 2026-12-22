@@ -1,6 +1,6 @@
 {
   "recommendations": [
-    "ms-python.python",
-    "ms-python.debugpy"
+    "rust-lang.rust-analyzer",
+    "ms-vscode.cpptools"
   ]
 }

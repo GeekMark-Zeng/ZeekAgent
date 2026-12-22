@@ -1,4 +1,4 @@
-import { bundledRuntime } from "../runtime/bundled";
+import { bundledRuntime, requireBundledFile } from "../runtime/bundled";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { open, mkdir, stat, rename, rm } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -36,16 +36,10 @@ export class OwnedService {
     stop: AbortSignal,
     diagnostic: DiagnosticLog,
     timeout = 60000,
-    debugpy?: string,
   ) {
     const runtime = bundledRuntime(paths.runtime);
-    for (const path of runtime.serviceFiles) {
-      if (!(await stat(path).catch(() => null))?.isFile())
-        throw failure(
-          "sidecar_missing",
-          "Bundled CoreService is missing. Run npm run prepare:sidecar or reinstall Studio.",
-        );
-    }
+    await Promise.all(Object.values(runtime).map(requireBundledFile));
+    if (stop.aborted) throw failure("studio_exiting", "Studio is shutting down.");
     await mkdir(paths.dataDir, { recursive: true });
     await mkdir(dirname(paths.logPath), { recursive: true });
     if (
@@ -58,20 +52,12 @@ export class OwnedService {
     const log = await open(paths.logPath, "a");
     const nonce = randomUUID();
     const child = spawn(
-      runtime.executable,
-      [
-        ...runtime.service,
-        "--data-dir",
-        paths.dataDir,
-        "--nonce",
-        nonce,
-        ...(debugpy ? ["--debugpy", debugpy] : []),
-      ],
+      runtime.supervisor,
+      ["service", "--data-dir", paths.dataDir, "--nonce", nonce],
       {
-        cwd: paths.dataDir,
+        cwd: paths.runtime,
         windowsHide: true,
         stdio: ["pipe", "pipe", log.fd],
-        env: { ...process.env, ...runtime.serviceEnvironment },
       },
     ) as ChildProcessWithoutNullStreams;
     child.stdin.on("error", () => {});
@@ -96,10 +82,9 @@ export class OwnedService {
       browserKey,
     );
     diagnostic.record("service_started", { pid: child.pid });
-    let maintenanceAction: "upgrade" | "compact" | undefined;
     try {
+      let childPid = 0;
       const endpoint = await new Promise<string>((resolve, reject) => {
-        let childPid = 0;
         const lines = createInterface({ input: child.stdout });
         let bytes = 0;
         const checkSize = (chunk: Buffer) => {
@@ -113,8 +98,7 @@ export class OwnedService {
             );
         };
         child.stdout.on("data", checkSize);
-        // An interactive breakpoint can hold startup; cancellation and child-exit checks still apply.
-        const timer = debugpy ? undefined : setTimeout(
+        const timer = setTimeout(
           () =>
             reject(
               failure(
@@ -130,18 +114,17 @@ export class OwnedService {
           reject(
             failure(
               "sidecar_exited",
-              debugpy
-                ? "CoreService exited during startup. Check the Python debugger on 127.0.0.1:5678 and the sidecar log."
-                : "Bundled CoreService exited before becoming ready. Check the sidecar log and data directory lock.",
+              "Bundled CoreService exited before becoming ready. Check the sidecar log and data directory lock.",
             ),
           );
-        child.once("exit", onExit);
+        // Wait for the final stdout notice even when the child exits immediately.
+        child.once("close", onExit);
         child.once("error", onExit);
         stop.addEventListener("abort", abort, { once: true });
         const clear = () => {
           clearTimeout(timer);
           stop.removeEventListener("abort", abort);
-          child.off("exit", onExit);
+          child.off("close", onExit);
           child.off("error", onExit);
           child.stdout.off("data", checkSize);
           lines.removeAllListeners("line");
@@ -175,7 +158,7 @@ export class OwnedService {
                 "Sidecar startup identity did not match this launch.",
               );
             if (kind === "STUDIO_CHILD_STARTED") {
-              if (!Number.isSafeInteger(value.pid) || value.pid <= 0)
+              if (childPid || !Number.isSafeInteger(value.pid) || value.pid <= 0 || value.pid > 0xffffffff)
                 throw failure(
                   "sidecar_protocol",
                   "Invalid sidecar process identity.",
@@ -189,23 +172,6 @@ export class OwnedService {
                   "sidecar_data_directory_busy",
                   "Another service owns this data directory. Close its client before starting Studio.",
                 );
-              if (value.reason === "sdk_runtime_unavailable")
-                throw failure(
-                  "sidecar_sdk_unavailable",
-                  "An installed SDK environment cannot use this desktop Python. Its dependencies and task progress were preserved. Check the runtime version and path ownership.",
-                );
-              if (
-                value.reason === "database_incompatible" &&
-                (value.maintenance_action === "upgrade" || value.maintenance_action === "compact")
-              ) {
-                maintenanceAction = value.maintenance_action;
-                throw failure(
-                  maintenanceAction === "upgrade"
-                    ? "sidecar_database_upgrade_required"
-                    : "sidecar_database_compaction_required",
-                  "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.",
-                );
-              }
               throw failure(
                 value.reason === "database_incompatible"
                   ? "sidecar_database_incompatible"
@@ -213,18 +179,13 @@ export class OwnedService {
                 "This data directory cannot be opened by the current service. Existing files were preserved. Check the service log.",
               );
             }
+            if (typeof value.endpoint !== "string" || !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(value.endpoint))
+              throw failure("sidecar_protocol", "Invalid service endpoint.");
             const url = new URL(value.endpoint);
             if (
               !childPid ||
               value.pid !== childPid ||
-              url.protocol !== "http:" ||
-              url.hostname !== "127.0.0.1" ||
-              !url.port ||
-              url.pathname !== "/" ||
-              url.username ||
-              url.password ||
-              url.search ||
-              url.hash
+              !url.port
             )
               throw failure(
                 "sidecar_protocol",
@@ -232,12 +193,12 @@ export class OwnedService {
               );
             done(() => resolve(url.href));
           } catch (error) {
-            reject(error);
+            reject(error instanceof ServiceError ? error : failure("sidecar_protocol", "Invalid service notice."));
           }
         });
         if (stop.aborted) abort();
       });
-      diagnostic.record("service_ready", { pid: child.pid });
+      diagnostic.record("service_ready", { pid: child.pid, service_pid: childPid });
       return new OwnedService(endpoint, child, diagnostic, exited, browserKey);
     } catch (error) {
       await temporary.shutdown();
@@ -245,8 +206,8 @@ export class OwnedService {
         error.detail.details = {
           log_path: paths.logPath,
           data_dir: paths.dataDir,
-          ...(maintenanceAction && {
-            maintenance_command: runtime.maintenance(paths.dataDir, maintenanceAction),
+          ...(error.code === "sidecar_database_incompatible" && {
+            migration_help_command: "& '" + runtime.migrate.replaceAll("'", "''") + "' --help",
           }),
         };
       }

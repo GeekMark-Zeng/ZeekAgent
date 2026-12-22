@@ -1,45 +1,82 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
-function walk(directory) {
-  return readdirSync(directory, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => {
-      if (
-        ["__pycache__", "target", "node_modules"].includes(entry.name) ||
-        entry.name.endsWith(".egg-info")
-      )
-        return [];
-      const path = join(directory, entry.name);
-      return entry.isDirectory() ? walk(path) : [path];
-    });
+function* sources(directory, assets) {
+  if (!existsSync(directory)) return;
+  const entries = readdirSync(directory, { withFileTypes: true });
+  for (const entry of entries.sort((a, b) =>
+    a.name.localeCompare(b.name, "en"),
+  )) {
+    if (
+      [
+        "target",
+        "node_modules",
+        "tests",
+        "__pycache__",
+        ".pytest_cache",
+      ].includes(entry.name)
+    )
+      continue;
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) yield* sources(path, assets);
+    else if (assets || /\.(?:rs|sql|toml)$/.test(entry.name)) {
+      if (entry.isSymbolicLink())
+        throw new Error("A native build input is a symbolic link.");
+      if (/^node(?:\.exe|-.*LICENSE\.txt)$/i.test(entry.name)) continue;
+      yield path;
+    }
+  }
 }
 
-export function sidecarFingerprint(repository, pythonVersion, target, nodeVersion = process.version) {
-  const browserSdk = join(repository, "resources/browser_sdk");
-  const hash = createHash("sha256").update(JSON.stringify([pythonVersion, target, nodeVersion]));
-  for (const file of [
-    join(repository, "uv.lock"),
-    join(repository, "pyproject.toml"),
-    join(repository, "build_backend.py"),
-    join(repository, "setup.py"),
-    join(repository, "tooling/python_layout.py"),
-    ...["apps/server", "apps/cli", "core", "adapters", "resources", "harnesses", "evals"]
-      .flatMap(directory => walk(join(repository, directory))).filter(file =>
-      dirname(file) !== browserSdk || (!file.endsWith(`${sep}node.exe`) && !file.endsWith("-LICENSE.txt")),
-    ),
-    ...walk(join(repository, "apps/desktop/sidecar")).filter(
-      (file) => file.endsWith(".py") && !file.includes(`${sep}tests${sep}`),
-    ),
-    join(repository, "tooling/packaging/prepare-sidecar.mjs"),
-    join(repository, "tooling/packaging/sidecar-fingerprint.mjs"),
-    join(repository, "tooling/packaging/prepare-browser-sdk.mjs"),
-    join(repository, "tooling/packaging/prepare-node-license.mjs"),
-    join(repository, "tooling/packaging/prepare-provider-sdks.py"),
-    join(repository, "tooling/build/generated-directory.mjs"),
+export function sidecarFingerprint(
+  repository,
+  compiler,
+  target,
+  nodeVersion = process.version,
+) {
+  const hash = createHash("sha256").update(
+    JSON.stringify(["native-1", compiler, target, nodeVersion]),
+  );
+  const inputs = [
+    "Cargo.toml",
+    "Cargo.lock",
+    "tooling/packaging/prepare-sidecar.mjs",
+    "tooling/packaging/sidecar-fingerprint.mjs",
+    "tooling/packaging/prepare-browser-sdk.mjs",
+    "tooling/packaging/prepare-node-license.mjs",
+    "tooling/packaging/native-runtime.mjs",
+    "tooling/build/generated-directory.mjs",
+  ].map((name) => join(repository, name));
+  for (const folder of [
+    "apps/cli",
+    "apps/server",
+    "apps/supervisor",
+    "tooling/migration/native",
+    "adapters",
+    "core",
+    "harnesses",
+    ".cargo",
   ]) {
-    hash.update(relative(repository, file).split(sep).join("/")).update("\0").update(readFileSync(file));
+    inputs.push(...sources(join(repository, folder), false));
+  }
+  for (const folder of [
+    "contracts/api/openapi",
+    "resources/vendor/mxc",
+    "resources/browser_sdk",
+    "resources/project-runners",
+    "resources/agents",
+    "resources/prompts",
+    "resources/providers",
+    "resources/skills",
+    "resources/workflows",
+  ]) {
+    inputs.push(...sources(join(repository, folder), true));
+  }
+  for (const path of inputs) {
+    const file = relative(repository, path).split(sep).join("/");
+    const contents = readFileSync(path);
+    hash.update(JSON.stringify([file, contents.byteLength])).update(contents);
   }
   return hash.digest("hex");
 }

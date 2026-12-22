@@ -15,4 +15,4 @@ reviewed: 2026-12-22
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [桌面端集成核对](history/studio-client/implementation.zh-CN.md) | 记录 | 2026-12-22 | fbb3057c7998 |
+| [桌面端集成核对](history/studio-client/implementation.zh-CN.md) | 记录 | 2026-12-22 | dcb1fb89b606 |

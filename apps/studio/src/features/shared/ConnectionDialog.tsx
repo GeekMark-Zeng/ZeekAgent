@@ -109,8 +109,8 @@ export function ConnectionDialog() {
             {maintenance && (
               <div className="field">
                 <div className="maintenance-heading">
-                  <span>Offline maintenance command</span>
-                  <CopyTextButton content={maintenance.command} label="Copy maintenance command" />
+                  <span>Offline migration help</span>
+                  <CopyTextButton content={maintenance.command} label="Copy migration help command" />
                 </div>
                 <code className="maintenance-command" data-no-i18n>
                   {maintenance.command}

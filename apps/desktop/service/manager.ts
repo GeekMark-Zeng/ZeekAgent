@@ -22,7 +22,6 @@ export class ServiceManager {
     readonly paths: ServicePaths,
     private diagnostic: DiagnosticLog,
     private startupTimeout = 60000,
-    private debugpy?: string,
   ) {}
 
   preconnect(): void {
@@ -39,7 +38,13 @@ export class ServiceManager {
   ): Promise<ConnectionInfo> {
     const prepared = this.prepared;
     this.prepared = undefined;
-    if (prepared && endpoint == null && mode == null) return prepared;
+    if (prepared && endpoint == null && mode == null) {
+      return prepared.then((info) => {
+        if (this.stop.signal.aborted) throw failure("studio_exiting", "Studio is shutting down.");
+        // The supervisor may have stopped between prewarming and attachment.
+        return info.mode === "managed" && !this.process?.running ? this.connect() : info;
+      });
+    }
     const result = this.serial
       .catch(() => {})
       .then(() => this.configure(endpoint, mode));
@@ -78,7 +83,7 @@ export class ServiceManager {
           "Connection configuration requires a valid mode and endpoint.",
         );
       validateEndpoint(value.endpoint);
-      this.config = this.debugpy ? { ...value, mode: "managed" } : value;
+      this.config = value;
     }
     const config = { ...this.config };
     if (mode) config.mode = mode;
@@ -100,7 +105,6 @@ export class ServiceManager {
         this.stop.signal,
         this.diagnostic,
         this.startupTimeout,
-        this.debugpy,
       );
     }
     return {
@@ -113,18 +117,20 @@ export class ServiceManager {
   }
   runtimePaths(endpoint: string) {
     if (
+      this.stop.signal.aborted ||
       this.config?.mode !== "managed" ||
       !this.process?.running ||
       this.process.endpoint !== endpoint
     )
       throw failure(
         "managed_service_required",
-        "Install SDK dependencies in the built-in service, or use the external service CLI and enter its runtime reference.",
+        "Local adapter inspection is available only for the active built-in service.",
       );
     return this.paths;
   }
   browserPairingKey(endpoint: string): string | null {
-    return this.config?.mode === "managed" &&
+    return !this.stop.signal.aborted &&
+      this.config?.mode === "managed" &&
       this.process?.running &&
       this.process.endpoint === endpoint
       ? this.process.browserKey
@@ -149,6 +155,7 @@ export class ServiceManager {
   }
   async shutdown() {
     this.stop.abort();
+    this.prepared = undefined;
     await this.serial;
     await this.process?.shutdown();
     await this.diagnostic.flush();

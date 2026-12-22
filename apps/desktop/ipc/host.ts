@@ -75,10 +75,7 @@ export class DesktopHost {
     this.browsing = new BrowserTabs(window);
     this.browser = new BrowserHost(
       window,
-      join(
-        manager.paths.runtime,
-        "Lib/site-packages/zeekagent/resources/browser_sdk",
-      ),
+      join(manager.paths.runtime, "browser_sdk"),
       join(manager.paths.dataDir, "browser-previews"),
       this.log,
       installedBrowserWorker(manager.paths.runtime),

@@ -75,7 +75,7 @@ export function modelIdentityHint(definition: RecordValue) {
   if (id.startsWith("chatoci"))
     return "Enter the configured OCI model ID; identity and compartment are configured separately.";
   if (id === "chatapplefoundationmodels")
-    return "Apple exposes the local system model. A supported Mac and SDK are required.";
+    return "Apple exposes the local system model on a supported host.";
   return "Declare the model limits and capabilities for your endpoint; discovery does not verify them.";
 }
 export function supportsModelDiscovery(definition: RecordValue) {
@@ -161,7 +161,6 @@ export const cloudModes: Record<
 });
 export function cloudIdentityIssues(
   definition: RecordValue,
-  allowMissingRuntime = false,
 ): string[] {
   if (!definition.cloud_identity) return [];
   const identity = record(definition.cloud_identity);
@@ -180,14 +179,6 @@ export function cloudIdentityIssues(
     )
   )
     errors.push("Cloud identity contains fields unused by this mode.");
-  if (
-    !identity.sdk_runtime_ref &&
-    !definition.sdk_runtime_ref &&
-    !allowMissingRuntime
-  )
-    errors.push(
-      "Install or select the authentication SDK before saving this identity.",
-    );
   return errors;
 }
 export function credentialHint(definition: RecordValue) {

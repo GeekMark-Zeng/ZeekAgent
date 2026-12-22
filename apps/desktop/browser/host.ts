@@ -103,8 +103,7 @@ export class BrowserHost {
       const loaded = createRequire(join(this.root, "package.json"));
       const hostDigest = createHash("sha256").update(await readFile(__filename));
       if (this.workerRuntime) {
-        const entry = this.workerRuntime.native ? "zeekagent-browser-worker.exe" : "studio_browser_worker.py";
-        hostDigest.update("\0" + entry + "\0").update(await readFile(this.workerRuntime.supervisor));
+        hostDigest.update("\0zeekagent-browser-worker.exe\0").update(await readFile(this.workerRuntime.executable));
       }
       const pair = await pairBrowser(client, key, {
         protocol: 1,

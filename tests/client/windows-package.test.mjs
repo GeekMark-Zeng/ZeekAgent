@@ -6,6 +6,7 @@ import test from "node:test";
 import { extractFile, getRawHeader, listPackage } from "@electron/asar";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { parse } from "yaml";
+import { verifyRuntime } from "../../tooling/packaging/native-runtime.mjs";
 
 const studio = resolve(import.meta.dirname, "../..");
 const config = parse(
@@ -44,13 +45,28 @@ test("the packaged main process, preload and renderer use the approved archive i
     "dist/index.html",
     "apps/desktop/build-resources/icon.ico",
   ]) {
-    assert.deepEqual(extractFile(app, join(path)), readFileSync(join(studio, path)));
+    assert.deepEqual(
+      extractFile(app, join(path)),
+      readFileSync(join(studio, path)),
+    );
   }
   assert.equal(
     JSON.parse(extractFile(app, "package.json").toString("utf8")).main,
     "dist-desktop/main.cjs",
   );
-  assert.ok(existsSync(join(resources, "core-runtime", "python.exe")));
+  const core = join(resources, "core-runtime");
+  const trusted = JSON.parse(
+    readFileSync(
+      join(studio, "desktop-resources/core-runtime/studio-runtime.json"),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(core, "studio-runtime.json"), "utf8")),
+    trusted,
+  );
+  assert.ok(verifyRuntime(core, trusted.sourceHash));
+  assert.ok(!existsSync(join(core, "python.exe")));
   assert.ok(existsSync(join(resources, "THIRD_PARTY_NOTICES.txt")));
 });
 

@@ -28,19 +28,9 @@ export const providerSupport: Record<
   string,
   {
     protocols: string[];
-    sdkPlatforms: string[];
-    sourceBuilds: string[];
-    runtimeOptional: boolean;
-    bundled: boolean;
+    catalogRevision: string;
   }
 > = Object.assign(Object.create(null), support);
-export const sdkIntegrations = new Set(
-  Object.keys(support).filter((id) => providerSupport[id].sdkPlatforms.length),
-);
-export const validationRuntime = `sdk_${"0".repeat(64)}`;
-export function canInstallSdk(id: string) {
-  return providerSupport[id]?.sdkPlatforms.includes("win32-amd64") === true;
-}
 export function providerWriteScope(provider: RecordValue) {
   const workspaceId = text(record(provider.source).scope_id);
   return workspaceId ? { scope: "workspace", workspace_id: workspaceId } : { scope: "user" };
@@ -63,55 +53,18 @@ export function providerUsesCredential(definition: RecordValue) {
 export function absoluteIdentityPath(value: string) {
   return /^(?:[A-Za-z]:[\\/]|[\\/]{2}|\/|~[\\/])/.test(value);
 }
-export function runtimeInstalls(
-  definition: RecordValue,
-  managed: boolean,
-  includeOptional = true,
-) {
-  const tasks: Array<{ id: string; target: "provider" | "identity" }> = [];
-  const id = text(definition.integration_id);
-  if (
-    managed &&
-    canInstallSdk(id) &&
-    !definition.sdk_runtime_ref &&
-    (includeOptional || !providerSupport[id]?.runtimeOptional)
-  )
-    tasks.push({ id, target: "provider" });
-  if (
-    managed &&
-    id === "azurechatopenai" &&
-    definition.cloud_identity &&
-    !record(definition.cloud_identity).sdk_runtime_ref
-  )
-    tasks.push({ id: "azureaichatcompletionsmodel", target: "identity" });
-  return tasks;
-}
-
-export function providerDefinitionIssues(
-  definition: RecordValue,
-  allowMissingRuntime = false,
-): string[] {
-  const integration = text(definition.integration_id);
-  const validation =
-    allowMissingRuntime &&
-    sdkIntegrations.has(integration) &&
-    !definition.sdk_runtime_ref
-      ? { ...definition, sdk_runtime_ref: validationRuntime }
-      : definition;
+export function providerDefinitionIssues(definition: RecordValue): string[] {
   return [
     ...new Set([
-      ...validateBody("patchProvider", { definition: validation }),
-      ...providerIntegrationIssues(validation, allowMissingRuntime),
+      ...validateBody("patchProvider", { definition }),
+      ...providerIntegrationIssues(definition),
     ]),
   ];
 }
 
-export function providerIntegrationIssues(
-  definition: RecordValue,
-  allowMissingRuntime = false,
-): string[] {
+export function providerIntegrationIssues(definition: RecordValue): string[] {
   const integration = text(definition.integration_id);
-  const issues = cloudIdentityIssues(definition, allowMissingRuntime);
+  const issues = cloudIdentityIssues(definition);
   const protocol = text(definition.protocol);
   const metadata = providerSupport[integration];
   if (
@@ -124,16 +77,7 @@ export function providerIntegrationIssues(
     issues.push(
       "This native protocol requires its matching built-in integration.",
     );
-  if (
-    sdkIntegrations.has(integration) &&
-    !providerSupport[integration]?.runtimeOptional &&
-    !text(definition.sdk_runtime_ref) &&
-    !allowMissingRuntime
-  )
-    issues.push(
-      "Install or select the SDK runtime before saving this integration.",
-    );
-  if (!sdkIntegrations.has(integration) && definition.sdk_runtime_ref)
+  if (!metadata && definition.sdk_runtime_ref)
     issues.push(
       "Only worker integrations accept a provider SDK runtime reference.",
     );

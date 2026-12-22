@@ -9,12 +9,12 @@ import {
 } from "@testing-library/react";
 import { ProviderEditorDialog } from "../../apps/studio/src/features/providers/ProviderEditorDialog";
 import { ProviderConnection } from "../../apps/studio/src/features/providers/ProviderConnection";
+import { adapterReport } from "./helpers/provider-report";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../../apps/studio/src/preferences";
 import {
   providerDefinitionIssues,
   providerUsesCredential,
-  runtimeInstalls,
 } from "../../packages/client-core/providers/provider-definition";
 import {
   supportsModelDiscovery,
@@ -79,10 +79,7 @@ function create(extra: RecordValue) {
           ? { id: "credential_saved" }
           : { id: "provider_saved", ...(options?.body as object) },
     }));
-  runtime.providerRuntime.mockResolvedValue({
-    installed: true,
-    sdk_runtime_ref: sdk,
-  });
+  runtime.providerRuntime.mockImplementation(async (id) => adapterReport(id));
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -93,37 +90,34 @@ function create(extra: RecordValue) {
   return { context, mutate };
 }
 
-it("creates Azure CLI identity with its separate auth SDK and without storing an API key", async () => {
-  const { context, mutate } = create({
+it("declines a restricted Azure login without storing a credential or attempting another mode", async () => {
+  const { mutate } = create({
     integration_id: "azurechatopenai",
     azure_openai: { api_version: "2024-10-21" },
     cloud_identity: { mode: "azure_cli", tenant_id: "tenant" },
   });
   expect(screen.queryByLabelText("API Key")).toBeNull();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
-  );
-  await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
-  expect(runtime.providerRuntime).toHaveBeenCalledWith(
-    "azureaichatcompletionsmodel",
-    "install",
-    "",
-    expect.any(AbortSignal),
-  );
-  expect(mutate.mock.calls.map((call) => call[0])).toEqual(["createProvider"]);
-  expect(mutate.mock.calls[0][1]?.body).toMatchObject({
-    definition: {
-      credential_ref: null,
-      cloud_identity: { mode: "azure_cli", sdk_runtime_ref: sdk },
-    },
-  });
-  expect(
-    (mutate.mock.calls[0][1]?.body as { definition: RecordValue }).definition
-      .sdk_runtime_ref,
-  ).toBe(sdk);
+  fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("This identity is unavailable");
+  expect(mutate).not.toHaveBeenCalled();
 });
 
-it("encrypts AWS JSON credentials and installs the main SDK before creating a cloud provider", async () => {
+it("uses supported managed identity without an SDK or an API key", async () => {
+  const { context, mutate } = create({
+    integration_id: "azurechatopenai",
+    azure_openai: { api_version: "2024-10-21" },
+    cloud_identity: { mode: "azure_managed_identity" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
+  await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
+  expect(mutate.mock.calls.map((item) => item[0])).toEqual(["createProvider"]);
+  expect(mutate.mock.calls[0][1]?.body).toMatchObject({
+    definition: { credential_ref: null, cloud_identity: { mode: "azure_managed_identity" } },
+  });
+  expect(JSON.stringify(mutate.mock.calls[0])).not.toContain("sdk_runtime_ref");
+});
+
+it("creates protected AWS JSON credentials after local adapter verification", async () => {
   const { context, mutate } = create({
     integration_id: "chatbedrock",
     protocol: "bedrock_converse",
@@ -135,7 +129,7 @@ it("encrypts AWS JSON credentials and installs the main SDK before creating a cl
     target: { value: secret },
   });
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
   expect(mutate.mock.calls[0]).toEqual([
@@ -147,14 +141,13 @@ it("encrypts AWS JSON credentials and installs the main SDK before creating a cl
   expect(mutate.mock.calls[1][1]?.body).toMatchObject({
     definition: {
       credential_ref: "credential_saved",
-      sdk_runtime_ref: sdk,
       cloud_identity: { mode: "aws_keys" },
     },
   });
   expect(JSON.stringify(mutate.mock.calls[1])).not.toContain("test-secret");
 });
 
-it("rejects relative OCI identity paths before installation or writes", async () => {
+it("rejects relative OCI identity paths before adapter checks or writes", async () => {
   const { mutate } = create({
     integration_id: "chatocigenerativeai",
     protocol: "oci_chat",
@@ -165,7 +158,7 @@ it("rejects relative OCI identity paths before installation or writes", async ()
     },
   });
   fireEvent.click(
-    screen.getByRole("button", { name: "Connect and install SDK" }),
+    screen.getByRole("button", { name: "Connect provider" }),
   );
   expect((await screen.findByRole("alert")).textContent).toContain(
     "Identity file paths must be absolute or start with ~/.",
@@ -174,29 +167,18 @@ it("rejects relative OCI identity paths before installation or writes", async ()
   expect(mutate).not.toHaveBeenCalled();
 });
 
-it("accepts the local Apple URI and omits credentials without attempting Windows SDK installation", async () => {
-  const { context, mutate } = create({
+it("keeps a historical Apple reference from enabling an unavailable local adapter", async () => {
+  const { mutate } = create({
     integration_id: "chatapplefoundationmodels",
     protocol: "apple_foundation",
     base_url: "local://apple-foundation-models",
     sdk_runtime_ref: sdk,
   });
+  runtime.providerRuntime.mockResolvedValue(adapterReport("chatapplefoundationmodels", false));
   expect(screen.queryByLabelText("API Key")).toBeNull();
-  expect(
-    screen.queryByText(
-      "Connecting installs or reuses the locked SDK in the built-in service. You can cancel while it installs.",
-    ),
-  ).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
-  await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
-  expect(runtime.providerRuntime).not.toHaveBeenCalled();
-  expect(mutate.mock.calls[0][1]?.body).toMatchObject({
-    definition: {
-      credential_ref: null,
-      base_url: "local://apple-foundation-models",
-    },
-  });
-  expect(supportsModelDiscovery({ protocol: "apple_foundation" })).toBe(true);
+  expect((await screen.findByRole("alert")).textContent).toContain("This protocol is unavailable");
+  expect(mutate).not.toHaveBeenCalled();
 });
 
 it("exposes Watsonx target fields and preserves them when editing a connection", async () => {
@@ -274,7 +256,6 @@ it("covers every new target option and enforces identity mode boundaries", () =>
       cloud_identity: { mode: "google_service_account" },
     }),
   ).toBe(true);
-  expect(runtimeInstalls({ integration_id: "chatwatsonx" }, false)).toEqual([]);
   expect(
     providerDefinitionIssues({
       name: "Invalid",

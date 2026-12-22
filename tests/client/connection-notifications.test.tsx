@@ -292,17 +292,15 @@ it("settles a pending connection and ignores its stream after another reconnect"
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-it.each([
-  ["upgrade", "The local database needs an offline upgrade."],
-  ["compaction", "The local database needs offline compaction."],
-])("explains offline %s and where to find the command", async (action, reason) => {
-  const message = "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.";
+it("explains where to find the offline migration help", async () => {
+  const reason = "Review the local database before starting Studio.";
+  const message = "Existing files were preserved.";
   bridge.configureConnection.mockRejectedValue(
     new ServiceError({
-      code: `sidecar_database_${action}_required`,
+      code: "sidecar_database_incompatible",
       message,
       retryable: false,
-      details: { maintenance_command: "private command" },
+      details: { migration_help_command: "& 'C:/Studio/zeekagent-migrate.exe' --help" },
     }),
   );
   show();
@@ -312,19 +310,19 @@ it.each([
   expect(screen.getByLabelText("Connection error").textContent).toBe(message);
 });
 
-it("localizes the upgrade notice and settings path in Chinese", async () => {
+it("localizes the migration notice and settings path in Chinese", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
   bridge.configureConnection.mockRejectedValue(
     new ServiceError({
-      code: "sidecar_database_upgrade_required",
+      code: "sidecar_database_incompatible",
       message: "Close Studio before maintenance.",
       retryable: false,
-      details: { maintenance_command: "private command" },
+      details: { migration_help_command: "& 'C:/Studio/zeekagent-migrate.exe' --help" },
     }),
   );
   show();
   const notice = (await screen.findByRole("status")).textContent;
-  expect(notice).toContain("\u79bb\u7ebf\u5347\u7ea7");
+  expect(notice).toContain("\u672c\u5730\u6570\u636e\u5e93");
   expect(notice).toContain("\u8bbe\u7f6e → \u5e38\u89c4 → \u7ba1\u7406\u8fde\u63a5");
 });
 

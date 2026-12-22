@@ -9,14 +9,17 @@ import manifest from "../../package.json";
 
 const execute = promisify(execFile);
 
-it.runIf(process.platform === "win32" && process.env.STUDIO_LIVE_RUNTIME === "1")(
-  "opens a visible application window from the development CLI even in a Node-mode terminal",
-  async () => {
+it.runIf(process.platform === "win32" && process.env.STUDIO_LIVE_RUNTIME === "1").each([
+  ["development", []],
+  ["debug", ["--debug"]],
+] as const)(
+  "opens a visible %s window in a Node-mode terminal and reports the owned native server PID",
+  async (_mode, flags) => {
     const base = resolve(".dev/studio-client/tmp/cli-live");
     await mkdir(base, { recursive: true });
     const profile = await mkdtemp(join(base, "profile-"));
     const [, ...args] = manifest.scripts["desktop:dev"].split(" ");
-    const launcher = spawn(process.execPath, args, {
+    const launcher = spawn(process.execPath, [...args, ...flags], {
       cwd: process.cwd(),
       stdio: ["ignore", "pipe", "pipe", "ipc"],
       env: {
@@ -33,13 +36,22 @@ it.runIf(process.platform === "win32" && process.env.STUDIO_LIVE_RUNTIME === "1"
     try {
       const deadline = Date.now() + 45000;
       let pid: number | undefined;
-      while (!pid && Date.now() < deadline && launcher.exitCode === null) {
+      let servicePid: number | undefined;
+      while ((!pid || !servicePid) && Date.now() < deadline && launcher.exitCode === null) {
         const log = await readFile(join(profile, "logs/studio-dev.log"), "utf8").catch(() => "");
         const ready = log.split("\n").find((line) => line.includes('"event":"window_ready"'));
+        const service = log.split("\n").find((line) => line.includes('"event":"service_ready"'));
+        if (service) servicePid = JSON.parse(service).fields.service_pid;
         if (ready) pid = JSON.parse(ready).pid;
-        else await sleep(150);
+        if (!pid || !servicePid) await sleep(150);
       }
       expect(pid, output).toBeTypeOf("number");
+      expect(servicePid, output).toBeTypeOf("number");
+      if (!Number.isSafeInteger(servicePid) || !Number.isSafeInteger(pid)) throw new Error("Missing Studio process");
+      const serviceName = await execute("powershell.exe", [
+        "-NoProfile", "-Command", `(Get-Process -Id ${servicePid}).ProcessName`,
+      ], { windowsHide: true });
+      expect(serviceName.stdout.trim()).toBe("zeekagent-server");
       const handle = await execute("powershell.exe", [
         "-NoProfile", "-Command", `(Get-Process -Id ${pid}).MainWindowHandle`,
       ], { windowsHide: true });

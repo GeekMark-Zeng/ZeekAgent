@@ -14,11 +14,10 @@ import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../../apps/studio/src/preferences";
 import {
   providerDefinitionIssues,
-  runtimeInstalls,
 } from "../../packages/client-core/providers/provider-definition";
 
 it.each(["chatqwen", "chatqwq"])(
-  "requires the isolated %s runtime even when it uses the same SDK as OpenAI",
+  "keeps %s on its dedicated route without an SDK reference",
   (integration_id) => {
     const value = {
       ...definition,
@@ -27,12 +26,7 @@ it.each(["chatqwen", "chatqwq"])(
       base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
       sdk_runtime_ref: null,
     };
-    expect(runtimeInstalls(value, true, false)).toEqual([
-      { id: integration_id, target: "provider" },
-    ]);
-    expect(providerDefinitionIssues(value)).toContain(
-      "Install or select the SDK runtime before saving this integration.",
-    );
+    expect(providerDefinitionIssues(value)).toEqual([]);
   },
 );
 
@@ -43,12 +37,9 @@ it("rejects a native protocol paired with a custom integration before sending", 
     "This native protocol requires its matching built-in integration.",
   );
 });
-it("requires an installed environment for worker integrations", () => {
-  expect(
-    providerDefinitionIssues({ ...definition, sdk_runtime_ref: null }),
-  ).toContain(
-    "Install or select the SDK runtime before saving this integration.",
-  );
+it("validates optional historical runtime references without accepting malformed values", () => {
+  expect(providerDefinitionIssues({ ...definition, sdk_runtime_ref: null })).toEqual([]);
+  expect(providerDefinitionIssues({ ...definition, sdk_runtime_ref: "invalid" })).not.toEqual([]);
 });
 it("keeps old custom protocol configurations valid without new fields", () => {
   expect(

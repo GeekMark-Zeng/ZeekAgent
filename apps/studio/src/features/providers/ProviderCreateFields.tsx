@@ -7,6 +7,7 @@ import { SchemaFields } from "../shared/SchemaFields";
 import { LoadMore } from "../shared/LoadMore";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { providerProtocols } from "../../../../../packages/client-core/providers/provider-definition";
+import { useClient } from "../../state/client-context";
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { targetKeys } from "../../../../../packages/client-core/providers/provider-options";
 import { ProviderSelect } from "./ProviderSelect";
@@ -17,6 +18,7 @@ const connectionKeys = [
   "protocol",
   "base_url",
   "credential_ref",
+  "sdk_runtime_ref",
   ...targetKeys,
   "cloud_identity",
 ];
@@ -49,6 +51,7 @@ export function ProviderCreateFields({
     onSelect: (scope: WriteScope) => void;
   };
 }) {
+  const { serviceConnection } = useClient();
   const definition = record(value.definition);
   const scope = record(value.write_scope);
   const workspaces = useWorkspaceChoices(text(scope.workspace_id));
@@ -227,6 +230,16 @@ export function ProviderCreateFields({
               ? "Existing models and capabilities are preserved unless you change them."
               : "Add models now or configure them after creating the provider."}
           </p>
+          {(serviceConnection?.mode === "external" || !!definition.sdk_runtime_ref) && (
+            <Field label="SDK runtime reference">
+              <input
+                readOnly={serviceConnection?.mode !== "external"}
+                value={text(definition.sdk_runtime_ref)}
+                spellCheck={false}
+                onChange={(event) => update("sdk_runtime_ref", event.target.value || null)}
+              />
+            </Field>
+          )}
           <SchemaFields
             schema={advancedSchema}
             label="Models and capabilities"

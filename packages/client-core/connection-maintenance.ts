@@ -1,23 +1,12 @@
 import { ServiceError } from "../client-sdk/protocol";
 
 export function connectionMaintenance(error: unknown) {
-  if (!(error instanceof ServiceError)) return null;
+  if (!(error instanceof ServiceError) || error.code !== "sidecar_database_incompatible") return null;
   const details = error.detail.details;
-  if (
-    !details ||
-    typeof details !== "object" ||
-    !("maintenance_command" in details) ||
-    typeof details.maintenance_command !== "string" ||
-    !details.maintenance_command.trim()
-  ) return null;
+  if (!details || typeof details !== "object" || !("migration_help_command" in details)) return null;
 
-  const command = details.maintenance_command;
-  switch (error.code) {
-    case "sidecar_database_upgrade_required":
-      return { command, reason: "The local database needs an offline upgrade." };
-    case "sidecar_database_compaction_required":
-      return { command, reason: "The local database needs offline compaction." };
-    default:
-      return null;
-  }
+  const command = details.migration_help_command;
+  if (typeof command !== "string" ||
+    !/^& '(?:[^'\r\n]|'')+[\\/]zeekagent-migrate\.exe' --help$/.test(command)) return null;
+  return { command, reason: "Review the local database before starting Studio." };
 }

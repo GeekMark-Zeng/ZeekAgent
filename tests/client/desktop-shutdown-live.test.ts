@@ -23,6 +23,7 @@ const output = ${JSON.stringify(observation)};
 const result = {};
 const save = () => writeFileSync(output, JSON.stringify(result));
 let clicked = false;
+let checking = false;
 let began = 0;
 let watchdog = setTimeout(() => { result.error = "Close test timed out."; save(); app.exit(2); }, 35000);
 app.on("before-quit", () => {
@@ -43,11 +44,17 @@ function observeShutdown() {
   save();
   setTimeout(() => app.quit(), 10);
 }
-const ready = setInterval(() => {
+const ready = setInterval(async () => {
+  if (checking || clicked) return;
+  checking = true;
   try {
     const window = BaseWindow.getAllWindows()[0];
     if (!window || !window.isVisible() || !readFileSync(diagnostic, "utf8").includes('"event":"service_ready"'))
       return;
+    const state = await window.studioContents.executeJavaScript("window.zeekDesktop.browser.state()");
+    result.paired = state.available;
+    result.pairingError = state.error;
+    if (!state.available) { save(); return; }
     clearInterval(ready);
     // The main entry imports the Studio host asynchronously. Observe its before-quit
     // handler in the same event turn, after it has registered and before clicking.
@@ -57,7 +64,7 @@ const ready = setInterval(() => {
     began = performance.now();
     void window.studioContents.executeJavaScript("document.querySelector('button.window-close').click()")
       .catch(error => { result.error = String(error); save(); });
-  } catch {}
+  } catch {} finally { checking = false; }
 }, 50);
 app.on("quit", () => { clearTimeout(watchdog); clearInterval(ready); });
 `);
@@ -68,7 +75,6 @@ app.on("quit", () => { clearTimeout(watchdog); clearInterval(ready); });
     };
     delete environment.ELECTRON_RUN_AS_NODE;
     delete environment.STUDIO_DEV_SERVER;
-    delete environment.STUDIO_DEBUGPY;
     const child = spawn(resolve("node_modules/electron/dist/electron.exe"), [entry], {
       cwd: process.cwd(),
       env: environment,
@@ -84,6 +90,7 @@ app.on("quit", () => { clearTimeout(watchdog); clearInterval(ready); });
       expect(code, errors).toBe(0);
       const result = JSON.parse(await readFile(observation, "utf8"));
       expect(result.error).toBeUndefined();
+      expect(result.paired, result.pairingError).toBe(true);
       expect(result.beforeQuitVisible).toBe(true);
       expect(result.contentsAliveAtQuit).toBe(true);
       expect(result.visibleWhileStopping, "The window should hide before cleanup awaits.").toBe(false);

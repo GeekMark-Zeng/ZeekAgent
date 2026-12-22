@@ -24,8 +24,6 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 const development = !app.isPackaged && process.env.STUDIO_DEV_SERVER === "1";
-const debugpy = development ? process.env.STUDIO_DEBUGPY : undefined;
-delete process.env.STUDIO_DEBUGPY;
 const project = resolve(__dirname, "..");
 const paths = servicePaths({
   localData: process.env.LOCALAPPDATA || app.getPath("appData"),
@@ -50,6 +48,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   if (!app.isPackaged && process.channel)
     process.once("disconnect", () => app.quit());
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => app.quit());
   app.on("second-instance", () => {
     if (quitting) return;
     if (window?.isMinimized()) window.restore();
@@ -130,7 +129,7 @@ else {
       );
       await monitor.ready;
       if (quitting) return;
-      service = new ServiceManager(paths, diagnostic, undefined, debugpy);
+      service = new ServiceManager(paths, diagnostic);
       service.preconnect();
       const browserSession = session.defaultSession;
       browserSession.protocol.handle("studio", (request) =>

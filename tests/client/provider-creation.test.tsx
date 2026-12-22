@@ -337,3 +337,24 @@ it("does not create a provider on a different connection after a late credential
     ).disabled,
   ).toBe(true);
 });
+
+it.each(["new endpoint", "same endpoint, new owner"])(
+  "never forwards an unsent credential draft after reconnecting to a %s",
+  async (change) => {
+    const { context, mutate, view } = setup();
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "synthetic-draft" } });
+    const next = { ...context };
+    if (change === "new endpoint") next.endpoint = "http://127.0.0.1:9999";
+    else context.api.clear();
+    view.rerender(
+      <PreferencesProvider>
+        <ClientTestContext value={next}>
+          <ActionDialog />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create provider" })); });
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("service connection changed");
+  },
+);

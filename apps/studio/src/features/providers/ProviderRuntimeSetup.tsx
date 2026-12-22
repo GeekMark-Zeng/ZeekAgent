@@ -1,137 +1,75 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  providerRuntime,
-  type ProviderRuntimeInfo,
-} from "../../../../../packages/desktop-bridge/provider-runtime-client";
+import { providerRuntime } from "../../../../../packages/desktop-bridge/provider-runtime-client";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../../../../packages/client-core/records";
-import { Button, Field } from "../../../../../packages/design-system/ui";
+import { providerSupport } from "../../../../../packages/client-core/providers/provider-definition";
+import { record, text, type RecordValue } from "../../../../../packages/client-core/records";
+import { Button } from "../../../../../packages/design-system/ui";
 import { Localized } from "../../../../../packages/design-system/i18n";
-import {
-  canInstallSdk,
-  providerSupport,
-  sdkIntegrations,
-} from "../../../../../packages/client-core/providers/provider-definition";
 
-export function ProviderRuntimeSetup({
-  definition,
-  onReference,
-}: {
-  definition: RecordValue;
-  onReference: (reference: string) => void;
-}) {
+// Inspect only the protocol and authentication mode. The desktop command
+// never receives a provider URL, annotation, credential or profile path.
+export async function inspectLocalAdapter(definition: RecordValue, signal: AbortSignal) {
+  const id = text(definition.integration_id);
+  const info = await providerRuntime(id, signal);
+  if (signal.aborted) throw new Error("Local adapter check cancelled.");
+  if (info.integration_id !== id || info.adapter !== "native" ||
+      !info.protocols.some((route) => route.protocol === definition.protocol && route.available))
+    throw new Error("This protocol is unavailable in the built-in service.");
+  if (info.restricted_identities.includes(text(record(definition.cloud_identity).mode)))
+    throw new Error("This identity is unavailable in the built-in service. Choose another identity.");
+  return info;
+}
+
+export function ProviderRuntimeSetup({ definition }: { definition: RecordValue }) {
   const { serviceConnection, endpoint, connected } = useClient();
   const id = text(definition.integration_id);
-  const [info, setInfo] = useState<ProviderRuntimeInfo | null>(null);
+  const identity = text(record(definition.cloud_identity).mode);
+  const [version, setVersion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [proxy, setProxy] = useState("");
   const active = useRef<AbortController | null>(null);
   useEffect(() => {
-    setInfo(null);
+    setVersion("");
     setError("");
-    return () => active.current?.abort();
-  }, [id, endpoint, connected]);
-  if (!sdkIntegrations.has(id)) return null;
-  const run = async (action: "inspect" | "install" | "upgrade") => {
+    setBusy(false);
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [id, definition.protocol, identity, endpoint, serviceConnection, connected]);
+  if (!providerSupport[id] || serviceConnection?.mode !== "managed") return null;
+  const run = async () => {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
-    setBusy(true);
+    setVersion("");
     setError("");
+    setBusy(true);
     try {
-      const result = await providerRuntime(
-        id,
-        action,
-        proxy.trim(),
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      setInfo(result);
-      if (
-        result.installed &&
-        result.sdk_runtime_ref &&
-        (action !== "inspect" || !definition.sdk_runtime_ref)
-      )
-        onReference(result.sdk_runtime_ref);
-    } catch (error) {
+      const info = await inspectLocalAdapter(definition, controller.signal);
+      if (!controller.signal.aborted) setVersion(info.version);
+    } catch (reason) {
       if (!controller.signal.aborted)
-        setError(error instanceof Error ? error.message : String(error));
+        setError(reason instanceof Error ? reason.message : "The local adapter could not be inspected.");
     } finally {
-      active.current = null;
-      setBusy(false);
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
     }
   };
   return (
     <Localized>
-      <div className="provider-runtime-setup">
-        <h4>Provider SDK</h4>
-        {serviceConnection?.mode === "managed" && !canInstallSdk(id) ? (
-          <p className="muted small">
-            This SDK lock requires another platform. Use a matching CoreService
-            host and an installed runtime reference.
-          </p>
-        ) : serviceConnection?.mode === "managed" ? (
-          <>
-            <p className="muted small">
-              {providerSupport[id]?.bundled
-                ? "SDK included with Studio. Manual upgrades download a compatible version; existing tasks keep their original runtime."
-                : "Download or manually upgrade the SDK. Save the connection to apply the new version. Existing tasks keep their original runtime."}
-            </p>
-            <Field label="Installer proxy environment variable">
-              <input
-                value={proxy}
-                disabled={busy}
-                onChange={(event) => setProxy(event.target.value)}
-                placeholder="Optional: HTTPS_PROXY"
-              />
-            </Field>
-            <div className="actions">
-              <Button
-                disabled={busy || !connected}
-                onClick={() => void run("inspect")}
-              >
-                Check SDK
-              </Button>
-              <Button
-                disabled={busy || !connected}
-                onClick={() => void run("install")}
-              >
-                {busy ? "Setting up SDK…" : "Install SDK"}
-              </Button>
-              {!!definition.sdk_runtime_ref && (
-                <Button
-                  disabled={busy || !connected}
-                  onClick={() => void run("upgrade")}
-                >
-                  Upgrade SDK
-                </Button>
-              )}
-              {busy && (
-                <Button onClick={() => active.current?.abort()}>
-                  Cancel setup
-                </Button>
-              )}
-            </div>
-            {info && (
-              <p role="status">
-                {info.installed ? "SDK installed" : "No SDK installed"} ·{" "}
-                {info.version && <span data-no-i18n>{info.version} � </span>}
-                {info.packages} <span>locked packages</span>
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="muted small">
-            For an external service, install its SDK with CoreService CLI and
-            enter the resulting reference in advanced settings.
-          </p>
+      <div className="settings-action-row">
+        <Button onClick={() => void run()} disabled={!connected || busy}>
+          {busy ? "Checking adapter…" : "Check local adapter"}
+        </Button>
+        {version && (
+          <span role="status" className="muted small">
+            <span>Local adapter available</span> · <span data-no-i18n>{version}</span>
+          </span>
         )}
-        {error && (
-          <p className="error-panel" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <span role="alert" className="error-panel">{error}</span>}
       </div>
     </Localized>
   );

@@ -189,7 +189,7 @@ it("refreshes an unreadable result without submitting a second model test", asyn
   expect(bridge.request.mock.calls.filter(([op]) => op === "testProvider")).toHaveLength(1);
 });
 
-it("opens this provider's SDK controls directly from a missing-runtime test result", async () => {
+it("opens this provider's adapter controls directly from a missing-runtime test result", async () => {
   const reference = "sdk_" + "1".repeat(64);
   const context = showConfiguredProvider({ integration_id: "chatopenai", sdk_runtime_ref: reference });
   context.api.set("getJob", { path: { job_id: "sdk-test" } }, {
@@ -207,7 +207,7 @@ it("opens this provider's SDK controls directly from a missing-runtime test resu
   }));
   const card = within(screen.getByText("first").closest("article")!);
   fireEvent.click(card.getByRole("button", { name: t("Test this model") }));
-  fireEvent.click(await card.findByRole("button", { name: t("Open SDK settings") }));
+  fireEvent.click(await card.findByRole("button", { name: t("Open adapter settings") }));
   expect(screen.getByRole("tab", { name: t("Connection") }).getAttribute("aria-selected")).toBe("true");
   const details = screen.getByText(t("Advanced integration")).closest("details")!;
   expect(details.open).toBe(true);

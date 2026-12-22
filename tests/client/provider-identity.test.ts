@@ -93,11 +93,11 @@ it.each([
   },
 );
 
-it("requires a separate Azure authentication SDK and required identity fields", () => {
+it("requires Azure identity fields without asking for an authentication SDK", () => {
   const errors = providerDefinitionIssues(definition("azure_client_secret"));
-  expect(errors).toContain(
-    "Install or select the authentication SDK before saving this identity.",
-  );
+  expect(providerDefinitionIssues(definition("azure_client_secret", {
+    tenant_id: "tenant", client_id: "client",
+  }))).toEqual([]);
   expect(errors).toContain("Cloud identity requires tenant_id.");
   expect(errors).toContain("Cloud identity requires client_id.");
 });

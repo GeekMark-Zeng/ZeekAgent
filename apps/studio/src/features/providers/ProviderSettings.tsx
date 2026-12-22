@@ -323,7 +323,7 @@ export function ProviderSettings({
                   )}
                   <Tabs
                     items={["Models", "Connection"]}
-                      value={tab === "Provider SDK" ? "Connection" : tab}
+                    value={tab === "Provider adapter" ? "Connection" : tab}
                     onChange={(value) => {
                       setTab(value);
                       setEditor(null);
@@ -492,7 +492,7 @@ export function ProviderSettings({
                                 disabled={busy}
                                 probe={modelJobs[probeKey(text(model.name))]}
                                 onTest={() => void testModel(text(model.name))}
-                                onOpenSdk={inherited ? undefined : () => setTab("Provider SDK")}
+                                onOpenAdapter={inherited ? undefined : () => setTab("Provider adapter")}
                               />
                             </article>
                           ))}
@@ -506,7 +506,7 @@ export function ProviderSettings({
                         <ProviderConnection
                           key={`${id}:${tab}`}
                           provider={provider}
-                          showSdkSettings={tab === "Provider SDK"}
+                          showAdapterSettings={tab === "Provider adapter"}
                           onDirtyChange={setConnectionDirty}
                         />
                       </fieldset>

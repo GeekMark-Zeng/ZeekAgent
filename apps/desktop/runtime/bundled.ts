@@ -1,29 +1,31 @@
-import { join } from "node:path";
+import { lstat } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
+import { failure } from "../transport/errors";
 
-// Resolved only from the trusted application resources. No profile or remote
-// response can choose an executable, an interpreter option or a launcher.
+function missing() {
+  return failure(
+    "sidecar_missing",
+    "Bundled CoreService is missing. Run npm run prepare:sidecar or reinstall Studio.",
+  );
+}
+
+// Profiles, pages and server replies never participate in executable selection.
 export function bundledRuntime(directory: string) {
-  const executable = join(directory, "python.exe");
-  const supervisor = join(directory, "studio_supervisor.py");
-  const isolated = ["-I", "-u"];
+  if (!isAbsolute(directory)) throw missing();
   return {
-    executable,
-    supervisor,
-    serviceFiles: [
-      executable, supervisor, join(directory, "studio_sdk_rebase.py"), join(directory, "studio_core.py"),
-    ],
-    service: [...isolated, supervisor, "service"],
-    serviceEnvironment: { PYTHONFAULTHANDLER: "1" },
-    sdk: [...isolated, supervisor, "sdk"],
-    monitor: [...isolated, join(directory, "studio_monitor.py")],
-    browser: {
-      executable,
-      flags: isolated,
-      supervisor: join(directory, "studio_browser_worker.py"),
-    },
-    maintenance(dataDir: string, action: "upgrade" | "compact") {
-      const quote = (path: string) => "'" + path.replaceAll("'", "''") + "'";
-      return ["&", quote(executable), "-I -m zeekagent database --data-dir", quote(dataDir), action].join(" ");
-    },
+    supervisor: join(directory, "zeekagent-supervisor.exe"),
+    server: join(directory, "zeekagent-server.exe"),
+    monitor: join(directory, "zeekagent-monitor.exe"),
+    browser: join(directory, "zeekagent-browser-worker.exe"),
+    cli: join(directory, "zeekagent.exe"),
+    migrate: join(directory, "zeekagent-migrate.exe"),
   };
+}
+
+export async function requireBundledFile(path: string) {
+  const [directory, entry] = await Promise.all([
+    lstat(dirname(path)).catch(() => null),
+    lstat(path).catch(() => null),
+  ]);
+  if (!directory?.isDirectory() || !entry?.isFile() || !entry.size) throw missing();
 }
