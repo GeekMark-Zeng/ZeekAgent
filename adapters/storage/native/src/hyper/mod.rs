@@ -20,7 +20,7 @@ pub mod handoffs;
 pub(crate) use handoffs::after_backup_restore;
 mod directory;
 mod history;
-pub(crate) use history::import_history;
+pub(crate) use history::{import_history, verify_intake};
 mod dispatch;
 mod replay;
 pub(crate) use dispatch::live as handover;

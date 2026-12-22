@@ -112,6 +112,7 @@ pub fn diagnostic(error: &Error) -> Value {
         "retention_report",
         "retention_owners",
         "history_hyper_config",
+        "workspace_intake_reimport_required",
         "history_hyper_conversations",
         "history_hyper_inputs",
         "history_hyper_tasks",

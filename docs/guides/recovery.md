@@ -80,6 +80,7 @@ At `stage=review`, inspect `review_sha256`, the report and `blockers`. Check `st
 
 | Finding | Offline action |
 | --- | --- |
+| `workspace_intake_reimport_required` | An earlier candidate omitted or changed a workspace’s HyperAgent intake policy or revision. Keep both services stopped. For an unregistered candidate, preserve the old copy and import the verified package into a fresh target. Save the new review digest and verify again. |
 | Interrupted legacy provider availability test | Only after individual review, if `interrupted_provider_probes` lists an unreferenced job without other owners, run `archive-probe --target <candidate> --review-sha256 <current digest> --job-sha256 <one digest> --operator <operator>`. This archives that job without retrying. Result and usage stay unknown. |
 | Paused or waiting for input or approval | Use `prepare-resume` only for a verified checkpoint with a known origin, permission and prior effects. The run remains idle. After activation the user must explicitly resume, answer or decide the one pending approval. |
 | Received answer awaiting processing | Use `prepare-resume` directly. If you first reduce the saved answer with `apply-answer`, use the returned digest to run `prepare-resume` afterward. Avoid sending the answer twice. |
@@ -93,6 +94,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 ~~~
 
 For a client inspection, run `& $server --data-dir $candidate --review-sha256 $review` separately. Connect only to this run's local endpoint and confirm `/readyz` reports `mode=history-review`. Inspect workspaces, sessions, messages, checkpoints, diffs and historical permissions. Check attachment references against the offline integrity results. This listener does not expose attachment downloads, credentials or write operations. Press Ctrl+C and wait for the read-only service to exit before continuing.
+
+Review checks each recorded workspace against its original intake choice and revision. This includes a switch back to `inherit`. A workspace with no recorded choice starts at `inherit` revision 1. A previous `blockers=[]` alone does not prove that these settings survived.
 
 ## Switch and roll back
 
@@ -112,6 +115,8 @@ $binding = Read-Host 'Saved binding_sha256'
 ~~~
 
 Compare the independently stored binding digest, programs, backup and directories. Confirm `prepared` before verification.
+
+If an earlier registration reports `workspace_intake_reimport_required`, stop the switch. Check `cutover-status` and use the rollback rules below before preparing a replacement. A verified pair with an intact guard and no new writes or effects can still retire during observation. If registration stopped before the guard was installed, keep both directories for investigation. Never create or edit the guard by hand.
 
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)

@@ -128,9 +128,13 @@ pub(super) fn check_marker(db: &Connection, expected: Option<&str>) -> Result<()
 }
 
 pub(super) fn validate(db: &Connection, target: &Path, expected: &str) -> Result<Value> {
-    validate_stage(db, target, expected, "review")
+    let report = validate_stage(db, target, expected, "review")?;
+    crate::hyper::verify_intake(db)?;
+    Ok(report)
 }
 
+/// Retirement checks the exact historical bytes even if their projection
+/// would no longer be eligible for admission by this service.
 pub(super) fn validate_stage(
     db: &Connection,
     target: &Path,

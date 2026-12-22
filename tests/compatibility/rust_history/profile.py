@@ -85,10 +85,15 @@ def export_revisions(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    if "cutover" in sys.argv[2:]:
+    if "cutover" in sys.argv[2:] or "cutover-intake" in sys.argv[2:]:
         directory = Path(sys.argv[1])
         directory.mkdir()
-        asyncio.run(capture(directory, finished=True))
+        if "cutover-intake" in sys.argv[2:]:
+            from tests.compatibility.rust_history.managed import intake_policies
+
+            asyncio.run(intake_policies(directory))
+        else:
+            asyncio.run(capture(directory, finished=True))
         profile = directory / "profile"
         backup = directory / "cold.db"
         shutil.copyfile(profile / "zeek.db", backup)

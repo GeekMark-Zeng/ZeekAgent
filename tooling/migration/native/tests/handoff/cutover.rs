@@ -1,5 +1,7 @@
 use super::*;
 use zeekagent_storage::{Call, history::cutover as service};
+#[path = "cutover/intake.rs"]
+mod intake;
 #[path = "cutover/studio.rs"]
 mod studio;
 
@@ -17,7 +19,10 @@ impl Exercise {
         Self::layout(None)
     }
     fn layout(studio: Option<(&str, &str)>) -> Self {
-        let mut case = Case::boundary("cutover");
+        Self::with_source("cutover", studio)
+    }
+    fn with_source(state: &str, studio: Option<(&str, &str)>) -> Self {
+        let mut case = Case::boundary(state);
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .nth(3)

@@ -205,8 +205,15 @@ pub(super) fn independent(db: &Connection) -> Result<()> {
 }
 
 pub(super) fn ready(db: &Connection) -> Result<()> {
-    if registered(db)?.is_some_and(|state| !matches!(state.phase.as_str(), "active" | "restored")) {
-        return Err(changed());
+    if let Some(state) = registered(db)? {
+        if !matches!(state.phase.as_str(), "active" | "restored") {
+            return Err(changed());
+        }
+        // An earlier binary may have activated a candidate without starting
+        // the writer yet. Retain the option to roll back that exact pair.
+        if state.phase == "active" && !state.closed && state.write.is_none() {
+            crate::hyper::verify_intake(db)?;
+        }
     }
     Ok(())
 }
@@ -332,7 +339,7 @@ fn check_empty(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn check_profile(db: &Connection, root: &Path, pair: &Pair, active: bool) -> Result<()> {
+fn check_profile(db: &Connection, root: &Path, pair: &Pair, retiring: Option<&str>) -> Result<()> {
     if pair.target_epoch != epoch(db)?
         || metadata(db)? != (pair.source_epoch.clone(), pair.source_event)
     {
@@ -345,12 +352,10 @@ fn check_profile(db: &Connection, root: &Path, pair: &Pair, active: bool) -> Res
     {
         return Err(changed());
     }
-    let review = review::validate_stage(
-        db,
-        root,
-        &pair.review_sha256,
-        if active { "activated" } else { "review" },
-    )?;
+    let review = match retiring {
+        None => review::validate(db, root, &pair.review_sha256)?,
+        Some(stage) => review::validate_stage(db, root, &pair.review_sha256, stage)?,
+    };
     if review["blockers"] != json!([]) {
         return Err(changed());
     }
@@ -425,7 +430,7 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
     if fresh {
         files::ensure_clear(&pair.legacy.path)?;
     }
-    check_profile(&tx, &profile.root, &pair, false)?;
+    check_profile(&tx, &profile.root, &pair, None)?;
     if fresh {
         tx.execute(
             "INSERT INTO zeek_cutover(id,binding,digest,phase,created_at)
@@ -462,7 +467,7 @@ fn approve(target: &Path, digest: &str, activate: bool) -> Result<Value> {
     let _guards = files::check(&state.pair, digest, true)?;
     crate::providers::verify_history_credentials(&db)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    check_profile(&tx, &profile.root, &state.pair, false)?;
+    check_profile(&tx, &profile.root, &state.pair, None)?;
     let now = utc_now();
     if activate {
         if tx.execute("UPDATE zeek_history_transfer SET stage='activated',activated_at=?
@@ -534,7 +539,12 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
     let retire = |db: &mut Connection| -> Result<()> {
         crate::providers::verify_history_credentials(db)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        check_profile(&tx, &profile.root, pair, state.phase == "active")?;
+        let prior = if state.phase == "active" {
+            "activated"
+        } else {
+            "review"
+        };
+        check_profile(&tx, &profile.root, pair, Some(prior))?;
         if tx.execute(
             "UPDATE zeek_cutover SET phase='retired',closed_at=?
             WHERE id=1 AND digest=? AND first_write IS NULL AND first_effect IS NULL AND phase=?",

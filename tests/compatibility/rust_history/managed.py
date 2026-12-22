@@ -17,6 +17,30 @@ from tests.integration.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 
 
+async def intake_policies(directory: Path) -> None:
+    """Capture both a pause and an explicit return to the inherited policy."""
+    from tests.api.test_hyperagent_workspace_policy import change, policy_url
+
+    profile = directory / "profile"
+    profile.mkdir()
+    async with dispatch_service(profile, []) as (_, client, *_):
+        await allow_dispatch(client)
+        for name in ("held", "resumed", "untouched"):
+            workspace = await register(client, directory / name / "project", name)
+            if name == "untouched":
+                continue
+            owner = workspace["id"]
+            initial = (await client.get(policy_url(owner))).raise_for_status()
+            held = (
+                await change(client, owner, initial, "paused", f"hold-{name}")
+            ).raise_for_status()
+            assert held.json()["version"] == 2
+            if name == "resumed":
+                restored = await change(client, owner, held, "inherit", "resume")
+                assert restored.raise_for_status().json()["version"] == 3
+    (profile / "blobs").mkdir(exist_ok=True)
+
+
 async def managed(directory: Path, complete: bool, *, explicit=False) -> Path:
     root = directory / "inventory"
     profile = directory / "profile"

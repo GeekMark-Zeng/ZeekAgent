@@ -5,8 +5,10 @@ use super::*;
 use crate::conversations::digest;
 use std::collections::{BTreeMap, BTreeSet};
 mod delivery;
+mod intake;
 mod notices;
 mod tasks;
+pub(crate) use intake::verify as verify_intake;
 
 type Index = BTreeMap<String, Value>;
 fn bad() -> Error {
@@ -53,7 +55,7 @@ fn settings(db: &Connection) -> Result<()> {
                     [doc.to_string()],
                 )?;
             }
-            _ => (),
+            _ => intake::restore(db, &row)?,
         }
         Ok(())
     })

@@ -80,6 +80,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 
 | 情况 | 离线处置 |
 | --- | --- |
+| `workspace_intake_reimport_required` | 早期候选库遗漏或改动了工作区的 HyperAgent 接单策略或版本。保持两端停服。尚未登记切换时，保留旧副本，用已核实的迁移包导入全新目录，另存新的复核摘要并重新验证。 |
 | 遗留的服务商可用性测试中断 | 仅当 `interrupted_provider_probes` 明确列出、无其他归属和引用且人工查明后，执行 `archive-probe --target <候选库> --review-sha256 <当前摘要> --job-sha256 <单项摘要> --operator <操作人>`。只封存这一项，执行结果和用量仍未知。 |
 | 已暂停、待输入或待审批 | 对能核实检查点、来源、权限和全部先前效果的任务执行 `prepare-resume`。任务保持等待。激活后分别由用户明确继续、回答或重新决定这一次审批。 |
 | 已收到回答，尚未处理 | 可直接执行 `prepare-resume`。若先用 `apply-answer` 单独处理既有回答，仍须用返回的新摘要执行 `prepare-resume`。不要再次发送回答。 |
@@ -93,6 +94,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 ~~~
 
 客户端核对时，单独运行 `& $server --data-dir $candidate --review-sha256 $review`，仅连接本次输出的本机端点。确认 `/readyz` 返回 `mode=history-review`。检查工作区、会话、消息、检查点、Diff 和历史权限。附件按历史记录中的引用和离线完整性校验结果核对。只读端不开放附件原文下载、凭据或写操作。核对完用 Ctrl+C 关闭服务，等待退出后再继续。
+
+复核会逐个工作区比对原来的接单策略和版本，包括用户从暂停切回「继承」的记录。只有从未设置过的工作区才从「继承」第 1 版开始。早期报告中的 `blockers=[]` 不能单独证明这些设置已经保留。
 
 ## 切换与回退
 
@@ -112,6 +115,8 @@ $binding = Read-Host 'Saved binding_sha256'
 ~~~
 
 对照独立保存的绑定摘要、程序、备份和目录，确认 `prepared` 后再验证。
+
+若已登记的旧候选库提示 `workspace_intake_reimport_required`，停止切换，查看 `cutover-status` 并按下表核对回退条件，再准备新候选库。观察期内仍可在绑定和标记完整、确认没有新写入或外部效果时退役旧候选库。若登记中断时尚未安装标记，保留两端目录进行核查。不要手动创建或更改标记。
 
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)
