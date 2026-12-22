@@ -42,14 +42,18 @@ impl Runs {
             suite_source: None,
             read_only: false,
         };
-        let _target = match job.target(&self.store, &name).await {
-            Ok(target) => target,
-            Err(e) if matches!(e.status, 400 | 403 | 404 | 422) => {
-                return self
-                    .observe(frame, proposal, Observation::error(&name, &e.message))
-                    .await;
+        let _target = if job.owner.workspace_id.is_some() {
+            match job.target(&self.store, &name).await {
+                Ok(target) => Some(target),
+                Err(e) if matches!(e.status, 400 | 403 | 404 | 422) => {
+                    return self
+                        .observe(frame, proposal, Observation::error(&name, &e.message))
+                        .await;
+                }
+                Err(e) => return Err(e),
             }
-            Err(e) => return Err(e),
+        } else {
+            None
         };
         let task = Task {
             lease: job.owner,

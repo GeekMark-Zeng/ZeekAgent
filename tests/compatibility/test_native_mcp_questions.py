@@ -81,6 +81,8 @@ class Bridge:
         if any(m.get("tool_call_id") == "ping" for m in body["messages"]):
             return response("Completed.")
         if self.tool["id"] not in {item["function"]["name"] for item in body.get("tools", ())}:
+            if any(m.get("tool_call_id") == "discover" for m in body["messages"]):
+                return response("Unavailable in this session.")
             return response(tool="search_tools", name="discover", query=self.tool["id"], load=True)
         return response(tool=self.tool["id"], name="ping", record="sample")
 
@@ -226,11 +228,12 @@ class Bridge:
 
 
 @contextmanager
-def sample(tmp_path, suspend_at=None):
+def sample(tmp_path, suspend_at=None, *, unbound=False, permission="workspace_full"):
     bridge = Bridge()
     bridge.suspend_at = suspend_at
-    root = tmp_path / "workspace"
-    root.mkdir()
+    root = None if unbound else tmp_path / "workspace"
+    if root:
+        root.mkdir()
     with (
         local_model(route(bridge.model)) as (model, bridge.seen),
         local_model(bridge.mcp) as (mcp, bridge.wire),
@@ -245,9 +248,7 @@ def sample(tmp_path, suspend_at=None):
         )
         client = bridge.client = host.enter_context(entry)
         provider(client, model, tools=True)
-        first = begin(
-            client, "Hello", root, permission_level="workspace_full", harness_mode="standard"
-        )
+        first = begin(client, "Hello", root, permission_level=permission, harness_mode="standard")
         assert resource(client, run_path(first), FINAL)["status"] == "succeeded"
         bridge.session = first["session"]["id"]
         server = post(
@@ -557,3 +558,90 @@ def test_a_process_interruption_stays_unknown_until_the_real_round_is_reconciled
             == "succeeded"
         )
         assert len(b.rounds) == number and "Completed by the remote service." in str(b.messages[-1])
+
+
+def can_see_tool(peer, name):
+    return any(
+        tool["function"]["name"] == name for body in peer.messages for tool in body.get("tools", [])
+    )
+
+
+def test_unbound_user_http_tool_still_needs_both_reviews_and_exposes_no_workspace(tmp_path):
+    with sample(tmp_path, unbound=True) as b:
+        run = b.start()
+        question = b.pending(run)
+        assert b.approval["target"]["workspace_id"] is None
+        assert b.approval["target"]["session_id"] == b.session
+        assert b.answer(run, question, accepted()).status_code == 202
+        assert (
+            resource(b.client, b.path, ("succeeded", "failed", "recovery_required"))["status"]
+            == "succeeded"
+        )
+        assert len(b.rounds) == 2
+        assert can_see_tool(b, b.tool["id"])
+        for name in [
+            "read_file",
+            "write_file",
+            "run_shell",
+            "run_browser",
+            "list_directory",
+            "run_validation",
+        ]:
+            assert not can_see_tool(b, name)
+
+
+@pytest.mark.parametrize("same_session", [False, True])
+def test_unbound_remote_tool_cannot_escape_the_approved_session_or_readonly_limit(
+    tmp_path, same_session
+):
+    with sample(
+        tmp_path,
+        unbound=True,
+        permission="workspace_readonly" if same_session else "workspace_full",
+    ) as b:
+        if same_session:
+            action = post(
+                b.client,
+                "/sessions/" + b.session + "/turns",
+                {
+                    "input": {"content_blocks": [{"type": "text", "text": "Use the ping tool."}]},
+                    "development_action": "new",
+                },
+                status=202,
+            )
+        else:
+            action = begin(
+                b.client,
+                "Use the ping tool.",
+                permission_level="workspace_full",
+                harness_mode="standard",
+            )
+        path = "/runs/" + action["run_id"] if same_session else run_path(action)
+        assert resource(b.client, path, FINAL)["status"] == "succeeded"
+        assert b.rounds == [] and not can_see_tool(b, b.tool["id"])
+
+
+def test_unbound_mode_never_launches_a_local_mcp_process(tmp_path):
+    with sample(tmp_path, unbound=True) as b:
+        server = post(
+            b.client,
+            "/mcp-servers",
+            {
+                "name": "local",
+                "write_scope": {"scope": "user"},
+                "enabled": True,
+                "connection": {
+                    "transport": "stdio",
+                    "command": "node",
+                    "execution_mode": "trusted_local",
+                    "args": ["--version"],
+                },
+            },
+        )
+        result = b.client.post(
+            API + "/mcp-servers/" + server["id"] + "/connections",
+            headers={"Idempotency-Key": secrets.token_hex(16)},
+            json={"session_id": b.session, "execution_context": {"mode": "trusted_local"}},
+        )
+        assert result.status_code == 403
+        assert resource(b.client, "/mcp-servers/" + server["id"] + "/connections")["items"] == []

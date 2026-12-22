@@ -38,6 +38,15 @@ pub(super) fn session_workspace(
     )?)
 }
 
+pub(super) fn session_remote(server: &Value) -> bool {
+    server["source"]["scope"] == managed(None)
+        && server["source"]["scope_id"].is_null()
+        && matches!(
+            server["connection"]["transport"].as_str(),
+            Some("streamable_http" | "sse")
+        )
+}
+
 pub(super) fn context(
     db: &Connection,
     server: &Value,
@@ -51,6 +60,8 @@ pub(super) fn context(
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     if active(db, workspace.as_deref(), field(server, "id")?)? != *server
+        || workspace.is_none()
+            && (!session_remote(server) || copy.is_some() || context["trusted_host_mcp"] == true)
         || context["mode"] != mode
         || !context["environment_id"].is_null()
         || !context["working_copy_id"].is_null() && context["working_copy_id"] != json!(copy)

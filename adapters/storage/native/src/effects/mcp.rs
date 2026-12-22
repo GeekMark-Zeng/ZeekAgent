@@ -18,6 +18,21 @@ fn id(v: &Value) -> Result<&str> {
     v["id"].as_str().ok_or_else(denied)
 }
 
+/// Only the interactive adapter can request a session-only MCP binding.
+/// General dispatch still rejects every unbound effect except vetted web tools.
+pub(crate) fn subject(db: &Connection, lease: &Lease, tool: &str) -> Result<String> {
+    if let Some(workspace) = &lease.workspace_id {
+        return Ok(workspace.clone());
+    }
+    if !tool
+        .strip_prefix("mcp_tool_")
+        .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return Err(denied());
+    }
+    super::admission::session_subject(db, lease)
+}
+
 #[derive(Clone, PartialEq)]
 pub(crate) struct History {
     pub parent: Option<Value>,

@@ -47,9 +47,17 @@ pub(super) fn subject(db: &Connection, lease: &Lease, tool: &str) -> Result<Stri
     if let Some(id) = &lease.workspace_id {
         return Ok(id.clone());
     }
-    if !matches!(tool, "web_fetch" | "web_search")
+    if !matches!(tool, "web_fetch" | "web_search") {
+        return Err(changed());
+    }
+    session_subject(db, lease)
+}
+
+pub(super) fn session_subject(db: &Connection, lease: &Lease) -> Result<String> {
+    if lease.workspace_id.is_some()
         || lease.working_copy_id.is_some()
         || !lease.configuration["workspace_id"].is_null()
+        || !lease.configuration["working_copy_id"].is_null()
     {
         return Err(changed());
     }
@@ -82,7 +90,14 @@ fn issue(
             let tool = op["normalized_action"]["adapter"]
                 .as_str()
                 .ok_or_else(changed)?;
-            subject(db, lease, tool)?
+            if matches!(
+                op["normalized_action"]["kind"].as_str(),
+                Some("mcp_tool" | "mcp_round")
+            ) {
+                super::mcp::subject(db, lease, tool)?
+            } else {
+                subject(db, lease, tool)?
+            }
         }
     };
     let automatic = execution::effective_permission(db, req, lease)?;
@@ -204,7 +219,11 @@ fn admit_inner(
     let owner = Owner::Run(lease);
     owner.validate(db, req, false)?;
     let p = dispatch.proposal;
-    let workspace = subject(db, lease, &p.tool)?;
+    let workspace = if round.is_some() {
+        super::mcp::subject(db, lease, &p.tool)?
+    } else {
+        subject(db, lease, &p.tool)?
+    };
     super::web::validate(db, lease, &dispatch)?;
     super::repository::check(db, lease, &dispatch)?;
     if workspace != p.workspace_id

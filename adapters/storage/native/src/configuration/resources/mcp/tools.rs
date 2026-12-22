@@ -31,11 +31,17 @@ struct Candidate {
 }
 
 fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Vec<Candidate>> {
-    let Some(workspace) = lease.workspace_id.as_deref() else {
-        return Ok(vec![]);
-    };
-    if lease.configuration["workspace_id"] != workspace {
+    let workspace = lease.workspace_id.as_deref();
+    if lease.configuration["workspace_id"] != json!(workspace)
+        || workspace.is_none() && lease.working_copy_id.is_some()
+    {
         return Err(conflict());
+    }
+    if !db
+        .prepare_cached("SELECT 1 FROM zeek_mcp_connections WHERE session_id=? AND status='ready'")?
+        .exists([&lease.session_id])?
+    {
+        return Ok(vec![]);
     }
     if execution::live_permission(db, lease)?
         == zeekagent_security::PermissionLevel::WorkspaceReadonly
@@ -50,9 +56,9 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
         return Ok(vec![]);
     }
     let revision = execution::permission_revision(db, &lease.session_id)?;
-    let servers = catalog::effective(catalog::load(db, "mcp", Some(workspace))?.values())
+    let servers = catalog::effective(catalog::load(db, "mcp", workspace)?.values())
         .into_iter()
-        .filter(|v| v["enabled"] == true)
+        .filter(|v| v["enabled"] == true && (workspace.is_some() || connections::session_remote(v)))
         .map(|v| Ok((field(&v, "id")?.to_owned(), v)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     let mut q=db.prepare_cached("SELECT t.id,t.snapshot_json,c.snapshot_json,c.catalog_digest,j.payload_json
@@ -87,6 +93,8 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
         };
         let context = &connection["execution_context"];
         if payload["permission_revision"] != revision
+            || payload["workspace_id"] != json!(workspace)
+            || workspace.is_none() && context["trusted_host_mcp"] == true
             || payload["server"] != *server
             || payload["session_id"] != lease.session_id
             || payload["connection_id"] != connection["id"]
@@ -166,7 +174,7 @@ pub fn prepare_mcp(
     }
     let fingerprint = effects::mcp::request_digest(&row.target, args, &row.context, row.revision)?;
     let proposal = ProposedAction {
-        workspace_id: lease.workspace_id.clone().ok_or_else(forbidden)?,
+        workspace_id: effects::mcp::subject(db, lease, name)?,
         tool: name.into(),
         effect: Effect::Mcp {
             read_only: false,
