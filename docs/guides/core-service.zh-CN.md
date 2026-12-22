@@ -32,3 +32,22 @@ Invoke-RestMethod http://127.0.0.1:8765/api/v1/capabilities
 `npm run core:cli -- provider-runtime --help` 查看本地适配器检查方式。`npm run core:cli -- database --help` 查看离线维护命令。运行 `npm run core:cli -- health` 或 `npm run core:cli -- workspaces` 核对服务状态。需要其他端口时，在子命令前加 `--endpoint 127.0.0.1:8766`。
 
 [HTTP 服务](../reference/api/api-reference.zh-CN.md)只在回环地址运行。保留 Host 和 Origin 检查。
+
+### 浏览工作区和会话
+
+`workspaces` 和 `sessions` 每次返回一页 JSON，默认 50 条。首次查询可用 `--limit` 指定每页 1 到 200 条。在 PowerShell 中使用 npm 的静默模式，确保 `ConvertFrom-Json` 只收到 JSON。
+
+~~~powershell
+$first = npm.cmd run --silent core:cli -- workspaces --archived false --limit 20 | ConvertFrom-Json
+$first.items | Select-Object id, name
+if ($first.next_cursor) {
+    npm.cmd run --silent core:cli -- workspaces --archived false --cursor $first.next_cursor
+}
+if ($first.items.Count) {
+    npm.cmd run --silent core:cli -- sessions --workspace $first.items[0].id --limit 20
+}
+~~~
+
+翻页时保留原筛选条件，把 `next_cursor` 传给 `--cursor`。值为 `null` 时已到最后一页。把返回的 `snapshot_cursor` 传给 `--snapshot-cursor`，可按原来的每页条数重新查看第一页。快照过期后，去掉两个游标重新查询。
+
+省略 `--archived` 会同时列出已归档和未归档的条目。只看已归档条目可用 `--archived`，只看未归档条目可用 `--archived false`。`--deleted` 只返回已删除条目的维护元数据。查看某个会话直接派生的子会话时，用 `--parent-session` 指定父会话 ID。
