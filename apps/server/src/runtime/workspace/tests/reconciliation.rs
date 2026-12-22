@@ -1,14 +1,10 @@
 use super::*;
 
-async fn ambiguous(
-    host: &crate::review::tests::Host,
-    owner: Arc<Lease>,
-    actor: &str,
-) -> Result<(Value, Value)> {
-    let req = call(&host.store, "stage");
+async fn stage(store: &Store, owner: &Arc<Lease>, actor: &str) -> Result<String> {
+    let req = call(store, "stage");
     let current = owner.clone();
     let user = actor.to_owned();
-    let op=host.store.write(move|db|{
+    store.write(move|db|{
         let proposal=ProposedAction{workspace_id:current.workspace_id.clone().unwrap(),
             tool:"delete_directory".into(),effect:Effect::FileDelete,targets:Targets::AllInside,
             high_risk:true,fingerprint:[91;32]};
@@ -24,7 +20,15 @@ async fn ambiguous(
         let operation=id(&permit.operation)?.to_string();
         permit.grant.consume(&effects::authority(db,&req,&current,&operation)?,&proposal).unwrap();
         Ok(operation)
-    }).await?;
+    }).await
+}
+
+async fn ambiguous(
+    host: &crate::review::tests::Host,
+    owner: Arc<Lease>,
+    actor: &str,
+) -> Result<(Value, Value)> {
+    let op = stage(&host.store, &owner, actor).await?;
     let note = artifacts::prepare_output(
         &host.store,
         Owner::Run(&owner),
@@ -55,6 +59,76 @@ async fn ambiguous(
             Ok((op, artifact))
         })
         .await
+}
+
+#[tokio::test]
+async fn an_interrupted_tree_preserves_only_authorized_observations_and_stays_unsettled() {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path().join("tmp");
+    std::fs::create_dir(&dir).unwrap();
+    for revoked in [false, true] {
+        let file = dir.join("part.txt");
+        std::fs::write(&file, b"old").unwrap();
+        fixture::run(
+            Some(project.path()),
+            "workspace_full",
+            async |host, owner, actor| {
+                let op = stage(&host.store, &owner, actor).await?;
+                let stop = Cancellation::new();
+                host.capture(
+                    owner.clone(),
+                    inputs::Stage::Before(op.clone()),
+                    None,
+                    false,
+                    &stop,
+                )
+                .await?;
+                std::fs::remove_file(&file).unwrap();
+                if revoked {
+                    let key = op.clone();
+                    host.store
+                        .write(move |db| {
+                            assert_eq!(
+                                db.execute(
+                                    "DELETE FROM zeek_effect_permits WHERE operation_id=?",
+                                    [key]
+                                )?,
+                                1
+                            );
+                            Ok(())
+                        })
+                        .await?;
+                }
+                let result = host
+                    .interrupted_tree(owner.clone(), op.clone(), &stop)
+                    .await;
+                assert!(matches!(result, ResultKind::Unknown));
+                let req = call(&host.store, "settleInterrupted");
+                let record = host
+                    .store
+                    .write(move |db| {
+                        effects::settle(
+                            db,
+                            &req,
+                            Owner::Run(&owner),
+                            &op,
+                            effects::Outcome::Unknown,
+                            Value::Null,
+                        )?;
+                        execution::recorded_changes(db, &owner.run_id)
+                    })
+                    .await?;
+                assert_eq!(record["unknown_operations"], 1);
+                assert_eq!(record["total"], if revoked { 0 } else { 1 });
+                if !revoked {
+                    assert_eq!(record["files"][0]["kind"], "delete");
+                    assert_eq!(record["files"][0]["path"], "tmp/part.txt");
+                }
+                Ok(())
+            },
+        )
+        .await;
+    }
 }
 
 async fn resolve(

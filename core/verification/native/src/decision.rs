@@ -102,6 +102,8 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
         || reasons.contains(&Issue::Owner)
         || reasons.contains(&Issue::Permission)
         || reasons.contains(&Issue::Unknown)
+        || reasons.contains(&Issue::RegressionLimit)
+        || reasons.contains(&Issue::RemovalLimit)
         || (plan.observer.role == Role::FinalReviewer
             && (distinct.len() != 2
                 || closing

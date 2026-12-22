@@ -44,6 +44,8 @@ pub(crate) struct Finding {
     criterion_id: Option<String>,
     finding: String,
     citations: Vec<SourceQuote>,
+    #[serde(default)]
+    removed_paths: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -235,6 +237,7 @@ pub(crate) fn observations(plan: &Plan, pages: &Pages<'_>, candidate: Value) -> 
     }
     let mut items = Vec::new();
     let mut paths = BTreeSet::new();
+    let mut removed = BTreeSet::new();
     let mut citations = BTreeMap::new();
     for observation in review.observations {
         let source = plan
@@ -256,6 +259,8 @@ pub(crate) fn observations(plan: &Plan, pages: &Pages<'_>, candidate: Value) -> 
             return Err(Error::Citation);
         }
         let mut evidence = finding.to_owned();
+        let mut retired = observation.removed_paths;
+        removed.extend(retired.iter().cloned());
         let mut group = Vec::new();
         let mut add = |body: &str, refs: Vec<Citation>| -> Result<()> {
             if refs.is_empty() || items.len() == 64 {
@@ -264,10 +269,14 @@ pub(crate) fn observations(plan: &Plan, pages: &Pages<'_>, candidate: Value) -> 
             let observed: BTreeSet<_> = refs.iter().map(|c| c.path.clone()).collect();
             paths.extend(observed.iter().cloned());
             citations.insert(items.len(), refs);
-            items.push(json!({
+            let mut item = json!({
                 "criterion_id":source.criterion_id(),"requirement":source.text,"status":"passed",
                 "evidence_kind":"inspection","evidence":body,"dependency_paths":observed,"process_ids":[],
-            }));
+            });
+            if !retired.is_empty() {
+                item["removed_paths"] = json!(std::mem::take(&mut retired));
+            }
+            items.push(item);
             Ok(())
         };
         for quote in observation.citations {
@@ -288,7 +297,7 @@ pub(crate) fn observations(plan: &Plan, pages: &Pages<'_>, candidate: Value) -> 
     Ok((
         json!({
             "status":"passed","summary":"Source observations resolved against the current pages.",
-            "findings":[],"dependency_paths":paths,"affected_paths":[],"process_ids":[],"acceptance_items":items,
+            "findings":[],"dependency_paths":paths,"affected_paths":removed,"process_ids":[],"acceptance_items":items,
         }),
         citations,
     ))

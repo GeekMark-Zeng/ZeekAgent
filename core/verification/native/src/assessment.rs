@@ -44,6 +44,8 @@ pub enum Issue {
     Recovery,
     UncoveredChange,
     Regression,
+    RegressionLimit,
+    RemovalLimit,
     Independent,
     Blocked,
     Failure,
@@ -75,6 +77,8 @@ pub struct Item {
     pub coverage_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub obligation_id: Option<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub removed_paths: BTreeSet<String>,
     pub evidence: String,
     pub dependency_paths: Vec<String>,
     pub process_ids: Vec<String>,
@@ -96,6 +100,7 @@ impl Item {
             criterion_id: value["criterion_id"].as_str().map(String::from),
             coverage_id: value["coverage_id"].as_str().map(String::from),
             obligation_id: value["obligation_id"].as_str().map(String::from),
+            removed_paths: BTreeSet::new(),
             evidence: value["evidence"].as_str().unwrap_or_default().into(),
             dependency_paths: words(&value["dependency_paths"]),
             process_ids: words(&value["process_ids"]),
@@ -702,7 +707,7 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
         return Err(crate::Error::Plan);
     }
     let pages = Pages::collect(plan, facts)?;
-    let (candidate, citations) = if report.get("observations").is_some()
+    let (mut candidate, citations) = if report.get("observations").is_some()
         || report.get("finding").is_some()
         || report.get("citations").is_some()
     {
@@ -710,9 +715,12 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
     } else {
         (report, BTreeMap::new())
     };
+    let removals = crate::removals::take(&mut candidate)?;
     let (report, bindings) = normalize(plan, candidate)?;
-    let CoverageReview { items, mut issues } =
-        evaluate(plan, facts, &report, Some(&pages), citations);
+    let CoverageReview {
+        mut items,
+        mut issues,
+    } = evaluate(plan, facts, &report, Some(&pages), citations);
     if facts
         .processes
         .iter()
@@ -723,13 +731,18 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
     let affected = words(&report["affected_paths"])
         .into_iter()
         .collect::<BTreeSet<_>>();
+    let ordinary = plan.removed_files();
+    let confirmed =
+        crate::removals::verify(plan, &ordinary, &bindings, &affected, &mut items, removals);
     let replacements = crate::regression::replaced_deletions(plan, &items);
     if words(&report["dependency_paths"])
         .iter()
         .any(|p| !plan.readable.contains(p))
-        || affected
-            .iter()
-            .any(|p| !plan.readable.contains(p) && !replacements.contains(p.as_str()))
+        || affected.iter().any(|p| {
+            !plan.readable.contains(p)
+                && !ordinary.contains_key(p.as_str())
+                && !replacements.contains(p.as_str())
+        })
     {
         issues.insert(Issue::Permission);
     }
@@ -781,7 +794,8 @@ pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Asse
     }
     if plan.changed_paths.iter().any(|p| {
         if !plan.snapshot.manifest.files.contains_key(p) {
-            return !affected.contains(p) || !replacements.contains(p.as_str());
+            return !affected.contains(p)
+                || (!replacements.contains(p.as_str()) && !confirmed.contains(p));
         }
         !items.iter().any(|item| {
             item.status == Status::Passed

@@ -38,6 +38,14 @@ A launcher declaring `*args` can return `prefix + list(args)`. This form require
 
 The [unittest parser](../../core/verification/native/src/command.rs) supplies method identities to suggestions, readiness checks, formal verification and Windows launch records. For example, `test_save (orders.Store)` and `test_save (orders.Store.test_save)` identify the same method. If it appears twice in one receipt, even with one skip, it is ambiguous. Launch calls and assertions must be reachable and the test helper must retain its original binding. A single recorded launch cannot prove a restart.
 
+### How deletions are verified
+
+For a [deleted non-test file](../../core/verification/native/src/removals.rs), the service checks permission, the recorded original bytes, the continuous change history and the absence of the path from the current snapshot. The reviewer links each `removed_paths` entry to the original request and a current replacement. Execution needs a verified assertion. A documentation-only inspection needs a quotation from the current source. The report records deletions in `affected_paths`. Test deletions still require replacement coverage.
+
+For directory removal and Git checkout, paired snapshots establish file changes even when an operation only partially completes. An unknown outcome still requires reconciliation. A tool's success alone cannot establish a file change.
+
+The [report format](../../contracts/schemas/verification-report.schema.json) holds 64 observations and 256 affected paths. More than 64 changed existing test files or 256 deleted files cannot fit. The service keeps all changes, reports the limit and stops automatic review. The same acceptance criteria apply to every file.
+
 ### When another review is useful
 
 The [scheduler](../../apps/server/src/review.rs) compares snapshots, capture configuration, check definitions, policy revisions and execution records across recovery. Both ordinary and Goal workflows allow a focused follow-up. If recovery adds no information after a rejected verdict, the gap stays open. A successful content read within scope can trigger another source review. Directory listings, failed reads and progress updates do not count as reading source content. Transient service failures retain their recovery route.

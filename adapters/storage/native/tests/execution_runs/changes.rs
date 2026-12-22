@@ -70,6 +70,30 @@ async fn diff(svc: &Fixture<'_>, lease: &Lease, params: &[(&str, &str)]) -> Resu
 }
 
 #[tokio::test]
+async fn the_session_shows_the_same_partial_changes_as_the_interrupted_run() {
+    for outcome in [effects::Outcome::Failed, effects::Outcome::Unknown] {
+        setup(async |svc| {
+            let lease = activate(svc).await?;
+            let id = begin_op(svc, &lease, "interrupted").await?;
+            point(svc, &lease, &id, false, b"original\n").await?;
+            point(svc, &lease, &id, true, b"partial\n").await?;
+            let own = lease.clone();
+            svc.write(move |db, req| {
+                effects::settle(db, req, Owner::Run(&own), &id, outcome, Value::Null)?;
+                Ok(())
+            })
+            .await?;
+            let run = query(svc, &lease, "getRunChanges", &[]).await?;
+            let latest = query(svc, &lease, "getSessionFileChanges", &[]).await?;
+            assert_eq!(run["files"][0]["path"], "note.txt");
+            assert_eq!(latest, run, "{}", outcome.status());
+            Ok(())
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
 async fn partial_run_change_is_immutable_and_only_notifies_once() {
     setup(async |svc| {
         let lease = activate(svc).await?;

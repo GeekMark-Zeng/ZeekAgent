@@ -186,6 +186,7 @@ pub(crate) fn prepare(
         strategy,
         metadata: Value::Null,
         changes: json!({"files":[]}),
+        removal_sources: Default::default(),
         evidence: records,
         failures: Default::default(),
         closed_manifest: Some(closed),

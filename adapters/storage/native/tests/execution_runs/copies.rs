@@ -236,6 +236,15 @@ pub(super) async fn activate(svc: &Fixture<'_>) -> Result<Lease> {
 }
 
 pub(super) async fn begin_op(svc: &Fixture<'_>, lease: &Lease, key: &str) -> Result<String> {
+    begin_action(svc, lease, key, "run_command").await
+}
+
+async fn begin_action(
+    svc: &Fixture<'_>,
+    lease: &Lease,
+    key: &str,
+    tool: &'static str,
+) -> Result<String> {
     use zeekagent_storage::effects::{self, Owner, Plan};
     let own = lease.clone();
     let name = key.to_owned();
@@ -247,7 +256,7 @@ pub(super) async fn begin_op(svc: &Fixture<'_>, lease: &Lease, key: &str) -> Res
             Plan {
                 key: &name,
                 invocation: None,
-                action: json!({"tool":"run_command"}),
+                action: json!({"tool":tool}),
                 target: json!({"workspace_id":own.workspace_id}),
                 context: json!({"mode":"trusted_local","working_copy_id":own.working_copy_id}),
                 permission_epoch: 1,
@@ -262,6 +271,96 @@ pub(super) async fn begin_op(svc: &Fixture<'_>, lease: &Lease, key: &str) -> Res
         Ok(id)
     })
     .await
+}
+
+#[tokio::test]
+async fn a_failed_operation_cannot_hide_a_captured_partial_workspace_change() {
+    use zeekagent_storage::effects::{self, Outcome, Owner};
+    for tool in ["git_pull", "delete_directory", "run_shell"] {
+        setup(async |svc| {
+            let lease = activate(svc).await?;
+            let op = begin_action(svc, &lease, "partial", tool).await?;
+            point(svc, &lease, &op, false, b"before").await?;
+            point(svc, &lease, &op, true, b"after").await?;
+            let record = svc
+                .write(move |db, req| {
+                    effects::settle(
+                        db,
+                        req,
+                        Owner::Run(&lease),
+                        &op,
+                        Outcome::Failed,
+                        json!({"error":"Partial external change."}),
+                    )?;
+                    execution::recorded_changes(db, &lease.run_id)
+                })
+                .await?;
+            assert_eq!(record["total"], 1, "{tool}");
+            assert_eq!(record["files"][0]["before_hash"], digest(b"before"));
+            assert_eq!(record["files"][0]["after_hash"], digest(b"after"));
+            Ok(())
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn a_captured_change_does_not_settle_an_interrupted_checkout() {
+    use zeekagent_storage::effects::{self, Outcome, Owner};
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let op = begin_action(svc, &lease, "interrupted", "git_pull").await?;
+        point(svc, &lease, &op, false, b"before").await?;
+        point(svc, &lease, &op, true, b"partial").await?;
+        let record = svc
+            .write(move |db, req| {
+                effects::settle(
+                    db,
+                    req,
+                    Owner::Run(&lease),
+                    &op,
+                    Outcome::Unknown,
+                    Value::Null,
+                )?;
+                assert!(effects::ensure_settled(db, Some(&lease.run_id), None).is_err());
+                execution::recorded_changes(db, &lease.run_id)
+            })
+            .await?;
+        assert_eq!(record["unknown_operations"], 1);
+        assert_eq!(record["total"], 1);
+        assert_eq!(record["files"][0]["after_hash"], digest(b"partial"));
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_successful_action_without_a_captured_difference_is_not_a_file_change() {
+    use zeekagent_storage::effects::{self, Outcome, Owner};
+    for tool in ["git_pull", "delete_directory"] {
+        setup(async |svc| {
+            let lease = activate(svc).await?;
+            let op = begin_action(svc, &lease, "unchanged", tool).await?;
+            point(svc, &lease, &op, false, b"same").await?;
+            point(svc, &lease, &op, true, b"same").await?;
+            let record = svc
+                .write(move |db, req| {
+                    effects::settle(
+                        db,
+                        req,
+                        Owner::Run(&lease),
+                        &op,
+                        Outcome::Succeeded,
+                        json!({"status":"completed","changed_count":9}),
+                    )?;
+                    execution::recorded_changes(db, &lease.run_id)
+                })
+                .await?;
+            assert_eq!(record["total"], 0, "{tool}");
+            Ok(())
+        })
+        .await;
+    }
 }
 
 pub(super) async fn point(

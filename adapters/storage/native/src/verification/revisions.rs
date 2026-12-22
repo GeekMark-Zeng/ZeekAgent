@@ -107,6 +107,35 @@ fn before_size(db: &Connection, active: &FrozenReview, file: &Value) -> Result<O
     Ok(meta["byte_length"].as_u64().filter(|_| valid))
 }
 
+/// Net deletions have no current file that a reviewer could reopen. Resolve
+/// the original operation and its artifact while ownership is still frozen.
+pub(super) fn removal_sources(
+    db: &Connection,
+    active: &FrozenReview,
+) -> Result<BTreeMap<String, u64>> {
+    let mut sizes = BTreeMap::new();
+    for file in active.changes["files"].as_array().ok_or_else(conflict)? {
+        if file["kind"] != "delete" {
+            continue;
+        }
+        if file["continuous"] != true
+            || !file["after_hash"].is_null()
+            || !file["after_artifact_id"].is_null()
+        {
+            return Err(conflict());
+        }
+        let size = before_size(db, active, file)?.ok_or_else(conflict)?;
+        let hash = field(file, "before_hash")?;
+        if sizes
+            .insert(hash.to_owned(), size)
+            .is_some_and(|old| old != size)
+        {
+            return Err(conflict());
+        }
+    }
+    Ok(sizes)
+}
+
 impl OriginRequest {
     fn sources(&self, db: &Connection, candidates: &[Change]) -> Result<BTreeMap<String, u64>> {
         let active = self.authorize(db)?;

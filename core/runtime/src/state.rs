@@ -264,6 +264,16 @@ impl Cursor {
             self.step = Step::Review;
         }
     }
+    /// A checkout or recursive operation can have a real file delta even
+    /// when the tool failed. Only the host's durable change set counts.
+    pub fn observe_changes(&mut self, changed_files: u64) {
+        if changed_files > 0 {
+            self.edited = true;
+            if self.step == Step::Complete {
+                self.step = Step::Review;
+            }
+        }
+    }
     pub fn cycle(&self) -> u64 {
         self.cycle
     }

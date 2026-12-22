@@ -340,6 +340,34 @@ fn freeze(
 }
 
 impl Runs {
+    /// A checkout or recursive delete can fail after publishing only some
+    /// files. Retain a paired observation if the original lease still permits
+    /// one. A snapshot cannot make an ambiguous operation successful.
+    pub(super) async fn interrupted_tree(
+        &self,
+        owner: Arc<Lease>,
+        operation: String,
+        cancel: &Cancellation,
+    ) -> ResultKind {
+        let actor = owner.clone();
+        let id = operation.clone();
+        let req = call(&self.store, "inspectInterruptedTree");
+        if !cancel.cancelled()
+            && self
+                .store
+                .read(move |db| effects::authority(db, &req, &actor, &id).map(|_| ()))
+                .await
+                .is_ok()
+        {
+            // A missing, revoked or unstable capture leaves the operation
+            // held for manual reconciliation in exactly the same state.
+            let _ = self
+                .capture(owner, Stage::After(operation), None, false, cancel)
+                .await;
+        }
+        ResultKind::Unknown
+    }
+
     pub(super) async fn capture(
         &self,
         owner: Arc<Lease>,

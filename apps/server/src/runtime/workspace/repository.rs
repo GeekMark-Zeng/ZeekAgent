@@ -276,7 +276,11 @@ impl Runs {
         };
         let mut result = match outcome {
             Err(_) | Ok(Err(native::Error::Unknown(_) | native::Error::FileRecoveryRequired)) => {
-                return Ok(ResultKind::Unknown);
+                return Ok(if before.is_some() {
+                    self.interrupted_tree(live.owner, operation, cancel).await
+                } else {
+                    ResultKind::Unknown
+                });
             }
             Ok(Err(error)) => return Ok(ResultKind::Error(reason(&error))),
             Ok(Ok(value)) => value,

@@ -239,6 +239,28 @@ fn unsuccessful_program_may_have_changed_the_checkout() {
 }
 
 #[test]
+fn checkout_review_uses_the_recorded_files_not_the_tool_exit_code() {
+    for name in ["git_pull", "delete_directory"] {
+        for failed in [false, true] {
+            let mut before = cursor();
+            let action = call(name, json!({}));
+            before
+                .accepted(&response(vec![action.clone()]), "operation")
+                .unwrap();
+            before.settled(&action, name, failed, "receipt").unwrap();
+            before.accepted(&response(vec![]), "answer").unwrap();
+            before.observe_changes(0);
+            assert_eq!(before.step(), Step::Complete);
+            let mut restored =
+                Cursor::resume(before.checkpoint().unwrap(), "run", 1, "actor").unwrap();
+            restored.observe_changes(1);
+            restored.observe_changes(0);
+            assert_eq!(restored.step(), Step::Review);
+        }
+    }
+}
+
+#[test]
 fn failed_probe_cannot_become_an_unchecked_success() {
     for name in ["run_validation", "run_browser"] {
         let mut c = cursor();

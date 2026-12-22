@@ -298,6 +298,11 @@ pub fn citation_patch(
 /// Return a provider-neutral proposal schema. Runtime validation remains
 /// authoritative even for providers that do not implement JSON Schema.
 pub fn submission_schema(inspection: bool, abbreviate: bool) -> Value {
+    let removals = json!({
+        "type":"array","minItems":1,"maxItems":256,"uniqueItems":true,
+        "items":{"type":"string","minLength":1,"maxLength":4096},
+        "description":"Deleted non-test files covered by this original requirement and current replacement evidence."
+    });
     if inspection {
         return json!({
             "type":"object","additionalProperties":false,"required":["observations"],
@@ -305,6 +310,7 @@ pub fn submission_schema(inspection: bool, abbreviate: bool) -> Value {
                 "type":"object","additionalProperties":false,"required":["criterion_id","finding","citations"],
                 "properties":{
                     "criterion_id":{"type":"string","pattern":"^criterion:[a-f0-9]{64}$"},
+                    "removed_paths":removals,
                     "finding":{"type":"string","minLength":1,"maxLength":2048,
                         "description":"Answer the assigned passage directly. The service computes physical line numbers."},
                     "citations":{"type":"array","minItems":1,"maxItems":64,"items":{
@@ -350,6 +356,7 @@ pub fn submission_schema(inspection: bool, abbreviate: bool) -> Value {
         "uniqueItems":true,"maxItems":256,
         "description":"Original passage labels such as p1. One observation can support several passages."
     });
+    schema["$defs"]["AcceptanceEvidence"]["properties"]["removed_paths"] = removals;
     schema["properties"]["source_bindings"] = json!({
         "type":"array","maxItems":256,
         "items":{"type":"array","maxItems":64,"uniqueItems":true,

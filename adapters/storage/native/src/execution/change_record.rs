@@ -336,11 +336,11 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
     if let Some(copy) = &run.copy {
         let mut q = db.prepare_cached(
             "SELECT o.id FROM zeek_operations o
-             WHERE o.run_id=?1 AND o.status<>'failed'
+             WHERE o.run_id=?1
                AND json_extract(o.snapshot_json,'$.execution_context.working_copy_id')=?2
-               AND (json_extract(o.snapshot_json,'$.normalized_action.tool')
+               AND ((o.status<>'failed' AND (json_extract(o.snapshot_json,'$.normalized_action.tool')
                          IN ('write_file','edit_file','delete_file','apply_publication_file')
-                   OR json_array_length(o.snapshot_json,'$.normalized_action.changes')>0
+                   OR json_array_length(o.snapshot_json,'$.normalized_action.changes')>0))
                    OR EXISTS (SELECT 1 FROM zeek_capture_links l WHERE l.operation_id=o.id))
              ORDER BY o.created_at, o.rowid",
         )?;
@@ -374,7 +374,15 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
                 operation: id,
             };
             match field(&op, "status")? {
-                "unknown" => unknown += 1,
+                // A paired capture proves a change, never completion. In
+                // particular, do not project a failed tool's proposed writes.
+                "unknown" => {
+                    unknown += 1;
+                    source.snapshots(&mut ledger)?;
+                }
+                "failed" => {
+                    source.snapshots(&mut ledger)?;
+                }
                 "not_started" | "running" => active += 1,
                 "succeeded" if !source.snapshots(&mut ledger)? => {
                     source.recorded(&op, &mut ledger)?

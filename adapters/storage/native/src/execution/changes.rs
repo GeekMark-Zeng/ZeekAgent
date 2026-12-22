@@ -49,14 +49,17 @@ fn revision(req: &Call, record: &Value) -> Result<()> {
 
 fn latest(db: &Connection, id: &str) -> Result<Value> {
     require_session(db, id, false)?;
-    let mut query=db.prepare_cached(
+    let mut query = db.prepare_cached(
         "SELECT r.id FROM zeek_runs r WHERE r.session_id=?1
-          AND EXISTS(SELECT 1 FROM zeek_operations o WHERE o.run_id=r.id AND o.status='succeeded'
-          AND (json_extract(o.snapshot_json,'$.normalized_action.tool')
-              IN ('write_file','edit_file','delete_file','apply_publication_file')
-              OR json_array_length(o.snapshot_json,'$.normalized_action.changes')>0
-              OR EXISTS(SELECT 1 FROM zeek_capture_links l WHERE l.operation_id=o.id AND l.stage='after')))
-         ORDER BY r.created_at DESC,r.rowid DESC"
+          AND EXISTS(SELECT 1 FROM zeek_operations o WHERE o.run_id=r.id
+            AND o.status IN ('succeeded','failed','unknown')
+            AND ((o.status='succeeded' AND (json_extract(o.snapshot_json,'$.normalized_action.tool')
+                  IN ('write_file','edit_file','delete_file','apply_publication_file')
+                  OR json_array_length(o.snapshot_json,'$.normalized_action.changes')>0))
+              OR EXISTS(SELECT 1 FROM zeek_capture_links l
+                  JOIN zeek_capture_changes f ON f.snapshot_id=l.snapshot_id
+                  WHERE l.operation_id=o.id AND l.stage='after')))
+         ORDER BY r.created_at DESC,r.rowid DESC",
     )?;
     for run in query.query_map([id], |r| r.get::<_, String>(0))? {
         let data = change_record::recorded_changes(db, &run?)?;

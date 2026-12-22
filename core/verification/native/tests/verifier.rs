@@ -209,3 +209,5 @@ fn review(plan: &mut Plan, facts: &mut Facts, role: Role) {
 
 #[path = "verifier/regression.rs"]
 mod regression;
+#[path = "verifier/removals.rs"]
+mod removals;

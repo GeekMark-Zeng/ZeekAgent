@@ -60,6 +60,21 @@ pub(super) fn request(
         "policy":plan.strategy,
     });
     let changes = plan.regression_obligations();
+    let removals = plan.removed_files();
+    if !removals.is_empty() {
+        description["removed_files"] = json!(
+            removals
+                .iter()
+                .map(|(path, before)| json!({"path":path,"before":before}))
+                .collect::<Vec<_>>()
+        );
+        description["removal_review"] = json!(concat!(
+            "For each deleted non-test file, put its original path in removed_paths on exactly one ",
+            "observation for the original requirement. Verify the replacement with a current executed ",
+            "assertion or, for document-only inspection, a verified quotation. In full reports list ",
+            "the deletion in affected_paths, never dependency_paths. Block unverified removals."
+        ));
+    }
     if !changes.is_empty() {
         description["regression_obligations"] = json!(changes);
         description["coverage_review"] = json!(concat!(

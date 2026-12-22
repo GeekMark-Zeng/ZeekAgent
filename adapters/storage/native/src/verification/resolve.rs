@@ -365,10 +365,31 @@ impl FrozenReview {
             .map_err(|_| conflict())?;
         let mut changed_paths = BTreeSet::new();
         let mut previous_versions = BTreeMap::new();
+        // Verify bytes outside the writer. A matching hash alone never
+        // authorizes a read, and the original bytes are not sent to a model.
+        for (hash, size) in &self.removal_sources {
+            load_blob(dir, hash, *size, OBJECT_LIMIT)?;
+        }
+        let present = if self.removal_sources.is_empty() {
+            BTreeSet::new()
+        } else {
+            current
+                .files
+                .keys()
+                .chain(&current.directories)
+                .map(|k| k.to_lowercase())
+                .collect()
+        };
         for entry in self.changes["files"].as_array().ok_or_else(conflict)? {
             let key = field(entry, "path")?;
             if entry["continuous"] != true
                 || entry["after_hash"] != json!(current.files.get(key).map(|v| &v.digest))
+                || entry["after_hash"].is_null()
+                    && (entry["kind"] != "delete"
+                        || present.contains(&key.to_lowercase())
+                        || !self
+                            .removal_sources
+                            .contains_key(field(entry, "before_hash")?))
             {
                 return Err(conflict());
             }

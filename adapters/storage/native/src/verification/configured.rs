@@ -294,7 +294,7 @@ impl Checks {
                 continue;
             }
             let name = field(rule, "name")?;
-            let id = format!("project-check/{name}");
+            let id = format!("{}{name}", zeekagent_verification::PROJECT_CHECK_PREFIX);
             let text = field(rule, "instructions")?;
             req.extend_turn(&id, text, rule["requires_process"] == true)
                 .map_err(|_| conflict())?;

@@ -48,6 +48,12 @@ fn description(issue: Issue) -> &'static str {
         Issue::Browser => "A browser action, viewport or result could not be verified.",
         Issue::Recovery => "The full recovery sequence has not been verified.",
         Issue::Regression => "A changed or removed test needs verified replacement coverage.",
+        Issue::RegressionLimit => {
+            "The report has 64 observation slots. All changed tests still require coverage."
+        }
+        Issue::RemovalLimit => {
+            "The report has 256 affected path slots. All deleted files still require coverage."
+        }
         Issue::UncoveredChange => "The evidence does not cover all modified files.",
         Issue::Independent => "The independent decision is still outstanding.",
         Issue::Blocked => "The observer reported an unresolved check.",
@@ -163,6 +169,11 @@ impl Assessment {
             }
             if let Some(id) = &row.obligation_id {
                 literal(&mut out, id)
+            }
+            for path in &row.removed_paths {
+                if let Some(digest) = plan.previous_versions.get(path) {
+                    literal(&mut out, &format!("Removed {path}  {digest}"));
+                }
             }
             literal(&mut out, &row.evidence);
             for &issue in &row.issues {

@@ -98,6 +98,31 @@ pub struct TestChange<'a> {
 }
 
 impl Plan {
+    /// Only mandatory, non-shareable positions count against the wire
+    /// format: one observation per changed test and one path per deletion.
+    pub fn report_limit(&self) -> Option<Issue> {
+        if self.previous_versions.len() <= 64 {
+            return None;
+        }
+        let mut tests = 0;
+        let mut removed = 0;
+        for path in self.previous_versions.keys() {
+            if test_source(path) {
+                tests += 1;
+                if tests > 64 {
+                    return Some(Issue::RegressionLimit);
+                }
+            }
+            if !self.snapshot.manifest.contains(path) {
+                removed += 1;
+                if removed > 256 {
+                    return Some(Issue::RemovalLimit);
+                }
+            }
+        }
+        None
+    }
+
     pub(crate) fn high_risk_changes(&self) -> bool {
         let mut executable = false;
         let mut existing = false;
@@ -194,6 +219,9 @@ pub(crate) fn enforce(
     items: &mut [Item],
     issues: &mut BTreeSet<Issue>,
 ) {
+    if let Some(reason) = plan.report_limit() {
+        issues.insert(reason);
+    }
     let mut observed = BTreeMap::<String, Vec<usize>>::new();
     for (i, item) in items.iter().enumerate() {
         if let Some(id) = &item.obligation_id {

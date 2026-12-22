@@ -168,6 +168,17 @@ pub fn boundary(db: &Connection, req: &Call, frame: &mut Frame) -> Result<bool> 
     if applied {
         zeekagent_storage::delegations::track_inputs(db, req, &frame.owner)?;
     }
+    // This is also reached when reopening a saved, undelivered response.
+    // Recheck the authoritative net effect, never an SDK count or tool name.
+    if frame.cursor.step() == Step::Complete && frame.owner.working_copy_id.is_some() {
+        let changes = execution::recorded_changes(db, &frame.owner.run_id)?;
+        if changes["unknown_operations"] != 0 || changes["active_operations"] != 0 {
+            return Err(Error::outstanding());
+        }
+        frame
+            .cursor
+            .observe_changes(changes["total"].as_u64().ok_or_else(invalid)?);
+    }
     Ok(applied)
 }
 
@@ -223,11 +234,26 @@ fn verdict(
         frame.cursor.repair = Some(json!({"issues":report["issues"],"items":items}));
         return Ok(None);
     }
+    let issue = |code: &str| {
+        report["issues"]
+            .as_array()
+            .is_some_and(|items| items.iter().any(|v| v == code))
+    };
     let (verdict, reason) = match (decision.next, report["status"].as_str()) {
         (Next::Complete, Some("passed")) => ("verified", None),
         (Next::Preserve | Next::RepairProduct, Some("failed")) => {
             ("failed", Some("Verification found unresolved defects."))
         }
+        (Next::Preserve, Some("blocked")) if issue("regression_limit") => (
+            "blocked",
+            Some("The report can cover only 64 changed tests. All changes were preserved."),
+        ),
+        (Next::Preserve, Some("blocked")) if issue("removal_limit") => (
+            "blocked",
+            Some(
+                "The report can list only 256 affected paths. All deletions were preserved for review.",
+            ),
+        ),
         (Next::Preserve | Next::RepairProduct, Some("blocked")) => (
             "blocked",
             Some("Verification did not establish all requirements."),

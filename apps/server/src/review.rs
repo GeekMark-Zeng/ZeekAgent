@@ -322,6 +322,17 @@ pub(crate) async fn review(
         return Err(invalid());
     }
     let initial = resolve(host, store, lease.clone(), parent).await?;
+    if initial.plan().report_limit().is_some() {
+        let blocked = prompt::block(
+            "The report format cannot represent every required observation or path. All changes were preserved.",
+        );
+        let report = report
+            .filter(|value| value["status"] == "failed")
+            .unwrap_or(blocked);
+        return Ok(Review::Decided(
+            conclude(store, lease, initial, report, false).await?,
+        ));
+    }
     if initial.skip_project_review() {
         return Ok(Review::NotSelected);
     }

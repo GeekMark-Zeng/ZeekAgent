@@ -122,7 +122,9 @@ impl Runs {
                 summary["after_snapshot_id"] = json!(after.id);
                 Ok(ResultKind::Body(summary))
             }
-            Ok(Err(native::Error::FileRecoveryRequired)) | Err(_) => Ok(ResultKind::Unknown),
+            Ok(Err(native::Error::FileRecoveryRequired)) | Err(_) => Ok(self
+                .interrupted_tree(live.owner, live.operation, cancel)
+                .await),
             Ok(Err(error)) => Ok(ResultKind::Error(reason(&error))),
         }
     }

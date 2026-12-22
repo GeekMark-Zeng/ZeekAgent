@@ -146,10 +146,14 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
                 Status::Failed => "failed",
                 _ => "blocked",
             };
-            json!({"status":status,"requirement":item.requirement,"evidence":item.evidence,
+            let mut summary = json!({"status":status,"requirement":item.requirement,"evidence":item.evidence,
             "criterion_id":item.criterion_id,"coverage_id":item.coverage_id,"obligation_id":item.obligation_id,
             "issues":item.issues,
-            "dependency_paths":item.dependency_paths,"process_ids":item.process_ids})
+            "dependency_paths":item.dependency_paths,"process_ids":item.process_ids});
+            if !item.removed_paths.is_empty() {
+                summary["removed_paths"] = json!(item.removed_paths);
+            }
+            summary
         })
         .collect::<Vec<_>>();
     checkpoint["acceptance_items"] = json!(items);

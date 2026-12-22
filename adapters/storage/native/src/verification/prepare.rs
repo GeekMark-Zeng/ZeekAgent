@@ -41,6 +41,7 @@ pub struct FrozenReview {
     pub(super) strategy: Strategy,
     pub(super) metadata: Value,
     pub(super) changes: Value,
+    pub(super) removal_sources: BTreeMap<String, u64>,
     pub(super) evidence: Vec<Trusted>,
     pub(super) failures: BTreeSet<String>,
     pub(super) closed_manifest: Option<zeekagent_verification::Manifest>,
@@ -299,7 +300,7 @@ pub fn prepare(
         metadata["manifest"]
     ]));
     let key = project.bind(key);
-    Ok(FrozenReview {
+    let mut review = FrozenReview {
         project,
         abbreviate: super::abbreviations(lease),
         epoch: req.epoch.clone(),
@@ -312,10 +313,20 @@ pub fn prepare(
         strategy,
         metadata,
         changes,
+        removal_sources: BTreeMap::new(),
         evidence: records,
         failures,
         closed_manifest: None,
-    })
+    };
+    review.removal_sources = super::revisions::removal_sources(db, &review)?;
+    if !review.removal_sources.is_empty() {
+        review.key = digest(&json!([
+            "removal-inputs/1",
+            review.key,
+            review.removal_sources
+        ]));
+    }
+    Ok(review)
 }
 
 /// Freeze the assignment on the original texts, never on a model summary.
