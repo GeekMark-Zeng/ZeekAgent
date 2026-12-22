@@ -278,8 +278,30 @@ impl Runs {
                         .map_err(|_| invalid())?;
                     let req = call(&self.store, "askUser");
                     let prompt = arguments["prompt"].as_str().ok_or_else(invalid)?.to_owned();
-                    let schema = json!({"type":"object","required":["content_blocks"],
-                        "properties":{"content_blocks":{"type":"array","minItems":1}}});
+                    // Suggestions are examples, so a typed answer remains valid. A
+                    // question cannot introduce new attachments or tool bindings.
+                    let options = arguments["options"]
+                        .as_array()
+                        .map(Vec::as_slice)
+                        .unwrap_or_default();
+                    let schema = json!({
+                        "type":"object","required":["content_blocks"],
+                        "properties":{
+                            "attachments":{"type":"array","maxItems":0},
+                            "mentioned_agents":{"type":"array","maxItems":0},
+                            "selected_skill_ids":{"type":"array","maxItems":0},
+                            "content_blocks":{
+                                "type":"array","minItems":1,"maxItems":1,
+                                "items":{
+                                    "type":"object","required":["type","text"],
+                                    "properties":{
+                                        "type":{"const":"text"},
+                                        "text":{"type":"string","minLength":1,"maxLength":16384,"examples":options},
+                                    },
+                                },
+                            },
+                        },
+                    });
                     self.store
                         .write(move |db| {
                             journal::save(db, &req, &frame)?;
