@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { extractFile, getRawHeader, listPackage } from "@electron/asar";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { parse } from "yaml";
-import { verifyRuntime } from "../../tooling/packaging/native-runtime.mjs";
+import { nativePrograms, verifyRuntime } from "../../tooling/packaging/native-runtime.mjs";
 
 const studio = resolve(import.meta.dirname, "../..");
 const config = parse(
@@ -20,6 +21,25 @@ const root = resolve(
 const executable = join(root, "zeekagent-studio.exe");
 const resources = join(root, "resources");
 const app = join(resources, "app.asar");
+
+test("packaged service programs have no dependency on a developer runtime", { skip: process.platform !== "win32" }, () => {
+  // Clearing PATH still leaves the build machine's VC runtime in System32.
+  const installer = join(process.env["ProgramFiles(x86)"], "Microsoft Visual Studio/Installer/vswhere.exe");
+  const options = { encoding: "utf8", windowsHide: true };
+  const tool = execFileSync(installer, [
+    "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+    "-find", String.raw`VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe`, "-utf8",
+  ], options).split(/\r?\n/).find((name) => name && existsSync(name));
+  assert.ok(tool, "Install the Windows x64 MSVC build tools to inspect the shipped binaries.");
+  const imports = [];
+  for (const name of [...nativePrograms, "wxc-exec.exe", "browser_sdk/node.exe"]) {
+    const output = execFileSync(tool, ["/nologo", "/dependents", join(resources, "core-runtime", name)], options);
+    assert.match(output, /kernel32\.dll/i, name);
+    for (const dll of output.match(/^\s*(?:vcruntime|msvcp\d|msvcr\d|concrt|python|node)\S*\.dll\s*$/gim) ?? [])
+      imports.push([name, dll.trim()]);
+  }
+  assert.deepEqual(imports, []);
+});
 
 test("the distribution carries only the Studio application archive", () => {
   assert.deepEqual(

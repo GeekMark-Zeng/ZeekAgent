@@ -47,7 +47,7 @@
       "type": "cppvsdbg",
       "request": "attach",
       "processId": "${input:managedServicePid}",
-      "symbolSearchPath": "${workspaceFolder}/target/release"
+      "symbolSearchPath": "${workspaceFolder}/target/x86_64-pc-windows-msvc/release"
     }
   ],
   "inputs": [

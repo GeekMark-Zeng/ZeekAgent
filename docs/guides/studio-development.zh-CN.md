@@ -50,7 +50,7 @@ $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [gui
 npm run desktop:dev
 ~~~
 
-在 VS Code 中运行 **ZeekAgent: Full stack**，启动桌面宿主并附加本地 Vite 渲染器。调试 Rust 时，在启动完成后选 **CoreService: Attach native**。打开配置目录中的 `logs\studio-dev.log`，找到本次启动的 `service_ready` 事件，填写 `fields.service_pid`。这是本次启动已核对的 `zeekagent-server.exe` 进程号。保留当前构建及 `target\release` 下对应的符号文件。
+在 VS Code 中运行 **ZeekAgent: Full stack**，启动桌面宿主并附加本地 Vite 渲染器。调试 Rust 时，在启动完成后选 **CoreService: Attach native**。打开配置目录中的 `logs\studio-dev.log`，找到本次启动的 `service_ready` 事件，填写 `fields.service_pid`。这是本次启动已核对的 `zeekagent-server.exe` 进程号。保留当前构建及 `target\x86_64-pc-windows-msvc\release` 下对应的符号文件。
 
 ### 数据目录与程序更新
 
@@ -70,3 +70,5 @@ npm run desktop:dev
 **启动报错。** 数据目录被占用时，先核对使用它的进程再重新连接。遇到不兼容或无法识别的数据库时，连接窗口会显示数据目录、日志路径和离线工具的帮助命令。请保留原目录。旧模型配置中的 SDK 引用不会触发解释器加载或依赖安装。
 
 **分发。** 在 `.dev/studio-client/releases/electron` 查看产物。分发完整解包目录或安装包。发布前需检查包内容、第三方声明和签名状态。本机构建成功不能证明已经签名。
+
+Windows 封包检查使用 MSVC `dumpbin` 核对 6 个 Rust 程序、隔离执行程序和浏览器 SDK 的 Node 程序所需的动态库。开发机预装的 VC 运行库可能掩盖缺失依赖。发布版 Rust 程序采用静态运行库，导入表检查属于干净系统验收的一部分。

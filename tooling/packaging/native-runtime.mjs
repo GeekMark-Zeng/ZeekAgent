@@ -131,8 +131,14 @@ function notices(root, stage) {
 }
 
 export function prepareNative(root, stage) {
+  // Keep build scripts and procedural macros on the host. Only shipped
+  // targets (including their C dependencies) use the static MSVC runtime.
   const builds = checked(root, "cargo", [
     "build",
+    "--target",
+    target,
+    "--config",
+    `target.${target}.rustflags=["-Ctarget-feature=+crt-static"]`,
     "--release",
     "--locked",
     "--bins",

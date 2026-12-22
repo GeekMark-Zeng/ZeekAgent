@@ -50,7 +50,7 @@ $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [gui
 npm run desktop:dev
 ~~~
 
-In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the renderer to the local Vite app. To debug Rust, choose **CoreService: Attach native** after startup. Use `fields.service_pid` from this launch’s `service_ready` event in `logs\studio-dev.log` under the profile. This is the verified `zeekagent-server.exe` process. Use matching symbols from `target\release` and keep the build that produced them.
+In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the renderer to the local Vite app. To debug Rust, choose **CoreService: Attach native** after startup. Use `fields.service_pid` from this launch’s `service_ready` event in `logs\studio-dev.log` under the profile. This is the verified `zeekagent-server.exe` process. Use matching symbols from `target\x86_64-pc-windows-msvc\release` and keep the build that produced them.
 
 ### Data directories and application updates
 
@@ -70,3 +70,5 @@ During observation, keep the exact service and previous program in place. A clea
 **Startup errors.** An occupied directory belongs to another process. Check the owner before reconnecting. For an incompatible or unfamiliar database, the connection dialog points to the data and log paths and offers the offline tool’s help. Keep the original directory intact. An old provider reference cannot cause the desktop to load an interpreter or install dependencies.
 
 **Distribute.** Look under `.dev/studio-client/releases/electron`. Ship the entire unpacked directory or installer. Verify the package, third-party notices and signing status before distribution. A successful local build does not establish release signing.
+
+The Windows packaging check uses MSVC `dumpbin` to inspect the imports of all six Rust programs, the execution broker and the browser SDK's Node binary. A working installation on a developer machine can mask missing VC runtime DLLs. The shipped Rust targets use a static CRT. This import check is one part of the clean Windows test.
