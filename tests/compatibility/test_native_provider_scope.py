@@ -181,3 +181,53 @@ def test_workspace_scope_copy_requires_consent_and_restarts_with_the_same_provid
             assert len(seen) >= 4 and all(seen)
             assert token not in (workspace / ".zeek" / "config.yaml").read_text(encoding="utf8")
         assert token.encode() not in (profile / "native.sqlite3").read_bytes()
+
+
+def test_moving_between_workspaces_never_rewrites_an_unrelated_profile(tmp_path):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    unrelated = profile / "config.yaml"
+    content = b'# User comments are outside both scopes.\r\nschema_version: "1.0"\r\n'
+    with native_client(profile) as client:
+        unrelated.write_bytes(content)
+        source = tmp_path / "Source"
+        target = tmp_path / "Destination"
+        source.mkdir()
+        target.mkdir()
+        original = post(client, "/workspaces", {"root_path": str(source)})
+        destination = post(client, "/workspaces", {"root_path": str(target)})
+        installed = post(
+            client,
+            "/providers",
+            {
+                "definition": {
+                    "name": "local-copy",
+                    "protocol": "openai_chat",
+                    "base_url": "http://127.0.0.1:47005/v1",
+                    "model_profiles": [
+                        dict(
+                            name="fixture",
+                            context_window_tokens=32768,
+                            max_output_tokens=4096,
+                            vision=False,
+                            tool_calling=False,
+                            structured_output=False,
+                        )
+                    ],
+                },
+                "enabled": True,
+                "write_scope": {"scope": "workspace", "workspace_id": original["id"]},
+            },
+        )
+        plan = preview(
+            client,
+            installed["id"],
+            installed["version"],
+            {"scope": "workspace", "workspace_id": destination["id"]},
+        )
+        assert unrelated.read_bytes() == content and str(unrelated) not in str(plan)
+        moved = migrate(client, installed, plan, False, "scope-move", 200)
+        assert moved["provider"]["source"]["scope_id"] == destination["id"]
+        assert unrelated.read_bytes() == content
+        assert b"local-copy" in (target / ".zeek" / "config.yaml").read_bytes()
+        assert b"local-copy" not in (source / ".zeek" / "config.yaml").read_bytes()

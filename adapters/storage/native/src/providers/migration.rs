@@ -310,9 +310,18 @@ pub(super) fn commit(db: &Connection, req: &Call) -> Result<Reply> {
     )
 }
 
-pub(crate) fn rewrites(db: &Connection, req: &Call) -> Result<BTreeMap<String, Value>> {
+/// Map each authorized configuration scope to its optional settings patch.
+/// The empty key denotes the user profile. Only include it when the plan does.
+pub(crate) fn rewrites(db: &Connection, req: &Call) -> Result<BTreeMap<String, Option<Value>>> {
+    let plan = Plan::authorized(db, req)?;
     let mut changes = BTreeMap::new();
-    for (owner, (_, body)) in Plan::authorized(db, req)?.references.settings {
+    for provider in [&plan.source, &plan.destination]
+        .into_iter()
+        .chain(&plan.references.wrappers)
+    {
+        changes.insert(provider.owner.clone().unwrap_or_default(), None);
+    }
+    for (owner, (_, body)) in plan.references.settings {
         let previous = if let Some(ws) = owner.as_deref() {
             let raw: String = db.query_row(
                 "SELECT body FROM zeek_workspace_settings WHERE workspace_id=?",
@@ -340,7 +349,7 @@ pub(crate) fn rewrites(db: &Connection, req: &Call) -> Result<BTreeMap<String, V
                 patch[key] = body[key].clone();
             }
         }
-        changes.insert(owner.unwrap_or_default(), patch);
+        changes.insert(owner.unwrap_or_default(), Some(patch));
     }
     Ok(changes)
 }

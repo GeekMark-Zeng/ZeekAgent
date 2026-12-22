@@ -380,7 +380,7 @@ pub(crate) async fn provider_write(
     key: Option<RequestKey>,
     ids: BTreeSet<String>,
 ) -> Result<Reply> {
-    let sources = document::refresh(store, ids, true).await?;
+    let mut sources = document::refresh(store, ids, true).await?;
     if req.operation == "createProvider" {
         req.prepared["provider_source_id"] = json!(crate::new_id("source"))
     }
@@ -389,46 +389,42 @@ pub(crate) async fn provider_write(
     }
     let (req, prepared) = store
         .write(move |db| {
-            let mut rewritten = if req.operation == "migrateProviderScope" {
+            let migration = req.operation == "migrateProviderScope";
+            let mut writes = if migration {
                 providers::rewrites(db, &req)?
             } else {
                 BTreeMap::new()
             };
             db.execute_batch("SAVEPOINT configuration_preview")?;
-            let preview = (|| {
+            let preview = (|| -> Result<_> {
                 let mut result = vec![];
                 let response = providers::handle(db, &req)?;
-                let selected: Option<String> = if req.operation == "deleteProvider" {
-                    db.query_row(
-                        "SELECT workspace_id FROM zeek_providers WHERE id=?",
-                        [req.parameter("provider_id")],
-                        |r| r.get(0),
-                    )?
-                } else {
-                    response.body["source"]["scope_id"]
-                        .as_str()
-                        .map(String::from)
-                };
-                for (name, source) in sources {
-                    let owner = source.scope.id.as_deref();
-                    if req.operation != "migrateProviderScope" && selected.as_deref() != owner {
-                        continue;
-                    }
-                    let projected = providers::exported(db, owner)?;
+                if !migration {
+                    let selected: Option<String> = if req.operation == "deleteProvider" {
+                        db.query_row(
+                            "SELECT workspace_id FROM zeek_providers WHERE id=?",
+                            [req.parameter("provider_id")],
+                            |r| r.get(0),
+                        )?
+                    } else {
+                        response.body["source"]["scope_id"]
+                            .as_str()
+                            .map(String::from)
+                    };
+                    writes.insert(selected.unwrap_or_default(), None);
+                }
+                // Reading the complete catalog to check aliases never grants
+                // authority to rewrite another scope's configuration.
+                for (name, patch) in writes {
+                    let source = sources.remove(&name).ok_or_else(conflict)?;
                     let mut doc = source.doc.clone();
-                    doc["providers"] = projected;
-                    if let Some(patch) = rewritten.remove(&name) {
-                        settings::merge(&mut doc["settings"], &patch);
+                    doc["providers"] = providers::exported(db, source.scope.id.as_deref())?;
+                    if let Some(changes) = patch {
+                        settings::merge(&mut doc["settings"], &changes);
                     }
-                    if doc != source.doc
-                        || response.body["source"]["scope_id"].as_str() == owner
-                            && response.status != 204
-                    {
+                    if doc != source.doc || !migration && response.status != 204 {
                         result.push((source, doc));
                     }
-                }
-                if !rewritten.is_empty() {
-                    return Err(conflict());
                 }
                 Ok(result)
             })();
