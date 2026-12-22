@@ -64,11 +64,13 @@ fn stream(dir: &Path, record: &Trusted, kind: &str) -> Result<(String, String, b
     }
     let complete = result[format!("{kind}_truncated")] == false
         && meta["origin"].get("complete").is_none_or(|v| *v == true);
-    Ok((
-        String::from_utf8(bytes).map_err(|_| conflict())?,
-        field(meta, "digest")?.into(),
-        complete,
-    ))
+    // A matching byte digest proves which stream was saved. It cannot turn
+    // binary data or a lossy display string into an assertion about text.
+    let digest = field(meta, "digest")?.into();
+    Ok(match String::from_utf8(bytes) {
+        Ok(text) => (text, digest, complete),
+        Err(_) => (String::new(), digest, false),
+    })
 }
 
 fn receipt_output(dir: &Path, record: &Trusted, success: bool) -> Result<ExecutionOutput> {
@@ -480,6 +482,20 @@ impl FrozenReview {
                     continue;
                 }
                 let process = process(dir, proof, &plan)?;
+                if process.successful()
+                    && matches!(
+                        process.output,
+                        ExecutionOutput::Command {
+                            complete: false,
+                            ..
+                        }
+                    )
+                {
+                    // Retain the actual exit for diagnostics. It cannot earn
+                    // a reusable validation, module check or execution claim.
+                    facts.processes.push(process);
+                    continue;
+                }
                 let expected = digest(&json!([
                     "closed-capture/1",
                     request.capture_digest,

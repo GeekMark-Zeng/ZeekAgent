@@ -1,6 +1,8 @@
 //! Immutable artifact files. Only a metadata commit makes prepared bytes addressable.
 pub(crate) mod blob_guard;
 mod legacy;
+pub(crate) mod process_output;
+pub use process_output::PreparedStream;
 
 use std::{
     fs::{self, File},

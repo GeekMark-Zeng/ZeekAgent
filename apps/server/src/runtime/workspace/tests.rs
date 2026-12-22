@@ -32,7 +32,7 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
                     "stdout_artifact_id":"private","stderr_artifact_id":"private",
                     "unrecognized":{"contents":"private"},
                     "after_snapshot_id":"after","before_snapshot_id":"before"
-                })),
+                }),Vec::new()),
             })
         }).await?;
         let req=call(&host.store,"finishAfterWithdrawal");
@@ -47,6 +47,7 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
             let ledger=effects::get(db,&operation)?;
             assert_eq!(ledger["status"],"failed");
             assert_eq!(ledger["result"],observation.value);
+            assert!(!db.prepare_cached("SELECT 1 FROM zeek_events WHERE type='process.output'")?.exists([])?);
             Ok(())
         }).await
     }).await
@@ -150,6 +151,9 @@ async fn stop_precedes_browser_publication_but_preserves_an_unknown_terminal_rec
 async fn stop_before_command_settlement_withholds_late_output_and_retains_launch_identity() {
     crate::review::tests::workspace("workspace_full", false, async |host, owner, actor| {
         let (live, attempt, launch) = running(host, owner.clone(), actor, "run_shell").await?;
+        let late = artifacts::PreparedStream::prepare(
+            &host.store, &owner, &live.operation, "stdout", b"do not expose", 1024,
+        )?;
         stop(&live).await?;
         let req = call(&host.store, "lateCommand");
         host.store
@@ -161,15 +165,20 @@ async fn stop_before_command_settlement_withholds_late_output_and_retains_launch
                     attempt,
                     result: ResultKind::Process(Box::new(process::Finished {
                         result: json!({"exit_code":0,"termination":"completed","process_id":PID,
-                     "stdout":"do not expose","stderr":"do not expose"}),
+                     "stdout":"do not expose","stderr":"do not expose","new_process_started":true,
+                     "stdout_artifact_id":late.id(),"stdout_digest":late.digest()}),
                         receipt: json!({"launch":launch,"exit_code":0,"termination":"completed"}),
-                        outputs: vec![],
+                        outputs: vec![late],
                     })),
                 };
                 let observation = receipt.settle(db, &req, &owner)?.ok_or_else(invalid)?;
                 assert!(observation.failed);
                 assert_eq!(observation.value["exit_code"], 0);
                 assert!(observation.value["stdout"].is_null());
+                assert!(!db.prepare_cached(
+                    "SELECT 1 FROM zeek_events WHERE type='process.output'
+                     UNION ALL SELECT 1 FROM zeek_artifacts WHERE json_extract(snapshot_json,'$.origin.process_id')=?"
+                )?.exists([PID])?);
                 assert_eq!(effects::get(db, &operation)?["status"], "failed");
                 let actual: String = db.query_row(
                     "SELECT receipt_json FROM zeek_launches WHERE process_id=?",

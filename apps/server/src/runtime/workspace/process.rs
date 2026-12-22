@@ -3,7 +3,7 @@
 use super::*;
 use native::{Access as CommandAccess, CommandRequest, Execution, Termination};
 use std::time::{Duration, Instant};
-use zeekagent_storage::{artifacts::PreparedOutput, effects::processes};
+use zeekagent_storage::{artifacts::PreparedStream, effects::processes};
 use zeekagent_verification::{LaunchBinding, digest};
 
 const STREAM: usize = 16 * 1024 * 1024;
@@ -11,7 +11,7 @@ const STREAM: usize = 16 * 1024 * 1024;
 pub(super) struct Finished {
     pub(super) result: Value,
     pub(super) receipt: Value,
-    pub(super) outputs: Vec<(PreparedOutput, Value)>,
+    pub(super) outputs: Vec<PreparedStream>,
 }
 
 // Keep only the lifecycle facts needed for reconciliation. Future fields
@@ -43,13 +43,20 @@ impl Finished {
         owner: &Lease,
         id: &str,
         allowed: bool,
-    ) -> Result<(effects::Outcome, Value)> {
+    ) -> Result<(effects::Outcome, Value, Vec<PreparedStream>)> {
         let item = &mut self.result;
         if allowed {
-            for (object, origin) in self.outputs {
-                artifacts::attach(db, req, Owner::Run(owner), &object, origin)?;
+            for output in &self.outputs {
+                output.attach(
+                    db,
+                    req,
+                    owner,
+                    item["process_id"].as_str().ok_or_else(invalid)?,
+                    item["termination"] == "completed",
+                )?;
             }
         } else {
+            self.outputs.clear();
             withhold(item)?;
         }
         processes::exit(db, req, owner, id, item, self.receipt)?;
@@ -58,7 +65,7 @@ impl Finished {
         } else {
             effects::Outcome::Failed
         };
-        Ok((state, self.result))
+        Ok((state, self.result, self.outputs))
     }
 }
 
@@ -458,12 +465,11 @@ impl Live {
             "owned_processes":raw.owned_processes,"manifest_digest":launch.input_digest,
             "before_snapshot_id":context["snapshot_id"],"after_snapshot_id":context["snapshot_id"]});
         for (which, bytes) in streams {
-            let part = artifacts::prepare_output(
+            let part = PreparedStream::prepare(
                 &self.store,
-                Owner::Run(&self.owner),
+                &self.owner,
                 &self.operation,
-                &format!("{which}.txt"),
-                "application/octet-stream",
+                which,
                 bytes,
                 STREAM as u64,
             )?;
@@ -473,10 +479,7 @@ impl Live {
             let prefix = String::from_utf8_lossy(&bytes[..bytes.len().min(16 * 1024)]);
             result[which] = json!(prefix);
             result[format!("{which}_preview_truncated")] = json!(bytes.len() > 16 * 1024);
-            outputs.push((
-                part,
-                json!({"process_id":self.process,"stream":which,"complete":complete}),
-            ));
+            outputs.push(part);
         }
         if complete {
             let binding = LaunchBinding {

@@ -223,13 +223,15 @@ impl Subscription {
         let mut frames = Vec::new();
         let mut last = from.sequence;
         let mut bytes = 0;
+        let mut scanned = 0;
         while let Some(row) = rows.next()? {
+            scanned += 1;
             last = row.get(0)?;
             let kind = row.get::<_, String>(2)?;
             let raw = row.get::<_, String>(11)?;
             bytes += raw.len();
             let payload = serde_json::from_str::<Value>(&raw)?;
-            let event = json!({
+            let mut event = json!({
                 "sequence": last, "event_id": row.get::<_, String>(1)?, "type":kind,
                 "timestamp":row.get::<_, String>(3)?, "schema_version":"1.0",
                 "session_id":row.get::<_, Option<String>>(4)?, "turn_id":row.get::<_,Option<String>>(5)?,
@@ -237,6 +239,14 @@ impl Subscription {
                 "invocation_id":row.get::<_,Option<String>>(8)?, "attempt_id":row.get::<_,Option<String>>(9)?,
                 "generation":row.get::<_,Option<i64>>(10)?, "payload":payload
             });
+            if kind == "process.output" {
+                let scoped = self.run.is_some() || self.session.is_some();
+                if !crate::artifacts::process_output::project(db, &mut event, scoped)? {
+                    // Advance past retired sources, even when a whole page is no longer visible.
+                    continue;
+                }
+                bytes += event["payload"]["text"].as_str().map_or(0, str::len);
+            }
             frames.push(Frame {
                 token: self.sign(&window.key, last)?,
                 kind,
@@ -246,7 +256,7 @@ impl Subscription {
                 break;
             }
         }
-        let more = frames.len() == 128 || bytes >= 256 * 1024;
+        let more = scanned == 128 || bytes >= 256 * 1024;
         let next = Position {
             sequence: if more { last } else { window.head },
             ..from.clone()

@@ -9,18 +9,29 @@ fn mismatch() -> Error {
     conflict("Process identity, status or authority changed.")
 }
 
-fn event(db: &Connection, req: &Call, doc: &Value) -> Result<()> {
+pub(crate) fn event_scope(db: &Connection, doc: &Value) -> Result<Value> {
     let run = doc["run_id"].as_str().ok_or_else(mismatch)?;
-    let scope=db.query_row("SELECT session_id,turn_id FROM zeek_runs WHERE id=?",[run],|r|
-        Ok(json!({"run_id":run,"session_id":r.get::<_,String>(0)?,"turn_id":r.get::<_,String>(1)?,
-            "generation":doc["generation"]})))?;
+    let scope = db.prepare_cached(
+        "SELECT r.session_id,r.turn_id,a.id FROM zeek_runs r
+         LEFT JOIN zeek_effect_permits p ON p.operation_id=?2 AND p.invocation_id=?3
+         LEFT JOIN zeek_attempts a ON a.id=p.attempt_id AND a.invocation_id=p.invocation_id
+              AND a.run_id=r.id AND a.kind='tool'
+         WHERE r.id=?1")?
+        .query_row(params![run,doc["operation_id"].as_str(),doc["invocation_id"].as_str()],|r|
+            Ok(json!({"run_id":run,"session_id":r.get::<_,String>(0)?,"turn_id":r.get::<_,String>(1)?,
+                "generation":doc["generation"],"invocation_id":doc["invocation_id"],
+                "attempt_id":r.get::<_,Option<String>>(2)?})))?;
+    Ok(scope)
+}
+
+fn event(db: &Connection, req: &Call, doc: &Value) -> Result<()> {
     emit(
         db,
         req,
         "process.status",
         json!({"process_id":doc["id"],"status":doc["status"],
         "version":doc["version"],"exit_code":doc["exit_code"],"termination_reason":doc["termination_reason"]}),
-        scope,
+        event_scope(db, doc)?,
     )?;
     Ok(())
 }

@@ -85,12 +85,11 @@ async fn process_output_keeps_both_ends_and_valid_unicode_within_the_preview() {
         let (live, attempt, launch) = running(host, owner.clone(), actor, "run_shell").await?;
         let operation = live.operation;
         let text = format!("start{}end", "\u{1F9ED}".repeat(4096));
-        let artifact = artifacts::prepare_output(
+        let artifact = artifacts::PreparedStream::prepare(
             &host.store,
-            Owner::Run(&owner),
+            &owner,
             &operation,
-            "stdout.txt",
-            "application/octet-stream",
+            "stdout",
             text.as_bytes(),
             256 * 1024,
         )?;
@@ -104,12 +103,9 @@ async fn process_output_keeps_both_ends_and_valid_unicode_within_the_preview() {
                     attempt,
                     result: ResultKind::Process(Box::new(process::Finished {
                         result: json!({"exit_code":0,"termination":"completed","process_id":PID,
-                        "stdout_artifact_id":artifact.id()}),
+                        "stdout_artifact_id":artifact.id(),"stdout_digest":artifact.digest(),"new_process_started":true}),
                         receipt: json!({"launch":launch,"exit_code":0,"termination":"completed"}),
-                        outputs: vec![(
-                            artifact,
-                            json!({"process_id":PID,"stream":"stdout","complete":true}),
-                        )],
+                        outputs: vec![artifact],
                     })),
                 };
                 assert!(

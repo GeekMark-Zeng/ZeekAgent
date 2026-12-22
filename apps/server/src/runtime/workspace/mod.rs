@@ -81,7 +81,7 @@ enum ResultKind {
     Web(Box<effects::web::Receipt>),
     Body(Value),
     Process(Box<process::Finished>),
-    Recorded(effects::Outcome, Value),
+    Recorded(effects::Outcome, Value, Vec<artifacts::PreparedStream>),
     Changed,
     Error(String),
     Unknown,
@@ -485,7 +485,7 @@ impl Runs {
                     let req = call(&self.store, "commitWorkspaceExit");
                     let owner = live.owner.clone();
                     let op = live.operation.clone();
-                    let (state, mut result) = self
+                    let (state, mut result, streams) = self
                         .store
                         .write(move |db| {
                             let admitted = effects::authority(db, &req, &owner, &op).is_ok();
@@ -503,7 +503,7 @@ impl Runs {
                         .await?;
                     result["before_snapshot_id"] = json!(initial);
                     result["after_snapshot_id"] = json!(after.id);
-                    ResultKind::Recorded(state, result)
+                    ResultKind::Recorded(state, result, streams)
                 } else {
                     ResultKind::Process(Box::new(finished))
                 }
@@ -533,11 +533,19 @@ impl Receipt {
                 matches!(self.result, ResultKind::Unknown),
             )?;
         }
+        let mut streams = Vec::new();
         let (state, mut result) = match self.result {
             ResultKind::Web(data) => data.publish(db, req, owner)?,
-            ResultKind::Process(data) => data.persist(db, req, owner, op, allowed)?,
-            ResultKind::Recorded(state, value) if allowed => (state, value),
-            ResultKind::Recorded(_, mut value) => {
+            ResultKind::Process(data) => {
+                let (state, value, observed) = data.persist(db, req, owner, op, allowed)?;
+                streams = observed;
+                (state, value)
+            }
+            ResultKind::Recorded(state, value, observed) if allowed => {
+                streams = observed;
+                (state, value)
+            }
+            ResultKind::Recorded(_, mut value, _) => {
                 process::withhold(&mut value)?;
                 (effects::Outcome::Failed, value)
             }
@@ -552,6 +560,9 @@ impl Receipt {
         };
         result["operation_id"] = json!(op);
         let record = effects::settle(db, req, run, op, state, result.clone())?;
+        for output in streams {
+            output.publish(db, req, &record)?;
+        }
         if matches!(state, effects::Outcome::Unknown) {
             execution::finish_attempt(
                 db,
