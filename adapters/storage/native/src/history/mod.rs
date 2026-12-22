@@ -2,8 +2,12 @@
 //! never attached to the running store. Only a reviewed, activated profile
 //! can be admitted by normal startup.
 mod backup;
+pub mod cutover;
+mod graph;
 mod package;
+mod probes;
 mod projection;
+mod retention;
 mod review;
 mod stream;
 mod tables;
@@ -11,7 +15,7 @@ mod transfer;
 
 pub use backup::{BackupKey, backup, restore, validate_backup};
 pub use review::Inspection;
-pub use transfer::{activate, apply_answer, import, prepare_resume, status};
+pub use transfer::{activate, apply_answer, archive_probe, import, prepare_resume, status};
 
 pub(crate) use projection::legacy_config;
 
@@ -48,6 +52,8 @@ fn stage(name: &'static str) -> impl FnOnce(Error) -> Error {
 pub fn diagnostic(error: &Error) -> Value {
     const ALLOWED: &[&str] = &[
         "available_space",
+        "cutover_binding",
+        "manual_recovery_required",
         "workspace_overlap",
         "legacy_graph",
         "held_owner",
@@ -77,6 +83,9 @@ pub fn diagnostic(error: &Error) -> Value {
         "copy_objects",
         "verify_objects",
         "checkpoint_projection",
+        "snapshot_inventory",
+        "model_routes",
+        "probe_review",
         "projection",
         "verify_review",
         "workspace_authority",
@@ -84,6 +93,17 @@ pub fn diagnostic(error: &Error) -> Value {
         "idempotency",
         "verify_database",
         "destination",
+        "retention_proof",
+        "retention_identity",
+        "graph_parent",
+        "graph_write",
+        "graph_owner",
+        "graph_dependency",
+        "graph_block",
+        "graph_record",
+        "graph_digest",
+        "retention_report",
+        "retention_owners",
         "history_hyper_config",
         "history_hyper_conversations",
         "history_hyper_inputs",
@@ -91,6 +111,9 @@ pub fn diagnostic(error: &Error) -> Value {
         "history_hyper_work_items",
         "history_hyper_delivery",
         "history_hyper_notices",
+        "history_hyper_context",
+        "history_hyper_handoffs",
+        "history_hyper_restore",
     ];
     let allowed = ALLOWED.iter().find(|name| error.details["check"] == **name);
     let mut message =
@@ -161,12 +184,13 @@ fn file_digest(mut file: File) -> Result<(u64, String)> {
 }
 
 pub(crate) fn ready(db: &Connection) -> Result<()> {
+    cutover::ready(db)?;
     if backup::marker(db)?.is_some_and(|value|value["stage"]!="activated") || db.prepare_cached(
         "SELECT 1 FROM zeek_history_transfer WHERE stage<>'activated' OR activated_at IS NULL
             OR review_digest IS NULL OR review_json IS NULL OR json_array_length(review_json,'$.blockers') IS NOT 0
          UNION ALL SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM zeek_history_transfer)
             AND (EXISTS(SELECT 1 FROM zeek_history_rows) OR EXISTS(SELECT 1 FROM zeek_history_graph)
-                 OR EXISTS(SELECT 1 FROM zeek_history_objects))"
+                 OR EXISTS(SELECT 1 FROM zeek_history_objects) OR EXISTS(SELECT 1 FROM zeek_history_chunks))"
     )?.exists([])? {
         return Err(Error::new(409,"dependency_conflict",
             "Review the offline transfer before starting this profile.").details(json!({"reason":"migration_review"})));

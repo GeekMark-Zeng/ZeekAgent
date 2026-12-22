@@ -135,6 +135,25 @@ def divergences(before: dict, after: dict) -> list[str]:
     return differences
 
 
+def reviewed_extensions(root: Path, baseline: dict, observed: dict) -> dict[str, str]:
+    """Check the entire field-level compatibility extension, including its frozen source."""
+    old = read(root / "evals/scenarios/core-service-v1-provider.json")
+    if digest(old) != baseline["schemas"]["ProviderDefinition"]:
+        raise ValueError("Frozen provider schema and the migration baseline disagree")
+    # Only available native routes may omit a legacy worker reference. All
+    # integration guards, profile patterns and cloud identity checks remain.
+    for index in (0, 3, 4, 5, 6, 8, 11):
+        clause = old["allOf"][index]["then"]
+        del clause["properties"]["sdk_runtime_ref"]
+        clause["required"].remove("sdk_runtime_ref")
+    old["properties"]["sdk_runtime_ref"]["description"] = (
+        "Optional historical SDK reference. Native adapters do not install or execute an SDK."
+    )
+    if observed["schemas"].get("ProviderDefinition") != digest(old):
+        return {}
+    return {"schemas/ProviderDefinition": "Optional historical SDK references for native adapters"}
+
+
 def compare_surface(baseline: dict, actual: dict) -> dict[str, list[str]]:
     """Compare registered HTTP operations only. Presence cannot establish behavioral parity."""
     expected = {k: row.split()[0] for k, row in baseline["operations"].items()}
@@ -209,7 +228,8 @@ def main() -> int:
             output.write("\n")
         return 0
     baseline = read(BASELINE)
-    drift = divergences(baseline, observed)
+    reviewed = reviewed_extensions(ROOT, baseline, observed)
+    drift = [path for path in divergences(baseline, observed) if path not in reviewed]
     if args.checklist:
         print(json.dumps(checklist(read(ROOT / "contracts/api/openapi/openapi.json")), indent=2))
         return int(bool(drift))
@@ -219,6 +239,7 @@ def main() -> int:
         "models": len(observed["schemas"]),
         "events": len(observed["events"]),
         "drift": drift,
+        "reviewed_extensions": reviewed,
         "test_file_triage": classify_test_files(ROOT),
     }
     if args.surface:

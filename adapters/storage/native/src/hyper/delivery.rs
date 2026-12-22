@@ -59,7 +59,8 @@ fn bind(
         .as_array()
         .ok_or_else(Error::unavailable)?
     {
-        let text = field(claim, "text")?;
+        let original = field(claim, "text")?;
+        let text = claim["local"].as_str().unwrap_or(original);
         let end = pos + text.chars().count();
         if requirements
             .original
@@ -131,13 +132,13 @@ fn bind(
                 field(task, "source_input_id")?,
                 claim["start"].as_i64(),
                 claim["end"].as_i64(),
-                text
+                original
             ],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let mut doc: Value = serde_json::from_str(&raw)?;
         if doc["participants"] != claim["participants"]
-            || doc["text"] != text
+            || doc["text"] != original
             || claim["owner"] != (owner == work)
         {
             return Err(conflict("assignment_changed"));
@@ -251,12 +252,18 @@ pub(super) fn complete(db: &Connection, req: &Call, goal: &str) -> Result<()> {
         crate::configuration::validate_api("HyperDeliveryOutcome", &result)?;
         outcomes.push(result);
     }
-    if outcomes.is_empty() {
+    if outcomes.is_empty()
+        || !validity::current(db, goal, &mut outcomes)?
+        || !synthesis::finish(db, req, goal, &mut outcomes)?
+    {
         return Ok(());
     }
     let id = new_id("delivery");
     let mut notice = json!({"id":id,"input_revision":current["input_revision"],"published_at":req.now,
         "requirements_revision":current["requirements_revision"],"outcome_count":outcomes.len()});
+    if let Some(summary) = outcomes.last().and_then(|i| i.get("synthesis")) {
+        notice["synthesis"] = summary.clone();
+    }
     if !joint_reports.is_empty() {
         notice["joint_reports"] = json!(joint_reports.into_values().collect::<Vec<_>>());
     }
@@ -315,6 +322,13 @@ fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
         '$.closure','completed','$.delivery',json(?),'$.verification_snapshot_id',?,'$.checks',json(?))
         WHERE id=?",params![delivery.to_string(),field(&proof,"snapshot_id")?,
         json!([{"name":"acceptance","status":"passed","required":true}]).to_string(),work])?;
+    for prior in followup::earlier(db, run, field(task, "session_id")?)? {
+        let mut earlier = task.clone();
+        earlier["source_input_id"] = prior["input_id"].clone();
+        let mut response = out.clone();
+        response["instruction"] = prior["message_id"].clone();
+        bind(db, &earlier, &prior["mandate"], &proof, &response, &report)?;
+    }
     bind(db, task, &cfg["mandate"], &proof, &out, &report)?;
     handoffs::published(db, req, task, &proof, &out)?;
     complete(db, req, goal)?;
@@ -379,6 +393,9 @@ pub(crate) fn transition(db: &Connection, req: &Call, run: &Value, cfg: &Value) 
             )?;
         }
         _ => {}
+    }
+    if matches!(status, "succeeded" | "failed" | "cancelled") {
+        followup::advance(db, req, work)?;
     }
     event(
         db,

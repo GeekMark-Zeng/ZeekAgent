@@ -198,6 +198,7 @@ pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
     conversations(db).map_err(phase("history_hyper_conversations"))?;
     user_inputs(db).map_err(phase("history_hyper_inputs"))?;
     tasks::restore(db, &mut blockers).map_err(phase("history_hyper_work_items"))?;
+    super::purpose::restore(db).map_err(phase("history_hyper_work_items"))?;
     delivery::restore(db, &mut blockers).map_err(phase("history_hyper_delivery"))?;
     notices::restore(db).map_err(phase("history_hyper_notices"))?;
     super::context::import_history(db).map_err(phase("history_hyper_context"))?;

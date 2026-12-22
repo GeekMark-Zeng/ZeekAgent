@@ -146,9 +146,16 @@ pub(super) fn restore(db: &Connection) -> Result<()> {
         if purpose == "execution_summary" {
             extras["execution_summary"] = data["results"].clone();
         }
+        // One subject can have several immutable historical batches. Their
+        // original public subject and read revisions must not be combined.
+        let batch = if matches!(purpose, "execution_summary" | "stage" | "milestone") {
+            id
+        } else {
+            ""
+        };
         db.execute("INSERT INTO zeek_hyper_notifications(id,objective_id,purpose,subject_id,state,
-          semantic_revision,read_revision,published_at,sources_json,extras_json) VALUES(?,?,?,?,?,?,?,?,?,?)",
-          params![id,goal,purpose,subject,state,rev,read,published,serde_json::to_string(&refs)?,extras.to_string()])?;
+          semantic_revision,read_revision,published_at,sources_json,extras_json,publication) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          params![id,goal,purpose,subject,state,rev,read,published,serde_json::to_string(&refs)?,extras.to_string(),batch])?;
         if read < rev && !matches!(state, "unavailable" | "resolved") {
             db.execute("INSERT INTO zeek_hyper_activity(token,conversation_id,objective_id,message_id,revision,changed_at)
                 SELECT ?,conversation_id,id,?,?,? FROM zeek_hyper_objectives WHERE id=?",

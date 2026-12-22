@@ -182,7 +182,11 @@ pub(super) async fn dispatch(app: Arc<App>, request: Request) -> Result<Response
                 .await
                 .map_err(rejection)?
         }
-        ["browser-executions", _, "application"] => return Err(rejection(BrowserError::Denied)),
+        #[cfg(windows)]
+        ["browser-executions", id, "application"] => control
+            .application(&epoch, id, body(request, 2 * 1024 * 1024).await?)
+            .await
+            .map_err(rejection)?,
         _ => return Err(rejection(BrowserError::Denied)),
     };
     Ok(no_cache(Json(reply)))

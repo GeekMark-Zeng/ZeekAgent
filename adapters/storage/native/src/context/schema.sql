@@ -17,22 +17,6 @@ CREATE TABLE zeek_context_previews(
     CHECK((status='applied')=(applied_json IS NOT NULL))
 ) STRICT;
 CREATE INDEX ix_context_preview_session ON zeek_context_previews(session_id);
-CREATE TABLE zeek_context_preview_requests(
-    preview_id TEXT NOT NULL REFERENCES zeek_context_previews(id) ON DELETE CASCADE,
-    operation_id TEXT NOT NULL,
-    ordinal INTEGER NOT NULL CHECK(ordinal>=0),
-    provider_id TEXT NOT NULL,
-    provider_version INTEGER NOT NULL CHECK(provider_version>0),
-    credential_revision INTEGER NOT NULL CHECK(credential_revision>=0),
-    request_digest TEXT NOT NULL,
-    method TEXT NOT NULL CHECK(method IN ('GET','POST')),
-    admitted_at TEXT NOT NULL,
-    receipt_json TEXT CHECK(json_type(receipt_json)='object'),
-    usage_json TEXT CHECK(json_type(usage_json)='object'),
-    PRIMARY KEY(operation_id,ordinal)
-) STRICT;
-CREATE INDEX ix_context_preview_calls ON zeek_context_preview_requests(preview_id);
-
 CREATE TABLE zeek_context_reuse(
     context_id TEXT PRIMARY KEY REFERENCES zeek_contexts(id) ON DELETE CASCADE,
     digest TEXT NOT NULL

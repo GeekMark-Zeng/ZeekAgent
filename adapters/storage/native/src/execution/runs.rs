@@ -84,13 +84,16 @@ impl Run {
         let row = rows.next()?.ok_or_else(malformed)?;
         let snapshot: Value = serde_json::from_str(&row.get::<_, String>(9)?)?;
         let raw: String = row.get(10)?;
-        let config: Value = serde_json::from_str(&raw)?;
+        let mut config: Value = serde_json::from_str(&raw)?;
         let imported = snapshot["graph_version"] != "zeek-native-v1"
             && crate::history::legacy_config(db, id, field(&snapshot, "config_digest")?, &raw)?;
         if (!imported && snapshot["config_digest"] != digest(&config)?)
             || snapshot["development_id"] != config["development_id"]
         {
             return Err(malformed());
+        }
+        if !imported {
+            crate::hyper::handover::restore(db, &snapshot, &mut config)?;
         }
         let granted: PermissionLevel = if imported {
             // Legacy rows are view-only. Never infer a native write grant from old configuration.
@@ -459,6 +462,9 @@ impl Run {
         }
         if self.status.terminal() {
             self.settle(db, req)?;
+            if self.snapshot["execution_limit"].is_null() {
+                crate::hyper::handover::invalidate(db, req, &self.id)?;
+            }
             if self.status == Status::Succeeded {
                 crate::memory::extract_completed(db, req, &self.id)?;
             }
@@ -527,6 +533,21 @@ impl Run {
         )?;
         Ok(())
     }
+}
+
+/// Settlement checks the exact immutable owner and activated limit, including
+/// a live assignment. A revoked capability prevents new effects but does not
+/// erase the receipt for an operation already in flight.
+pub(crate) fn owns_receipt(db: &Connection, req: &Call, lease: &Lease) -> Result<bool> {
+    let run = Run::leased(db, req, lease)?;
+    Ok(run.snapshot["config_digest"] == lease.run["config_digest"]
+        && run.snapshot["execution_limit"] == lease.run["execution_limit"]
+        && db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_runs r JOIN zeek_sessions s ON s.id=r.slot_session_id
+                 WHERE r.id=? AND r.session_id=s.id AND s.active_run_id=r.id",
+            )?
+            .exists([&run.id])?)
 }
 
 pub fn validate_lease(db: &Connection, req: &Call, lease: &Lease) -> Result<Value> {

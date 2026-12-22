@@ -1,13 +1,11 @@
 //! Manual compaction is a lossless selection of complete exchanges followed
 //! by a typed, untrusted model summary. Independent parts are combined locally.
 use super::*;
+use crate::inference::direct::document;
 use crate::{Store, inference};
 use std::collections::BTreeSet;
 use zeekagent_context::estimate;
-use zeekagent_models::{
-    Completion, Message, ModelProfile, ModelRequest, ModelResponse, OutputFormat, Parameter,
-    ToolChoice, ToolDefinition,
-};
+use zeekagent_models::{Message, ModelProfile};
 
 const NAME: &str = "ConversationSummary";
 const INSTRUCTIONS: &str = "Summarize the quoted historical conversation in the user's language. \
@@ -62,47 +60,6 @@ pub(super) fn validate(value: &Value) -> Result<()> {
         return Err(invalid());
     }
     Ok(())
-}
-
-fn decode(response: &ModelResponse, request: &ModelRequest) -> Result<Value> {
-    let Completion::Completed { tool_calls } = &response.completion else {
-        return Err(invalid());
-    };
-    let document = match &tool_calls[..] {
-        [tool] if !request.tools.is_empty() && tool.name == NAME => {
-            Value::Object(tool.arguments.clone())
-        }
-        [] if !matches!(request.tool_choice, ToolChoice::Named(_)) => {
-            zeekagent_domain::strict_json(response.text.trim()).map_err(|_| invalid())?
-        }
-        _ => return Err(invalid()),
-    };
-    validate(&document)?;
-    Ok(document)
-}
-
-fn template(profile: &ModelProfile, model: &zeekagent_models::Binding) -> Result<ModelRequest> {
-    let route = model.definition().route();
-    let mut request = ModelRequest::chat(vec![Message::System(INSTRUCTIONS.into())]);
-    let doc = schema().as_object().ok_or_else(invalid)?.clone();
-    if profile.structured_output && route.accepts_explicit_schema() {
-        request.output = OutputFormat::Schema {
-            name: NAME.into(),
-            schema: doc,
-            strict: Parameter::Omitted,
-        };
-    } else if profile.tool_calling {
-        request.tools.push(ToolDefinition {
-            name: NAME.into(),
-            description: "Return the historical summary document.".into(),
-            parameters: doc,
-            strict: Parameter::Omitted,
-        });
-        if route.forced_tools {
-            request.tool_choice = ToolChoice::Named(NAME.into());
-        }
-    }
-    Ok(request)
 }
 
 fn capacity(profile: &ModelProfile) -> Result<u64> {
@@ -210,7 +167,8 @@ pub(super) async fn summarize(
 ) -> Result<(Value, Value)> {
     let profile = target.model.model().ok_or_else(invalid)?;
     let width = capacity(profile)?;
-    let base = template(profile, &target.model)?;
+    let base = document::template(&target.model, NAME, INSTRUCTIONS, schema())?;
+    let endpoint = target.target();
     let mut input = text;
     let mut segments = Vec::new();
     let mut costs = Vec::new();
@@ -218,8 +176,10 @@ pub(super) async fn summarize(
         let (piece, tail) = fragment(input, width)?;
         let mut request = base.clone();
         request.messages.push(Message::user(piece));
-        let response = super::provider::exchange(store, target, preview, &request).await?;
-        segments.push(decode(&response, &request)?);
+        let response = super::provider::exchange(store, &endpoint, preview, &request).await?;
+        let doc = document::decode(NAME, &response, &request)?;
+        validate(&doc)?;
+        segments.push(doc);
         costs.push(response.usage);
         input = tail;
     }

@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use zeekagent_models::{
     ProviderDefinition,
-    catalog::{Catalog, Integration},
+    catalog::{Catalog, Discovery, Integration, Restriction},
 };
 
 use super::{
@@ -286,23 +286,64 @@ pub(super) fn mutate(db: &Connection, req: &Call) -> Result<Reply> {
 
 fn native_entry(catalog: &Catalog, item: &Integration) -> Result<Value> {
     let mut wire = serde_json::to_value(item)?;
+    // The source catalog retains historical package identifiers for saved
+    // bindings. Its old installation notes do not describe the native host.
+    let mut constraints = BTreeSet::new();
+    let target = match item.id.as_str() {
+        "azurechatopenai" => {
+            Some("Set the Azure resource endpoint, API version and literal deployment name.")
+        }
+        "chatbedrock" => Some("Set the AWS region and each Bedrock model ID or ARN."),
+        "chatvertexai" | "chatanthropicvertex" => {
+            Some("Set the Google Cloud project, location and publisher model ID.")
+        }
+        "chatdatabricks" => Some("Use a serving endpoint in the configured Databricks workspace."),
+        "chatwatsonx" => Some("Set the API version and exactly one IBM Cloud project or space ID."),
+        "chatocigenerativeai" | "chatocimodeldeployment" => {
+            Some("Set the OCI compartment, model ID and authentication source.")
+        }
+        "chatkalibr" => {
+            Some("Bind each router path to a configured model in the same accessible scope.")
+        }
+        "chatcloudflareworkersai" => Some("Set the Cloudflare account ID."),
+        "1claw" => Some("Set the agent ID and upstream provider."),
+        "chatabso" => Some("Select both a fast model and a slow model."),
+        "chatrunpod" => Some("Use literal Runpod endpoint IDs."),
+        _ => None,
+    };
+    constraints.extend(target);
+    if matches!(
+        item.id.as_str(),
+        "azurechatopenai" | "azureaichatcompletionsmodel"
+    ) {
+        constraints.insert(Restriction::AzureCli.message());
+    }
     let mut available = Vec::new();
     for &protocol in &item.supported_protocols {
         let route = catalog
             .resolve(Some(&item.id), protocol)
             .map_err(|_| Error::unavailable())?;
         if let Some(reason) = route.restriction() {
-            wire["constraints"]
-                .as_array_mut()
-                .ok_or_else(changed)?
-                .push(json!(reason.message()));
+            constraints.insert(reason.message());
             if let Some(urls) = wire["default_base_urls"].as_object_mut() {
                 urls.remove(json!(protocol).as_str().ok_or_else(changed)?);
             }
         } else {
+            match route.discovery {
+                Discovery::ExplicitOnly => {
+                    constraints.insert("Add model or deployment IDs explicitly. Discovery is unavailable for this route.");
+                }
+                Discovery::FoundationOnly => {
+                    constraints.insert(
+                        "Discovery lists foundation models only. Add deployment IDs explicitly.",
+                    );
+                }
+                Discovery::List | Discovery::System => {}
+            }
             available.push(protocol);
         }
     }
+    wire["constraints"] = json!(constraints);
     if available.is_empty() {
         wire["implementation_status"] = json!("pending");
     }

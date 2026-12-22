@@ -9,6 +9,13 @@ pub fn save(db: &Connection, req: &Call, frame: &Frame) -> Result<()> {
         &frame.owner,
         frame.cursor.checkpoint().map_err(|_| invalid())?,
     )?;
+    if matches!(
+        frame.cursor.step(),
+        Step::Model | Step::Review | Step::Complete
+    ) && frame.cursor.calls_remaining() == 0
+    {
+        execution::transfer_at_boundary(db, req, &frame.owner, &frame.invocation)?;
+    }
     Ok(())
 }
 
@@ -281,6 +288,9 @@ pub async fn deliver(
                 save(db, &req, &frame)?;
                 return Ok(Some(frame));
             }
+            if execution::transfer_at_boundary(db, &req, &frame.owner, &frame.invocation)? {
+                return Ok(None);
+            }
             let Some(result) = verdict(db, &req, &mut frame, checked?)? else {
                 save(db, &req, &frame)?;
                 return Ok(Some(frame));
@@ -356,7 +366,7 @@ pub fn cancelling(db: &Connection, owner: &Lease) -> Result<bool> {
         .query_row([&owner.run_id, &owner.token], |row| row.get(0))?)
 }
 
-pub async fn interrupt(store: &Store, owner: Arc<Lease>) -> Result<()> {
+pub async fn interrupt(store: &Store, owner: Arc<Lease>, code: String) -> Result<()> {
     let req = call(store, "settleRunInterruption");
     store
         .write(move |db| {
@@ -372,6 +382,7 @@ pub async fn interrupt(store: &Store, owner: Arc<Lease>) -> Result<()> {
             {
                 return Ok(());
             }
+            eprintln!("Run interrupted ({code})");
             if cancelling(db, &owner)?
                 && effects::ensure_settled(db, Some(&owner.run_id), None).is_ok()
             {

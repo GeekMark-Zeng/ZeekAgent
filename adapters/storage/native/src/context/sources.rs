@@ -9,7 +9,7 @@ use zeekagent_models::Message;
 /// Rows of zeek_message_versions are immutable. Compare membership and the
 /// selected version identity as well as the surrounding turn and actor. This
 /// makes the writer check independent of tool output size.
-pub(super) fn frontier(db: &Connection, session: &str, epoch: u64) -> Result<String> {
+pub(crate) fn frontier(db: &Connection, session: &str, epoch: u64) -> Result<String> {
     let mut q=db.prepare_cached("SELECT json_array(l.ordinal,l.link_seq,l.inherited_from,l.context_visible,
         m.id,m.role,m.owner_session_id,m.turn_id,m.invocation_id,i.parent_id,t.status,
         v.search_id,v.version,CASE WHEN l.frozen_version IS NULL THEN m.content_digest END,

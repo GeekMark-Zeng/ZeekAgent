@@ -10,6 +10,8 @@ mod control;
 mod copies;
 pub(crate) use copies::review as copy_review;
 mod git;
+mod handover;
+pub use handover::transfer_at_boundary;
 mod history;
 pub mod input_digest;
 mod inputs;
@@ -57,6 +59,7 @@ pub use journal::{
     finish_invocation, get_attempt, get_invocation,
 };
 pub use queue::{claim, has_ready, record_disposition};
+pub(crate) use runs::owns_receipt;
 pub use runs::{effective_permission, live_permission, validate_lease};
 pub use streams::{
     Delta, append_delta, append_deltas, complete_assistant, finish_message, publish_message,

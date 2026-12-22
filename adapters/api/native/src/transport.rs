@@ -250,6 +250,7 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
                 | "patchServiceSettings"
                 | "cancelJob"
                 | "compressContext"
+                | "createTurn"
                 | "stopProcess"
                 | "revokeGrant"
                 | "stopHyperTask"
@@ -334,6 +335,22 @@ async fn invoke(
                 .await?
             {
                 Ok(pending) => pending,
+                Err(reply) => return Ok(reply),
+            }
+        } else {
+            (call, key)
+        };
+        let (call, key) = if call.operation == "createTurn" {
+            let guard = profile.clone();
+            match zeekagent_storage::conversations::resolve_task(
+                &app.store,
+                call,
+                key,
+                move |db, call| super::prepare(db, call, &guard),
+            )
+            .await?
+            {
+                Ok(next) => next,
                 Err(reply) => return Ok(reply),
             }
         } else {

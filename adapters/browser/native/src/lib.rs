@@ -2,6 +2,8 @@
 //! renderer and model never receive the service's pairing key or host epoch.
 #![forbid(unsafe_code)]
 
+#[cfg(windows)]
+mod application;
 mod artifacts;
 mod assets;
 mod execution;
@@ -13,7 +15,7 @@ mod scenario;
 pub use assets::{Capability, asset_digest, sdk_version};
 pub use execution::{Artifact, BrowserJournal, Entry, JournalResult, Prepared, Verification};
 pub use host::{Control, Events, Host};
-pub use scenario::Scenario;
+pub use scenario::{Scenario, Service};
 use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;

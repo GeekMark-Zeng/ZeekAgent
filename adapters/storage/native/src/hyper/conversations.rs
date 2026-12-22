@@ -158,6 +158,7 @@ pub(super) fn enqueue(
         return Err(conflict("conversation_busy"));
     }
     let turn = new_id("chat");
+    adoption::capture(db, &turn, field(&input, "text")?)?;
     let payload = turn_job(db, chat, &turn, goal, field(&input, "text")?)?;
     let job = execution::enqueue_job(db, req, "hyper_conversation", payload, "reconcile", None)?;
     db.execute(

@@ -19,11 +19,12 @@ from tooling.migration.checkpoint_archive import (
     _check_copy,
     export_checkpoints,
 )
+from tooling.migration.checkpoint_blocks import BlockWriter
 from tooling.migration.profile_records import files, stream
 from tooling.migration.profile_source import check_assets, directory, ensure_capacity, normalize
 from zeekagent.domain.serialization import canonical_json
 
-FORMAT = "zeekagent.profile-transfer.v1"
+FORMAT = "zeekagent.profile-transfer.v2"
 
 
 def _flush(out) -> None:
@@ -51,8 +52,13 @@ def export_profile(source: Path, assets: Path, destination: Path) -> str:
         package.mkdir()
         with normalize(source, protected) as staged:
             ensure_capacity(package, staged.path.stat().st_size)
-            with (package / "checkpoints.ndjson").open("xb") as out:
-                graph = export_checkpoints(staged.path, out)
+            with (
+                (package / "checkpoints.ndjson").open("xb") as out,
+                (package / "checkpoints.blocks").open("xb") as storage,
+            ):
+                blocks = BlockWriter(storage)
+                graph = export_checkpoints(staged.path, out, blocks)
+                _flush(storage)
                 _flush(out)
             with closing(
                 sqlite3.connect(staged.path.as_uri() + "?mode=ro&immutable=1", uri=True)
@@ -74,6 +80,7 @@ def export_profile(source: Path, assets: Path, destination: Path) -> str:
                 "target_revision": REVISION,
                 "framework": FRAMEWORK,
                 "graph": graph,
+                "graph_storage": blocks.metadata(),
                 "entities": data,
                 "files": assets_index,
             }

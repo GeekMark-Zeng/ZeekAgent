@@ -71,6 +71,10 @@ impl Flow {
                 {
                     return Err(Error::Denied);
                 }
+                #[cfg(windows)]
+                if let Some(app) = job.service() {
+                    app.open(job).await?;
+                }
                 self.ready = true;
             }
             "fatal" if !self.ready && frame.sequence == 1 && payload["phase"] == "preparation" => {
@@ -122,6 +126,15 @@ impl Flow {
                 }
                 self.artifacts.bind(&mut step)?;
                 step["requirement"] = json!(requirement);
+                #[cfg(windows)]
+                if let Some(app) = job.service()
+                    && let Some(issue) =
+                        app.assertion(&job.scenario, index, step["status"] == "success")?
+                {
+                    ack["assertion_error"] = json!(issue);
+                    step["status"] = json!("error");
+                    step["text"] = json!(issue);
+                }
                 if step["status"] == "success" {
                     if !job.entered() {
                         return Err(Error::Conflict);
@@ -159,6 +172,10 @@ impl Flow {
                     && self.artifacts.complete()
                     && payload["index"].as_u64() == Some((index - 1) as u64) =>
             {
+                #[cfg(windows)]
+                if let Some(app) = job.service() {
+                    app.revoke();
+                }
                 self.manual = true;
             }
             "intervened" if self.manual => {
@@ -179,7 +196,7 @@ impl Flow {
         Ok((ack, checkpoint, terminal))
     }
 
-    pub fn finish(self) -> Result<Verification> {
+    pub fn finish(self, joint: Option<Value>) -> Result<Verification> {
         let assertions = self
             .steps
             .iter()
@@ -194,6 +211,9 @@ impl Flow {
             "assertions":assertions,"completed_calls":self.steps.len(),
             "steps":self.steps,"logs":self.artifacts.logs,
         });
+        if let Some(observed) = joint {
+            report["joint"] = observed;
+        }
         if self.ready {
             report["security_profile"] = json!("electron_sandboxed_snapshot_v1");
             report["security"] = json!({

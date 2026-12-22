@@ -60,19 +60,21 @@ pub(super) fn source_binding(db: &Connection, run: &str) -> Result<Binding> {
 }
 
 fn direct(db: &Connection, id: &str) -> Result<Value> {
+    // Pause gates dispatch and publication. It does not revoke an already
+    // running reader. Stop, detachment and withdrawal still revoke access.
     let data:Option<(String,String)>=db.prepare_cached(
       "SELECT g.grant_json,g.grant_digest FROM zeek_hyper_file_grants g
          JOIN zeek_hyper_file_rules r ON g.rule_id=r.id AND r.version=g.rule_version AND r.status='active'
          JOIN zeek_hyper_file_edges f ON f.rule_id=r.id AND f.edge_id=g.edge_id AND f.resolved=1
          JOIN native_profile n ON n.id=1 AND r.origin_epoch=n.epoch
-         JOIN zeek_hyper_objectives a ON a.id=r.objective_id AND a.review_required=0 AND a.intent='active'
+         JOIN zeek_hyper_objectives a ON a.id=r.objective_id AND a.review_required=0 AND a.intent<>'stopped'
          JOIN zeek_hyper_conversations c ON c.id=a.conversation_id AND c.deleted_at IS NULL
          JOIN zeek_hyper_work_items p ON p.id=g.producer_item_id AND p.objective_id=a.id
            AND p.run_id=g.run_id AND p.workspace_id=r.producer_workspace_id
-           AND p.management_state='managed' AND p.intent='active' AND p.source_input_id=r.input_id
+           AND p.management_state='managed' AND p.intent<>'stopped' AND p.source_input_id=r.input_id
          JOIN zeek_hyper_work_items t ON t.id=g.recipient_item_id AND t.objective_id=a.id
            AND t.workspace_id=r.recipient_workspace_id AND t.source_input_id=r.input_id
-           AND t.management_state='managed' AND t.intent='active'
+           AND t.management_state='managed' AND t.intent<>'stopped'
          JOIN zeek_hyper_dependencies d ON d.id=f.edge_id AND d.upstream=p.id AND d.downstream=t.id
            AND json_extract(d.evidence_json,'$.handoff.id')=g.id
          JOIN zeek_workspaces w ON w.id=p.workspace_id AND w.location_epoch=r.producer_epoch
@@ -122,6 +124,27 @@ fn direct(db: &Connection, id: &str) -> Result<Value> {
     Ok(grant)
 }
 
+/// A transitive grant depends on a complete read by every intermediate
+/// recipient, tied to that recipient's current run, context and authority.
+pub(super) fn complete(
+    db: &Connection,
+    id: &str,
+    hash: &str,
+    run: Option<(&str, i64)>,
+) -> Result<bool> {
+    Ok(db.prepare_cached(
+        "SELECT 1 FROM zeek_hyper_file_grants g
+         JOIN zeek_hyper_work_items t ON t.id=g.recipient_item_id AND t.management_state='managed'
+         JOIN zeek_sessions s ON s.id=t.session_id AND s.workspace_id=t.workspace_id
+           AND s.archived_at IS NULL AND s.deleted_at IS NULL
+         JOIN zeek_runs r ON r.id=t.run_id AND r.session_id=s.id
+         JOIN zeek_hyper_handoff_reads h ON h.grant_id=g.id AND h.run_id=t.run_id AND h.session_id=s.id
+           AND h.generation=r.generation AND h.turn_id=r.turn_id AND h.complete=1
+           AND h.permission_revision=s.permission_revision AND h.context_epoch=s.context_epoch
+         WHERE h.grant_id=?1 AND h.grant_digest=?2 AND (?3 IS NULL OR (r.id=?3 AND r.generation=?4))"
+    )?.exists(params![id,hash,run.map(|(id,_)|id),run.map(|(_,v)|v)])?)
+}
+
 pub(super) fn current(db: &Connection, id: &str) -> Result<Value> {
     let item = direct(db, id)?;
     let mut expected = item["sources"]
@@ -136,6 +159,7 @@ pub(super) fn current(db: &Connection, id: &str) -> Result<Value> {
         let source: String = row.get(0)?;
         let fingerprint: String = row.get(1)?;
         if expected.remove(&source) != Some(json!(fingerprint))
+            || !complete(db, &source, &fingerprint, None)?
             || digest(&direct(db, &source)?) != fingerprint
         {
             return Err(Error::missing());

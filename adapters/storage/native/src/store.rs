@@ -45,6 +45,7 @@ pub struct Store {
     pub(crate) view: ReadView,
     pub(crate) mcp: crate::configuration::McpSessions,
     pub(crate) memory_capacity: std::sync::OnceLock<Arc<Semaphore>>,
+    pub(crate) route_locks: crate::conversations::RoutingLocks,
 }
 
 /// Scope-limited history tools can hold a reader without starting a writer,
@@ -220,11 +221,13 @@ impl Store {
     }
 
     pub async fn open_with_origins(path: PathBuf, origins: Vec<String>) -> Result<Self> {
-        let profile = Arc::new(
-            tokio::task::spawn_blocking(move || Profile::claim(path))
-                .await
-                .map_err(|_| Error::unavailable())??,
-        );
+        let (profile, admitted) = tokio::task::spawn_blocking(move || {
+            let mut profile = Profile::claim(path)?;
+            let admitted = crate::history::cutover::attach(&mut profile)?;
+            Ok::<_, Error>((Arc::new(profile), admitted))
+        })
+        .await
+        .map_err(|_| Error::unavailable())??;
         let fresh = profile.fresh;
         let writer = Writer::open_owned(
             profile.file.clone(),
@@ -237,6 +240,7 @@ impl Store {
             .transact(move |tx| {
                 let epoch = initialize(tx, fresh, origins)?;
                 crate::history::ready(tx)?;
+                crate::history::cutover::install(tx, admitted)?;
                 Ok(epoch)
             })
             .await;
@@ -252,6 +256,7 @@ impl Store {
             view: ReadView::new(profile, epoch),
             mcp: Default::default(),
             memory_capacity: Default::default(),
+            route_locks: Default::default(),
         })
     }
 

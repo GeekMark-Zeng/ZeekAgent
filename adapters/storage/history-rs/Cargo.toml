@@ -12,6 +12,7 @@ name = "current26"
 required-features = ["legacy-fixtures"]
 
 [dependencies]
+flate2 = "1"
 hex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

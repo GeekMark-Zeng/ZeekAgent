@@ -1,4 +1,5 @@
 mod atomic;
+pub use atomic::remove_cutover_guard;
 mod files;
 pub mod git;
 mod guard;
@@ -7,9 +8,11 @@ mod launch;
 mod observe;
 mod package;
 pub use package::capture_git_package;
+mod application;
 mod paths;
 mod policy;
 mod stdio;
+pub use application::{AuthorizedService, BrowserService};
 pub use stdio::{PreparedStdio, StdioSession};
 
 use std::collections::BTreeMap;
@@ -25,8 +28,10 @@ use crate::{
     Access, CommandRequest, Error, Execution, ExecutionReceipt, LaunchRecord, Result, StopToken,
     Toolchain,
 };
+mod registration;
 pub use paths::WorkspaceIdentity;
 use paths::{Pins, Target};
+pub use registration::DirectoryPin;
 
 pub use files::{
     CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,

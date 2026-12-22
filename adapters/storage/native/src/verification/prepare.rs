@@ -45,15 +45,25 @@ pub struct FrozenReview {
 }
 
 pub(super) fn original_messages(db: &Connection, lease: &Lease) -> Result<Vec<(String, String)>> {
+    let related = if lease.run["execution_limit"]["work_item_id"].is_string() {
+        crate::hyper::earlier_instructions(db, &lease.run_id, &lease.session_id)?
+    } else {
+        vec![]
+    };
     let mut query = db.prepare_cached(
         "SELECT id,content_json,content_digest FROM zeek_messages WHERE owner_session_id=?1 AND
          (turn_id=?2 OR id IN (SELECT message_id FROM zeek_hyper_instructions
-             WHERE session_id=?1 AND run_id=?3))
+             WHERE session_id=?1 AND run_id=?3) OR id IN (SELECT json_extract(value,'$.message_id') FROM json_each(?4)))
          AND role IN ('user','coordinator') AND status='completed' ORDER BY created_at,rowid",
     )?;
     let mut originals = Vec::new();
     for row in query.query_map(
-        params![lease.session_id, lease.turn_id, lease.run_id],
+        params![
+            lease.session_id,
+            lease.turn_id,
+            lease.run_id,
+            serde_json::to_string(&related)?
+        ],
         |r| {
             Ok((
                 r.get::<_, String>(0)?,

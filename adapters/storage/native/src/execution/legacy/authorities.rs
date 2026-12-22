@@ -179,3 +179,117 @@ pub(super) fn rebuild(db: &Connection, req: &Call, run: &Run, source: &Value) ->
     config["extraction_target"] = Value::Null;
     Ok(config)
 }
+
+/// A historical run has no execution authority. For a terminal checkpoint
+/// only, a preview may compare the same still-registered physical copy.
+/// The snapshot worker receives an independent read-only authorization.
+pub(in crate::execution) fn preview_identity(db: &Connection, run: &Run) -> Result<Value> {
+    if run.snapshot["graph_version"] == "zeek-native-v1" {
+        if !run.enabled {
+            return Err(refused());
+        }
+        return Ok(run.config["workspace_identity"].clone());
+    }
+    let workspace = run.workspace.as_deref().ok_or_else(refused)?;
+    let copy = run.copy.as_deref().ok_or_else(refused)?;
+    if !run.status.terminal() || run.config["workspace_id"] != workspace {
+        return Err(refused());
+    }
+    let mut query=db.prepare_cached(
+        "SELECT h.native_identity FROM zeek_history_runs x
+           JOIN zeek_sessions s ON s.id=x.session_id AND s.workspace_id=?1 AND s.working_copy_id=?2
+           JOIN zeek_workspaces w ON w.id=s.workspace_id
+           JOIN zeek_history_identities h ON h.workspace_id=w.id AND h.native_identity=w.root_identity
+           JOIN zeek_history_owners a ON a.table_name='zeek_sessions' AND a.identity=s.id
+           JOIN zeek_history_rows v ON v.table_name=a.table_name AND v.ordinal=a.ordinal
+           JOIN zeek_working_copies c ON c.id=s.working_copy_id AND c.session_id=s.id AND c.workspace_id=w.id
+         WHERE x.run_id=?3 AND x.held=0 AND x.session_id=?4 AND x.source_digest=?5 AND h.status='available'
+           AND json_extract(v.entity_json,'$.id')=s.id AND json_extract(v.entity_json,'$.workspace_id')=w.id
+           AND json_extract(v.entity_json,'$.working_copy_id')=c.id
+           AND json_extract(v.entity_json,'$.context_epoch')=s.context_epoch
+           AND s.deleted_at IS NULL AND s.archived_at IS NULL AND w.deleted_at IS NULL AND w.archived_at IS NULL
+           AND s.execution_mode=?6 AND s.context_epoch=?7 AND c.status='ready' AND c.capture_job_id IS NULL"
+    )?;
+    let identity: String = query
+        .query_row(
+            params![
+                workspace,
+                copy,
+                run.id,
+                run.session,
+                field(&run.snapshot, "config_digest")?,
+                run.config["execution_mode"].as_str(),
+                run.config["context_epoch"].as_i64()
+            ],
+            |r| r.get(0),
+        )
+        .map_err(|_| refused())?;
+    Ok(serde_json::from_str(&identity)?)
+}
+
+/// The new run must be independently admitted. An old actor, approval,
+/// provider continuation, or permission expansion is never inherited.
+pub(crate) fn restrict_replay(
+    db: &Connection,
+    source: &str,
+    session: &str,
+    frozen: &mut Value,
+) -> Result<()> {
+    let run = Run::load(db, source)?;
+    if run.session != session || !run.status.terminal() {
+        return Err(refused());
+    }
+    let previous = &run.config;
+    let legacy = run.snapshot["graph_version"] != "zeek-native-v1";
+    let inherited = previous.get("historical_boundary");
+    if !legacy && inherited.is_none() {
+        return Ok(());
+    }
+    let current = conversations::current(db, "session", session)?;
+    if current["context_epoch"] != previous["context_epoch"]
+        || current["execution_mode"] != previous["execution_mode"]
+        || current["workspace_id"] != previous["workspace_id"]
+        || frozen["model_ref"] != previous["model_ref"]
+        || frozen["development_id"] != previous["development_id"]
+        || !previous["workflow"].is_null()
+        || !previous["delegation_task_id"].is_null()
+        || !previous["parent_agent_binding"].is_null()
+        || !previous["delegated_write_paths"].is_null()
+        || previous["required_delegations"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty())
+        || previous["mcp_tools"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty())
+        || previous["verification_policy"]["strategy"] == "goal"
+            && frozen["verification_policy"]["strategy"] != "goal"
+        || run.workspace.is_some() && preview_identity(db, &run)? != frozen["workspace_identity"]
+    {
+        return Err(refused());
+    }
+    let allowed = if let Some(ceiling) = inherited {
+        if previous["model_binding_digest"] != frozen["model_binding_digest"]
+            || previous["model_source_id"] != frozen["model_source_id"]
+            || previous["agent_binding"] != frozen["agent_binding"]
+            || !ceiling["allowed_tools"].is_array()
+        {
+            return Err(refused());
+        }
+        frozen["permission_level"] =
+            json!(level(&frozen["permission_level"])?.min(level(&previous["permission_level"])?));
+        ceiling["allowed_tools"].clone()
+    } else {
+        model(db, run.workspace.as_deref(), previous)?;
+        narrow(&current, previous, frozen)?
+    };
+    if previous["harness"].is_null() && frozen["harness"].is_null() {
+        frozen["harness"] = json!({"mode":"standard","source":"default","version":1});
+    } else if previous["harness"]["mode"] != frozen["harness"]["mode"] {
+        return Err(refused());
+    }
+    frozen["historical_boundary"] = json!({"allowed_tools":allowed,
+        "permission_revision":super::super::permission_revision(db,session)?});
+    frozen["workflow_tools"] = json!([]);
+    frozen["extraction_target"] = Value::Null;
+    Ok(())
+}

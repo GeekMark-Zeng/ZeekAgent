@@ -9,12 +9,19 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{change_record, conflict, copies::path_key, field, history, runs::Run};
+use super::{
+    change_record, conflict,
+    copies::{manifest_key, path_key},
+    field, history,
+    runs::Run,
+};
 use crate::{Error, Result, conversations::digest};
 
 mod authorities;
 mod exchange;
 mod recovery;
+pub(super) use authorities::preview_identity;
+pub(crate) use authorities::restrict_replay;
 pub use exchange::denied_by_history;
 pub(crate) use exchange::restored_calls;
 pub(crate) use recovery::prepare;
@@ -48,7 +55,10 @@ pub(super) fn retained(db: &Connection, run: &Run, id: &str) -> Result<Value> {
     let row = rows.next()?.ok_or_else(invalid)?;
     let record: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
     let generation: i64 = row.get(2)?;
-    let source: Vec<u8> = row.get(3)?;
+    let stored: Vec<u8> = row.get(3)?;
+    let source = zeekagent_history::blocks::Cache::default()
+        .expand(db, &stored)
+        .map_err(|_| invalid())?;
     let hash: String = row.get(4)?;
     if record["format"] != FORMAT
         || record["run_id"] != run.id
@@ -71,7 +81,7 @@ pub(super) fn retained(db: &Connection, run: &Run, id: &str) -> Result<Value> {
 
 // Index each immutable manifest exactly once. A digest is never a capability:
 // file lookup below also requires a visible same-session publication.
-fn retain_manifests(db: &Connection, root: &Path) -> Result<()> {
+pub(crate) fn retain_manifests(db: &Connection, root: &Path) -> Result<()> {
     let mut q = db.prepare(
         "SELECT DISTINCT json_extract(snapshot_json,'$.manifest.digest'),
            json_extract(snapshot_json,'$.manifest.byte_length') FROM zeek_snapshots",
@@ -95,7 +105,7 @@ fn retain_manifests(db: &Connection, root: &Path) -> Result<()> {
         let mut keys = HashSet::new();
         for entry in data["files"].as_array().ok_or_else(invalid)? {
             let path = field(entry, "path")?;
-            let key = path_key(path)?;
+            let key = manifest_key(path)?;
             let digest = field(entry, "digest")?;
             let n = entry["byte_length"].as_u64().ok_or_else(invalid)?;
             let exec = entry["executable"].as_bool().ok_or_else(invalid)?;
@@ -109,12 +119,23 @@ fn retain_manifests(db: &Connection, root: &Path) -> Result<()> {
             }
             add.execute(params![hash, path, digest, n, exec])?;
         }
+        let file_keys = keys;
+        let mut directories = HashSet::new();
         for dir in data["directories"].as_array().ok_or_else(invalid)? {
             let path = dir.as_str().ok_or_else(invalid)?;
-            if !keys.insert(path_key(path)?) {
+            let key = manifest_key(path)?;
+            if file_keys.contains(&key) || !directories.insert(key) {
                 return Err(invalid());
             }
             add.execute(params![hash, path, Option::<String>::None, 0, false])?;
+        }
+        for key in file_keys.iter().chain(directories.iter()) {
+            if key
+                .match_indices('/')
+                .any(|(i, _)| file_keys.contains(&key[..i]))
+            {
+                return Err(invalid());
+            }
         }
     }
     Ok(())
@@ -135,8 +156,12 @@ impl<'a> Manifest<'a> {
         else {
             return Ok(None);
         };
+        // Bind both sides to the same text identifier. A join against
+        // s.id's TEXT affinity makes SQLite scan every artifact in the
+        // session for each checkpoint instead of seeking this snapshot.
         let found=db.prepare_cached(
-            "SELECT 1 FROM zeek_snapshots s JOIN zeek_artifacts a ON json_extract(a.snapshot_json,'$.origin.snapshot_id')=s.id
+            "SELECT 1 FROM zeek_snapshots s JOIN zeek_artifacts a INDEXED BY ix_zeek_artifacts_snapshot_id
+               ON json_extract(a.snapshot_json,'$.origin.snapshot_id')=?1
              WHERE s.id=?1 AND s.workspace_id=?2 AND json_extract(s.snapshot_json,'$.manifest.digest')=?3
                AND json_extract(a.snapshot_json,'$.digest')=?3 AND json_extract(a.snapshot_json,'$.status')='ready'
                AND json_extract(a.snapshot_json,'$.origin.session_id')=?4
@@ -148,7 +173,7 @@ impl<'a> Manifest<'a> {
         Ok(db
             .prepare_cached(
                 "SELECT f.hash,(
-                SELECT id FROM zeek_artifacts a
+                SELECT id FROM zeek_artifacts a INDEXED BY ix_zeek_artifacts_snapshot_id
                  WHERE json_extract(a.snapshot_json,'$.origin.snapshot_id')=?3
                    AND json_extract(a.snapshot_json,'$.origin.session_id')=?4
                    AND json_extract(a.snapshot_json,'$.origin.snapshot_role')='file'
@@ -335,8 +360,7 @@ fn project_one(db: &Connection, run: &Run, id: &str, source: &Value, hash: &str)
     history::publish(db, run, &record)
 }
 
-pub(crate) fn project(db: &Connection, root: &Path) -> Result<u64> {
-    retain_manifests(db, root)?;
+pub(crate) fn project(db: &Connection) -> Result<u64> {
     let mut checkpoints = db.prepare(
         "SELECT h.resource_id,h.source,h.digest FROM zeek_history_graph h
             WHERE h.kind='checkpoint' AND h.namespace='' ORDER BY ordinal",
@@ -348,9 +372,11 @@ pub(crate) fn project(db: &Connection, root: &Path) -> Result<u64> {
     )?;
     let mut count = 0u64;
     let mut cached: Option<Run> = None;
+    let mut chunks = zeekagent_history::blocks::Cache::default();
     while let Some(row) = rows.next()? {
         let raw = row.get_ref(1)?.as_blob().map_err(|_| invalid())?;
-        let source: Value = serde_json::from_slice(raw)?;
+        let raw = chunks.expand(db, raw).map_err(|_| invalid())?;
+        let source: Value = serde_json::from_slice(&raw)?;
         let Some(owner) = source["payload"]["value"]["channel_values"]["run_id"].as_str() else {
             // Input supersteps and independent framework fixtures are preserved
             // as raw records only. They do not confer visibility in a session.

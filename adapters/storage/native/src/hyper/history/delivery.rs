@@ -1,6 +1,10 @@
 //! Retain old outcomes as historical views. A status field on its own
 //! never establishes a verified original, process or local result.
 use super::*;
+mod distributed;
+#[cfg(test)]
+mod prior;
+mod receipts;
 
 #[cfg(test)]
 #[test]
@@ -50,8 +54,14 @@ struct Bound {
     reference: Value,
     summary: Value,
     citations: bool,
+    peers: Vec<Value>,
 }
-fn verify(db: &Connection, goal: &str, proof: &Value, text: &str) -> Result<Option<Bound>> {
+fn verify(
+    db: &Connection,
+    goal: &str,
+    proof: &Value,
+    label: &distributed::Label,
+) -> Result<Option<Bound>> {
     if !proof.is_object() || proof["joint"].is_object() {
         return Ok(None);
     }
@@ -105,7 +115,7 @@ fn verify(db: &Connection, goal: &str, proof: &Value, text: &str) -> Result<Opti
         return Ok(None);
     }
     let claims = report["acceptance_items"].as_array().ok_or_else(bad)?;
-    let mut matching = claims.iter().filter(|v| v["requirement"] == text);
+    let mut matching = claims.iter().filter(|v| label.matches(v));
     let Some(claim) = matching.next() else {
         return Ok(None);
     };
@@ -117,7 +127,7 @@ fn verify(db: &Connection, goal: &str, proof: &Value, text: &str) -> Result<Opti
     }
     let pids = proof["process_ids"].as_array().ok_or_else(bad)?;
     if pids.is_empty() {
-        let key = digest(&json!([text, claim["evidence"]]))?;
+        let key = digest(&json!([claim["requirement"], claim["evidence"]]))?;
         if claim["evidence_kind"] != "inspection"
             || !item["inspections"][key].as_array().is_some_and(|paths| {
                 !paths.is_empty()
@@ -130,11 +140,17 @@ fn verify(db: &Connection, goal: &str, proof: &Value, text: &str) -> Result<Opti
         }
     }
     for id in pids {
-        if !item["receipts"].as_array().is_some_and(|items|items.iter().any(|p|
-            p["process_id"]==*id && p["status"]=="exited" && p["termination_reason"]=="completed" && p["exit_code"]==0))||
-          !db.prepare_cached("SELECT 1 FROM zeek_processes WHERE id=? AND run_id=? AND status='exited'
-              AND json_extract(snapshot_json,'$.exit_code')=0 AND json_extract(snapshot_json,'$.termination_reason')='completed'")?
-            .exists(params![id.as_str(),proof["run_id"].as_str()])?{return Ok(None)}
+        let mut matched = item["receipts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|r| r["process_id"] == *id);
+        let Some(receipt) = matched.next() else {
+            return Ok(None);
+        };
+        if matched.next().is_some() || !receipts::backed(db, &run, snap, receipt)? {
+            return Ok(None);
+        }
     }
     let summary = if report["summary"].is_string()
         && proof["summary_digest"] == digest(&report["summary"])?
@@ -168,6 +184,7 @@ fn verify(db: &Connection, goal: &str, proof: &Value, text: &str) -> Result<Opti
         reference,
         summary,
         citations: item["source_citations_verified"] == true,
+        peers: vec![],
     }))
 }
 
@@ -198,13 +215,22 @@ fn passage(db: &Connection, span: &Value, all: &mut Passages) -> Result<()> {
         .skip(start as usize)
         .take((end - start) as usize)
         .collect::<String>();
-    let revision = int(span, "plan_revision")?;
+    let revision = span["plan_revision"].as_i64().filter(|&v| v > 0);
     let mut participants = vec![];
     let mut owner = None;
-    for pos in decode(&span["participant_indices"])?
-        .as_array()
-        .ok_or_else(bad)?
+    let indices = decode(&span["participant_indices"])?;
+    let indices = indices.as_array().ok_or_else(bad)?;
+    if revision.is_none()
+        && (!span["plan_revision"].is_null()
+            || !indices.is_empty()
+            || !span["owner_index"].is_null()
+            || !decode(&span["evidence"])?.is_null()
+            || flag(span, "joint_required"))
     {
+        return Err(bad());
+    }
+    let mut receivers = BTreeMap::new();
+    for pos in indices {
         let target:Option<String>=db.prepare_cached("SELECT t.detail_json FROM zeek_hyper_targets t
           JOIN zeek_hyper_inputs i ON t.input_id=i.id WHERE t.objective_id=? AND i.input_revision=? AND t.proposal_index=?")?
           .query_row(params![goal,revision,pos.as_i64()],|r|r.get(0)).optional()?;
@@ -213,20 +239,33 @@ fn passage(db: &Connection, span: &Value, all: &mut Passages) -> Result<()> {
         if span["owner_index"] == *pos {
             owner = item["work_item_id"].as_str().map(String::from)
         }
+        if let Some(task) = item["work_item_id"].as_str() {
+            receivers.insert(pos.as_i64().ok_or_else(bad)?, task.to_owned());
+        }
         participants.push(
             json!({"task_id":item["work_item_id"],"outcome":item["outcome"],
             "workspace_name":item["workspace"]["name"],"workspace_id":item["workspace"]["id"]}),
         );
     }
     let proof = decode(&span["evidence"])?;
-    let multiple = decode(&span["participant_indices"])?
-        .as_array()
-        .ok_or_else(bad)?
-        .len()
-        > 1;
-    let separate = multiple && !flag(span, "joint_required");
-    let bound = if proof["task_id"] == json!(owner) && !flag(span, "joint_required") && !multiple {
-        verify(db, goal, &proof, &text)?
+    let separate = indices.len() > 1 && !flag(span, "joint_required");
+    let bound = if proof.is_object()
+        && proof["task_id"] == json!(owner)
+        && owner.is_some()
+        && !flag(span, "joint_required")
+        && !indices.is_empty()
+        && receivers.len() == indices.len()
+    {
+        let sources = distributed::Sources {
+            goal,
+            input,
+            start,
+            end,
+            text: &text,
+            original: &original,
+            participants: &participants,
+        };
+        sources.validate(db, &receivers, &proof, int(span, "owner_index")?)?
     } else {
         None
     };
@@ -245,7 +284,10 @@ fn passage(db: &Connection, span: &Value, all: &mut Passages) -> Result<()> {
     };
     let mut doc = json!({"text":text,"participants":participants,"separate_acceptance":separate});
     if let Some(v) = &bound {
-        doc["evidence"] = v.proof.clone()
+        doc["evidence"] = v.proof.clone();
+        if !v.peers.is_empty() {
+            doc["peer_evidence"] = json!(v.peers);
+        }
     }
     let id = format!("passage-{input}-{start}-{end}");
     db.execute("INSERT INTO zeek_hyper_requirements(id,objective_id,input_revision,source_input_id,start,end,
@@ -262,13 +304,60 @@ fn passage(db: &Connection, span: &Value, all: &mut Passages) -> Result<()> {
     Ok(())
 }
 
-fn outcome(goal: &str, all: &Passages, r: &Value) -> Result<Value> {
+/// A newer plan can split a former span without changing its original input.
+/// Only a superseded delivery may use this fallback. It restores wording, never proof.
+fn prior_wording(
+    db: &Connection,
+    goal: &str,
+    version: i64,
+    claims: i64,
+    key: &(String, i64, i64),
+    required: bool,
+) -> Result<Value> {
+    let (input, start, end) = key;
+    if *start < 0 || end <= start {
+        return Err(bad());
+    }
+    let wording: String = db
+        .prepare_cached(
+            "SELECT substr(i.text,?3+1,?4-?3) FROM zeek_hyper_inputs i
+           JOIN zeek_hyper_objectives g ON g.id=i.objective_id
+         WHERE i.id=?1 AND g.id=?2 AND i.issuer_kind='user' AND length(i.text)>=?4
+           AND i.input_revision<=?5 AND g.input_revision>=?5 AND g.requirements_revision>=?6
+           AND (g.input_revision>?5 OR g.requirements_revision>?6)
+           AND EXISTS(SELECT 1 FROM zeek_hyper_requirements r WHERE r.objective_id=g.id
+                AND r.source_input_id=i.id AND r.start<?4 AND r.end>?3)",
+        )?
+        .query_row(params![input, goal, start, end, version, claims], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .ok_or_else(bad)?;
+    if wording.trim().is_empty() {
+        return Err(bad());
+    }
+    Ok(
+        json!({"id":format!("passage-{input}-{start}-{end}"),"requirement":wording,"state":"evidence_stale",
+            "required":required}),
+    )
+}
+
+fn outcome(
+    db: &Connection,
+    goal: &str,
+    version: i64,
+    claims: i64,
+    all: &Passages,
+    r: &Value,
+) -> Result<Value> {
     let key = (
         field(r, "source")?.to_owned(),
         int(r, "start")?,
         int(r, "end")?,
     );
-    let entry = all.get(&key).ok_or_else(bad)?;
+    let Some(entry) = all.get(&key) else {
+        return prior_wording(db, goal, version, claims, &key, r["required"] != false);
+    };
     if entry.value["objective"] != goal {
         return Err(bad());
     }
@@ -282,6 +371,9 @@ fn outcome(goal: &str, all: &Passages, r: &Value) -> Result<Value> {
     {
         result["state"] = json!("local_verified");
         result["reply"] = source.reference.clone();
+        if !source.peers.is_empty() {
+            result["peer_evidence"] = json!(source.peers);
+        }
         for k in ["check", "snapshot_digest", "process_ids"] {
             result[k] = source.proof[k].clone();
         }
@@ -313,11 +405,15 @@ pub(super) fn restore(db: &Connection, blockers: &mut BTreeSet<String>) -> Resul
                     "requirement":row["requirement"]}),
                 );
             } else {
-                results.push(outcome(goal, &all, row)?)
+                results.push(outcome(db, goal, version, claims, &all, row)?)
             }
         }
-        let notice = json!({"id":id,"input_revision":version,"requirements_revision":claims,
+        distributed::synthesis(db, goal, &doc["synthesis"], &mut results)?;
+        let mut notice = json!({"id":id,"input_revision":version,"requirements_revision":claims,
             "outcome_count":results.len(),"published_at":r["updated_at"]});
+        if let Some(summary) = results.iter().find_map(|v| v.get("synthesis")) {
+            notice["synthesis"] = summary.clone();
+        }
         db.execute("INSERT INTO zeek_hyper_deliveries(id,objective_id,input_revision,requirements_revision,
             notice_json,results_json) VALUES(?,?,?,?,?,?)",
             params![id,goal,version,claims,notice.to_string(),serde_json::to_string(&results)?])?;
@@ -333,9 +429,13 @@ pub(super) fn restore(db: &Connection, blockers: &mut BTreeSet<String>) -> Resul
             && current["requirements_revision"] == claims
         {
             if results.is_empty()
-                || results
-                    .iter()
-                    .any(|r| r["required"] != false && r["state"] != "local_verified")
+                || results.iter().any(|r| {
+                    r["required"] != false
+                        && !matches!(
+                            r["state"].as_str(),
+                            Some("local_verified" | "coordinator_verified")
+                        )
+                })
             {
                 db.execute(
                     "UPDATE zeek_hyper_objectives SET review_required=1,restore_id='restore-'||id

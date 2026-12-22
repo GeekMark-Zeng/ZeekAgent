@@ -104,3 +104,56 @@ def test_cross_provider_probe_does_not_route_to_another_account(tmp_path):
         )
         assert reply.status_code in (400, 403, 422)
         assert not first_calls and not other_calls
+
+
+def test_native_provider_can_be_saved_without_fabricating_an_installed_sdk(tmp_path):
+    definition = {
+        "name": "offline-bedrock",
+        "protocol": "bedrock_converse",
+        "integration_id": "chatbedrock",
+        "base_url": "http://127.0.0.1:1",
+        "bedrock": {"region": "us-west-2"},
+        "model_profiles": [],
+    }
+    with native_client(tmp_path / "profile") as client:
+        saved = post(
+            client,
+            "/providers",
+            {"definition": definition, "enabled": False, "write_scope": {"scope": "user"}},
+        )
+        assert_design_schema("Provider", saved)
+        assert saved["definition"].get("sdk_runtime_ref") is None
+        assert saved["enabled"] is False
+
+
+def test_existing_legacy_provider_references_remain_bound_after_an_edit(tmp_path):
+    source = "sdk_" + "b" * 64
+    definition = {
+        "name": "legacy-bedrock",
+        "protocol": "bedrock_converse",
+        "integration_id": "chatbedrock",
+        "base_url": "http://127.0.0.1:1",
+        "bedrock": {"region": "us-west-2"},
+        "sdk_runtime_ref": source,
+        "model_profiles": [],
+    }
+    profile = tmp_path / "profile"
+    with native_client(profile) as client:
+        saved = post(
+            client,
+            "/providers",
+            {"definition": definition, "enabled": False, "write_scope": {"scope": "user"}},
+        )
+    with native_client(profile) as client:
+        actual = resource(client, f"/providers/{saved['id']}")
+        assert actual["definition"]["sdk_runtime_ref"] == source
+        assert patch(
+            client, actual, definition={**definition, "sdk_runtime_ref": "untrusted"}
+        ).status_code in (400, 422)
+        changed = (
+            patch(client, actual, definition={**definition, "bedrock": {"region": "eu-west-1"}})
+            .raise_for_status()
+            .json()
+        )
+        assert changed["definition"]["sdk_runtime_ref"] == source
+        assert changed["enabled"] is False

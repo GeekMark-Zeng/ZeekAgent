@@ -87,6 +87,7 @@ pub(super) fn append(
             key
         ],
     )?;
+    purpose::capture(db, &details)?;
     if kind != "delivery" {
         notices::publish(
             db,
@@ -173,7 +174,9 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
             )
             .optional()?
             .ok_or_else(Error::missing)?;
-        return Ok(ok(page(db, req, serde_json::from_str(&raw)?)?));
+        let mut items: Vec<Value> = serde_json::from_str(&raw)?;
+        validity::current(db, path(req, "objective_id")?, &mut items)?;
+        return Ok(ok(page(db, req, items)?));
     }
     if let Some(wid) = workspace {
         crate::conversations::current(db, "workspace", wid)?;

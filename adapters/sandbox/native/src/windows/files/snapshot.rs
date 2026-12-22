@@ -486,6 +486,19 @@ impl FrozenInputs {
         Ok(())
     }
 
+    pub(in crate::windows) fn browser_workspace(
+        &self,
+        sandbox: &Sandbox,
+    ) -> Result<crate::Workspace> {
+        if self.0.tool != "run_browser" {
+            return Err(Error::FileScope);
+        }
+        let copy = &self.0.private;
+        sandbox
+            .workspace(&copy.id, &copy.root.path, &self.0.protected)?
+            .require_identity(copy.identity())
+    }
+
     pub fn prepare_validation(
         &self,
         sandbox: &Sandbox,

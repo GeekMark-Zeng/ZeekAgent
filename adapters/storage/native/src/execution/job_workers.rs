@@ -250,6 +250,15 @@ fn result_matches(kind: &str, result: &Value, payload: &Value) -> bool {
                 && result["head"].is_string()
                 && result["branch"] == payload["request"]["branch"]
         }
+        "workspace_registration" => {
+            result["source_input_id"] == payload["scope"]["source_input_id"]
+                && result["root_path"] == payload["binding"]["path"]
+                && result["workspace_id"].is_string()
+                && matches!(
+                    result["outcome"].as_str(),
+                    Some("created" | "registered" | "reused")
+                )
+        }
         "workspace_export" => result["artifact_id"] == payload["archive_id"],
         "workspace_import" => {
             valid_diagnostics
@@ -493,6 +502,14 @@ pub fn complete_job(
                 "session_id":lease.session_id,"job_id":lease.job_id
             }),
         )?;
+    }
+    if status == "succeeded"
+        && lease.kind == "workspace_registration"
+        && !crate::hyper::registration::published(db, lease, &result)?
+    {
+        return Err(conflict(
+            "A registration requires a matching workspace and directory receipt.",
+        ));
     }
     if status=="succeeded" && lease.kind=="git" && !db.prepare_cached(
         "SELECT 1 FROM zeek_operations WHERE id=? AND job_id=? AND status='succeeded' AND logical_key='git-write'

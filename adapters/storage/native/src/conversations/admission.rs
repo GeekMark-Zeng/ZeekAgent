@@ -184,6 +184,16 @@ fn configuration(
     )?;
     let index: Value = serde_json::from_str(&binding)?;
     let selected = crate::providers::load_binding(conn, workspace, &model)?;
+    if req.operation == "createTurn"
+        && let Some(id) = session["id"].as_str()
+    {
+        crate::inference::direct::history::require_route(
+            conn,
+            id,
+            session["context_epoch"].as_u64().unwrap_or(0),
+            &selected,
+        )?;
+    }
     let provider = selected.source();
     if index["provider_resource_id"] != provider.id
         || index["model_ref"] != model
@@ -322,7 +332,7 @@ pub(crate) fn prepare(conn: &Connection, req: &Call) -> Result<Value> {
     }))
 }
 
-fn check_busy(conn: &Connection, req: &Call, session: &Value) -> Result<()> {
+pub(super) fn check_busy(conn: &Connection, req: &Call, session: &Value) -> Result<()> {
     match req.body["busy_action"].as_str().unwrap_or("queue") {
         "queue" => return Ok(()),
         "reject" => {}
@@ -472,11 +482,16 @@ pub(super) fn prepare_direct(db: &Connection, req: &mut Call) -> Result<Value> {
     }
     let mut doc = prepare(db, req)?;
     doc["continued_assignment"] = owned;
+    if let Some(mut ticket) = req.prepared.get("relationship").cloned() {
+        ticket["body"] = json!(digest(&req.body)?);
+        doc["relationship"] = ticket;
+    }
     Ok(doc)
 }
 
 pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
     if req.operation == "createTurn" {
+        super::routing::consume(conn, req)?;
         let owned = crate::hyper::continuation(conn, req)?;
         if req.prepared["continued_assignment"] != owned {
             return Err(conflict("The current work assignment changed."));
@@ -603,6 +618,18 @@ fn admit_turn(
     if let Some(grant) = managed {
         grant.bind(conn, id, &mut frozen)?;
     }
+    if let Some(replay) = req.prepared.get("replay") {
+        crate::execution::legacy::restrict_replay(
+            conn,
+            nonempty(replay, "replay_source_run_id")?,
+            id,
+            &mut frozen,
+        )?;
+    } else if let Some((_, previous)) = retry_of {
+        // Retrying an imported turn or any of its descendants cannot
+        // turn a read-only historical ceiling into today's wider grant.
+        crate::execution::legacy::restrict_replay(conn, previous, id, &mut frozen)?;
+    }
     if req.operation == "runWorkflowTurn" {
         frozen["workflow"] = req.prepared["workflow"].clone();
         frozen["task_scope_required"] = json!(false);
@@ -620,6 +647,9 @@ fn admit_turn(
             managed.map(|scope| scope.origin()).transpose()?
         };
         record_turn(conn, req, id, &turn, &run, &data, source)?;
+    }
+    if managed.is_some() {
+        crate::inference::direct::history::record(conn, id, &turn, &frozen)?;
     }
     let mut accepted = enqueue_run(
         conn,

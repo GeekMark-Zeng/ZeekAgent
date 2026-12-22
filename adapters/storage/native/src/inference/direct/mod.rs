@@ -1,7 +1,41 @@
-//! Manual requests have no run or job owner. A separate, one-shot ledger
+//! Direct requests have no run or job owner. A separate, one-shot ledger
 //! preserves their authorization and receipts across HTTP disconnects and
 //! service restarts without introducing a synthetic executable job.
-use super::{selection::Selection, *};
+use crate::{Error, Result, new_id};
+use rusqlite::{Connection, params};
+use serde_json::json;
+use std::sync::Arc;
+pub(crate) mod document;
+pub(crate) mod history;
+use zeekagent_models::Binding;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Summary,
+    Development,
+}
+
+pub(crate) type Validate = Arc<dyn Fn(&Connection, &str) -> Result<()> + Send + Sync>;
+
+/// All parameters come from a frozen service-side selection. The callback
+/// checks that selection against its own clock and pending durable owner.
+#[derive(Clone)]
+pub(crate) struct Target {
+    pub session: String,
+    pub workspace: Option<String>,
+    pub version: u64,
+    pub model: Binding,
+    pub kind: Kind,
+    pub validate: Validate,
+}
+
+fn changed() -> Error {
+    Error::new(
+        412,
+        "version_conflict",
+        "The selected input or model authorization changed.",
+    )
+}
 use crate::{Store, inference, providers};
 use std::sync::Mutex;
 use zeekagent_models::{
@@ -16,14 +50,14 @@ fn unavailable() -> Error {
     Error::new(
         503,
         "dependency_unavailable",
-        "The selected summary model is unavailable.",
+        "The selected model is unavailable.",
     )
 }
 
 struct Gate<'a> {
     store: &'a Store,
-    selection: &'a Selection,
-    preview: &'a str,
+    selection: &'a Target,
+    owner: &'a str,
     invocation: Invocation,
     last: Mutex<Option<Receipt>>,
 }
@@ -46,22 +80,11 @@ impl Gate<'_> {
     }
 }
 
-fn pending(db: &Connection, target: &Selection, preview: &str) -> Result<()> {
-    target.validate(db)?;
-    if !db.prepare_cached(
-        "SELECT 1 FROM zeek_context_previews WHERE id=? AND session_id=? AND context_epoch=? AND
-            context_version=? AND capture_digest=? AND status='pending'")?
-        .exists(params![preview,target.session,target.epoch,target.version,target.digest])?{
-        return Err(changed())
-    }
-    Ok(())
-}
-
-fn flush(db: &Connection, preview: &str, r: &Receipt) -> Result<()> {
+fn flush(db: &Connection, owner: &str, r: &Receipt) -> Result<()> {
     if r.response_digest.is_empty()||db.prepare_cached(
-        "UPDATE zeek_context_preview_requests SET receipt_json=? WHERE preview_id=? AND operation_id=?
+        "UPDATE zeek_direct_requests SET receipt_json=? WHERE owner_id=? AND operation_id=?
             AND ordinal=? AND provider_id=? AND provider_version=? AND request_digest=? AND receipt_json IS NULL"
-    )?.execute(params![serde_json::to_string(r)?,preview,r.operation_id,r.ordinal,
+    )?.execute(params![serde_json::to_string(r)?,owner,r.operation_id,r.ordinal,
         r.provider_id,r.provider_version,r.request_digest])?!=1{
         return Err(changed())
     }
@@ -72,9 +95,9 @@ impl Authority for Gate<'_> {
     async fn resolve(&self, a: &Access<'_>) -> Checked<Material> {
         self.check(a)?;
         let target = self.selection.clone();
-        let id = self.preview.to_string();
+        let id = self.owner.to_string();
         self.store
-            .read(move |db| pending(db, &target, &id))
+            .read(move |db| (target.validate)(db, &id))
             .await
             .map_err(|_| Denied::Changed)?;
         providers::resolve_credential(self.store, a)
@@ -87,34 +110,34 @@ impl Authority for Gate<'_> {
         crate::configuration::refresh(self.store, target.workspace.as_deref())
             .await
             .map_err(|_| Denied::Changed)?;
-        let id = self.preview.to_string();
+        let id = self.owner.to_string();
         let op = self.invocation.operation_id.clone();
         let request = format!("sha256:{}", hex::encode(a.request_digest));
         let (binding, ordinal, method) = (a.binding.clone(), a.ordinal, a.method);
         let previous = self.last.lock().map_err(|_| Denied::Storage)?.clone();
         self.store.write(move|db|{
-            pending(db,&target,&id)?;
+            (target.validate)(db,&id)?;
             providers::verify_access(db,&binding,target.workspace.as_deref(),Purpose::Inference,revision)?;
             if let Some(r)=previous{flush(db,&id,&r)?;}
             let source=binding.source();
             let root=target.model.source();
             let issued=|index:u32,provider:&str|->Result<bool>{
-                Ok(db.prepare_cached("SELECT 1 FROM zeek_context_preview_requests WHERE
-                   preview_id=? AND operation_id=? AND ordinal=? AND provider_id=? AND receipt_json IS NOT NULL")?
+                Ok(db.prepare_cached("SELECT 1 FROM zeek_direct_requests WHERE
+                   owner_id=? AND operation_id=? AND ordinal=? AND provider_id=? AND receipt_json IS NOT NULL")?
                    .exists(params![id,op,index,provider])?)
             };
             if (ordinal!=0&&!issued(0,&root.id)?)||
                 (binding.fingerprint()!=target.model.fingerprint()&&!issued((ordinal&255)-128,&root.id)?)||
                 (ordinal>=256&&!issued(ordinal&255,&source.id)?)||
-                db.prepare_cached("SELECT 1 FROM zeek_context_preview_requests WHERE
-                   preview_id=? AND provider_id=? AND (credential_revision<>? OR provider_version<>?)")?
+                db.prepare_cached("SELECT 1 FROM zeek_direct_requests WHERE
+                   owner_id=? AND provider_id=? AND (credential_revision<>? OR provider_version<>?)")?
                    .exists(params![id,source.id,revision,source.version])?{
                 return Err(changed())
             }
-            if db.execute("INSERT INTO zeek_context_preview_requests(preview_id,operation_id,ordinal,provider_id,
+            if db.execute("INSERT INTO zeek_direct_requests(summary_id,route_id,operation_id,ordinal,provider_id,
                 provider_version,credential_revision,request_digest,method,admitted_at)
-                VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-                params![id,op,ordinal,source.id,source.version,revision,request,method,crate::utc_now()])?!=1{
+                VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                params![(target.kind==Kind::Summary).then_some(&id),(target.kind==Kind::Development).then_some(&id),op,ordinal,source.id,source.version,revision,request,method,crate::utc_now()])?!=1{
                 return Err(changed())
             }
             Ok(())
@@ -140,12 +163,12 @@ impl Authority for Gate<'_> {
     }
 }
 
-pub(super) fn verify(db: &Connection, selection: &Selection, preview: &str) -> Result<()> {
+pub(crate) fn verify(db: &Connection, selection: &Target, owner: &str) -> Result<()> {
     let mut stmt = db.prepare_cached(
         "SELECT DISTINCT provider_id,provider_version,credential_revision,receipt_json IS NULL
-           FROM zeek_context_preview_requests WHERE preview_id=?",
+           FROM zeek_direct_requests WHERE owner_id=?",
     )?;
-    let mut rows = stmt.query([preview])?;
+    let mut rows = stmt.query([owner])?;
     let mut has_root = false;
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
@@ -173,16 +196,16 @@ pub(super) fn verify(db: &Connection, selection: &Selection, preview: &str) -> R
     Ok(())
 }
 
-pub(super) async fn exchange(
+pub(crate) async fn exchange(
     store: &Store,
-    target: &Selection,
-    preview: &str,
+    target: &Target,
+    owner: &str,
     request: &ModelRequest,
 ) -> Result<ModelResponse> {
     let slots = store.memory_capacity.get().ok_or_else(unavailable)?;
     let permit = slots.acquire().await.map_err(|_| unavailable())?;
     let invocation = Invocation {
-        operation_id: new_id("summary_request"),
+        operation_id: new_id("direct_request"),
         generation: target.version,
         workspace_id: target.workspace.clone(),
         session_id: Some(target.session.clone()),
@@ -190,7 +213,7 @@ pub(super) async fn exchange(
     let gate = Gate {
         store,
         selection: target,
-        preview,
+        owner,
         invocation: invocation.clone(),
         last: Mutex::default(),
     };
@@ -201,7 +224,7 @@ pub(super) async fn exchange(
         .await;
     drop(permit);
     let received = gate.last.into_inner().map_err(|_| unavailable())?;
-    let id = preview.to_string();
+    let id = owner.to_string();
     let current = reply.is_ok()
         && crate::configuration::refresh(store, target.workspace.as_deref())
             .await
@@ -211,29 +234,46 @@ pub(super) async fn exchange(
         if let Some(r)=received{flush(db,&id,&r)?;}
         match reply{
             Ok(out)=>{
-                if db.execute("UPDATE zeek_context_preview_requests SET usage_json=? WHERE
-                    preview_id=? AND operation_id=? AND ordinal=? AND receipt_json=?",
+                if db.execute("UPDATE zeek_direct_requests SET usage_json=? WHERE
+                    owner_id=? AND operation_id=? AND ordinal=? AND receipt_json=?",
                     params![inference::usage(&out.response.usage).to_string(),id,invocation.operation_id,
                         out.receipt.ordinal,serde_json::to_string(&out.receipt)?])?!=1{return Err(changed())}
                 // Persist the exact exchange even if its result has since lost authority.
-                if !current||pending(db,&captured,&id).is_err()||verify(db,&captured,&id).is_err(){
+                if !current||(captured.validate)(db,&id).is_err()||verify(db,&captured,&id).is_err(){
                     return Ok(Err(changed()))
                 }
                 Ok(Ok(out.response))
             }
             Err(e)=>{
                 if e.outcome==Outcome::Rejected{
-                    db.execute("UPDATE zeek_context_preview_requests SET receipt_json=json_object(
+                    db.execute("UPDATE zeek_direct_requests SET receipt_json=json_object(
                        'disposition','rejected','operation_id',operation_id,'ordinal',ordinal,
-                       'request_digest',request_digest) WHERE preview_id=? AND operation_id=? AND receipt_json IS NULL",
+                       'request_digest',request_digest) WHERE owner_id=? AND operation_id=? AND receipt_json IS NULL",
                        params![id,invocation.operation_id])?;
                 }
                 Ok(Err(match (e.outcome,e.reason){
                     (Outcome::Unknown,_)=>Error::outstanding(),
                     (_,Failure::Authority(Denied::Changed|Denied::Scope))=>changed(),
-                    _=>unavailable(),
+                    (_,reason)=>provider_failure(reason),
                 }))
             }
         }
     }).await?
+}
+fn provider_failure(reason: Failure) -> Error {
+    let (code, retryable) = match reason {
+        Failure::Timeout => ("model_timeout", true),
+        Failure::Network => ("model_connection_failed", true),
+        Failure::Http(429) => ("model_rate_limited", true),
+        Failure::Http(401 | 403)
+        | Failure::Authority(Denied::CredentialUnavailable | Denied::IdentityUnavailable) => {
+            ("model_authentication_failed", false)
+        }
+        Failure::Http(500..=599) => ("model_service_unavailable", true),
+        Failure::Config(_) | Failure::Encoding => ("model_capability_unsupported", false),
+        _ => ("model_response_failed", true),
+    };
+    let mut error = unavailable().details(json!({"reason":code}));
+    error.retryable = retryable;
+    error
 }

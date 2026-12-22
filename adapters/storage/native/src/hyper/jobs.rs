@@ -51,6 +51,9 @@ pub const KINDS: &[&str] = &["hyper_coordination", "hyper_conversation", "hyper_
 /// and publication. Neither a model name nor an old epoch grants access.
 pub(crate) fn binding(db: &Connection, job: &JobLease) -> Result<Binding> {
     if job.kind == "hyper_review" {
+        if job.payload["synthesis"].is_string() {
+            return synthesis::binding(db, job);
+        }
         return handoffs::inquiry::binding(db, job);
     }
     if !config::enabled(db)? {
@@ -129,6 +132,9 @@ const CHAT: &str = concat!(
 
 pub(crate) fn request(db: &Connection, job: &JobLease) -> Result<ModelRequest> {
     if job.kind == "hyper_review" {
+        if job.payload["synthesis"].is_string() {
+            return synthesis::request(db, job);
+        }
         return handoffs::inquiry::request(db, job);
     }
     let p = &job.payload;
@@ -275,6 +281,10 @@ fn complete_chat(db: &Connection, req: &Call, job: &JobLease, raw: Value) -> Res
             let input = objectives::create_input(db, req, chat, target, &original, false)?;
             let id = field(&input, "objective_id")?.to_owned();
             receipt["input_id"] = input["input_id"].clone();
+            db.execute(
+                "UPDATE zeek_hyper_reference_pins SET request_id=? WHERE request_id=?",
+                [field(&input, "input_id")?, turn],
+            )?;
             let mut sources = vec![context::user_source(
                 field(&input, "input_id")?,
                 input["input_revision"].as_i64().ok_or_else(denied)?,
@@ -318,6 +328,9 @@ pub(crate) fn publish(
 ) -> Result<Value> {
     binding(db, job)?;
     if job.kind == "hyper_review" {
+        if job.payload["synthesis"].is_string() {
+            return synthesis::publish(db, req, job, reply, usage);
+        }
         return handoffs::inquiry::publish(db, req, job, reply, usage);
     }
     let raw = zeekagent_domain::strict_json(reply.trim())
@@ -342,6 +355,9 @@ pub(crate) fn publish(
 
 pub(crate) fn reject(db: &Connection, req: &Call, job: &JobLease, reason: &str) -> Result<()> {
     if job.kind == "hyper_review" {
+        if job.payload["synthesis"].is_string() {
+            return synthesis::reject(db, req, job, reason);
+        }
         return handoffs::inquiry::reject(db, req, job, reason);
     }
     let p = &job.payload;

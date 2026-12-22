@@ -222,8 +222,7 @@ impl Queue for Runs {
         if let Err(error) = result {
             // Reconcile only this lease. A request failure must not take down
             // unrelated runs or release an uncertain external effect.
-            eprintln!("Run interrupted ({})", error.code);
-            journal::interrupt(&self.store, owner).await?;
+            journal::interrupt(&self.store, owner, error.code.to_string()).await?;
         }
         Ok(())
     }

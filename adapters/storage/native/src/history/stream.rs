@@ -1,9 +1,6 @@
 //! Streaming, restartable ingestion. Each committed chunk is private until
 //! the complete stream and its independently supplied manifest agree.
-use std::{
-    collections::BTreeMap,
-    io::{BufRead, BufReader, Read},
-};
+use std::io::{BufRead, BufReader, Read};
 
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -82,58 +79,11 @@ fn entity(db: &Connection, line: &[u8], value: &Value) -> Result<()> {
     Ok(())
 }
 
-fn identity(value: &Value) -> Result<(&str, &str, &str, &str)> {
-    let snapshot = &value["snapshot"];
-    Ok(match text(value, "kind")? {
-        "run" => (
-            "run",
-            text(snapshot, "session_id")?,
-            "",
-            text(snapshot, "id")?,
-        ),
-        "fact" => (
-            text(value, "category")?,
-            text(snapshot, "run_id")?,
-            "",
-            text(snapshot, "id")?,
-        ),
-        kind @ ("write" | "checkpoint") => {
-            let key = &value["key"];
-            (
-                kind,
-                text(key, "thread_id")?,
-                key["checkpoint_ns"].as_str().ok_or_else(invalid)?,
-                text(key, "checkpoint_id")?,
-            )
-        }
-        _ => return Err(invalid()),
-    })
-}
-
-fn graph(db: &Connection, ordinal: u64, line: &[u8], value: &Value) -> Result<()> {
-    let (kind, owner, ns, id) = identity(value)?;
-    db.prepare_cached(
-        "INSERT INTO zeek_history_graph(ordinal,kind,owner,namespace,resource_id,digest,source)
-         VALUES(?,?,?,?,?,?,?) ON CONFLICT(ordinal) DO NOTHING",
-    )?
-    .execute(params![ordinal, kind, owner, ns, id, hash(line), line])?;
-    Ok(())
-}
-
-pub(super) fn ingest(db: &mut Connection, package: &Package, checkpoints: bool) -> Result<()> {
-    let path = if checkpoints {
-        "checkpoints.ndjson"
-    } else {
-        "entities.ndjson"
-    };
-    let expected = if checkpoints {
-        text(&package.manifest.graph, "archive_sha256")?
-    } else {
-        &package.manifest.entities.sha256
-    };
+pub(super) fn ingest(db: &mut Connection, package: &Package) -> Result<()> {
+    let path = "entities.ndjson";
+    let expected = package.manifest.entities.sha256.as_str();
     let mut stream = BufReader::new(package.stream(path)?);
     let mut digest = Sha256::new();
-    let mut n = 0u64;
     let mut line = Vec::new();
     let mut complete = false;
     while !complete {
@@ -153,14 +103,9 @@ pub(super) fn ingest(db: &mut Connection, package: &Package, checkpoints: bool) 
                 return Err(invalid());
             }
             volume += bytes;
-            n = n.checked_add(1).ok_or_else(invalid)?;
             digest.update(&line);
             let value = parse(std::str::from_utf8(&line).map_err(|_| invalid())?)?;
-            if checkpoints {
-                graph(&tx, n, &line, &value)?;
-            } else {
-                entity(&tx, &line, &value)?;
-            }
+            entity(&tx, &line, &value)?;
         }
         tx.commit()?;
     }
@@ -204,35 +149,5 @@ fn verify_entities(db: &Connection, manifest: &Manifest) -> Result<()> {
 
 pub(super) fn verify(db: &Connection, manifest: &Manifest) -> Result<()> {
     verify_entities(db, manifest)?;
-    let mut q=db.prepare_cached(
-        "SELECT ordinal,kind,owner,namespace,resource_id,digest,source FROM zeek_history_graph ORDER BY ordinal"
-    )?;
-    let mut rows = q.query([])?;
-    let mut counts = BTreeMap::<String, u64>::new();
-    let mut digest = Sha256::new();
-    let mut ordinal = 0;
-    while let Some(row) = rows.next()? {
-        ordinal += 1;
-        let data = row.get_ref(6)?.as_blob().map_err(|_| invalid())?;
-        if row.get::<_, u64>(0)? != ordinal || hash(data) != row.get::<_, String>(5)? {
-            return Err(invalid());
-        }
-        let value = parse(std::str::from_utf8(data).map_err(|_| invalid())?)?;
-        let (kind, owner, ns, id) = identity(&value)?;
-        if kind != row.get::<_, String>(1)?
-            || owner != row.get::<_, String>(2)?
-            || ns != row.get::<_, String>(3)?
-            || id != row.get::<_, String>(4)?
-        {
-            return Err(invalid());
-        }
-        *counts.entry(kind.into()).or_default() += 1;
-        digest.update(data);
-    }
-    if manifest.graph["counts"] != json!(counts)
-        || hex::encode(digest.finalize()) != text(&manifest.graph, "archive_sha256")?
-    {
-        return Err(invalid());
-    }
-    Ok(())
+    super::graph::verify(db, manifest)
 }

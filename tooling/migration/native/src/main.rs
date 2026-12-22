@@ -14,6 +14,17 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 use zeekagent_history::{History, Manifest};
 use zeekagent_storage::history;
+use zeekagent_storage::history::cutover;
+
+#[derive(clap::Args)]
+struct Bound {
+    /// The reviewed, independent native profile.
+    #[arg(long)]
+    target: PathBuf,
+    /// Supplied independently from the profile, never inferred.
+    #[arg(long)]
+    binding_sha256: String,
+}
 
 #[derive(Parser)]
 #[command(version, about = "Verify and migrate a stopped ZeekAgent data copy")]
@@ -40,6 +51,50 @@ impl Protection {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Archive one unreferenced legacy availability probe. Never resolves or retries the request.
+    ArchiveProbe {
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        review_sha256: String,
+        /// The exact job digest from the read-only candidate status.
+        #[arg(long)]
+        job_sha256: String,
+        #[arg(long)]
+        operator: String,
+    },
+    /// Fence a stopped, exact legacy source and its independent native candidate.
+    CutoverPrepare {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+        #[arg(long)]
+        backup_copy: PathBuf,
+        #[arg(long)]
+        legacy_program: PathBuf,
+        #[arg(long)]
+        service_program: PathBuf,
+        #[arg(long)]
+        review_sha256: String,
+        #[arg(long)]
+        operator: String,
+    },
+    /// Inspect version digests, stage and rollback barriers. Never starts either service.
+    CutoverStatus {
+        #[arg(long)]
+        target: PathBuf,
+    },
+    /// Check both roots, programs, epochs, owners, review and backup while both services remain closed.
+    CutoverVerify(Bound),
+    /// Admit only the paired native program after a separate review.
+    CutoverActivate(Bound),
+    /// Retire the candidate and release the old writer only if unchanged.
+    CutoverRollback(Bound),
+    /// Reopen only the same native recovery path after a blocked rollback.
+    CutoverResume(Bound),
+    /// End observation. The old writer remains fenced and automatic rollback becomes unavailable.
+    CutoverComplete(Bound),
     /// Seal a stopped native profile in a separate protected directory.
     Backup {
         #[arg(long)]
@@ -197,6 +252,54 @@ fn stage(name: &'static str) -> impl FnOnce(zeekagent_storage::Error) -> Error {
 
 fn execute(command: Command) -> Result<Value, Error> {
     match command {
+        Command::ArchiveProbe {
+            target,
+            review_sha256,
+            job_sha256,
+            operator,
+        } => history::archive_probe(&target, &review_sha256, &job_sha256, &operator)
+            .map_err(stage("archive_probe")),
+        Command::CutoverPrepare {
+            source,
+            target,
+            backup_copy,
+            legacy_program,
+            service_program,
+            review_sha256,
+            operator,
+        } => cutover::prepare(cutover::Request {
+            source: &source,
+            target: &target,
+            backup_copy: &backup_copy,
+            legacy_program: &legacy_program,
+            service_program: &service_program,
+            review_sha256: &review_sha256,
+            operator: &operator,
+        })
+        .map_err(stage("cutover_prepare")),
+        Command::CutoverStatus { target } => {
+            cutover::status(&target).map_err(stage("cutover_status"))
+        }
+        Command::CutoverVerify(binding) => {
+            cutover::verify(&binding.target, &binding.binding_sha256)
+                .map_err(stage("cutover_verify"))
+        }
+        Command::CutoverActivate(binding) => {
+            cutover::activate(&binding.target, &binding.binding_sha256)
+                .map_err(stage("cutover_activate"))
+        }
+        Command::CutoverRollback(binding) => {
+            cutover::rollback(&binding.target, &binding.binding_sha256)
+                .map_err(stage("cutover_rollback"))
+        }
+        Command::CutoverResume(binding) => {
+            cutover::resume(&binding.target, &binding.binding_sha256)
+                .map_err(stage("cutover_resume"))
+        }
+        Command::CutoverComplete(binding) => {
+            cutover::complete(&binding.target, &binding.binding_sha256)
+                .map_err(stage("cutover_complete"))
+        }
         Command::Backup {
             source,
             target,

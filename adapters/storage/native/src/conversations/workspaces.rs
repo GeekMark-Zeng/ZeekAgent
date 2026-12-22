@@ -195,7 +195,7 @@ fn invalid_root() -> Error {
     invalid("The workspace directory is not accessible.")
 }
 
-pub(super) fn inspect(root: &str) -> Result<Value> {
+pub(crate) fn inspect(root: &str) -> Result<Value> {
     let given = Path::new(root);
     let candidate = match given.strip_prefix("~") {
         Ok(tail) => std::env::home_dir().ok_or_else(invalid_root)?.join(tail),
@@ -284,10 +284,11 @@ pub(super) fn verified_availability(conn: &Connection, req: &Call) -> Result<Rep
     Ok(Reply::json(200, body))
 }
 
-pub(super) fn create(conn: &Connection, req: &Call) -> Result<Reply> {
+pub(crate) fn create(conn: &Connection, req: &Call) -> Result<Reply> {
     fields(&req.body, &["root_path", "name", "description", "aliases"])?;
     nonempty(&req.body, "root_path")?;
     let root = nonempty(&req.prepared, "path")?;
+    crate::history::cutover::check_workspace(conn, Path::new(root))?;
     let display = match req.body.get("name") {
         Some(_) => nonempty(&req.body, "name")?,
         None => Path::new(root)
@@ -370,6 +371,9 @@ pub(super) fn patch(conn: &Connection, req: &Call) -> Result<Reply> {
     }
     let resource = current(conn, "workspace", id)?;
     configuration(conn, req, "workspace", &resource)?;
+    if archive_update {
+        crate::hyper::source_changed(conn, req, true, id)?;
+    }
     versioned(resource)
 }
 
@@ -382,6 +386,7 @@ pub(super) fn reassociate(db: &Connection, req: &Call) -> Result<Reply> {
     super::lifecycle::require_idle(db, &owners, Some(id), None)?;
 
     let root = nonempty(&req.prepared, "path")?;
+    crate::history::cutover::check_workspace(db, Path::new(root))?;
     let identity = &req.prepared["identity"];
     if directory_status(root, identity) != "available" {
         return Err(conflict(

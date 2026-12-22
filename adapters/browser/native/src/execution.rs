@@ -86,11 +86,62 @@ pub struct Prepared {
     check_owner: Box<CheckOwner>,
     read: Arc<ReadResource>,
     output_limit: usize,
+    #[cfg(windows)]
+    application: Option<crate::application::Prepared>,
 }
 
 impl Host {
     #[cfg(windows)]
     pub fn prepare(
+        &self,
+        inputs: zeekagent_sandbox::FrozenInputs,
+        scenario: Scenario,
+        output_limit: usize,
+    ) -> Result<Prepared> {
+        if scenario.service().is_some() {
+            return Err(Error::Denied);
+        }
+        self.prepare_site(inputs, scenario, output_limit)
+    }
+
+    #[cfg(windows)]
+    pub fn prepare_service(
+        &self,
+        inputs: zeekagent_sandbox::FrozenInputs,
+        scenario: Scenario,
+        output_limit: usize,
+        sandbox: &zeekagent_sandbox::Sandbox,
+        source: Value,
+    ) -> Result<Prepared> {
+        let mount = scenario.service().ok_or(Error::Invalid)?;
+        let item = inputs
+            .manifest()
+            .files
+            .iter()
+            .find(|f| f.path == mount.entry_path)
+            .ok_or(Error::Denied)?;
+        crate::application::validate(&scenario, &source, &item.digest)?;
+        let mut site = self.prepare_site(inputs.clone(), scenario, output_limit)?;
+        let service = site.scenario.service().ok_or(Error::Invalid)?;
+        let stamp = serde_json::to_vec(&("adopted-service-v1", site.action.fingerprint, &source))
+            .map_err(|_| Error::Invalid)?;
+        site.action.fingerprint = Sha256::digest(stamp).into();
+        let command = inputs
+            .browser_service(
+                sandbox,
+                &site.action,
+                &service.entry_path,
+                &service.mount,
+                site.scenario.timeout(),
+            )
+            .map_err(|_| Error::Denied)?;
+        site.action = command.action().clone();
+        site.application = Some(crate::application::Prepared { command, source });
+        Ok(site)
+    }
+
+    #[cfg(windows)]
+    fn prepare_site(
         &self,
         inputs: zeekagent_sandbox::FrozenInputs,
         scenario: Scenario,
@@ -144,6 +195,7 @@ impl Host {
             scenario,
             output_limit,
             action,
+            application: None,
             digest: inputs.digest().to_owned(),
             check_owner: Box::new(move |binding| {
                 owner
@@ -177,6 +229,17 @@ impl Prepared {
         let id = nonce()?;
         let (sender, receiver) = mpsc::channel(2);
         let (revoked, mut cancelled) = watch::channel(false);
+        #[cfg(windows)]
+        let grant = match self.application {
+            Some(app) => Credential::Service(Box::new(crate::application::Application::bind(
+                app,
+                &self.scenario,
+                grant,
+            )?)),
+            None => Credential::Page(grant),
+        };
+        #[cfg(not(windows))]
+        let grant = Credential::Page(grant);
         let job = Arc::new(Job {
             id: id.clone(),
             grant,
@@ -258,11 +321,34 @@ impl Drop for Ticket {
     }
 }
 
+enum Credential {
+    Page(AuthorizedAction),
+    #[cfg(windows)]
+    Service(Box<crate::application::Application>),
+}
+
+impl Credential {
+    fn binding(&self) -> &Binding {
+        match self {
+            Self::Page(grant) => grant.binding(),
+            #[cfg(windows)]
+            Self::Service(app) => app.grant.binding(),
+        }
+    }
+    fn verify(&self, live: &Authority, action: &ProposedAction) -> bool {
+        match self {
+            Self::Page(grant) => grant.verify(live, action).is_ok(),
+            #[cfg(windows)]
+            Self::Service(app) => app.grant.verify(live, action).is_ok(),
+        }
+    }
+}
+
 pub(crate) struct Job {
     pub id: String,
     pub scenario: Scenario,
     pub journal: Arc<dyn BrowserJournal>,
-    grant: AuthorizedAction,
+    grant: Credential,
     action: ProposedAction,
     stop: watch::Receiver<bool>,
     revoked: watch::Sender<bool>,
@@ -292,6 +378,10 @@ impl Job {
     pub fn revoke(&self) {
         self.revoked.send_replace(true);
         self.resources.close();
+        #[cfg(windows)]
+        if let Some(app) = self.service() {
+            app.revoke();
+        }
     }
 
     pub async fn current(&self) -> Result<()> {
@@ -299,7 +389,7 @@ impl Job {
         if *self.revoked.borrow() || *self.stop.borrow() || self.stop.has_changed().is_err() {
             return Err(Error::Denied);
         }
-        if !live.is_ok_and(|authority| self.grant.verify(&authority, &self.action).is_ok()) {
+        if !live.is_ok_and(|authority| self.grant.verify(&authority, &self.action)) {
             self.revoke();
             return Err(Error::Denied);
         }
@@ -312,7 +402,11 @@ impl Job {
             .lock()
             .map_err(|_| Error::Denied)?
             .claim(attempt)?;
-        Ok(json!({"execution_id":self.id,"owner":self.owner(),"scenario":self.scenario}))
+        let mut scenario = json!(&self.scenario);
+        if let Some(service) = self.scenario.service() {
+            scenario["service"] = json!({"mount":service.mount});
+        }
+        Ok(json!({"execution_id":self.id,"owner":self.owner(),"scenario":scenario}))
     }
 
     pub async fn decline(&self, attempt: &str) -> Result<Value> {
@@ -339,6 +433,28 @@ impl Job {
         self.entry.load(Ordering::Acquire)
     }
 
+    #[cfg(windows)]
+    pub fn service(&self) -> Option<&crate::application::Application> {
+        if let Credential::Service(app) = &self.grant {
+            Some(app)
+        } else {
+            None
+        }
+    }
+
+    #[cfg(windows)]
+    pub async fn exchange(&self, input: Value) -> Result<Value> {
+        if !self.page.load(Ordering::Acquire) {
+            return Err(Error::Denied);
+        }
+        let app = self.service().ok_or(Error::Denied)?;
+        let outcome = app.exchange(self, input).await;
+        if matches!(outcome, Err(Error::Unknown)) {
+            self.revoke();
+        }
+        outcome
+    }
+
     pub async fn resource(&self, path: &str) -> Result<Vec<u8>> {
         if !self.page.load(Ordering::Acquire) || !self.scenario.declares(path) {
             return Err(Error::Denied);
@@ -358,6 +474,10 @@ impl Job {
         .map_err(|_| Error::Denied)??;
         self.current().await?;
         if entry {
+            #[cfg(windows)]
+            if let Some(app) = self.service() {
+                app.entered(&data)?;
+            }
             self.entry.store(true, Ordering::Release);
         }
         Ok(data)
@@ -383,7 +503,14 @@ impl Job {
                 .map_err(|_| Error::Unknown)?;
             self.current().await?;
             if terminal {
-                let result = flow.finish()?;
+                let joint = None;
+                #[cfg(windows)]
+                let joint = if let Some(app) = self.service() {
+                    Some(app.finish().await?)
+                } else {
+                    joint
+                };
+                let result = flow.finish(joint)?;
                 self.journal
                     .persist(Entry::Finished {
                         execution_id: self.id.clone(),
@@ -396,6 +523,10 @@ impl Job {
                 return Ok((result, delivery.terminal(&self.id, ack)));
             }
             if frame.kind == "intent" {
+                #[cfg(windows)]
+                if let Some(app) = self.service() {
+                    app.intent(frame.payload["index"].as_u64().ok_or(Error::Conflict)? as usize);
+                }
                 self.page.store(true, Ordering::Release);
             }
             delivery.acknowledge(ack);

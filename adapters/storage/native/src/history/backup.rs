@@ -483,6 +483,9 @@ pub fn validate_backup(input: &Path, expected: &str, protection: &BackupKey) -> 
 
 fn blockers(db: &Connection) -> Result<BTreeSet<String>> {
     let mut issues = BTreeSet::new();
+    if super::probes::has_pending(db)? {
+        issues.insert("unfinished_job".into());
+    }
     for (sql, code) in [
         (
             "SELECT 1 FROM zeek_operations WHERE status IN ('running','unknown')",
@@ -503,10 +506,6 @@ fn blockers(db: &Connection) -> Result<BTreeSet<String>> {
         (
             "SELECT 1 FROM zeek_runs WHERE status NOT IN ('succeeded','cancelled','failed')",
             "unfinished_execution",
-        ),
-        (
-            "SELECT 1 FROM zeek_jobs WHERE status NOT IN ('succeeded','cancelled','failed')",
-            "unfinished_job",
         ),
         (
             "SELECT 1 FROM zeek_configuration_pending",
@@ -554,12 +553,13 @@ pub fn restore(
     }
     tx.execute("UPDATE zeek_events SET epoch=?", [&epoch])?;
     crate::hyper::after_backup_restore(&tx, &epoch)?;
+    super::cutover::after_restore(&tx)?;
     crate::configuration::verify_plugins_at(&tx, candidate.path())?;
     crate::configuration::relocate_profile(&tx, &target)?;
     crate::workflows::relocate_profile(&tx, &target)?;
     header.files.remove(DATABASE);
     let report = json!({"format":"zeekagent.backup-review.v1","backup_sha256":expected,
-        "epoch":epoch,"projection_sha256":review::digest(&tx)?,"contents":hash(serde_json::to_vec(&header.files)?),
+        "epoch":epoch,"projection_sha256":review::backup_digest(&tx)?,"contents":hash(serde_json::to_vec(&header.files)?),
         "blockers":issues,"objects":header.files.len()+1,"id":header.id});
     let raw = report.to_string();
     let digest = hash(&raw);
@@ -609,7 +609,7 @@ pub(super) fn verify(db: &Connection, root: &Path, expected: &str) -> Result<Val
     files.remove(DATABASE);
     if summary["stage"] != "review"
         || summary["review_sha256"] != expected
-        || report["projection_sha256"] != review::digest(db)?
+        || report["projection_sha256"] != review::backup_digest(db)?
         || report["contents"] != hash(serde_json::to_vec(&files)?)
         || report["blockers"] != json!(blockers(db)?)
     {

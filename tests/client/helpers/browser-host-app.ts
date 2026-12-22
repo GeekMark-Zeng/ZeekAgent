@@ -1,5 +1,5 @@
 import { app, BaseWindow, Menu, screen, session, webContents, WebContentsView, type WebContents } from "electron";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -11,7 +11,9 @@ import { DiagnosticLog } from "../../../apps/desktop/main/diagnostics";
 import { ownedPreviewCommands } from "./owned-preview-commands";
 import { CoreClient } from "../../../apps/desktop/transport/http";
 
-const [root, sdk, secret] = process.argv.slice(2);
+const [root, sdk] = process.argv.slice(2);
+const secret = readFileSync(0, "ascii");
+if (!/^[0-9a-f]{64}$/.test(secret)) throw new Error("Invalid private browser startup frame.");
 const monitor = process.env.ZEEK_HYPER_SATURATION === "1" ? monitorEventLoopDelay({ resolution: 20 }) : null;
 monitor?.enable();
 app.setPath("userData", join(root, "profile"));

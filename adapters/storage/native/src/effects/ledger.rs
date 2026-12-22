@@ -87,16 +87,7 @@ impl<'a> Owner<'a> {
                 if !settling {
                     return crate::execution::validate_lease(db, req, l).map(|_| ());
                 }
-                visible_run(db, &l.run_id)?;
-                l.epoch==req.epoch&&db.prepare_cached(
-                    "SELECT 1 FROM zeek_runs r JOIN zeek_sessions s ON s.id=r.session_id
-                       JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
-                     WHERE r.id=? AND r.session_id=? AND r.generation=? AND r.worker_owner=?
-                       AND r.turn_id=? AND r.slot_session_id=s.id AND s.active_run_id=r.id
-                       AND s.workspace_id IS ? AND c.digest=json_extract(r.snapshot_json,'$.config_digest')
-                       AND c.snapshot_json=? AND (r.status='running' OR (r.status='cancelling' AND ?))"
-                )?.exists(params![l.run_id,l.session_id,l.generation,l.token,l.turn_id,l.workspace_id,
-                    l.configuration.to_string(),settling])?
+                crate::execution::owns_receipt(db, req, l)?
             }
         };
         if !valid || self.token().is_empty() {

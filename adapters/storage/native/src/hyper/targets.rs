@@ -1,7 +1,7 @@
 //! Planning can name or search for a workspace. Only an unambiguous original
 //! reference or a version-checked decision may establish the binding.
 use super::*;
-use std::collections::BTreeMap;
+
 use zeekagent_coordination::directory::{candidates, normalized};
 
 pub(super) fn notice(db: &Connection, req: &Call, target: &Value) -> Result<()> {
@@ -88,9 +88,9 @@ pub(super) fn materialize(db: &Connection, req: &Call, goal: &str, input: &str) 
         .optional()?
         .ok_or_else(|| conflict("no_plan"))?;
     let plan: Plan = serde_json::from_str(&raw)?;
-    let claims = plan
-        .assignments(&BTreeMap::from([(revision, text)]))
-        .map_err(|e| invalid(&e.to_string()))?;
+    let claims = zeekagent_coordination::synthesis::allocate(&plan, revision, &text)
+        .map_err(|e| invalid(&e.to_string()))?
+        .orders;
     planning::materialize(db, req, goal, input, &plan, &claims)
 }
 
@@ -102,6 +102,9 @@ fn resolve(db: &Connection, req: &Call, goal: &str) -> Result<Reply> {
         path(req, "resolution_id")?
     };
     let mut item = guard(db, req, goal, key)?;
+    if item["existing_task_required"] == true && item["workspace"].is_object() {
+        return Err(conflict("select_existing_task"));
+    }
     let v = req.version.ok_or_else(Error::unavailable)? + 1;
     let directory = directory::registered(db)?;
     let answer = field(&req.body, if lookup { "reference" } else { "text" })?.trim();
@@ -152,6 +155,10 @@ fn resolve(db: &Connection, req: &Call, goal: &str) -> Result<Reply> {
     } else {
         "needs_choice"
     });
+    if selected.is_some() && item["existing_task_required"] == true {
+        item["state"] = json!("needs_choice");
+        item["candidates"] = json!([]);
+    }
     db.execute(
         "UPDATE zeek_hyper_targets SET detail_json=? WHERE id=?",
         params![item.to_string(), key],

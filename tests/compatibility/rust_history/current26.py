@@ -27,9 +27,34 @@ NOTE = "First committed attachment.\n" * 128
 ANSWER = "Keep the note as it is."
 
 
+async def _interrupt_probe(app, client, *, with_operation: bool) -> None:
+    from tests.api.test_job_approvals import operation
+    from tests.api.test_provider_tests import submit
+
+    available = (await client.get("/api/v1/providers")).json()["items"]
+    (provider,) = [item for item in available if item["enabled"]]
+    jobs = app.state.jobs
+    claim = jobs.claim_next
+    # Use real admission, lease and interruption, without a provider HTTP request.
+    with patch.object(jobs, "claim_next", AsyncMock(return_value=None)):
+        accepted = await submit(client, provider)
+        assert accepted.status_code == 202
+        lease = await claim({"provider_test"})
+        assert lease and lease.job.id == accepted.json()["job_id"]
+        if with_operation:
+            await operation(app, lease)
+        await jobs.finish(lease, "recovery_required")
+
+
 async def capture(
     root: Path, *, answer: bool = True, finished: bool = False, state: str = ""
 ) -> Path:
+    prune = state == "pruned"
+    metadata = state == "metadata"
+    interrupted = state in {"probe", "probe-operation", "probe-workspace", "probe-pin"}
+    has_operation = state == "probe-operation"
+    if prune or metadata or interrupted:
+        state, finished = "", True
     profile = root / "profile"
     profile.mkdir()
     project = root / "project"
@@ -113,6 +138,31 @@ async def capture(
                 )
                 assert response.status_code == 201
             session = (await writer_session(client, project, "author")).json()
+            if metadata:
+                from tests.session_seeds import seed_session
+
+                hidden = project / ".zeek"
+                hidden.mkdir(exist_ok=True)
+                (hidden / "old-note.txt").write_text("Historical bytes only.", encoding="utf-8")
+                other = await seed_session(
+                    client,
+                    headers={"Idempotency-Key": "legacy-metadata"},
+                    json={
+                        "workspace_id": session["workspace_id"],
+                        "permission_level": "workspace_readonly",
+                        "execution_mode": "trusted_local",
+                    },
+                )
+                assert other.status_code == 201
+                session = other.json()
+                async with asyncio.timeout(8):
+                    while True:
+                        saved = await client.get(
+                            f"/api/v1/working-copies/{session['working_copy_id']}"
+                        )
+                        if saved.json()["status"] == "ready":
+                            break
+                        await asyncio.sleep(0.05)
             request = "Say hello." if finished else "Write a note and ask whether to keep it."
             response = await create_turn(client, session["id"], "note", text=request)
             assert response.status_code == 202
@@ -130,6 +180,17 @@ async def capture(
             )
             expected = state or ("succeeded" if finished else "waiting_input")
             assert run["status"] == expected, (run["status"], run.get("reason"))
+            if interrupted:
+                await _interrupt_probe(app, client, with_operation=has_operation)
+            if prune:
+                from zeekagent.service.internal.application.checkpoint_retention import (
+                    CheckpointRetention,
+                )
+
+                service = CheckpointRetention(
+                    app.state.connections.business, app.state.connections.saver, 2
+                )
+                assert (await service.prune()).removed > 0
             if expected in {"waiting_input", "recovery_required"}:
                 assert (project / "note.txt").read_text("utf-8") == NOTE
             if state == "waiting_approval":

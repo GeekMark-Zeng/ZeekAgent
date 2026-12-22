@@ -5010,7 +5010,7 @@ Additional properties `false` · Conditions allOf
 | name | yes | `string` | minLength: 1 |
 | protocol | yes | `"openai_chat" \| "openai_responses" \| "anthropic_messages" \| "google_genai" \| "ollama_chat" \| "cohere_chat" \| "contextual_generate" \| "runpod_jobs" \| "kinetica_sql" \| "google_vertex" \| "anthropic_vertex" \| "bedrock_converse" \| "watsonx_chat" \| "oci_chat" \| "oci_deployment" \| "apple_foundation" \| "kalibr_router" \| "spendguard"` |  |
 | integration_id | no | `(string \| null)` | Optional builtin selection; omission keeps the custom protocol configuration.; default: null |
-| sdk_runtime_ref | no | `(string \| null)` | Immutable installed SDK environment reference for worker integrations.; default: null |
+| sdk_runtime_ref | no | `(string \| null)` | Optional historical SDK reference. Native adapters do not install or execute an SDK.; default: null |
 | base_url | yes | `string` | format: "uri" |
 | azure_openai | no | `(Schemas["AzureOpenAIOptions"] \| null)` | Required only for AzureChatOpenAI. Model profile names identify deployments.; default: null |
 | shroud | no | `(Schemas["ShroudOptions"] \| null)` | Required only for 1Claw; credential_ref identifies its agent API key.; default: null |

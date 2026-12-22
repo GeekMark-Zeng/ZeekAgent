@@ -203,6 +203,12 @@ pub fn recover_jobs(db: &Connection, req: &Call) -> Result<Vec<Value>> {
 pub(super) fn resume(db: &Connection, req: &Call) -> Result<Reply> {
     transaction(db, req)?;
     let id = req.parameter("job_id").ok_or_else(Error::missing)?;
+    if db
+        .prepare_cached("SELECT 1 FROM zeek_history_jobs WHERE job_id=? AND held=1")?
+        .exists([id])?
+    {
+        return Err(conflict("This historical job cannot be submitted again."));
+    }
     let mut row = record(db, id)?;
     let version = req
         .version

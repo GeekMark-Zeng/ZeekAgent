@@ -147,5 +147,11 @@ pub(super) fn patch(conn: &Connection, req: &Call) -> Result<Reply> {
     }
     let session = current(conn, "session", id)?;
     configuration(conn, req, "session", &session)?;
+    if ["archived", "workspace_id", "permission_level"]
+        .iter()
+        .any(|k| before[k] != session[k])
+    {
+        crate::hyper::source_changed(conn, req, false, id)?;
+    }
     versioned(session)
 }

@@ -1,5 +1,6 @@
 //! Command-line client for a running loopback service.
 #![forbid(unsafe_code)]
+mod provider_runtime;
 
 use std::{
     io::{self, Write},
@@ -24,6 +25,11 @@ struct Options {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect the native provider adapter offline. Does not verify an account or issue a model request.
+    ProviderRuntime {
+        #[arg(long)]
+        integration: String,
+    },
     Health,
     Capabilities,
     Workspaces,
@@ -50,6 +56,9 @@ fn target(options: &Options) -> Result<Url, &'static str> {
         return Err("Use the service's loopback address and port.");
     }
     let route = match options.action {
+        Command::ProviderRuntime { .. } => {
+            return Err("This command does not use a service endpoint.");
+        }
         Command::Health => "health",
         Command::Capabilities => "capabilities",
         Command::Workspaces => "workspaces",
@@ -87,6 +96,10 @@ fn target(options: &Options) -> Result<Url, &'static str> {
 }
 
 async fn execute(options: Options) -> Result<(), &'static str> {
+    if let Command::ProviderRuntime { integration } = &options.action {
+        let report = provider_runtime::inspect(integration)?;
+        return writeln!(io::stdout().lock(), "{report}").map_err(|_| "Cannot write output.");
+    }
     let url = target(&options)?;
     let events = matches!(options.action, Command::Events { .. });
     let transport = Client::builder()

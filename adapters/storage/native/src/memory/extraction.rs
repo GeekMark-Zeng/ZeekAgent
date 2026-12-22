@@ -79,7 +79,7 @@ fn records(db: &Connection, session: &str, epoch: i64, job: Option<&str>) -> Res
     // into memory. Only user-authored text survives file-bearing sessions.
     let mut stmt=db.prepare_cached("WITH eligible AS (
           SELECT m.id,m.version,m.role,m.content_json,m.content_digest,m.created_at,m.source_ids,l.ordinal,
-             json_extract(c.snapshot_json,'$.execution_limit') IS NOT NULL AS restricted
+             json_extract(r.snapshot_json,'$.execution_limit') IS NOT NULL AS restricted
           FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id AND m.owner_session_id=l.session_id
           JOIN zeek_turns t ON t.id=m.turn_id AND t.session_id=l.session_id
           JOIN zeek_runs r ON r.id=t.effective_run_id AND r.turn_id=t.id AND r.session_id=t.session_id
@@ -145,6 +145,7 @@ pub(crate) fn extract_completed(db: &Connection, req: &Call, run: &str) -> Resul
         "SELECT r.session_id,c.snapshot_json,c.digest FROM zeek_runs r
           JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
           WHERE r.id=?1 AND r.status='succeeded' AND json_type(c.snapshot_json,'$.extraction_target')='object'
+            AND json_extract(r.snapshot_json,'$.execution_limit') IS NULL
             AND NOT EXISTS(SELECT 1 FROM zeek_runs q WHERE q.session_id=r.session_id AND q.status='queued')
             AND NOT EXISTS(SELECT 1 FROM zeek_jobs j WHERE j.run_id=r.id AND j.kind='memory_extraction')",
         [run],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).optional()? else{

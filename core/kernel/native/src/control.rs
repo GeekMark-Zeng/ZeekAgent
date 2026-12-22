@@ -104,6 +104,8 @@ pub struct Facts {
 pub enum Transition<'a> {
     Claim,
     Resume,
+    YieldAssignment,
+    AcceptAssignment,
     RequestCancel,
     SettleCancellation,
     AcceptInput { answer: bool },
@@ -245,6 +247,29 @@ pub fn decide(facts: Facts, event: Transition<'_>) -> Result<Decision, Rejected>
             plan.status = Running;
             plan.owns_worker = true;
             plan.owns_session = true;
+        }
+        Transition::YieldAssignment => {
+            facts.worker_ready()?;
+            facts.can_terminalize()?;
+            if facts.pending_input || facts.pending_approval || facts.pending_question {
+                return Err(Rejected::PendingDecision);
+            }
+            plan.owns_worker = false;
+        }
+        Transition::AcceptAssignment => {
+            if !facts.verified_continuation
+                || facts.status != Running
+                || facts.owns_worker
+                || !facts.owns_session
+                || facts.awaiting_children
+            {
+                return Err(Rejected::InvalidContinuation);
+            }
+            facts.can_terminalize()?;
+            if facts.pending_approval || facts.pending_question {
+                return Err(Rejected::PendingDecision);
+            }
+            plan.owns_worker = true;
         }
         Transition::Resume => {
             if !facts.verified_continuation

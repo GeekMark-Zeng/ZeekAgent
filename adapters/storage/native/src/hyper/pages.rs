@@ -31,6 +31,11 @@ pub(super) fn page(db: &Connection, req: &Call, mut data: Vec<Value>) -> Result<
                 &row["session_id"],
                 &row["version"],
                 &row["semantic_revision"],
+                &row["state"],
+                &row["digest"],
+                &row["process_id"],
+                &row["task_id"],
+                &row["snapshot_id"],
             )
         })
         .collect::<Vec<_>>();

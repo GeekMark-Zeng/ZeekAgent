@@ -164,7 +164,7 @@ impl Selection {
         } else {
             primary.clone()
         };
-        handoffs::check_route(db, id, &model)?;
+        crate::inference::direct::history::require_route(db, id, s.epoch, &model)?;
         let digest = conversations::digest(&json!([
             id,
             s.workspace,
@@ -202,4 +202,28 @@ impl Selection {
         }
         Ok(())
     }
+}
+
+impl Selection {
+    pub(super) fn target(&self) -> crate::inference::direct::Target {
+        let target = self.clone();
+        crate::inference::direct::Target {
+            kind: crate::inference::direct::Kind::Summary,
+            session: self.session.clone(),
+            workspace: self.workspace.clone(),
+            version: self.version,
+            model: self.model.clone(),
+            validate: std::sync::Arc::new(move |db, id| pending(db, &target, id)),
+        }
+    }
+}
+fn pending(db: &Connection, target: &Selection, preview: &str) -> Result<()> {
+    target.validate(db)?;
+    if !db.prepare_cached(
+        "SELECT 1 FROM zeek_context_previews WHERE id=? AND session_id=? AND context_epoch=? AND
+            context_version=? AND capture_digest=? AND status='pending'")?
+        .exists(params![preview,target.session,target.epoch,target.version,target.digest])?{
+        return Err(changed())
+    }
+    Ok(())
 }

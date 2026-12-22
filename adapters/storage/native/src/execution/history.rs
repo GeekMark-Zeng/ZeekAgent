@@ -131,11 +131,18 @@ pub(super) fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let mut next = None;
     let mut q=db.prepare_cached(
         "SELECT c.position,c.id,c.body,c.relation,json_extract(r.body,'$.status'),
-                json_extract(r.body,'$.checkpoint_ref.checkpoint_id'),json_extract(r.body,'$.checkpoint_sync')
+                json_extract(r.body,'$.checkpoint_ref.checkpoint_id'),json_extract(r.body,'$.checkpoint_sync'),
+                h.held=0 AND json_extract(k.snapshot_json,'$.format')='zeekagent.legacy.checkpoint.v1'
+                  AND json_type(k.snapshot_json,'$.state.next')='text'
+                  AND h.run_id=k.run_id AND h.session_id=c.owner
+                  AND h.source_digest=k.config_digest AND g.digest=json_extract(k.snapshot_json,'$.source_digest')
          FROM zeek_catalog_versions c JOIN zeek_catalog_versions r
            ON r.kind='run' AND r.id=c.relation AND r.owner=c.owner
            AND r.revision<=?2 AND (r.superseded IS NULL OR r.superseded>?2)
          JOIN zeek_run_checkpoints k ON k.checkpoint_id=c.id AND k.run_id=c.relation
+         LEFT JOIN zeek_history_runs h ON h.run_id=k.run_id
+         LEFT JOIN zeek_history_graph g ON g.kind='checkpoint' AND g.owner=k.thread_id
+           AND g.resource_id=k.checkpoint_id AND g.namespace=''
          WHERE c.kind='checkpoint' AND c.owner=?1 AND c.revision<=?2 AND c.deleted=0
            AND (c.superseded IS NULL OR c.superseded>?2) AND (?3='' OR (c.position,c.id)<(?3,?4))
          ORDER BY c.position DESC,c.id DESC LIMIT ?5"
@@ -172,8 +179,10 @@ pub(super) fn list(db: &Connection, req: &Call) -> Result<Reply> {
         {
             protected.insert(run);
         }
-        let valid =
-            sync == "confirmed" && item["checkpoint_ref"]["graph_version"] == "zeek-native-v1";
+        let legacy = row.get::<_, Option<bool>>(7)?.unwrap_or(false);
+        let valid = sync == "confirmed"
+            && (item["checkpoint_ref"]["graph_version"] == "zeek-native-v1"
+                || legacy && matches!(state.as_str(), "succeeded" | "failed" | "cancelled"));
         if !valid {
             item["recoverable"] = json!(false);
             item["reason"] = json!("The checkpoint or runtime binding requires reconciliation.");

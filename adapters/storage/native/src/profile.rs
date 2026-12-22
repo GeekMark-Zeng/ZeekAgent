@@ -18,6 +18,7 @@ pub(crate) struct Profile {
     pub file: PathBuf,
     pub fresh: bool,
     _lock: File,
+    pub(crate) switch_pins: Vec<File>,
 }
 
 fn incompatible() -> Error {
@@ -40,8 +41,12 @@ fn busy() -> Error {
 
 pub(crate) fn require_single_link(path: &Path) -> Result<()> {
     let file = File::open(path).map_err(|_| incompatible())?;
+    one_link(&file)
+}
+
+pub(crate) fn one_link(file: &File) -> Result<()> {
     #[cfg(windows)]
-    let links = winapi_util::file::information(&file)
+    let links = winapi_util::file::information(file)
         .map_err(|_| incompatible())?
         .number_of_links();
     #[cfg(unix)]
@@ -82,6 +87,28 @@ pub(crate) fn plain(path: &Path, directory: bool) -> Result<bool> {
     Ok(true)
 }
 
+pub(crate) fn service_lock(root: &Path) -> Result<File> {
+    let path = root.join("service.lock");
+    plain(&path, false)?;
+    let mut options = OpenOptions::new();
+    options.create(true).read(true).write(true).truncate(false);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(0).custom_flags(0x00200000);
+    }
+    let lock = options.open(path).map_err(|err| {
+        if matches!(err.raw_os_error(), Some(32 | 33)) {
+            busy()
+        } else {
+            Error::unavailable()
+        }
+    })?;
+    lock.try_lock().map_err(|_| busy())?;
+    one_link(&lock)?;
+    Ok(lock)
+}
+
 impl Profile {
     pub fn claim(root: PathBuf) -> Result<Self> {
         if !root.is_absolute() || root.parent().is_none() {
@@ -97,23 +124,7 @@ impl Profile {
         let file = root.join(FILENAME);
         let fresh = !plain(&file, false)?;
         Self::validate_paths(&root, fresh)?;
-        let path = root.join("service.lock");
-        plain(&path, false)?;
-        let mut options = OpenOptions::new();
-        options.create(true).read(true).write(true).truncate(false);
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt;
-            options.share_mode(0).custom_flags(0x00200000);
-        }
-        let lock = options.open(path).map_err(|err| {
-            if matches!(err.raw_os_error(), Some(32 | 33)) {
-                busy()
-            } else {
-                Error::unavailable()
-            }
-        })?;
-        lock.try_lock().map_err(|_| busy())?;
+        let lock = service_lock(&root)?;
         Self::validate_paths(&root, fresh)?;
         if !fresh {
             let db = Self::reader(&file).map_err(|_| incompatible())?;
@@ -132,6 +143,7 @@ impl Profile {
             file,
             fresh,
             _lock: lock,
+            switch_pins: vec![],
         })
     }
 

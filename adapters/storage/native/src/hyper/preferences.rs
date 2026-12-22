@@ -48,7 +48,7 @@ fn ceiling(db: &Connection, item: &Value) -> Result<Level> {
     Ok(authorized)
 }
 
-pub(super) fn validate_route(
+pub(crate) fn validate_route(
     db: &Connection,
     workspace: &str,
     old: Option<&str>,

@@ -15,13 +15,10 @@ ProviderDefinition:
       properties:
         kalibr:
           type: object
-        sdk_runtime_ref:
-          type: string
         protocol:
           const: kalibr_router
       required:
       - kalibr
-      - sdk_runtime_ref
   - else:
       properties:
         spendguard:
@@ -94,15 +91,12 @@ ProviderDefinition:
       properties:
         oci:
           type: object
-        sdk_runtime_ref:
-          type: string
         protocol:
           enum:
           - oci_chat
           - oci_deployment
       required:
       - oci
-      - sdk_runtime_ref
   - else:
       properties:
         watsonx:
@@ -119,11 +113,8 @@ ProviderDefinition:
           type: object
         protocol:
           const: watsonx_chat
-        sdk_runtime_ref:
-          type: string
       required:
       - watsonx
-      - sdk_runtime_ref
   - else:
       properties:
         bedrock:
@@ -140,11 +131,8 @@ ProviderDefinition:
           type: object
         protocol:
           const: bedrock_converse
-        sdk_runtime_ref:
-          type: string
       required:
       - bedrock
-      - sdk_runtime_ref
   - else:
       properties:
         vertex:
@@ -161,8 +149,6 @@ ProviderDefinition:
       properties:
         vertex:
           type: object
-        sdk_runtime_ref:
-          type: string
         model_profiles:
           items:
             properties:
@@ -170,7 +156,6 @@ ProviderDefinition:
                 pattern: ^[A-Za-z0-9][A-Za-z0-9._@:-]{0,255}$
       required:
       - vertex
-      - sdk_runtime_ref
   - if:
       properties:
         integration_id:
@@ -198,13 +183,10 @@ ProviderDefinition:
       properties:
         abso:
           type: object
-        sdk_runtime_ref:
-          type: string
         protocol:
           const: openai_chat
       required:
       - abso
-      - sdk_runtime_ref
   - else:
       properties:
         azure_openai:
@@ -255,13 +237,10 @@ ProviderDefinition:
       properties:
         cloudflare:
           type: object
-        sdk_runtime_ref:
-          type: string
         protocol:
           const: openai_chat
       required:
       - cloudflare
-      - sdk_runtime_ref
   properties:
     name:
       minLength: 1
@@ -303,7 +282,7 @@ ProviderDefinition:
         type: string
       - type: 'null'
       default: null
-      description: Immutable installed SDK environment reference for worker integrations.
+      description: Optional historical SDK reference. Native adapters do not install or execute an SDK.
       title: Sdk Runtime Ref
     base_url:
       format: uri

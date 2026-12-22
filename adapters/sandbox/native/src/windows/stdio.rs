@@ -1,4 +1,4 @@
-//! Bidirectional MCP in the same pinned process container as one-shot commands.
+//! Bidirectional protocols in the same pinned process container as one-shot commands.
 //! A grant for a command cannot be used to create a persistent pipe.
 use super::{CommandRequest, LaunchRecord, Pins, PreparedCommand, Workspace, job, policy};
 use crate::{Access, Error, Result};
@@ -11,7 +11,7 @@ use std::{
 };
 use zeekagent_security::{Authority, AuthorizedAction, Denial, Effect, ProposedAction};
 
-pub struct PreparedStdio(PreparedCommand);
+pub struct PreparedStdio(pub(super) PreparedCommand);
 
 impl Workspace {
     pub fn prepare_mcp(
@@ -48,8 +48,20 @@ impl PreparedStdio {
         register: impl FnOnce(&LaunchRecord) -> io::Result<()>,
         live: impl FnOnce() -> io::Result<Authority>,
     ) -> Result<StdioSession> {
+        self.launch(&grant, register, live)
+    }
+
+    pub(super) fn launch(
+        self,
+        grant: &AuthorizedAction,
+        register: impl FnOnce(&LaunchRecord) -> io::Result<()>,
+        live: impl FnOnce() -> io::Result<Authority>,
+    ) -> Result<StdioSession> {
         let work = self.0;
         grant.check_proposal(&work.proposed)?;
+        if let Some(snapshot) = &work.snapshot {
+            snapshot.check_owner(grant.binding(), &work.proposed.tool)?;
+        }
         let mut pins = Pins::default();
         if work.workspace.capture(&work.request, &mut pins)? != work.scope {
             return Err(Error::Denied(Denial::Changed));
@@ -69,14 +81,17 @@ impl PreparedStdio {
             run_generation: bound.run_generation,
             permission_revision: bound.permission_revision,
             action_fingerprint: work.proposed.fingerprint,
-            input_digest: None,
+            input_digest: work.snapshot.as_ref().map(|s| s.digest().to_owned()),
             process: process.identity.clone(),
         };
         register(&record)?;
+        if let Some(snapshot) = &work.snapshot {
+            snapshot.verify(&crate::StopToken::default())?;
+        }
         let mut input = process.stdin.take().ok_or(Error::Unsupported)?;
         let (tx, rx) = sync_channel::<Vec<u8>>(1);
         let writer = thread::Builder::new()
-            .name("mcp-input".into())
+            .name("isolated-input".into())
             .spawn(move || {
                 // A stalled peer is terminated by the job owner. No service
                 // transaction or async executor waits in a blocking pipe write.
@@ -86,7 +101,7 @@ impl PreparedStdio {
                     }
                 }
             })?;
-        grant.consume(&live()?, &work.proposed)?;
+        grant.verify(&live()?, &work.proposed)?;
         process
             .resume()
             .map_err(|_| Error::Unknown(record.process))?;
@@ -95,6 +110,7 @@ impl PreparedStdio {
             _policy: policy,
             _pins: pins,
             _workspace: work.workspace,
+            _snapshot: work.snapshot,
             input: Some(tx),
             writer: Some(writer),
             deadline: Instant::now() + work.request.timeout,
@@ -111,6 +127,7 @@ pub struct StdioSession {
     _policy: policy::PolicyFile,
     _pins: Pins,
     _workspace: Workspace,
+    _snapshot: Option<crate::FrozenInputs>,
     input: Option<SyncSender<Vec<u8>>>,
     writer: Option<thread::JoinHandle<()>>,
     deadline: Instant,
@@ -138,7 +155,7 @@ impl StdioSession {
             || frame.contains(&b'\n')
             || frame.contains(&b'\r')
         {
-            return Err(Error::Invalid("Expected a single bounded MCP line."));
+            return Err(Error::Invalid("Expected a single bounded protocol frame."));
         }
         if Instant::now() >= self.deadline || self.process.exited(0)? {
             return Err(Error::Cancelled);

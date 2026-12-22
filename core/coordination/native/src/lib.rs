@@ -6,10 +6,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use zeekagent_verification::{portions, substantive};
 
+pub mod adoption;
+mod cohort;
 pub mod conversation;
 pub mod directory;
 mod independent;
+pub mod registration;
+pub use cohort::contribution;
 pub mod inquiry;
+pub mod synthesis;
 
 /// Negative authority is monotonic. A planner paraphrase cannot upgrade the
 /// access specified in the original passage, even with a writable default.

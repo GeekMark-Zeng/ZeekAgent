@@ -107,10 +107,22 @@ impl Access {
         if let Some(allowed) = &self.allowed_tools {
             available.retain(|name| allowed.contains(name));
         }
-        if self.single {
-            zeekagent_minimal::surface(available, &cursor.loaded)
+        let selected;
+        let selected = if self.coordinator && self.handoffs {
+            selected = cursor
+                .loaded
+                .iter()
+                .cloned()
+                .chain(["list_handoffs", "read_handoff"].map(String::from))
+                .collect();
+            &selected
         } else {
-            zeekagent_standard::surface(available, &cursor.loaded)
+            &cursor.loaded
+        };
+        if self.single {
+            zeekagent_minimal::surface(available, selected)
+        } else {
+            zeekagent_standard::surface(available, selected)
         }
         .with_extensions(&self.extension_tools, &cursor.loaded)
     }

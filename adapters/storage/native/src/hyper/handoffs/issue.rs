@@ -249,7 +249,14 @@ fn ready(db: &Connection, req: &Call, goal: &str) -> Result<()> {
     let mut released = BTreeMap::new();
     for edge in edges {
         if !released.contains_key(&edge.upstream) {
-            released.insert(edge.upstream.clone(), output(db, &edge.upstream)?);
+            // A relay's local check does not attest it finished reading its
+            // own inputs. Check those receipts before releasing any child.
+            let source = if consumed(db, goal, Some(&edge.upstream))? {
+                output(db, &edge.upstream)?
+            } else {
+                None
+            };
+            released.insert(edge.upstream.clone(), source);
         }
         let Some(from) = &released[&edge.upstream] else {
             continue;
@@ -309,11 +316,16 @@ pub(in crate::hyper) fn reconcile(db: &Connection, req: &Call, goal: &str) -> Re
 /// Do not trust an edge state set before a later revocation, a new attempt,
 /// an incomplete page or a changed verification receipt.
 pub(in crate::hyper) fn ready_to_close(db: &Connection, goal: &str) -> Result<bool> {
+    consumed(db, goal, None)
+}
+
+pub(in crate::hyper) fn consumed(db: &Connection, goal: &str, task: Option<&str>) -> Result<bool> {
     let mut rows=db.prepare_cached(
        "SELECT e.upstream,e.evidence_json,t.run_id,x.generation FROM zeek_hyper_dependencies e
           JOIN zeek_hyper_work_items t ON t.id=e.downstream
-          LEFT JOIN zeek_runs x ON x.id=t.run_id WHERE e.objective_id=? AND t.management_state='managed'")?;
-    let mut data = rows.query([goal])?;
+          LEFT JOIN zeek_runs x ON x.id=t.run_id WHERE e.objective_id=?1 AND t.management_state='managed'
+            AND (?2 IS NULL OR t.id=?2)")?;
+    let mut data = rows.query(params![goal, task])?;
     while let Some(row) = data.next()? {
         let (Some(raw), Some(run)) = (
             row.get::<_, Option<String>>(1)?,
@@ -336,11 +348,9 @@ pub(in crate::hyper) fn ready_to_close(db: &Connection, goal: &str) -> Result<bo
             let Ok(grant) = access::current(db, id) else {
                 return Ok(false);
             };
-            if !db.prepare_cached(
-                "SELECT 1 FROM zeek_hyper_handoff_reads h JOIN zeek_sessions s ON h.session_id=s.id
-                 AND h.permission_revision=s.permission_revision AND h.context_epoch=s.context_epoch
-                WHERE h.run_id=? AND h.generation=? AND h.grant_id=? AND h.grant_digest=? AND h.complete=1"
-            )?.exists(params![run,row.get::<_,i64>(3)?,id,digest(&grant)])?{return Ok(false);}
+            if !access::complete(db, id, &digest(&grant), Some((&run, row.get(3)?)))? {
+                return Ok(false);
+            }
         }
     }
     Ok(true)

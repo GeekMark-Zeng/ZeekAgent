@@ -102,8 +102,8 @@ fn previous(db: &Connection, key: &RequestKey) -> Result<Option<Reply>> {
         if status == "pending"
             && db
                 .prepare_cached(
-                    "SELECT 1 FROM zeek_context_preview_requests
-             WHERE preview_id=? AND receipt_json IS NULL",
+                    "SELECT 1 FROM zeek_direct_requests
+             WHERE summary_id=? AND receipt_json IS NULL",
                 )?
                 .exists([preview])?
         {
@@ -175,8 +175,8 @@ pub(super) async fn execute(
         // Do not hide an uncertain request, even after a service restart.
         store.write(move|db|{
             db.execute("UPDATE zeek_context_previews SET status='failed' WHERE id=?1 AND status='pending'
-                AND NOT EXISTS(SELECT 1 FROM zeek_context_preview_requests
-                     WHERE preview_id=?1 AND receipt_json IS NULL)",[preview])?;
+                AND NOT EXISTS(SELECT 1 FROM zeek_direct_requests
+                     WHERE summary_id=?1 AND receipt_json IS NULL)",[preview])?;
             Ok(())
         }).await?;
     }
@@ -234,7 +234,7 @@ async fn generate(store: &Store, frozen: Arc<Frozen>, id: &str, key: RequestKey)
     let capture = frozen.selection.clone();
     let reply=store.write(move|db|{
         capture.validate(db)?;
-        provider::verify(db,&capture,&id)?;
+        provider::verify(db,&capture.target(),&id)?;
         conversations::fresh(&Call::new("checkPreview"),&body)?;
         let token=crate::seal(db,SCOPE,&json!([id,capture.digest,digest(&payload)?]))?;
         let envelope=json!({"payload":payload,"token":token});
@@ -356,7 +356,7 @@ async fn apply(
         conversations::fresh(&req,body)?;
         let selected=Selection::capture(db,&session,version)?;
         if selected.digest!=preview.capture{return Err(changed())}
-        provider::verify(db,&selected,&id)?;
+        provider::verify(db,&selected.target(),&id)?;
         let epoch=selected.epoch;
         let updated:u64=db.query_row("UPDATE zeek_sessions SET version=version+1,updated_at=?,
            context_revision=context_revision+1 WHERE id=? AND context_epoch=? AND context_revision=?

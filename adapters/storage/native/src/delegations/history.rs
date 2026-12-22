@@ -1,7 +1,9 @@
 //! Project authenticated historical rows without importing an execution grant.
 use super::*;
 use crate::history::retained;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+#[cfg(test)]
+mod tests;
 
 fn payload(row: &Value, key: &str) -> Result<Value> {
     zeekagent_domain::strict_json(field(row, key)?).map_err(|_| conflict())
@@ -23,6 +25,70 @@ fn scope_owner(db: &Connection, scope: &str, session: &str) -> Result<bool> {
             .prepare_cached("SELECT 1 FROM zeek_developments WHERE id=? AND session_id=?")?
             .exists([scope, session])?)
     }
+}
+
+/// Some old verifiers listed the project's private metadata among frozen
+/// inputs. Keep the original record for display only, and only for a
+/// settled verification. No caller receives a usable read scope here.
+fn archival_verifier(db: &Connection, item: &Value, contract: &TaskContract) -> Result<bool> {
+    if contract.purpose != core_task::Purpose::Verification
+        || !contract.writable_paths.is_empty()
+        || !matches!(
+            item["status"].as_str(),
+            Some("succeeded" | "failed" | "blocked" | "cancelled" | "accepted")
+        )
+    {
+        return Ok(false);
+    }
+    let mut shape = contract.clone();
+    let Some(paths) = shape.read_paths.as_mut() else {
+        return Ok(false);
+    };
+    let count = paths.len();
+    if count > 256 || paths.iter().collect::<BTreeSet<_>>().len() != count {
+        return Ok(false);
+    }
+    paths.retain(|p| {
+        !(p.kind == core_task::TargetKind::File
+            && p.path
+                .strip_prefix(".zeek/")
+                .is_some_and(|name| !name.contains('/') && core_task::leaf(name).is_ok()))
+    });
+    if paths.len() == count || shape.validate().is_err() {
+        return Ok(false);
+    }
+    let run = field(item, "run_id")?;
+    if !db.prepare_cached(
+        "SELECT 1 FROM zeek_runs r JOIN zeek_developments d ON d.session_id=r.session_id
+          AND d.id=json_extract(r.snapshot_json,'$.development_id') AND d.status IN ('completed','cancelled')
+         JOIN zeek_invocations i ON i.run_id=r.id AND i.parent_id IS NOT NULL
+          AND i.generation<=r.generation AND json_extract(i.snapshot_json,'$.kind')='subagent'
+          AND json_extract(i.snapshot_json,'$.task_id')=?1 AND json_extract(i.snapshot_json,'$.id')=i.id
+          AND json_extract(i.snapshot_json,'$.run_id')=r.id AND json_extract(i.snapshot_json,'$.status')=i.status
+          AND (i.status=?2 OR (?2='blocked' AND i.status='waiting_input') OR (?2='accepted' AND i.status='succeeded'))
+         WHERE d.id=?3 AND r.id=?4 AND i.id=?5 AND i.generation=?6 AND r.worker_owner IS NULL
+          AND r.status IN ('succeeded','failed','cancelled')
+          AND NOT EXISTS(SELECT 1 FROM zeek_approvals a WHERE a.run_id=r.id AND a.status='pending')
+          AND NOT EXISTS(SELECT 1 FROM zeek_run_questions q WHERE q.run_id=r.id AND q.status='pending')"
+    )?.exists(params![field(item,"id")?,field(item,"status")?,field(item,"development_id")?,run,
+        item["invocation_id"].as_str(),item["generation"].as_i64()])?{return Ok(false)}
+    match crate::effects::ensure_settled(db, Some(run), None) {
+        Ok(()) => Ok(true),
+        Err(e) if e.status == 409 => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+pub(super) fn historical_view(
+    db: &Connection,
+    item: &Value,
+    contract: &TaskContract,
+) -> Result<bool> {
+    if !db.prepare_cached(
+        "SELECT 1 FROM zeek_delegations WHERE id=? AND admitted_digest=? AND mandate_json IS NULL
+         AND parent_id IS NULL AND lease_token IS NULL AND context_json IS NULL"
+    )?.exists(params![field(item,"id")?,digest(item)])?{return Ok(false)}
+    archival_verifier(db, item, contract)
 }
 
 pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
@@ -79,7 +145,10 @@ pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
             serde_json::from_value(item["status"].clone()).map_err(|_| conflict())?;
         let contract: TaskContract =
             serde_json::from_value(item["contract"].clone()).map_err(|_| conflict())?;
-        if status.active() || status == Status::Queued || contract.validate().is_err() {
+        if status.active()
+            || status == Status::Queued
+            || (contract.validate().is_err() && !archival_verifier(db, &item, &contract)?)
+        {
             blockers.insert("delegated_task_requires_review".to_owned());
         }
         if let Some(actor) = item["invocation_id"].as_str()
@@ -173,8 +242,17 @@ pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
         }
         Ok(())
     })?;
+    let mut writes = BTreeMap::new();
     retained(db, "zeek_development_file_reservations", |row| {
-        if !restore_reservation(db, &row)? {
+        let dev = field(&row, "development_id")?;
+        if !writes.contains_key(dev) {
+            writes.insert(dev.to_owned(), Reservations::from_development(db, dev)?);
+        }
+        let restored = match &writes[dev] {
+            Some(files) => files.restore(db, &row)?,
+            None => false,
+        };
+        if !restored {
             blockers.insert("pending_write_reservation_requires_review".into());
         }
         Ok(())
@@ -182,47 +260,171 @@ pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
     Ok(blockers.into_iter().collect())
 }
 
-fn restore_reservation(db: &Connection, row: &Value) -> Result<bool> {
-    let dev = field(row, "development_id")?;
-    let path = field(row, "path_key")?;
-    let root = field(row, "root_key")?;
-    let binding:Option<(String,String,String)>=db.prepare_cached(
-        "SELECT w.id,w.canonical_root,h.legacy_identity FROM zeek_workspaces w
-         JOIN zeek_history_identities h ON h.workspace_id=w.id AND h.status='available'
-            AND h.native_identity=w.root_identity
-         JOIN zeek_sessions s ON s.workspace_id=w.id
-         JOIN zeek_developments d ON d.session_id=s.id WHERE d.id=? AND d.status NOT IN ('completed','cancelled')"
-    )?.query_row([dev],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
-    let Some((workspace, dir, meta)) = binding else {
-        return Ok(false);
-    };
-    let identity: Value = serde_json::from_str(&meta)?;
-    let canonical = if cfg!(windows) {
-        dir.replace('/', "\\").to_lowercase()
+/// A reservation blocks other developments; it does not grant write access.
+/// A case-folded key is only an index. The actual spelling, owner, immutable
+/// bytes and execution identity must all agree on one recorded file.
+struct Reservations {
+    workspace: String,
+    root_key: String,
+    paths: BTreeMap<String, Reservation>,
+}
+struct Reservation {
+    original: String,
+    operation: Option<String>,
+    ambiguous: bool,
+}
+
+fn path_key(value: &str) -> String {
+    if cfg!(windows) {
+        value.to_lowercase()
     } else {
-        dir
-    };
-    if root != format!("{canonical}:{}:{}", identity["device"], identity["inode"])
-        || (path != "." && core_task::leaf(path).is_err())
-    {
-        return Ok(false);
+        value.into()
     }
-    let key = if path == "." {
-        "*".into()
-    } else if cfg!(windows) {
-        path.to_lowercase()
-    } else {
-        path.to_owned()
-    };
-    let operation:Option<String>=db.prepare_cached(
-        "SELECT o.id FROM zeek_operations o JOIN zeek_development_executions x ON x.run_id=o.run_id
-         WHERE x.development_id=?1 AND json_extract(o.snapshot_json,'$.target.workspace_id')=?2
-           AND json_extract(o.snapshot_json,'$.target.path')=?3 ORDER BY o.rowid DESC LIMIT 1"
-    )?.query_row([dev,&workspace,path],|r|r.get(0)).optional()?;
-    let Some(op) = operation else {
-        return Ok(false);
-    };
-    db.execute("INSERT INTO zeek_write_owners(workspace_id,path_key,development_id,operation_id) VALUES(?,?,?,?)",
-        params![workspace,key,dev,op])?;
-    Ok(true)
+}
+
+impl Reservations {
+    fn from_development(db: &Connection, dev: &str) -> Result<Option<Self>> {
+        let binding: Option<(String, String, String, String)> = db
+            .prepare_cached(
+                "SELECT w.id,w.canonical_root,h.legacy_identity,c.id FROM zeek_workspaces w
+             JOIN zeek_history_identities h ON h.workspace_id=w.id AND h.status='available'
+                AND h.native_identity=w.root_identity
+             JOIN zeek_sessions s ON s.workspace_id=w.id
+             JOIN zeek_working_copies c ON c.id=s.working_copy_id AND c.session_id=s.id
+               AND c.workspace_id=w.id AND c.status='ready'
+             JOIN zeek_developments d ON d.session_id=s.id
+             WHERE d.id=? AND d.status NOT IN ('completed','cancelled')
+               AND w.deleted_at IS NULL AND s.deleted_at IS NULL",
+            )?
+            .query_row([dev], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .optional()?;
+        let Some((workspace, root, meta, copy)) = binding else {
+            return Ok(None);
+        };
+        let identity: Value = serde_json::from_str(&meta)?;
+        let canonical = if cfg!(windows) {
+            root.replace('/', "\\").to_lowercase()
+        } else {
+            root.clone()
+        };
+        let root_key = format!("{canonical}:{}:{}", identity["device"], identity["inode"]);
+        let mut pending = Self {
+            workspace,
+            root_key,
+            paths: BTreeMap::new(),
+        };
+        let mut select = db.prepare_cached(
+            "SELECT o.id,json_extract(o.snapshot_json,'$.target.path'),o.run_id,
+             json_extract(o.snapshot_json,'$.target.root_path')=?2
+               AND json_extract(o.snapshot_json,'$.execution_context.working_copy_id')=?3
+               AND json_extract(o.snapshot_json,'$.id')=o.id
+               AND json_extract(o.snapshot_json,'$.run_id')=r.id
+               AND json_extract(o.snapshot_json,'$.generation')=o.generation
+               AND json_extract(o.snapshot_json,'$.status')=o.status
+               AND json_extract(o.snapshot_json,'$.result.operation_id')=o.id
+               AND o.status='succeeded' AND o.generation<=r.generation
+               AND r.session_id=d.session_id AND x.status='settled'
+               AND json_extract(r.snapshot_json,'$.development_id')=x.development_id
+             FROM zeek_development_executions x
+               JOIN zeek_developments d ON x.development_id=d.id
+               JOIN zeek_runs r ON r.id=x.run_id
+               JOIN zeek_operations o ON o.run_id=x.run_id
+             WHERE x.development_id=?1 AND json_extract(o.snapshot_json,'$.target.workspace_id')=?4
+               AND json_extract(o.snapshot_json,'$.normalized_action.tool') IN
+                 ('write_file','edit_file','delete_file','delete_directory','run_shell')
+             ORDER BY x.epoch,o.created_at,o.rowid",
+        )?;
+        let mut rows = select.query(params![dev, root, copy, pending.workspace])?;
+        let mut settled = BTreeSet::new();
+        while let Some(row) = rows.next()? {
+            let Some(path) = row.get::<_, Option<String>>(1)? else {
+                continue;
+            };
+            let candidate = pending
+                .paths
+                .entry(path_key(&path))
+                .or_insert_with(|| Reservation {
+                    original: path.clone(),
+                    operation: None,
+                    ambiguous: false,
+                });
+            if candidate.original != path {
+                candidate.ambiguous = true;
+                continue;
+            }
+            if candidate.operation.is_some() || !row.get::<_, Option<bool>>(3)?.unwrap_or(false) {
+                continue;
+            }
+            let run: String = row.get(2)?;
+            if settled.insert(run.clone()) {
+                match crate::effects::ensure_settled(db, Some(&run), None) {
+                    Ok(()) => {}
+                    Err(e) if e.status == 409 => return Ok(None),
+                    Err(e) => return Err(e),
+                }
+            }
+            let id: String = row.get(0)?;
+            if Self::witness(db, &pending.workspace, &id, &path)? {
+                candidate.operation = Some(id);
+            }
+        }
+        Ok(Some(pending))
+    }
+
+    fn witness(db: &Connection, workspace: &str, op: &str, path: &str) -> Result<bool> {
+        // Only the exact path from the old operation can select a manifest
+        // entry. The authenticated index rejects duplicate Windows aliases.
+        if path == "." {
+            return Ok(db
+                .prepare_cached(
+                    "SELECT 1 FROM zeek_operations WHERE id=?
+                AND json_extract(snapshot_json,'$.normalized_action.tool')='run_shell'",
+                )?
+                .exists([op])?);
+        }
+        if core_task::leaf(path).is_err() {
+            return Ok(false);
+        }
+        Ok(db.prepare_cached(
+            "WITH source AS (SELECT json_extract(snapshot_json,'$.normalized_action') AS action,
+              json_extract(snapshot_json,'$.result') AS result FROM zeek_operations WHERE id=?1)
+             SELECT 1 FROM source a JOIN json_each(a.action,'$.changes') delta
+               JOIN zeek_snapshots snap ON snap.id=CASE
+                   WHEN json_extract(delta.value,'$.after_hash') IS NULL
+                   THEN json_extract(a.action,'$.before_snapshot_id')
+                   ELSE json_extract(a.action,'$.after_snapshot_id') END
+               JOIN zeek_history_snapshot_files f ON f.manifest_digest=json_extract(snap.snapshot_json,'$.manifest.digest')
+                  AND f.path=?2 AND f.hash=coalesce(json_extract(delta.value,'$.after_hash'),
+                      json_extract(delta.value,'$.before_hash'))
+             WHERE snap.workspace_id=?3 AND json_extract(a.action,'$.arguments.path')=?2
+               AND json_extract(a.result,'$.path')=?2 AND json_extract(delta.value,'$.path')=?2
+               AND json_extract(a.action,'$.after_snapshot_id')=json_extract(a.result,'$.after_snapshot_id')
+               AND ((json_extract(a.action,'$.tool') IN ('write_file','edit_file')
+                    AND json_extract(a.result,'$.digest')=json_extract(delta.value,'$.after_hash'))
+                 OR (json_extract(a.action,'$.tool')='delete_file'
+                    AND json_extract(a.action,'$.before_snapshot_id')=json_extract(a.result,'$.before_snapshot_id')
+                    AND json_extract(delta.value,'$.after_hash') IS NULL))"
+        )?.exists(params![op,path,workspace])?)
+    }
+
+    fn restore(&self, db: &Connection, row: &Value) -> Result<bool> {
+        let dev = field(row, "development_id")?;
+        let path = field(row, "path_key")?;
+        if field(row, "root_key")? != self.root_key {
+            return Ok(false);
+        }
+        let Some(file) = self.paths.get(path).filter(|f| !f.ambiguous) else {
+            return Ok(false);
+        };
+        let Some(op) = file.operation.as_deref() else {
+            return Ok(false);
+        };
+        let key = if path == "." { "*" } else { path };
+        db.execute(
+            "INSERT INTO zeek_write_owners(workspace_id,path_key,development_id,operation_id)
+                   VALUES(?,?,?,?)",
+            params![self.workspace, key, dev, op],
+        )?;
+        Ok(true)
+    }
 }

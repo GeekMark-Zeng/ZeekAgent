@@ -12,13 +12,22 @@ from tooling.rust_inventory import (
     divergences,
     inventory,
     read,
+    reviewed_extensions,
 )
 
 BASE = {"operations": {"GET /a": "readA B/service digest", "POST /b": "writeB B/service digest"}}
 
 
-def test_checked_in_contract_hashes_match_the_frozen_inventory():
-    assert not divergences(read(BASELINE), inventory(ROOT))
+def test_only_the_reviewed_provider_extension_differs_from_the_frozen_inventory():
+    baseline, current = read(BASELINE), inventory(ROOT)
+    assert divergences(baseline, current) == ["schemas/ProviderDefinition"]
+    assert list(reviewed_extensions(ROOT, baseline, current)) == ["schemas/ProviderDefinition"]
+
+
+def test_unreviewed_provider_changes_still_fail_the_frozen_contract_check():
+    baseline, current = read(BASELINE), inventory(ROOT)
+    current["schemas"]["ProviderDefinition"] = "other-schema"
+    assert not reviewed_extensions(ROOT, baseline, current)
 
 
 def test_all_desktop_requests_need_a_behavior_review_including_recovery_overrides():

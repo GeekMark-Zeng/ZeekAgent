@@ -26,64 +26,53 @@ pub(crate) async fn drive(
     let mut active: Vec<Job<'_>> = Vec::new();
     let mut main = Box::pin(main);
     let mut result = None;
+    let mut failure = None;
     let mut pending = true;
     loop {
-        if result.is_some() && active.is_empty() {
-            return result.take().unwrap();
+        if let Some(finished) = result.take() {
+            if active.is_empty() {
+                return failure.map_or(finished, Err);
+            }
+            result = Some(finished);
         }
-        if pending && result.is_none() {
+        if pending && result.is_none() && failure.is_none() {
             pending = false;
-            let fresh = lease.clone();
-            let actor = parent.to_owned();
-            let req = call(store, "readyChild");
-            let ready = store
-                .read(move |db| delegations::dispatchable(db, &req, &fresh, &actor))
-                .await;
-            match ready {
-                Ok(true) => {
-                    let snapshot = if lease.workspace_id.is_some() {
-                        Some(host.snapshot(lease.clone()).await?)
-                    } else {
-                        None
-                    };
-                    let owner = lease.clone();
-                    let actor = parent.to_owned();
-                    let req = call(store, "claimChild");
-                    let claimed = store
-                        .write(move |db| {
-                            delegations::claim(db, &req, &owner, &actor, snapshot.as_deref())
-                        })
-                        .await?;
-                    if let Some(child) = claimed {
-                        active.push(Box::pin(execute(
-                            host,
-                            store,
-                            lease.clone(),
-                            Arc::new(child),
-                            &stopped,
-                        )));
-                    }
+            match next_child(host, store, &lease, parent).await {
+                Ok(Some(child)) => {
+                    active.push(Box::pin(execute(
+                        host,
+                        store,
+                        lease.clone(),
+                        Arc::new(child),
+                        &stopped,
+                    )));
                 }
-                Ok(false) => {}
-                Err(e) if e.code == "dependency_conflict" || e.status == 404 => {}
+                Ok(None) => {}
                 Err(e) => {
-                    result = Some(Err(e));
+                    failure = Some(e);
                     stopped.cancel();
+                    cancel.cancel();
                 }
             }
         }
+        // A failed dispatch or revoked grant is a shutdown request, not a
+        // finished main future. Let every in-flight effect settle or record
+        // uncertainty before returning ownership to the scheduler.
         tokio::select! {
             finished=&mut main, if result.is_none()=>{
                 stopped.cancel();
                 result=Some(finished);
             }
-            _=cancel.wait(), if result.is_none()=>{
+            _=cancel.wait(), if !stopped.cancelled()=>{
                 stopped.cancel();
-                result=Some(Err(invalid()));
+                failure.get_or_insert_with(invalid);
             }
-            signal=signals.changed(),if result.is_none()=>{
-                if signal.is_err(){result=Some(Err(Error::unavailable()));stopped.cancel();}
-                else{pending=true}
+            signal=signals.changed(),if !stopped.cancelled()=>{
+                if signal.is_err(){
+                    failure=Some(Error::unavailable());
+                    stopped.cancel();
+                    cancel.cancel();
+                }else{pending=true}
             }
             finished=poll_fn(|cx|{
                 for (index,work) in active.iter_mut().enumerate(){
@@ -95,12 +84,44 @@ pub(crate) async fn drive(
             }),if !active.is_empty()=>{
                 drop(active.swap_remove(finished.0));
                 if let Err(err)=finished.1 && result.is_none(){
-                    result=Some(Err(err));
+                    failure.get_or_insert(err);
                     stopped.cancel();
+                    cancel.cancel();
                 }else{pending=true}
             }
         }
     }
+}
+
+async fn next_child(
+    host: &impl TaskHost,
+    store: &Store,
+    lease: &Arc<Lease>,
+    parent: &str,
+) -> Result<Option<Child>> {
+    let fresh = lease.clone();
+    let actor = parent.to_owned();
+    let req = call(store, "readyChild");
+    match store
+        .read(move |db| delegations::dispatchable(db, &req, &fresh, &actor))
+        .await
+    {
+        Ok(true) => {}
+        Ok(false) => return Ok(None),
+        Err(e) if e.code == "dependency_conflict" || e.status == 404 => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let snapshot = if lease.workspace_id.is_some() {
+        Some(host.snapshot(lease.clone()).await?)
+    } else {
+        None
+    };
+    let fresh = lease.clone();
+    let actor = parent.to_owned();
+    let req = call(store, "claimChild");
+    store
+        .write(move |db| delegations::claim(db, &req, &fresh, &actor, snapshot.as_deref()))
+        .await
 }
 
 async fn interrupted(store: &Store, owner: &Arc<Lease>, child: &Arc<Child>) {

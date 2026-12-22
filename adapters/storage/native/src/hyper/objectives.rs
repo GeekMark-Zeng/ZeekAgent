@@ -13,7 +13,9 @@ pub(super) fn get(db: &Connection, id: &str) -> Result<Value> {
         .query_row([id], |r| r.get(0))
         .optional()?
         .ok_or_else(Error::missing)?;
-    Ok(serde_json::from_str(&s)?)
+    let mut item = serde_json::from_str(&s)?;
+    registration::status(db, &mut item)?;
+    Ok(item)
 }
 
 fn list(db: &Connection, req: &Call) -> Result<Reply> {
@@ -30,7 +32,29 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
     while let Some(row) = rows.next()? {
         data.push(serde_json::from_str(&row.get::<_, String>(0)?)?);
     }
-    Ok(ok(page(db, req, data)?))
+    let mut slice = page(db, req, data)?;
+    for row in slice["items"].as_array_mut().into_iter().flatten() {
+        registration::status(db, row)?;
+    }
+    for row in slice["items"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .filter(|v| v["closure"] == "completed")
+    {
+        let goal = field(row, "id")?;
+        let route: Option<String> = db
+            .prepare_cached(
+                "SELECT json_extract(summary_json,'$.id') FROM zeek_hyper_objectives WHERE id=?",
+            )?
+            .query_row([goal], |r| r.get(0))?;
+        if let Some(notice) = route
+            && !validity::available(db, goal, &notice)?
+        {
+            row["closure"] = json!("open");
+        }
+    }
+    Ok(ok(slice))
 }
 
 pub(super) fn detail(db: &Connection, id: &str, brief: bool) -> Result<Value> {
@@ -57,7 +81,36 @@ pub(super) fn detail(db: &Connection, id: &str, brief: bool) -> Result<Value> {
         doc["planning"] = item;
     }
     if let Some(raw) = summary {
-        doc["completion"] = serde_json::from_str(&raw)?;
+        let notice: Value = serde_json::from_str(&raw)?;
+        let frozen: String = db
+            .prepare_cached(
+                "SELECT results_json FROM zeek_hyper_deliveries
+           WHERE id=? AND objective_id=? AND input_revision=? AND requirements_revision=?",
+            )?
+            .query_row(
+                params![
+                    field(&notice, "id")?,
+                    id,
+                    notice["input_revision"].as_i64(),
+                    notice["requirements_revision"].as_i64()
+                ],
+                |r| r.get(0),
+            )?;
+        let mut outcomes: Vec<Value> = serde_json::from_str(&frozen)?;
+        if validity::current(db, id, &mut outcomes)? {
+            if notice["synthesis"].is_object() {
+                doc["synthesis"] = notice["synthesis"].clone();
+            }
+            doc["completion"] = notice;
+        } else {
+            doc["closure"] = json!("open");
+            if notice["synthesis"].is_object() {
+                doc["synthesis"] = json!({"status":"blocked","reason":"report_sources_changed",
+                   "requirements":notice["synthesis"]["requirements"]});
+            }
+        }
+    } else if let Some(value) = synthesis::view(db, id)? {
+        doc["synthesis"] = value;
     }
     Ok(doc)
 }
@@ -97,7 +150,18 @@ pub(super) fn inputs(
         info["input_revision"] = json!(r.get::<_, i64>(3)?);
         info["created_at"] = json!(r.get::<_, String>(5)?);
         info["execution_settings"] = input["execution_settings"].clone();
+        if info["delivery_state"] == "workspace_registration" {
+            info["planning"] = Value::Null;
+        }
         let source = field(&info, "id")?.to_owned();
+        if let Some(items) = info.get_mut("completions").and_then(Value::as_array_mut) {
+            for notice in items.iter_mut() {
+                if !validity::available(db, id, field(notice, "id")?)? {
+                    *notice = Value::Null;
+                }
+            }
+            items.retain(Value::is_object);
+        }
         if input["file_handoffs"].is_array() || input["legacy_file_rules"] == true {
             info["file_handoffs"] = json!(handoffs::list(db, id, &source)?);
         }
@@ -141,6 +205,7 @@ pub(super) fn requirements(db: &Connection, goal: &str) -> Result<Vec<Value>> {
         item["owner_task_id"] = json!(r.get::<_, Option<String>>(7)?);
         data.push(item);
     }
+    validity::requirements(db, goal, &mut data)?;
     Ok(data)
 }
 
@@ -153,6 +218,7 @@ pub(super) fn create_input(
     plan: bool,
 ) -> Result<Value> {
     let text = field(body, "text")?;
+    let directory_only = plan && req.prepared["directory_only"] == true;
     let (id, rev, version, active) = if let Some(id) = existing {
         if visible(db, id)? != chat {
             return Err(Error::missing());
@@ -164,10 +230,27 @@ pub(super) fn create_input(
         if doc["intent"] == "stopped" {
             return Err(conflict("objective_stopped"));
         }
-        let n:i64=db.query_row(
-            "UPDATE zeek_hyper_objectives SET input_revision=(SELECT max(input_revision)+1
-               FROM zeek_hyper_inputs WHERE objective_id=zeek_hyper_objectives.id),requirements_revision=requirements_revision+1,
-             closure='open',summary_json=NULL WHERE id=? RETURNING input_revision",[id],|r|r.get(0))?;
+        let n: i64 = db.query_row(
+            "SELECT coalesce(max(input_revision),0)+1 FROM zeek_hyper_inputs WHERE objective_id=?",
+            [id],
+            |r| r.get(0),
+        )?;
+        if directory_only {
+            if doc["intent"] != "active" || doc["closure"] != "open" {
+                return Err(conflict("source_changed"));
+            }
+            // A management action in an existing project must not replace
+            // its current instruction or invalidate its requirements.
+            if doc["directory_status"].is_string() {
+                db.execute(
+                    "UPDATE zeek_hyper_objectives SET input_revision=? WHERE id=?",
+                    params![n, id],
+                )?;
+            }
+        } else {
+            db.execute("UPDATE zeek_hyper_objectives SET input_revision=?,requirements_revision=requirements_revision+1,
+             closure='open',summary_json=NULL WHERE id=?",params![n,id])?;
+        }
         (
             id.to_owned(),
             n,
@@ -191,10 +274,29 @@ pub(super) fn create_input(
         (id, 1, 1, true)
     };
     let input = new_id("instruction");
-    let delivery = json!({"delivery_state":if active{"pending"}else{"held"}});
+    let delivery = json!({"delivery_state":if directory_only{"workspace_registration"}else if active{"pending"}else{"held"}});
+    let mut stored = body.clone();
+    stored["directory_control"] = objectives::get(db, &id)?["control_epoch"].clone();
     db.execute("INSERT INTO zeek_hyper_inputs(id,objective_id,input_revision,issuer_kind,text,request_json,created_at,
-        delivery_json) VALUES(?,?,?,'user',?,?,?,?)",params![input,id,rev,text,body.to_string(),req.now,delivery.to_string()])?;
+        delivery_json) VALUES(?,?,?,'user',?,?,?,?)",params![input,id,rev,text,stored.to_string(),req.now,delivery.to_string()])?;
+    if directory_only {
+        registration::direct(db, req, &input, &req.prepared["registration"])?;
+        event(
+            db,
+            req,
+            "hyper.input.changed",
+            json!({"objective_id":id,"input_id":input,"input_revision":rev}),
+        )?;
+        conversations::changed(db, req, chat)?;
+        let version = objectives::get(db, &id)?["version"].clone();
+        return Ok(
+            json!({"objective_id":id,"input_id":input,"input_revision":rev,"version":version}),
+        );
+    }
     handoffs::register(db, req, &id, &input, body)?;
+    if plan {
+        adoption::capture(db, &input, text)?;
+    }
     let preference = crate::memory::remember_preference(db, req, &input)?;
     if preference.is_some() && plan {
         db.execute("UPDATE zeek_hyper_inputs SET delivery_json=json_object('delivery_state','delivered') WHERE id=?",
@@ -241,6 +343,14 @@ pub(super) fn submit(db: &Connection, req: &Call) -> Result<Reply> {
     let goal = req.parameter("objective_id");
     let chat = conversations::connect(db, req, goal, text)?;
     let mut input = req.body.clone();
+    input
+        .as_object_mut()
+        .ok_or_else(|| invalid("user_input"))?
+        .remove("directory_proposal");
+    if req.prepared["registration"]["binding"].is_object() && req.prepared["directory_only"] != true
+    {
+        input["directory_proposal"] = req.prepared["registration"].clone();
+    }
     if !input["reply_to"].is_null() {
         input["reply_to"] = conversations::quote(db, &chat, &input["reply_to"])?;
     }
@@ -248,6 +358,16 @@ pub(super) fn submit(db: &Connection, req: &Call) -> Result<Reply> {
         && let Some(reply) = handoffs::inquiry::record(db, req, &chat, id, &input)?
     {
         return Ok(reply);
+    }
+    if req.prepared["directory_only"] == true {
+        if !input["file_handoffs"].is_null() {
+            return Err(invalid("directory_instruction_has_handoffs"));
+        }
+        let receipt = create_input(db, req, &chat, goal, &input, true)?;
+        if interpret {
+            return registration::conversation(db, req, &chat, &input, &receipt);
+        }
+        return Ok(Reply::json(202, receipt));
     }
     if interpret {
         return conversations::enqueue(db, req, &chat, goal, input);
@@ -322,6 +442,7 @@ fn control(db: &Connection, req: &Call, id: &str, brief: bool) -> Result<Reply> 
                 WHERE objective_id=? AND management_state='managed'",[id])?;
         }
         if next == "active" {
+            followup::resume(db, req, id)?;
             delivery::complete(db, req, id)?;
         }
         changed(db, req, id)?

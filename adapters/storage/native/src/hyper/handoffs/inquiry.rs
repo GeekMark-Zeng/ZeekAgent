@@ -6,7 +6,11 @@ use zeekagent_coordination::inquiry::{Question, classify};
 use zeekagent_kernel::JobLease;
 use zeekagent_model_api::{Message, ModelRequest};
 
-fn materials(db: &Connection, goal: &str, model: &Binding) -> Result<Vec<Value>> {
+pub(in crate::hyper) fn materials(
+    db: &Connection,
+    goal: &str,
+    model: &Binding,
+) -> Result<Vec<Value>> {
     let mut stmt=db.prepare_cached(
      "SELECT r.detail_json,r.id,r.run_id,r.generation,w.id,w.workspace_id,w.session_id,r.summary,r.kind
        FROM zeek_hyper_workspace_reports r

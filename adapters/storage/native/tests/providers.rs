@@ -309,6 +309,40 @@ async fn model_installations_are_not_required_by_the_native_stack_and_historical
     .await
 }
 
+#[tokio::test]
+async fn the_live_catalog_describes_native_constraints_instead_of_obsolete_installer_actions() {
+    isolated(async |store, _| {
+        let catalog = invoke(
+            store,
+            request("listProviderIntegrations", None, Value::Null),
+            None,
+        )
+        .await?;
+        let rows = catalog.body["items"].as_array().unwrap();
+        for item in rows {
+            let constraints = item["constraints"].to_string().to_ascii_lowercase();
+            assert!(
+                !["install", "sdk", "langchain", "python"]
+                    .iter()
+                    .any(|part| constraints.contains(part)),
+                "Obsolete requirement on {}",
+                item["id"]
+            );
+            if item["id"] == "chatbedrock" {
+                assert!(constraints.contains("region"));
+            }
+            if item["id"] == "azurechatopenai" {
+                assert!(constraints.contains("azure cli") && constraints.contains("deployment"));
+            }
+            if item["implementation_status"] == "pending" {
+                assert!(!item["constraints"].as_array().unwrap().is_empty());
+            }
+        }
+        Ok(())
+    })
+    .await
+}
+
 async fn probe(store: &Store, provider: &Value, key: &str) -> Result<Value> {
     post(
         store,

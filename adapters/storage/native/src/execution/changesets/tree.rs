@@ -22,11 +22,20 @@ fn parents(path: &str) -> impl Iterator<Item = &str> {
     path.match_indices('/').map(|(i, _)| &path[..i])
 }
 
-fn nodes(manifest: &Value) -> Result<States> {
+fn nodes(manifest: &Value, skip_archived: bool) -> Result<States> {
+    let excluded = |path: &str| {
+        skip_archived
+            && path
+                .split('/')
+                .any(|part| part.eq_ignore_ascii_case(".zeek"))
+    };
     let mut map = States::new();
     let dir = || json!({"kind":"directory","digest":null,"byte_length":null,"executable":null});
     for value in manifest["directories"].as_array().ok_or_else(invalid)? {
         let name = value.as_str().ok_or_else(invalid)?;
+        if excluded(name) {
+            continue;
+        }
         execution::copies::path_key(name)?;
         if map.insert(name.to_owned(), dir()).is_some() {
             return Err(invalid());
@@ -34,6 +43,9 @@ fn nodes(manifest: &Value) -> Result<States> {
     }
     for file in manifest["files"].as_array().ok_or_else(invalid)? {
         let name = field(file, "path")?;
+        if excluded(name) {
+            continue;
+        }
         execution::copies::path_key(name)?;
         let node = json!({"kind":"file","digest":file["digest"],"byte_length":file["byte_length"],
             "executable":file["executable"]});
@@ -162,8 +174,11 @@ pub(crate) fn changes(
     let hash = field(reference, "digest")?;
     let size = reference["byte_length"].as_u64().ok_or_else(invalid)?;
     let baseline = artifacts::load_blob(root, hash, size, size)?;
-    let old = nodes(&serde_json::from_slice(&baseline)?)?;
-    let new = nodes(proposal)?;
+    let old = nodes(
+        &serde_json::from_slice(&baseline)?,
+        reference["frozen_profile_metadata"] == true,
+    )?;
+    let new = nodes(proposal, false)?;
     let removed = unique(&old, &new);
     let added = unique(&new, &old);
     let mut renames = BTreeMap::new();

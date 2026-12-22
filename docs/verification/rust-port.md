@@ -143,3 +143,23 @@ The first two browser results lacked a link from the assertion to its original p
 | [Capabilities](../../adapters/storage/native/src/effects) | Tool, process, browser, Git and network results retain their owners. Session, run, effect, approval and generation checks still apply when an operation completes late. |
 
 The isolated Windows build passed strict Clippy for every target. Of 688 Rust checks in the affected packages, 686 passed initially. Two HTTP fixtures used the pre-install settings version after adding a provider. Both passed on a targeted rerun with the current ETag. The service still rejects stale versions. Four interactive Electron cases are outside this count. The two-round controlled restart-workload smoke test completed 20/20 items. A 429 before admission may retry after releasing the model slot. An ambiguous timeout may not. This is an intermediate build, not a production cutover.
+
+## G · Coordination and original authority
+
+The native [operation list](../../adapters/api/native/src/lib.rs) now contains all 243 operations on the 196 original paths. The provider extension removes an SDK prerequisite from seven native protocol branches. Historical references still validate. The [inventory comparison](../../tooling/rust_inventory.py) reconstructs the original provider schema and checks the frozen digest before accepting this difference. An operation count alone cannot prove behavioral parity.
+
+| Scenario | Result on Windows |
+| --- | --- |
+| [Five turns](../../tests/compatibility/test_native_dialogue.py) | Chat, delegation, explicit follow-up to the finished job, clarification and a separate Goal task. The follow-up kept the original owner and new settings applied only to the new goal. |
+| [Selected development](../../tests/compatibility/test_native_adoption.py) | Both a completed selection and an active private run retained their permission ceiling. A changed source was refused. The active worker finished its prior operation. Its verified checkpoint became the parent of a new generation, with one final notification and no false pause. |
+| [Directory registration](../../tests/compatibility/test_native_workspace_registration.py) | Twelve cases cover original text, base paths, replacement, denied creation, project placement, restart and idempotent receipts. A directory command creates no development session. |
+| [Cross-workspace handoff](../../tests/compatibility/test_native_handoffs_browser.py) | Isolated Electron and a WSGI application running in a project interpreter reopened the same record. A changed identifier, revoked source or partial predecessor read could not establish a valid handoff. |
+| [Seven workspaces](../../tests/compatibility/test_native_release_council.py) | Seven independent local checks and a cited joint decision completed in the controlled replay. A stale local source invalidated the combined decision. |
+
+The fixed integration snapshot passed strict Clippy across all targets and 676 Rust checks in the affected packages. Four interactive Electron cases are tracked separately. Model responses here came from controlled local endpoints.
+
+## H · Cold profile rehearsal
+
+The first complete review of a stopped `current-26` copy took 852.204 seconds, peaking at 170,934,272 bytes. Repeating the import took 279.567 seconds. An independent profile check took 261.776 seconds. The archive contains 61 workspaces, 174 sessions, 244 runs and 24,616 messages. Only 6 workspaces, 34 sessions, 66 runs, 4,108 messages and 631 retained checkpoints were visible. All 725 missing predecessors had matching signed retention boundaries. The rehearsal did not activate the database.
+
+Review identified an interrupted provider test, historical delegation contracts, outstanding write reservations and managed message restrictions. These require separate reconciliation. A provider test without a receipt stays unconfirmed. An old grant or a matching directory name alone cannot authorize new work.

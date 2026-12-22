@@ -338,3 +338,241 @@ async fn an_unknown_result_never_becomes_a_success_or_an_automatic_retry() {
 
 #[path = "handoff/continuation.rs"]
 mod continuation;
+
+#[test]
+fn a_legitimate_retention_boundary_is_reported_without_inventing_a_predecessor() {
+    let case = Case::boundary("pruned");
+    let review = case.import();
+    assert!(review["review"]["retention_boundaries"].as_u64().unwrap() > 0);
+    assert_eq!(review, case.import());
+}
+
+#[test]
+fn an_unexplained_missing_predecessor_is_never_promoted_to_a_retention_boundary() {
+    for state in ["no-retention-proof", "wrong-retention-proof"] {
+        let case = Case::boundary(state);
+        let failure = history::import(&case.package, &case.target, &case.digest).unwrap_err();
+        assert!(
+            matches!(
+                failure.details["check"].as_str(),
+                Some("graph_parent" | "retention_identity")
+            ),
+            "{failure:?}"
+        );
+        assert_eq!(history::status(&case.target).unwrap()["stage"], "loading");
+    }
+}
+
+#[test]
+fn the_review_verifies_the_shared_blocks_and_keeps_them_shared() {
+    let case = Case::boundary("repeated");
+    let result = case.import();
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(case.package.join("manifest.json")).unwrap()).unwrap();
+    let limit = manifest["graph_storage"]["expanded_bytes"]
+        .as_u64()
+        .unwrap()
+        / 5;
+    let db = rusqlite::Connection::open(case.target.join("native.sqlite3")).unwrap();
+    let stored:u64=db.query_row(
+        "SELECT (SELECT sum(length(source)) FROM zeek_history_graph)+(SELECT sum(length(stored)) FROM zeek_history_chunks)",
+        [],|r|r.get(0)
+    ).unwrap();
+    assert!(stored < limit, "{stored} >= {limit}");
+    let review = result["review_sha256"].as_str().unwrap();
+    history::Inspection::open(&case.target, review).unwrap();
+    db.execute(
+        "UPDATE zeek_history_chunks SET stored=zeroblob(length(stored)) WHERE ordinal=1",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    assert!(history::Inspection::open(&case.target, review).is_err());
+    assert!(history::activate(&case.target, review).is_err());
+}
+
+#[test]
+fn a_damaged_block_does_not_authorize_the_profile_or_prevent_verified_repair() {
+    let case = Case::boundary("repeated");
+    let path = case.package.join("checkpoints.blocks");
+    let original = fs::read(&path).unwrap();
+    let mut bytes = original.clone();
+    bytes[48] ^= 1;
+    fs::write(&path, &bytes).unwrap();
+    assert!(history::import(&case.package, &case.target, &case.digest).is_err());
+    assert_eq!(history::status(&case.target).unwrap()["stage"], "loading");
+    fs::write(&path, &original).unwrap();
+    let restored = case.import();
+    assert_eq!(restored["review"]["graph"]["checkpoint"], 12);
+    assert_eq!(restored["review"]["graph"]["write"], 12);
+}
+
+#[test]
+fn a_restored_native_backup_still_authenticates_retained_legacy_blocks() {
+    let case = Case::boundary("repeated");
+    let report = case.import();
+    history::activate(&case.target, report["review_sha256"].as_str().unwrap()).unwrap();
+    let root = case._directory.path();
+    let backup = root.join("backup");
+    let candidate = root.join("restored");
+    let command = |verb: &str| {
+        let mut step = Command::new(env!("CARGO_BIN_EXE_zeekagent-migrate"));
+        step.arg(verb)
+            .args(["--key-env", "ZEEK_BACKUP_FIXTURE"])
+            .env("ZEEK_BACKUP_FIXTURE", format!("{}=", "A".repeat(43)));
+        step
+    };
+    let offline = command("backup")
+        .arg("--source")
+        .arg(&case.target)
+        .arg("--target")
+        .arg(&backup)
+        .output()
+        .unwrap();
+    assert!(
+        offline.status.success(),
+        "{}",
+        String::from_utf8_lossy(&offline.stderr)
+    );
+    let data: Value = serde_json::from_slice(&offline.stdout).unwrap();
+    let result = command("restore")
+        .arg("--backup")
+        .arg(&backup)
+        .arg("--target")
+        .arg(&candidate)
+        .arg("--backup-sha256")
+        .arg(data["backup_sha256"].as_str().unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let data: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let digest = data["review_sha256"].as_str().unwrap();
+    history::Inspection::open(&candidate, digest).unwrap();
+    let db = rusqlite::Connection::open(candidate.join("native.sqlite3")).unwrap();
+    assert_eq!(
+        db.execute(
+            "UPDATE zeek_history_chunks SET stored=zeroblob(length(stored)) WHERE ordinal=1",
+            []
+        )
+        .unwrap(),
+        1
+    );
+    drop(db);
+    assert!(history::Inspection::open(&candidate, digest).is_err());
+}
+
+#[path = "handoff/cutover.rs"]
+mod cutover;
+
+#[tokio::test]
+async fn deleting_the_final_owner_of_a_migrated_transcript_releases_its_private_blocks() {
+    use zeekagent_storage::{Call, RequestKey, conversations, execution};
+    let case = Case::build(true);
+    let expected = case.import()["review_sha256"].as_str().unwrap().to_string();
+    history::activate(&case.target, &expected).unwrap();
+    let app = Store::open(case.target.clone()).await.unwrap();
+    let (id, version, count): (String, i64, i64) = app
+        .read(|db| {
+            Ok(db.query_row(
+                "SELECT id,version,(SELECT count(*) FROM zeek_history_chunks) FROM zeek_sessions",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert!(count > 0);
+    let mut request = ask("deleteSession", &id, "session_id");
+    request.version = Some(version);
+    let key = RequestKey::new("DELETE", "deleteSession", "retire", &request).unwrap();
+    let result = app
+        .mutate(request, key, conversations::prepare, conversations::handle)
+        .await
+        .unwrap();
+    let mut call = Call::new("claim");
+    call.epoch = app.epoch().into();
+    let job = app
+        .write(move |db| execution::claim_job(db, &call, "cleanup", &["session_delete"]))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(job.job_id, result.body["job_id"]);
+    let mut cleanup = Call::new("cleanup");
+    cleanup.epoch = app.epoch().into();
+    conversations::run_job(&app, cleanup, job, &Default::default())
+        .await
+        .unwrap();
+    let (graph,blocks):(u64,u64)=app.read(|db|Ok(db.query_row(
+        "SELECT (SELECT count(*) FROM zeek_history_graph),(SELECT count(*) FROM zeek_history_chunks)",
+        [],|r|Ok((r.get(0)?,r.get(1)?))
+    )?)).await.unwrap();
+    app.shutdown().await.unwrap();
+    assert_eq!((graph, blocks), (0, 0));
+}
+
+#[test]
+fn repeating_an_import_refuses_changed_source_objects_before_returning_the_previous_receipt() {
+    let case = Case::build(true);
+    let review = case.import();
+    let objects = case.package.join("objects");
+    let item = fs::read_dir(objects)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let data = fs::read(&item).unwrap();
+    fs::write(&item, b"changed sealed object").unwrap();
+    assert!(history::import(&case.package, &case.target, &case.digest).is_err());
+    assert_eq!(history::status(&case.target).unwrap(), review);
+    fs::write(item, data).unwrap();
+    assert_eq!(case.import(), review);
+}
+
+#[test]
+fn a_legacy_metadata_file_remains_a_frozen_record_and_never_becomes_a_workspace_write() {
+    let case = Case::boundary("metadata");
+    let review = case.import();
+    assert_eq!(review["review"]["blockers"], serde_json::json!([]));
+    let db = rusqlite::Connection::open(case.target.join("native.sqlite3")).unwrap();
+    let n: u64 = db
+        .query_row(
+            "SELECT count(*) FROM zeek_history_snapshot_files
+        WHERE path='.zeek/old-note.txt' AND size=22 AND hash IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(n > 0);
+    assert!(!case.target.join(".zeek").exists());
+    assert!(!case.target.join("old-note.txt").exists());
+}
+
+#[path = "handoff/probes.rs"]
+mod probes;
+
+#[path = "handoff/replay.rs"]
+mod replay;
+
+#[tokio::test]
+async fn offline_review_opens_the_same_change_set_page_as_the_service_without_creating_a_worker() {
+    let case = Case::build(true);
+    let report = case.import();
+    let view =
+        history::Inspection::open(&case.target, report["review_sha256"].as_str().unwrap()).unwrap();
+    let session = read(&view, zeekagent_storage::Call::new("listSessions")).await;
+    let copy = session["items"][0]["working_copy_id"].as_str().unwrap();
+    let result = read(&view, ask("listChangeSets", copy, "copy_id")).await;
+    assert_eq!(result["items"], serde_json::json!([]));
+    assert_eq!(
+        view.read(ask("createChangeSet", copy, "copy_id"))
+            .await
+            .unwrap_err()
+            .status,
+        403
+    );
+}

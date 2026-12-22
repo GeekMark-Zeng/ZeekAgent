@@ -234,7 +234,7 @@ fn publish(
     Ok(())
 }
 
-fn activation(definition: &Value, workspace_id: Option<&str>) -> String {
+pub(crate) fn activation(definition: &Value, workspace_id: Option<&str>) -> String {
     let mut target = json!({
         "workspace_id":workspace_id,
         "protocol":definition["protocol"],

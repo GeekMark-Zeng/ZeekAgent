@@ -1,4 +1,24 @@
 use super::*;
+#[cfg(test)]
+mod tests;
+
+/// Historical HyperWorkspaceSummary omitted the initial location epoch.
+/// Never fill a missing origin from today's workspace registration.
+fn workspace_summary(value: &Value) -> Result<Value> {
+    let mut item = decode(value)?;
+    if !item.is_null() {
+        let row = item.as_object_mut().ok_or_else(bad)?;
+        if row
+            .entry("location_epoch")
+            .or_insert(json!(1))
+            .as_i64()
+            .is_none_or(|epoch| epoch <= 0)
+        {
+            return Err(bad());
+        }
+    }
+    Ok(item)
+}
 
 fn link(db: &Connection, item: &Value, target: &Value) -> Result<()> {
     let task = field(item, "id")?;
@@ -31,7 +51,7 @@ fn restore_items(db: &Connection, unresolved: &mut BTreeSet<String>) -> Result<(
     crate::history::retained(db, "zeek_hyper_target_resolutions", |row| {
         if let Some(id) = row["work_item_id"].as_str() {
             let mut target = row.clone();
-            target["workspace"] = decode(&row["workspace"])?;
+            target["workspace"] = workspace_summary(&row["workspace"])?;
             if resolved
                 .get(id)
                 .is_none_or(|r| r["input_revision"].as_i64() <= row["input_revision"].as_i64())
@@ -196,9 +216,8 @@ fn targets(db: &Connection) -> Result<()> {
                 "answer_text",
             ],
         );
-        for key in ["candidates", "workspace"] {
-            item[key] = decode(&r[key])?
-        }
+        item["candidates"] = decode(&r["candidates"])?;
+        item["workspace"] = workspace_summary(&r["workspace"])?;
         db.execute("INSERT INTO zeek_hyper_targets(id,objective_id,input_id,proposal_index,work_item_id,detail_json)
           VALUES(?,?,?,?,?,?)",params![field(&r,"id")?,field(&r,"objective_id")?,field(&r,"source_input_id")?,
              int(&r,"proposal_index")?,r["work_item_id"].as_str(),item.to_string()])?;

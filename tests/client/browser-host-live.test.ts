@@ -271,9 +271,10 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
       });
       service = spawn(
         resolve(".venv/Scripts/python.exe"),
-        [resolve("tests/client/helpers/browser-host-service.py"), root, secret],
-        { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] },
+        [resolve("tests/client/helpers/browser-host-service.py"), root],
+        { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] },
       );
+      service.stdin?.end(secret, "ascii");
       let errors = "";
       service.stderr?.on("data", (chunk) => {
         errors = (errors + chunk).slice(-10000);
@@ -292,9 +293,10 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
       delete env.ELECTRON_RUN_AS_NODE;
       browser = spawn(
         resolve("node_modules/electron/dist/electron.exe"),
-        [app, root, sdk, secret, "--check-preview-lifecycle"],
-        { windowsHide: true, env, stdio: ["ignore", "ignore", "pipe"] },
+        [app, root, sdk, "--check-preview-lifecycle"],
+        { windowsHide: true, env, stdio: ["pipe", "ignore", "pipe"] },
       );
+      browser.stdin?.end(secret, "ascii");
       browser.stderr?.on("data", (chunk) => {
         errors = (errors + chunk).slice(-10000);
       });

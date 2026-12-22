@@ -88,6 +88,7 @@ pub(super) fn copy(conn: &Connection, req: &Call) -> Result<Reply> {
 }
 
 pub const JOB_KINDS: &[&str] = &[
+    "workspace_registration",
     "session_delete",
     "fork",
     "export",
@@ -112,6 +113,9 @@ pub async fn run_job(
         return Err(Error::unavailable());
     }
     let outcome = match lease.kind.as_str() {
+        "workspace_registration" => {
+            return crate::hyper::registration::execute(store, req, lease, stop).await;
+        }
         #[cfg(windows)]
         "git" => super::git_jobs::execute(store, &lease, stop).await,
         "workspace_import" | "workspace_export" => {

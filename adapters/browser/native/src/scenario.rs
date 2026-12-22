@@ -40,9 +40,24 @@ struct Call {
     requirement: String,
 }
 
+fn prefix() -> String {
+    "/api".into()
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Service {
+    pub handoff_id: String,
+    pub entry_path: String,
+    #[serde(default = "prefix")]
+    pub mount: String,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    service: Option<Service>,
     entry_path: String,
     input_paths: Vec<String>,
     #[serde(default)]
@@ -103,6 +118,34 @@ impl Scenario {
             return Err(Error::Invalid);
         }
         let mut paths = BTreeSet::new();
+        if let Some(service) = &request.service {
+            let mount = &service.mount;
+            let url = format!("/{}", request.entry_path);
+            if request.entry_mode != "http"
+                || service.handoff_id.trim().is_empty()
+                || service.handoff_id.chars().count() > 200
+                || !valid_path(&service.entry_path)
+                || !service.entry_path.ends_with(".py")
+                || !mount.starts_with('/')
+                || mount.len() > 160
+                || mount[1..].split('/').any(|s| {
+                    s.is_empty()
+                        || !s
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                })
+                || url == *mount
+                || url.starts_with(&format!("{mount}/"))
+                || service.entry_path == request.entry_path
+                || !request.input_paths.iter().any(|p| {
+                    p == "."
+                        || p == &service.entry_path
+                        || service.entry_path.starts_with(&format!("{p}/"))
+                })
+            {
+                return Err(Error::Invalid);
+            }
+        }
         request
             .input_paths
             .retain(|path| paths.insert(path.clone()));
@@ -187,6 +230,15 @@ impl Scenario {
     }
     pub fn entry_path(&self) -> &str {
         &self.0.entry_path
+    }
+    pub fn service(&self) -> Option<&Service> {
+        self.0.service.as_ref()
+    }
+    pub(crate) fn call(&self, index: usize) -> Option<(&str, &Value, &str)> {
+        self.0
+            .calls
+            .get(index)
+            .map(|c| (c.tool.as_str(), &c.arguments, c.requirement.as_str()))
     }
 
     pub(crate) fn timeout(&self) -> std::time::Duration {

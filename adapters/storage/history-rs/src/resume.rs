@@ -13,6 +13,44 @@ use crate::record::{Record, digest, id};
 use crate::{CheckpointKey, Error, History, Result, data_version, parse};
 
 mod recovery;
+
+fn stored(db: &Connection, line: &[u8]) -> Result<Record> {
+    parse(&crate::blocks::Cache::default().expand(db, line)?)
+}
+
+/// Borrow the exact offline review transaction. The caller validates the
+/// signed logical graph, physical frames and all retention links first.
+/// This reader has no write or scheduling authority.
+pub struct Reviewed<'a>(&'a Connection);
+
+impl<'a> Reviewed<'a> {
+    pub fn open(db: &'a Connection, expected: &str) -> Result<Self> {
+        if db.is_autocommit()||!crate::record::valid_hash(expected)||
+            !db.prepare_cached("SELECT 1 FROM zeek_history_transfer WHERE id=1 AND stage='review' AND review_digest=?")?
+                .exists([expected])?{
+            return Err(Error::Blocked)
+        }
+        Ok(Self(db))
+    }
+    fn boundary(&self, session: &str, run: &str) -> Result<Boundary> {
+        let (boundary, _, _) = read_run(self.0, session, run)?;
+        if self
+            .0
+            .prepare_cached("SELECT 1 FROM zeek_history_expired WHERE owner=?")?
+            .exists([&boundary.checkpoint.thread_id])?
+        {
+            return Err(Error::Blocked);
+        }
+        Ok(boundary)
+    }
+    pub fn answer(&self, session: &str, run: &str) -> Result<AnswerStep> {
+        answer(self.0, &self.boundary(session, run)?)
+    }
+    pub fn recoverable(&self, session: &str, run: &str) -> Result<Recovery> {
+        self.boundary(session, run)?;
+        recovery::inspect(self.0, session, run)
+    }
+}
 pub use recovery::{Pending, Recovery};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -66,7 +104,7 @@ fn list(value: &Value) -> Result<&[Value]> {
 fn read_run(db: &Connection, session: &str, run: &str) -> Result<(Boundary, Value, bool)> {
     let row: Vec<u8> = db
         .query_row(
-            "SELECT source FROM records WHERE kind='run' AND owner=? AND id=?",
+            "SELECT source FROM zeek_history_records WHERE kind='run' AND owner=? AND id=?",
             [session, run],
             |row| row.get(0),
         )
@@ -112,13 +150,13 @@ fn read_run(db: &Connection, session: &str, run: &str) -> Result<(Boundary, Valu
 fn fact(db: &Connection, kind: &str, run: &str, identity: &str) -> Result<Value> {
     let raw: Vec<u8> = db
         .query_row(
-            "SELECT source FROM records WHERE kind=? AND owner=? AND id=?",
+            "SELECT source FROM zeek_history_records WHERE kind=? AND owner=? AND id=?",
             [kind, run, identity],
             |row| row.get(0),
         )
         .optional()?
         .ok_or(Error::Blocked)?;
-    let Record::Fact { category, snapshot } = parse(&raw)? else {
+    let Record::Fact { category, snapshot } = stored(db, &raw)? else {
         return Err(Error::Identity);
     };
     if category != kind || snapshot["run_id"] != run || snapshot["id"] != identity {
@@ -133,7 +171,7 @@ fn ledger(
     pending: Option<(&str, &str)>,
 ) -> Result<Vec<RetainedEffect>> {
     let mut query = db.prepare(
-        "SELECT source FROM records WHERE owner=? AND kind IN ('operation','process','approval','attempt')
+        "SELECT source FROM zeek_history_records WHERE owner=? AND kind IN ('operation','process','approval','attempt')
          ORDER BY kind,id",
     )?;
     let mut rows = query.query([&source.run_id])?;
@@ -185,7 +223,7 @@ struct Interrupt {
 
 fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interrupt> {
     let raw: Vec<u8> = db.query_row(
-        "SELECT source FROM records WHERE kind='checkpoint' AND owner=? AND namespace=? ORDER BY id DESC LIMIT 1",
+        "SELECT source FROM zeek_history_records WHERE kind='checkpoint' AND owner=? AND namespace=? ORDER BY id DESC LIMIT 1",
         [thread, namespace],
         |row| row.get(0),
     ).optional()?.ok_or(Error::Identity)?;
@@ -194,7 +232,7 @@ fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interr
         metadata,
         mut payload,
         ..
-    } = parse(&raw)?
+    } = stored(db, &raw)?
     else {
         return Err(Error::Identity);
     };
@@ -206,7 +244,7 @@ fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interr
         return Err(Error::Identity);
     }
     let mut query = db.prepare(
-        "SELECT source FROM records WHERE kind='write' AND owner=? AND namespace=? AND id=?",
+        "SELECT source FROM zeek_history_records WHERE kind='write' AND owner=? AND namespace=? AND id=?",
     )?;
     let mut rows = query.query([thread, namespace, &key.checkpoint_id])?;
     let raw = rows.next()?.ok_or(Error::Blocked)?.get::<_, Vec<u8>>(0)?;
@@ -221,7 +259,7 @@ fn waiting_node(db: &Connection, thread: &str, namespace: &str) -> Result<Interr
         channel,
         payload: write,
         ..
-    } = parse(&raw)?
+    } = stored(db, &raw)?
     else {
         return Err(Error::Identity);
     };

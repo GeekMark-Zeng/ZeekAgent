@@ -181,13 +181,32 @@ async fn unconfirmed_master_reference_blocks_the_projection_instead_of_creating_
 
 #[tokio::test]
 async fn same_provider_and_model_retain_their_id_and_version_after_profile_relocation() {
+    let binding = imported_definition(json!({})).await;
+    assert!(binding.get("sdk_runtime_ref").is_none());
+}
+
+#[tokio::test]
+async fn a_retained_worker_reference_is_immutable_metadata_after_offline_migration() {
+    let previous = format!("sdk_{}", "1".repeat(64));
+    let binding = imported_definition(
+        json!({"integration_id":"chatbedrock","protocol":"bedrock_converse",
+        "bedrock":{"region":"us-west-2"},"sdk_runtime_ref":previous}),
+    )
+    .await;
+    assert_eq!(binding["sdk_runtime_ref"], previous);
+    assert_eq!(binding["bedrock"]["region"], "us-west-2");
+}
+
+async fn imported_definition(overrides: Value) -> Value {
+    let mut model = Value::Null;
     isolated(async|store|{
         let root=store.directory().to_owned();
         let name="example";
-        let entry=json!({"enabled":true,"id":"legacy","definition":{
+        let mut entry=json!({"enabled":true,"id":"legacy","definition":{
             "name":name,"base_url":"http://127.0.0.1:1/v1","protocol":"openai_chat",
             "model_profiles":[{"name":"sample","vision":false,"tool_calling":true,
                 "structured_output":false,"context_window_tokens":32768,"max_output_tokens":4096}]}});
+        entry["definition"].as_object_mut().unwrap().extend(overrides.as_object().unwrap().clone());
         let raw=json!({"schema_version":"1.0","providers":{name:entry}}).to_string();
         fs::write(root.join("config.yaml"),&raw).unwrap();
         let source=digest(&json!({"identity":"legacy","workspace_id":null}))?;
@@ -213,8 +232,11 @@ async fn same_provider_and_model_retain_their_id_and_version_after_profile_reloc
         let binding=store.read(|db|providers::load_binding(db,None,"example/sample")).await?;
         assert_eq!(binding.source().id,expected);
         assert_eq!(binding.source().version,7);
+        assert!(!store.directory().join("provider-runtimes").exists());
+        model=binding.definition().as_json().clone();
         Ok(())
-    }).await
+    }).await;
+    model
 }
 
 #[tokio::test]

@@ -254,3 +254,43 @@ fn new_input_or_decisions_block_publication() {
         Err(Rejected::PendingDecision)
     );
 }
+
+#[test]
+fn a_transferred_execution_keeps_its_session_until_a_verified_worker_accepts_it() {
+    let yielded = decide(running(), Transition::YieldAssignment).unwrap();
+    assert_eq!(yielded.status, Status::Running);
+    assert!(!yielded.owns_worker && yielded.owns_session && !yielded.awaiting_children);
+    let idle = Facts {
+        owns_worker: false,
+        ..running()
+    };
+    assert_eq!(
+        decide(idle, Transition::AcceptAssignment),
+        Err(Rejected::InvalidContinuation)
+    );
+    assert!(
+        decide(
+            Facts {
+                verified_continuation: true,
+                ..idle
+            },
+            Transition::AcceptAssignment
+        )
+        .unwrap()
+        .owns_worker
+    );
+}
+
+#[test]
+fn a_running_external_effect_cannot_be_transferred() {
+    assert!(
+        decide(
+            Facts {
+                effects: EffectState::Active,
+                ..running()
+            },
+            Transition::YieldAssignment
+        )
+        .is_err()
+    );
+}

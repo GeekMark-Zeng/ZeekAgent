@@ -5,6 +5,7 @@ use crate::{Store, configuration, conversations as sessions};
 use std::sync::Arc;
 use tokio::sync::watch;
 
+pub(crate) mod live;
 const NEXT:&str="
 SELECT i.id,i.version,i.objective_id,i.workspace_id,i.source_input_id,i.detail_json,
        g.control_epoch,h.version,
@@ -15,7 +16,8 @@ JOIN zeek_hyper_config h ON h.id=1
 JOIN zeek_workspaces w ON w.id=i.workspace_id
 LEFT JOIN zeek_workspace_settings l ON l.workspace_id=w.id
 WHERE h.enabled=1 AND h.dispatch_enabled=1 AND c.deleted_at IS NULL AND g.review_required=0
-  AND i.state='ready' AND i.session_id IS NULL AND i.run_id IS NULL
+  AND i.state='ready' AND ((i.session_id IS NULL AND i.run_id IS NULL) OR
+      (i.session_id IS NOT NULL AND i.run_id=json_extract(i.detail_json,'$.predecessor')))
   AND i.management_state='managed' AND i.intent='active' AND g.intent='active' AND g.closure='open'
   AND w.archived_at IS NULL AND w.deleted_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM zeek_hyper_intake WHERE workspace_id=w.id AND intake='paused')
@@ -49,7 +51,11 @@ fn candidate(db: &Connection) -> Result<Option<Ticket>> {
     if config::capacity(db, &settings::read(db)?["limits"])?["available"] == 0 {
         return Ok(None);
     }
-    Ok(Some(Ticket {
+    read_ticket(row).map(Some)
+}
+
+fn read_ticket(row: &rusqlite::Row<'_>) -> Result<Ticket> {
+    Ok(Ticket {
         task: row.get(0)?,
         revision: row.get(1)?,
         goal: row.get(2)?,
@@ -59,7 +65,7 @@ fn candidate(db: &Connection) -> Result<Option<Ticket>> {
         epoch: row.get(6)?,
         config: row.get(7)?,
         mode: row.get(8)?,
-    }))
+    })
 }
 
 pub(crate) struct Assignment {
@@ -161,7 +167,7 @@ pub fn validate_mandate(db: &Connection, run: &Value, config: &Value) -> Result<
     handoffs::validate_mandate(db, run, config)
 }
 
-fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignment)> {
+fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(Call, Assignment)> {
     let mut claims = Vec::new();
     let mut lines = Vec::new();
     let mut stmt = db.prepare_cached(
@@ -188,9 +194,20 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
         if line != evidence["text"] {
             return Err(denied());
         }
-        lines.push(line.clone());
+        let recipients: Vec<_> = evidence["participants"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p["workspace_name"].as_str())
+            .collect();
+        let local = if evidence["separate_acceptance"] == true {
+            zeekagent_coordination::contribution(&original, &line, &recipients)
+        } else {
+            None
+        };
+        lines.push(local.as_ref().unwrap_or(&line).clone());
         claims.push(
-            json!({"id":row.get::<_,String>(0)?,"text":line,"start":start,"end":end,
+            json!({"id":row.get::<_,String>(0)?,"text":line,"local":local,"start":start,"end":end,
             "owner":row.get::<_,String>(4)?==ticket.task,"participants":evidence["participants"]}),
         );
     }
@@ -199,10 +216,26 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
     }
     let mode = &ticket.mode;
     let base = &ticket.detail;
-    let prefs = &base["requested_settings"];
+    let mut preferences = base["requested_settings"].clone();
+    let prior = if live {
+        None
+    } else {
+        adoption::predecessor(db, &ticket.task, base)?
+    };
+    if let Some(existing) = &prior
+        && preferences["model_ref"].is_null()
+    {
+        preferences["model_ref"] = json!(existing.model);
+    }
+    let prefs = &preferences;
     let text = lines.join("\n");
     let permission = preferences::original(prefs, &text)?.min(preferences::limit(base)?);
-    let routed = preferences::validate_route(db, &ticket.workspace, None, prefs)?;
+    let routed = preferences::validate_route(
+        db,
+        &ticket.workspace,
+        prior.as_ref().map(|v| v.model.as_str()),
+        prefs,
+    )?;
     let aligned: bool = db
         .prepare_cached(
             "SELECT 1 FROM zeek_workspaces WHERE id=? AND location_epoch=?
@@ -219,7 +252,7 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
     let mut req = Call::new("createSessionFromMessage");
     req.epoch = epoch.into();
     req.body = json!({"workspace_id":ticket.workspace,"execution_mode":mode,"permission_level":permission,
-        "input":{"content_blocks":[{"type":"text","text":text}]}});
+        "input":{"content_blocks":[{"type":"text","text":text}],"attachments":[]}});
     for key in [
         "model_ref",
         "reasoning_effort",
@@ -231,7 +264,20 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str) -> Result<(Call, Assignm
         }
     }
     req.body["model_ref"] = json!(routed);
-    sessions::prepare(db, &mut req)?;
+    if live {
+        if prefs["model_ref"] != routed {
+            return Err(denied());
+        }
+    } else if let Some(existing) = &prior {
+        req.operation = "createTurn".into();
+        req.path
+            .insert("session_id".into(), existing.session.clone());
+        req.body = json!({"model_ref":routed,"input":req.body["input"],"development_action":"continue",
+            "development_id":existing.development,"busy_action":"reject"});
+        req.prepared = sessions::admission::prepare(db, &req)?;
+    } else {
+        sessions::prepare(db, &mut req)?;
+    }
     let mandate_id = new_id("mandate");
     let mandate = json!({"id":mandate_id,"task_id":ticket.task,"workspace_id":ticket.workspace,
         "location_epoch":base["location_epoch"],"objective_id":ticket.goal,"input_id":ticket.input,
@@ -252,20 +298,45 @@ fn admit(db: &Connection, ticket: &Ticket, req: Call, assignment: Assignment) ->
     {
         return Err(denied());
     }
+    let prior = adoption::predecessor(db, &ticket.task, &ticket.detail)?;
     let answer = sessions::admission::admit_managed(db, &req, &assignment)?.body;
-    let session = field(&answer["session"], "id")?;
-    let run = field(&answer["run"], "run_id")?;
+    let (session, run) = if let Some(existing) = &prior {
+        if req.parameter("session_id") != Some(&existing.session)
+            || req.body["development_id"] != existing.development
+        {
+            return Err(conflict("followup_binding_changed"));
+        }
+        (existing.session.as_str(), field(&answer, "run_id")?)
+    } else {
+        (
+            field(&answer["session"], "id")?,
+            field(&answer["run"], "run_id")?,
+        )
+    };
+    record_dispatch(db, ticket, &req, &assignment, session, run)
+}
+
+fn record_dispatch(
+    db: &Connection,
+    ticket: &Ticket,
+    req: &Call,
+    assignment: &Assignment,
+    session: &str,
+    run: &str,
+) -> Result<()> {
     let (development,message,version,hash):(String,String,i64,String)=db.query_row(
         "SELECT json_extract(r.snapshot_json,'$.development_id'),m.id,m.version,m.content_digest
          FROM zeek_runs r JOIN zeek_messages m ON r.turn_id=m.turn_id AND m.owner_session_id=r.session_id
-         WHERE r.id=? AND r.session_id=? AND m.role='user' AND m.status='completed'",[run,session],
+         WHERE r.id=? AND r.session_id=? AND m.role='user' AND m.status='completed'
+            AND m.source_ids=json_array(?)",[run,session,ticket.input.as_str()],
         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
     db.execute("INSERT INTO zeek_hyper_instructions(id,objective_id,work_item_id,input_id,session_id,run_id,
         message_id,message_version,message_digest,mandate_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         params![new_id("instruction"),ticket.goal,ticket.task,ticket.input,session,run,message,version,hash,
             assignment.mandate.to_string(),req.now])?;
+    adoption::received(db, &ticket.task, &ticket.detail)?;
     db.execute("UPDATE zeek_hyper_work_items SET version=version+1,state='dispatched',
-        session_id=?,development_id=?,run_id=?,detail_json=json_set(detail_json,'$.permission_ceiling',?)
+        session_id=?,development_id=?,run_id=?,detail_json=json_set(json_remove(detail_json,'$.predecessor','$.adoption_resolution'),'$.permission_ceiling',?)
         WHERE id=?",params![session,development,run,field(&assignment.limit,"authorized_permission")?,ticket.task])?;
     let raw: String = db.query_row(
         "SELECT delivery_json FROM zeek_hyper_inputs WHERE id=?",
@@ -291,11 +362,11 @@ fn admit(db: &Connection, ticket: &Ticket, req: Call, assignment: Assignment) ->
     )?;
     event(
         db,
-        &req,
+        req,
         "hyper.dispatch.changed",
         json!({"task_id":ticket.task,"objective_id":ticket.goal,"state":"dispatched"}),
     )?;
-    objectives::changed(db, &req, &ticket.goal)?;
+    objectives::changed(db, req, &ticket.goal)?;
     Ok(())
 }
 
@@ -303,7 +374,9 @@ async fn dispatch(store: &Store, ticket: Arc<Ticket>) -> Result<()> {
     configuration::refresh_resources(store, Some(&ticket.workspace), None).await?;
     let epoch = store.epoch().to_string();
     let spec = ticket.clone();
-    let (mut req, assignment) = store.read(move |db| grant(db, &spec, &epoch)).await?;
+    let (mut req, assignment) = store
+        .read(move |db| grant(db, &spec, &epoch, false))
+        .await?;
     store
         .schedule(crate::Priority::Ready, move |db| {
             req.now = crate::utc_now();
@@ -409,6 +482,7 @@ pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Res
         .ok_or_else(||conflict("managed_assignment_superseded"))?;
     let run: Value = serde_json::from_str(&raw)?;
     let mut cfg: Value = serde_json::from_str(&frozen)?;
+    live::restore(db, &run, &mut cfg)?;
     validate_mandate(db, &run, &cfg)?;
     let task = tasks::get(db, field(&cfg["mandate"], "task_id")?)?;
     let requested = &task["requested_settings"];

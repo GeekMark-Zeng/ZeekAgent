@@ -3,7 +3,9 @@
 import asyncio
 import json
 import shutil
+import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -17,7 +19,33 @@ def export_case(
     directory: Path, *, answer: bool = True, finished: bool = False, state: str = ""
 ) -> str:
     directory.mkdir()
-    source = asyncio.run(capture(directory, answer=answer, finished=finished, state=state))
+    boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
+    source = asyncio.run(capture(directory, answer=answer, finished=finished, state=boundary))
+    if state in {"probe-workspace", "probe-pin"}:
+        with closing(sqlite3.connect(source)) as db, db:
+            if state == "probe-workspace":
+                db.execute(
+                    "UPDATE zeek_jobs SET payload_json=json_set(payload_json,"
+                    "'$.binding.workspace_id',(SELECT id FROM zeek_workspaces LIMIT 1),"
+                    "'$.binding.provider_scope','workspace') WHERE kind='provider_test'"
+                )
+            else:
+                db.execute(
+                    "INSERT INTO zeek_retention_pins"
+                    "(target_kind,target_id,owner_kind,owner_id,reason)"
+                    " SELECT 'job',id,'session',(SELECT id FROM zeek_sessions LIMIT 1),'Pinned'"
+                    " FROM zeek_jobs WHERE kind='provider_test'"
+                )
+    if boundary != state:
+        with closing(sqlite3.connect(source)) as db, db:
+            if state == "no-retention-proof":
+                db.execute("DELETE FROM zeek_service_meta WHERE key LIKE 'checkpoint-retention:%'")
+            else:
+                db.execute(
+                    "UPDATE zeek_service_meta SET value_json=json_set(value_json,'$.signature',?) "
+                    "WHERE key LIKE 'checkpoint-retention:%'",
+                    ("sha256:" + "0" * 64,),
+                )
     assets = directory / "assets"
     assets.mkdir()
     shutil.copytree(directory / "profile" / "blobs", assets / "blobs")
@@ -42,14 +70,49 @@ def export_revisions(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    if "--all-revisions" in sys.argv:
+    if "cutover" in sys.argv[2:]:
+        directory = Path(sys.argv[1])
+        directory.mkdir()
+        asyncio.run(capture(directory, finished=True))
+        profile = directory / "profile"
+        backup = directory / "cold.db"
+        shutil.copyfile(profile / "zeek.db", backup)
+        assets = directory / "assets"
+        assets.mkdir()
+        shutil.copytree(profile / "blobs", assets / "blobs")
+        shutil.copyfile(profile / "config.yaml", assets / "config.yaml")
+        digest = export_profile(backup, assets, directory / "package")
+        (directory / "transfer.sha256").write_text(digest, encoding="ascii")
+    elif "repeated" in sys.argv[2:]:
+        from tests.compatibility.rust_history.test_compact_profile import repeated
+
+        directory = Path(sys.argv[1])
+        directory.mkdir()
+        copy, assets = repeated(directory)
+        digest = export_profile(copy, assets, directory / "package")
+        (directory / "transfer.sha256").write_text(digest, encoding="ascii")
+    elif "--all-revisions" in sys.argv:
         export_revisions(Path(sys.argv[1]))
     else:
         state = next(
             (
                 word
                 for word in sys.argv[2:]
-                if word in {"paused", "waiting_input", "waiting_approval", "recovery_required"}
+                if word
+                in {
+                    "paused",
+                    "waiting_input",
+                    "waiting_approval",
+                    "recovery_required",
+                    "pruned",
+                    "no-retention-proof",
+                    "wrong-retention-proof",
+                    "metadata",
+                    "probe",
+                    "probe-operation",
+                    "probe-workspace",
+                    "probe-pin",
+                }
             ),
             "",
         )

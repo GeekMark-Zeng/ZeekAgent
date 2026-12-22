@@ -19,6 +19,8 @@ INSERT INTO zeek_reclamation_members
     SELECT ?1,'working_copy',id FROM zeek_working_copies WHERE session_id IN (SELECT id FROM own WHERE kind='session');
 INSERT INTO zeek_reclamation_members
     SELECT ?1,'child',id FROM zeek_delegations WHERE session_id IN (SELECT id FROM own WHERE kind='session');
+INSERT OR IGNORE INTO zeek_reclamation_members
+    SELECT ?1,'thread','agent-task:'||id FROM own WHERE kind='child';
 INSERT INTO zeek_reclamation_members
     SELECT ?1,'job',id FROM zeek_jobs WHERE id<>?1 AND (
         run_id IN (SELECT id FROM own WHERE kind='run')

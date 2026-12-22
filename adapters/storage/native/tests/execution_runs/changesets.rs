@@ -193,3 +193,29 @@ async fn capture_loses_its_authority_if_permissions_were_temporarily_revoked() {
     })
     .await
 }
+
+#[tokio::test]
+async fn refreshing_a_comparison_leaves_the_fork_cursor_on_the_last_observed_tree() {
+    setup(async |svc| {
+        let source = original(svc).await?;
+        let lease = enqueue(svc, &source, true).await?;
+        let latest = lease.payload["proposal_snapshot_id"].clone();
+        let recorded = settle(svc, lease).await?;
+        assert_eq!(recorded["status"], "succeeded");
+        let cursor = svc
+            .store
+            .read(move |db| {
+                let id: String = db.query_row(
+                    "SELECT snapshot_id FROM zeek_copy_snapshot_cursors
+                 WHERE working_copy_id=? AND snapshot_epoch=effect_epoch",
+                    [source["id"].as_str().unwrap()],
+                    |r| r.get(0),
+                )?;
+                Ok(id)
+            })
+            .await?;
+        assert_eq!(latest, cursor);
+        Ok(())
+    })
+    .await
+}

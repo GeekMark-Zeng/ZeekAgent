@@ -59,9 +59,10 @@ impl Capture {
                 let owner = Run::load(db, run)?;
                 crate::execution::replay::guard(db, &owner)?;
                 owner.check_generation(*generation)?;
-                if owner.version != *version || !owner.enabled {
+                if owner.version != *version {
                     return Err(mismatch());
                 }
+                let expected = crate::execution::legacy::preview_identity(db, &owner)?;
                 let copy = owner.copy.as_deref().ok_or_else(mismatch)?;
                 let workspace = owner.workspace.as_deref().ok_or_else(mismatch)?;
                 let mut query=db.prepare_cached(
@@ -83,7 +84,7 @@ impl Capture {
                 let mut rows = query.query(params![owner.session, session_revision, copy, run])?;
                 let row = rows.next()?.ok_or_else(mismatch)?;
                 let identity = serde_json::from_str::<Value>(&row.get::<_, String>(1)?)?;
-                if owner.config["workspace_identity"] != identity {
+                if expected != identity {
                     return Err(mismatch());
                 }
                 CopyTarget {

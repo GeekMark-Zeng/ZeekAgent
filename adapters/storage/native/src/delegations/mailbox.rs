@@ -69,7 +69,7 @@ fn summaries(db: &Connection, development: &str) -> Result<Value> {
     let mut rows = query.query([development, &session])?;
     let mut items = vec![];
     while let Some(row) = rows.next()? {
-        let mut item = get(db, row.get_ref(0)?.as_str().map_err(|_| conflict())?)?;
+        let mut item = display(db, row.get_ref(0)?.as_str().map_err(|_| conflict())?)?;
         item["message_cursor"] = json!(row.get::<_, u64>(1)?);
         item["pending_message_count"] = json!(row.get::<_, u64>(2)?);
         items.push(item)
@@ -194,8 +194,8 @@ pub fn handle(db: &Connection, req: &Call) -> Result<Reply> {
         ));
     }
     let id = req.parameter("task_id").ok_or_else(Error::missing)?;
-    let mut task = get(db, id)?;
     if req.operation == "listAgentTaskMessages" {
+        display(db, id)?;
         let page = page(
             db,
             id,
@@ -204,6 +204,7 @@ pub fn handle(db: &Connection, req: &Call) -> Result<Reply> {
         )?;
         return Ok(Reply::json(200, page));
     }
+    let mut task = get(db, id)?;
     transaction(db, req)?;
     let revision = req.body["expected_revision"]
         .as_u64()

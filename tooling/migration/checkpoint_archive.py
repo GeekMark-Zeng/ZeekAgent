@@ -23,6 +23,7 @@ from zeekagent.adapters.storage.internal.persistence.restore_guard import (
 from zeekagent.domain.database_restore import RestoreEnvelope
 from zeekagent.domain.serialization import canonical_json, content_digest
 
+from .checkpoint_blocks import BlockWriter
 from .checkpoint_values import MAX_PAYLOAD, decode, read_json
 
 FRAMEWORK = {
@@ -237,7 +238,9 @@ def _records(db: sqlite3.Connection) -> Iterator[dict[str, Any]]:
     yield from _native(db)
 
 
-def export_checkpoints(source: Path, output: BinaryIO) -> dict[str, Any]:
+def export_checkpoints(
+    source: Path, output: BinaryIO, blocks: BlockWriter | None = None
+) -> dict[str, Any]:
     """Stream data-only records. Incomplete streams never obtain a manifest."""
     source = source.absolute()
     origin = _check_copy(source)
@@ -250,7 +253,8 @@ def export_checkpoints(source: Path, output: BinaryIO) -> dict[str, Any]:
             body = (canonical_json(row) + "\n").encode()
             if len(body) > MAX_PAYLOAD:
                 raise ValueError("Oversized checkpoint transfer record")
-            if output.write(body) != len(body):
+            wire = body if blocks is None else blocks.encode(row["kind"], body)
+            if output.write(wire) != len(wire):
                 raise OSError("Incomplete checkpoint transfer")
             digest.update(body)
             counts[row.get("category", row["kind"])] += 1

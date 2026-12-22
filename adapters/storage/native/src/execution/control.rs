@@ -280,7 +280,11 @@ pub fn recover(db: &Connection, req: &Call) -> Result<Vec<Value>> {
     transaction(db, req)?;
     let ids=db.prepare_cached(
         "SELECT id FROM zeek_runs WHERE status='cancelling' OR (status='running'
-         AND (worker_owner IS NOT NULL OR coalesce(json_extract(snapshot_json,'$.awaiting_children'),0)<>1))
+         AND (worker_owner IS NOT NULL OR (coalesce(json_extract(snapshot_json,'$.awaiting_children'),0)<>1
+          AND NOT EXISTS(SELECT 1 FROM zeek_run_continuations k JOIN zeek_hyper_adoptions a
+              ON a.run_id=k.run_id AND a.state='accepted'
+              WHERE k.run_id=zeek_runs.id AND k.status='queued' AND json_extract(k.payload,'$.kind')='adoption'
+                AND json_extract(a.detail_json,'$.effective.generation')=zeek_runs.generation))))
          ORDER BY created_at,id"
     )?.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
     let mut interrupted = Vec::with_capacity(ids.len());

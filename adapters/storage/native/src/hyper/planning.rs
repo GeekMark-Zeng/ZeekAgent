@@ -1,7 +1,7 @@
 //! Bind proposals to user-authored source spans and catalog identities as one
 //! transaction. No partially indexed plan can become dispatchable.
 use super::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use zeekagent_coordination::{
     Assignment,
     directory::{candidates, choose},
@@ -32,9 +32,10 @@ pub(super) fn record(
         params![input_id, goal, revision],
         |r| r.get(0),
     )?;
-    let rows = plan
-        .assignments(&BTreeMap::from([(revision, text.clone())]))
+    let allocation = zeekagent_coordination::synthesis::allocate(&plan, revision, &text)
         .map_err(|e| invalid(&e.to_string()))?;
+    synthesis::record(db, goal, input_id, revision, &allocation)?;
+    let rows = allocation.orders;
     let error = plan.authorize(&rows).err();
     let doc = serde_json::to_value(&plan)?;
     let receipt = json!({"input_revision":revision,"status":if error.is_none(){"proposed"}else{"blocked"},
@@ -64,8 +65,18 @@ pub(super) fn record(
             } else {
                 &applicable
             };
-            let mut matched = choose(&catalog, key, scoped);
-            if matched.is_none() && revision > 1 && plan.proposals.len() == 1 {
+            let proposed = registration::candidate(db, input_id, key, plan.proposals.len() == 1)?;
+            let mut matched = if let Some(ref current) = proposed {
+                let canonical = field(&current["binding"], "path")?;
+                catalog
+                    .iter()
+                    .find(|w| w.root_path == canonical)
+                    .map(|w| (w, "path"))
+            } else {
+                choose(&catalog, key, scoped)
+            };
+            if proposed.is_none() && matched.is_none() && revision > 1 && plan.proposals.len() == 1
+            {
                 let existing = prior_workspace(db, goal)?;
                 if let Some(item) = catalog.iter().find(|w| existing.as_ref() == Some(&w.id))
                     && key.is_none_or(|s| candidates(&catalog, s) == vec![item])
@@ -73,7 +84,11 @@ pub(super) fn record(
                     matched = Some((item, "binding"));
                 }
             }
-            let lookup = key.map(|key| candidates(&catalog, key)).unwrap_or_default();
+            let lookup = if proposed.is_some() {
+                matched.map(|(w, _)| vec![w]).unwrap_or_default()
+            } else {
+                key.map(|key| candidates(&catalog, key)).unwrap_or_default()
+            };
             let selection = new_id("resolution");
             let state = if matched.is_some() {
                 "registered"
@@ -82,12 +97,22 @@ pub(super) fn record(
             } else {
                 "needs_choice"
             };
-            let target = json!({"id":selection,"version":1,"objective_id":goal,"source_input_id":input_id,
+            let mut target = json!({"id":selection,"version":1,"objective_id":goal,"source_input_id":input_id,
                 "input_revision":revision,"proposal_index":i,"outcome":work.outcome,"workspace_reference":key,
                 "state":state,"candidates":lookup,"workspace":matched.map(|m|m.0),"basis":matched.map(|m|m.1),
                 "work_item_id":null,"answer_text":null});
+            let prior = revision > 1
+                && matched.is_some()
+                && followup::prior(db, goal, &target["workspace"])?.is_some();
+            let selected = adoption::plan(db, &mut target, scoped, prior)?;
             db.execute("INSERT INTO zeek_hyper_targets(id,objective_id,input_id,proposal_index,detail_json)
                 VALUES(?,?,?,?,?)",params![selection,goal,input_id,i,target.to_string()])?;
+            if let Some(selected) = selected {
+                adoption::reserve(db, &target, &selected, 1)?;
+            }
+            if let Some(data) = proposed {
+                registration::attach(db, req, &target, data)?;
+            }
             targets::notice(db, req, &target)?;
         }
         materialize(db, req, goal, input_id, &plan, &rows)?;
@@ -133,11 +158,14 @@ pub(super) fn materialize(
         |r| r.get(0),
     )?;
     let request: Value = serde_json::from_str(&raw)?;
-    let settings = if request["execution_settings"].is_object() {
+    let mut settings = if request["execution_settings"].is_object() {
         request["execution_settings"].clone()
     } else {
         json!({})
     };
+    if db.prepare_cached("SELECT 1 FROM zeek_hyper_synthesis WHERE input_id=? AND json_extract(state_json,'$.readonly')=1")?.exists([input])?{
+        settings["permission_level"]=json!("workspace_readonly");
+    }
     let mut items = vec![];
     let mut chosen = BTreeSet::new();
     let mut deliveries = vec![];
@@ -164,30 +192,44 @@ pub(super) fn materialize(
             .position(|a| a.owner == Some(index))
             .or_else(|| claims.iter().position(|a| a.participants.contains(&index)))
             .ok_or_else(Error::unavailable)?;
-        let task = new_id("task");
-        let state = if dependencies == 0 {
+        let existing = if revision > 1 && plan.dependencies.is_empty() {
+            followup::prior(db, goal, workspace)?
+        } else {
+            None
+        };
+        let is_followup = existing.is_some();
+        let task = existing.unwrap_or_else(|| new_id("task"));
+        let mut state = if dependencies == 0 {
             "ready"
         } else {
             "waiting_dependency"
         };
-        let source = claims
-            .iter()
-            .filter(|a| a.participants.contains(&index))
-            .map(|a| a.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        let ceiling = preferences::original(&settings, &source)?;
-        let mut prefs = settings.clone();
-        prefs["permission_level"] = json!(ceiling);
-        let meta = json!({"workspace_name":receiving,"outcome":title,"settings_revision":1,"requested_settings":prefs,
+        if !is_followup {
+            let source = claims
+                .iter()
+                .filter(|a| a.participants.contains(&index))
+                .map(|a| a.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            let ceiling = preferences::original(&settings, &source)?;
+            let mut prefs = settings.clone();
+            prefs["permission_level"] = json!(ceiling);
+            let mut meta = json!({"workspace_name":receiving,"outcome":title,"settings_revision":1,"requested_settings":prefs,
             "permission_ceiling":ceiling,
             "control_epoch":1,"requirement_id":requirement_ids[assigned],"dependency_count":dependencies,
             "location_epoch":workspace["location_epoch"],"root_path":workspace["root_path"],
             "settings_source":"original_instruction","closure":"open","objective_control_epoch":current["control_epoch"]});
-        db.execute("INSERT INTO zeek_hyper_work_items(id,objective_id,workspace_id,source_input_id,input_revision,
+            if adoption::bind(db, &task, target, &mut meta)? {
+                if dependencies != 0 {
+                    return Err(conflict("adoption_requires_available_dependencies"));
+                }
+                state = "waiting_session";
+            }
+            db.execute("INSERT INTO zeek_hyper_work_items(id,objective_id,workspace_id,source_input_id,input_revision,
             proposal_index,version,state,management_state,intent,priority,created_at,ready_since,detail_json)
             VALUES(?1,?2,?3,?4,?5,?6,1,?7,'managed','active','normal',?8,?9,?10)",
             params![task,goal,wid,input,revision,index,state,req.now,(dependencies==0).then_some(&req.now),meta.to_string()])?;
+        }
         items.push(
             json!({"task_id":task,"workspace_id":wid,"workspace_name":receiving,"outcome":title}),
         );
@@ -198,12 +240,14 @@ pub(super) fn materialize(
             "UPDATE zeek_hyper_targets SET work_item_id=?,detail_json=? WHERE id=?",
             params![task, target.to_string(), field(target, "id")?],
         )?;
-        event(
-            db,
-            req,
-            "hyper.dispatch.changed",
-            json!({"objective_id":goal,"task_id":task,"state":state}),
-        )?;
+        if !is_followup {
+            event(
+                db,
+                req,
+                "hyper.dispatch.changed",
+                json!({"objective_id":goal,"task_id":task,"state":state}),
+            )?;
+        }
     }
     // This input has not yet had a dispatch. Only its unassigned draft spans
     // can be replaced by the validated, exact quotation boundaries.
@@ -237,6 +281,11 @@ pub(super) fn materialize(
         WHERE id=?",
         params![serde_json::to_string(&deliveries)?, input],
     )?;
+    if revision > 1 {
+        for item in &items {
+            followup::advance(db, req, field(item, "task_id")?)?;
+        }
+    }
     Ok(())
 }
 

@@ -80,12 +80,13 @@ async def browser_process(
     original_epoch = app.state.browser_host.epoch
     environment = dict(os.environ)
     environment.pop("ELECTRON_RUN_AS_NODE", None)
+    environment.pop("NODE_OPTIONS", None)
+    environment.pop("NODE_PATH", None)
     command = [
         str(studio / "node_modules/electron/dist/electron.exe"),
         str(helper),
         str(root),
         str(REPOSITORY / "resources/browser_sdk"),
-        secret,
         *(["--background-replay"] if background else []),
         *(["--observe-resources"] if observe_resources else []),
         *(["--isolated-pages"] if isolated_pages else []),
@@ -95,11 +96,15 @@ async def browser_process(
         browser = await asyncio.create_subprocess_exec(
             *command,
             env=environment,
+            stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
         )
+        assert browser.stdin is not None
+        browser.stdin.write(secret.encode("ascii"))
+        browser.stdin.close()
     else:
-        browser = resource_group.launch(command, environment)
+        browser = resource_group.launch(command, environment, stdin=secret.encode("ascii"))
     try:
         async with asyncio.timeout(15):
             while (

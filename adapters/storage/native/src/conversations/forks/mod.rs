@@ -207,6 +207,7 @@ pub(super) fn create(db: &Connection, req: &Call) -> Result<Reply> {
         )?;
     }
     boundaries::inherit(db, source, &child, &snapshot, &req.now)?;
+    crate::inference::direct::history::inherit(db, source, &child)?;
     grants(db, req, old, &child)?;
     let mut admitted = if let Some(workspace) = old["workspace_id"].as_str() {
         let (copy, job) = super::jobs::schedule_copy(db, req, &child, workspace, Some(&snapshot))?;

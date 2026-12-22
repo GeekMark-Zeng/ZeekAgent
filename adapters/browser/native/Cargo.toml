@@ -16,6 +16,8 @@ sha2.workspace = true
 subtle = "2.6"
 thiserror.workspace = true
 tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
 zeekagent-sandbox = { path = "../../sandbox/native" }
 zeekagent-security = { path = "../../../core/security/native" }
 zeroize = "1"

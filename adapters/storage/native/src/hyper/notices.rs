@@ -15,7 +15,7 @@ pub(super) fn publish(
     let row:Option<(String,i64)>=db.prepare_cached(
         "INSERT INTO zeek_hyper_notifications(id,objective_id,purpose,subject_id,state,semantic_revision,
            published_at,sources_json,extras_json) VALUES(?,?,?,?,?,1,?,?,?)
-         ON CONFLICT(objective_id,purpose,subject_id) DO UPDATE SET semantic_revision=semantic_revision+1,
+         ON CONFLICT(objective_id,purpose,subject_id,publication) DO UPDATE SET semantic_revision=semantic_revision+1,
            state=excluded.state,published_at=excluded.published_at,sources_json=excluded.sources_json,
            extras_json=excluded.extras_json
          WHERE state<>excluded.state OR sources_json<>excluded.sources_json OR extras_json<>excluded.extras_json
@@ -66,7 +66,11 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
         if (unread && !new) || (pending && !open) {
             continue;
         }
-        let sources: Vec<Value> = serde_json::from_str(&row.get::<_, String>(9)?)?;
+        let sources: Vec<Value> = if state == "unavailable" {
+            vec![]
+        } else {
+            serde_json::from_str(&row.get::<_, String>(9)?)?
+        };
         let extras: Value = serde_json::from_str(&row.get::<_, String>(10)?)?;
         let mut item = json!({"id":row.get::<_,String>(0)?,"objective_id":row.get::<_,String>(1)?,
             "objective_title":row.get::<_,String>(2)?,"purpose":row.get::<_,String>(3)?,
@@ -132,7 +136,11 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
             json!({"notification_id":id,"objective_id":goal,"read_revision":version}),
         ));
     }
-    let sources: Vec<Value> = serde_json::from_str(&raw)?;
+    let sources: Vec<Value> = if state == "unavailable" {
+        vec![]
+    } else {
+        serde_json::from_str(&raw)?
+    };
     let members = sources
         .into_iter()
         .enumerate()

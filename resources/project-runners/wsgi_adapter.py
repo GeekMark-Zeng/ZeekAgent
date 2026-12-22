@@ -1,4 +1,4 @@
-"""Run a snapshot's WSGI entry inside the isolated process. Its only transport is stdio."""
+"""Run a user project's WSGI entry inside the isolated snapshot. Its only transport is stdio."""
 
 import base64
 import io

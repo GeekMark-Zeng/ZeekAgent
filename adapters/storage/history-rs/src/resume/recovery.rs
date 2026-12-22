@@ -26,14 +26,14 @@ pub struct Recovery {
 fn paused(db: &Connection, source: &Boundary) -> Result<()> {
     let key = &source.checkpoint;
     let raw:Vec<u8>=db.query_row(
-        "SELECT source FROM records WHERE kind='checkpoint' AND owner=? AND namespace='' ORDER BY id DESC LIMIT 1",
+        "SELECT source FROM zeek_history_records WHERE kind='checkpoint' AND owner=? AND namespace='' ORDER BY id DESC LIMIT 1",
         [&key.thread_id],|r|r.get(0)
     ).optional()?.ok_or(Error::Identity)?;
     let Record::Checkpoint {
         key: actual,
         payload,
         ..
-    } = parse(&raw)?
+    } = stored(db, &raw)?
     else {
         return Err(Error::Identity);
     };
@@ -49,9 +49,7 @@ fn paused(db: &Connection, source: &Boundary) -> Result<()> {
     {
         return Err(Error::Identity);
     }
-    let mut stmt = db.prepare(
-        "SELECT source FROM records WHERE kind='write' AND owner=? AND namespace='' AND id=?",
-    )?;
+    let mut stmt=db.prepare("SELECT source FROM zeek_history_records WHERE kind='write' AND owner=? AND namespace='' AND id=?")?;
     let mut rows = stmt.query([&key.thread_id, &key.checkpoint_id])?;
     if let Some(row) = rows.next()? {
         let Record::Write {
@@ -59,7 +57,7 @@ fn paused(db: &Connection, source: &Boundary) -> Result<()> {
             channel,
             index: -1,
             ..
-        } = parse(row.get_ref(0)?.as_blob().map_err(|_| Error::Identity)?)?
+        } = stored(db, row.get_ref(0)?.as_blob().map_err(|_| Error::Identity)?)?
         else {
             return Err(Error::Blocked);
         };
@@ -119,7 +117,7 @@ fn approval(
     })
 }
 
-fn inspect(db: &Connection, session: &str, run: &str) -> Result<Recovery> {
+pub(super) fn inspect(db: &Connection, session: &str, run: &str) -> Result<Recovery> {
     let (source, snapshot, held) = read_run(db, session, run)?;
     if held
         || source.graph_version != "zeek-agent-v2"
@@ -132,7 +130,7 @@ fn inspect(db: &Connection, session: &str, run: &str) -> Result<Recovery> {
         return Err(Error::Blocked);
     }
     let has_dispatch = db
-        .prepare_cached("SELECT 1 FROM records WHERE kind='continuation' AND owner=?")?
+        .prepare_cached("SELECT 1 FROM zeek_history_records WHERE kind='continuation' AND owner=?")?
         .exists([run])?;
     if snapshot["status"] == "paused" {
         if has_dispatch

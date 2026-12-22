@@ -37,11 +37,11 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-19 | c4db71b519d4 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-19 | 26abdb617cb2 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-20 | a4f12b6aa09b |
-| [Connect a model](guides/providers-and-models.md) | current | 2026-12-19 | 24538ce2f690 |
+| [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | 0a1125944959 |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-19 | be46256a9fa7 |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-19 | d88229b2d8a2 |
-| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-19 | b3e54b98147c |
+| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 8549db190e60 |
 | [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-19 | 325fbcd8f81b |
 
 ## implementation/core-service
@@ -68,7 +68,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Subscribe to events](reference/api/api-events.md) | current | 2026-12-19 | 25f036c65e39 |
-| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-19 | ba3586058354 |
+| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-19 | f4ab34c72cc5 |
 | [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-19 | c31b36035ca4 |
 | [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-19 | 7558e0971936 |
 
@@ -91,5 +91,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-20 | ac6517cc1ef0 |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | 5fc6cd0f54d5 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | 132862fb2baf |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

@@ -9,6 +9,7 @@ import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -29,7 +30,11 @@ METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"})
 
 @cache
 def worker_source() -> str:
-    return Path(__file__).with_name("snapshot_wsgi_worker.py").read_text(encoding="utf-8")
+    return (
+        files("zeekagent.resources")
+        .joinpath("project-runners/wsgi_adapter.py")
+        .read_text(encoding="utf-8")
+    )
 
 
 async def snapshot_application_args(path: str, mount: str) -> tuple[str, ...]:

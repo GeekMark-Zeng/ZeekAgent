@@ -60,20 +60,16 @@ fn choose(conn: &Connection, req: &Call, session: &str) -> Result<Option<Value>>
         }
         return Ok(Some(value));
     }
-    if action == "auto"
-        && conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM zeek_developments WHERE session_id=?)",
-            [session],
-            |r| r.get::<_, bool>(0),
-        )?
-    {
-        // A fresh task and a follow-up have different permission and review
-        // consequences. Never invent a classification when routing is offline.
+    if action == "auto" && super::routing::visible(conn, session)? {
+        // A concurrent completion can change the need for classification
+        // after the read preflight. Never invent a decision in the writer.
         return Err(unavailable(
             "The task relationship has not been determined. Retry sending your message.",
         )
         .retryable()
-        .details(json!({"phase":"task_routing","reason":"routing_missing"})));
+        .details(
+            json!({"phase":"task_routing","reason":"routing_changed","turn_submitted":false}),
+        ));
     }
     Ok(None)
 }

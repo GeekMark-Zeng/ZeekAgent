@@ -41,6 +41,7 @@ pub(super) struct Manifest {
     target_revision: String,
     framework: Value,
     pub graph: Value,
+    pub graph_storage: Option<zeekagent_history::blocks::Layout>,
     pub entities: Inventory,
     pub files: BTreeMap<String, Object>,
 }
@@ -148,13 +149,19 @@ impl Manifest {
             26 => &[],
             _ => &["backup", "upgrade"],
         };
-        if self.format != "zeekagent.profile-transfer.v1"
-            || !self
-                .entities
-                .counts
-                .keys()
-                .map(String::as_str)
-                .eq(super::tables::REQUIRED.iter().copied())
+        match (self.format.as_str(), &self.graph_storage) {
+            ("zeekagent.profile-transfer.v1", None) => (),
+            ("zeekagent.profile-transfer.v2", Some(layout)) => {
+                layout.validate().map_err(|_| invalid())?
+            }
+            _ => return Err(invalid()),
+        }
+        if !self
+            .entities
+            .counts
+            .keys()
+            .map(String::as_str)
+            .eq(super::tables::REQUIRED.iter().copied())
             || self.target_revision != "current-26"
             || self.source_revision != format!("current-{revision}")
             || self.maintenance != expected
@@ -214,10 +221,33 @@ impl Package {
     }
 
     pub fn stream(&self, file: &str) -> Result<File> {
-        if !matches!(file, "entities.ndjson" | "checkpoints.ndjson") {
+        if !matches!(
+            file,
+            "entities.ndjson" | "checkpoints.ndjson" | "checkpoints.blocks"
+        ) {
             return Err(invalid());
         }
         regular(&self.directory.join(file))
+    }
+
+    /// A retry may reuse the completed projection, but must still prove
+    /// that the sealed streams and all original object bytes are intact.
+    pub fn confirm_sources(&self) -> Result<()> {
+        super::graph::confirm_files(self)?;
+        if file_digest(self.stream("entities.ndjson")?)?.1 != self.manifest.entities.sha256 {
+            return Err(invalid());
+        }
+        let source = self.directory.join("objects");
+        let mut seen = std::collections::BTreeSet::new();
+        for item in self.manifest.files.values() {
+            if seen.insert(&item.sha256) {
+                let (size, sum) = file_digest(regular(&source.join(&item.sha256))?)?;
+                if size != item.size || sum != item.sha256 {
+                    return Err(invalid());
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn copy_objects(&self, db: &Connection, target: &Path) -> Result<()> {
@@ -278,7 +308,7 @@ impl Package {
     }
 }
 
-fn verify_object(target: &Path, name: &str, item: &Object) -> Result<()> {
+pub(super) fn verify_object(target: &Path, name: &str, item: &Object) -> Result<()> {
     check_file(name, item)?;
     let path = target.join(name);
     location(path.parent().ok_or_else(invalid)?, false)?;

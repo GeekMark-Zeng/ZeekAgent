@@ -76,7 +76,7 @@ fn transaction(db: &Connection, req: &Call) -> Result<()> {
     Ok(())
 }
 
-fn get(db: &Connection, id: &str) -> Result<Value> {
+fn record_view(db: &Connection, id: &str) -> Result<Value> {
     let record: Option<(String, String)> = db
         .prepare_cached(
             "SELECT d.run_id,d.snapshot_json FROM zeek_delegations d
@@ -95,9 +95,24 @@ fn get(db: &Connection, id: &str) -> Result<Value> {
         .optional()?;
     let (run, raw) = record.ok_or_else(Error::missing)?;
     visible_run(db, &run)?;
-    let task: Value = serde_json::from_str(&raw)?;
+    Ok(serde_json::from_str(&raw)?)
+}
+
+fn get(db: &Connection, id: &str) -> Result<Value> {
+    let task = record_view(db, id)?;
     let contract: TaskContract = serde_json::from_value(task["contract"].clone())?;
     contract.validate().map_err(translate)?;
+    Ok(task)
+}
+
+fn display(db: &Connection, id: &str) -> Result<Value> {
+    let task = record_view(db, id)?;
+    let contract: TaskContract = serde_json::from_value(task["contract"].clone())?;
+    if let Err(error) = contract.validate()
+        && !history::historical_view(db, &task, &contract)?
+    {
+        return Err(translate(error));
+    }
     Ok(task)
 }
 
@@ -208,6 +223,8 @@ pub(crate) fn stop_session(db: &Connection, req: &Call, session: &str) -> Result
     transaction(db, req)?;
     let ids=db.prepare_cached(
         "SELECT id FROM zeek_delegations WHERE session_id=? AND status IN ('queued','running','blocked')
+         AND NOT (status='blocked' AND mandate_json IS NULL AND lease_token IS NULL AND parent_id IS NULL
+            AND EXISTS(SELECT 1 FROM zeek_developments d WHERE d.id=development_id AND d.status IN ('completed','cancelled')))
          ORDER BY ordinal"
     )?.query_map([session],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
     for id in ids {

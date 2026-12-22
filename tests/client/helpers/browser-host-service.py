@@ -35,7 +35,9 @@ class RecordingHost(DesktopBrowserHost):
 
 
 async def main():
-    root, secret = Path(sys.argv[1]), sys.argv[2]
+    root, secret = Path(sys.argv[1]), sys.stdin.buffer.read(65).decode("ascii")
+    if len(secret) != 64:
+        raise ValueError("Invalid private browser startup frame.")
     host = RecordingHost(secret)
     app = FastAPI()
     app.state.browser_host = host

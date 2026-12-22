@@ -2,6 +2,7 @@
 //! semaphore, never the SQLite writer, while waiting for the provider.
 pub mod context;
 mod coordination;
+pub(crate) mod direct;
 pub use coordination::{COORDINATION_JOBS, coordinate};
 mod gate;
 pub(crate) use gate::routes;
@@ -28,7 +29,11 @@ use zeekagent_models::{
 
 pub use jobs::{PROVIDER_JOBS, execute_job};
 
-pub const SCHEMA: &str = include_str!("schema.sql");
+pub const SCHEMA: &str = concat!(
+    include_str!("schema.sql"),
+    "\n",
+    include_str!("direct/schema.sql")
+);
 
 fn conflict() -> Error {
     Error::new(
@@ -164,7 +169,14 @@ impl Scope {
     fn handoff_route(&self, db: &Connection, binding: &Binding) -> Result<()> {
         use crate::hyper::handoffs;
         match self {
-            Scope::Run { lease, .. } => handoffs::check_route(db, &lease.session_id, binding),
+            Scope::Run { lease, .. } => direct::history::require_route(
+                db,
+                &lease.session_id,
+                lease.configuration["context_epoch"]
+                    .as_u64()
+                    .ok_or_else(conflict)?,
+                binding,
+            ),
             Scope::Job(job)
                 if matches!(
                     job.kind.as_str(),
@@ -179,7 +191,14 @@ impl Scope {
                     if job.kind != "session_title" && handoffs::has_history(db, session)? {
                         return Err(conflict());
                     }
-                    handoffs::check_route(db, session, binding)?;
+                    let epoch = job.payload["configuration"]["context_epoch"]
+                        .as_u64()
+                        .unwrap_or(db.query_row(
+                            "SELECT context_epoch FROM zeek_sessions WHERE id=?",
+                            [session],
+                            |r| r.get::<_, u64>(0),
+                        )?);
+                    direct::history::require_route(db, session, epoch, binding)?;
                 }
                 Ok(())
             }

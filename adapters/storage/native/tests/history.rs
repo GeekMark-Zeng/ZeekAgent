@@ -146,3 +146,39 @@ async fn altered_restored_settings_invalidate_the_review() {
         "review"
     );
 }
+
+#[tokio::test]
+async fn a_clean_shutdown_after_pooled_reads_can_be_backed_up_without_touching_the_wal() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = root.path().join("source");
+    let service = Store::open(profile.clone()).await.unwrap();
+    service
+        .read(|db| {
+            let _: String =
+                db.query_row("SELECT epoch FROM native_profile", [], |row| row.get(0))?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let epoch = service.epoch().to_owned();
+    service.write(move|db|{
+        db.execute("WITH RECURSIVE stream(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM stream WHERE i<1024)
+            INSERT INTO zeek_events(event_id,epoch,type,committed_at,payload_json)
+            SELECT printf('event_%d',i),?,'message.completed','2026-12-01T11:30:00Z',
+                json_object('message_id',hex(zeroblob(2100))) FROM stream",[epoch])?;
+        Ok(())
+    }).await.unwrap();
+    service
+        .read(|db| {
+            let count: i64 =
+                db.query_row("SELECT count(*) FROM zeek_events", [], |row| row.get(0))?;
+            assert_eq!(count, 1024);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    service.shutdown().await.unwrap();
+    let wal = profile.join("native.sqlite3-wal");
+    assert!(fs::metadata(&wal).map_or(!wal.exists(), |metadata| metadata.len() == 0));
+    history::backup(&profile, &root.path().join("sealed"), &key(27)).unwrap();
+}

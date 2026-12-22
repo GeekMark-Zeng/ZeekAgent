@@ -23,10 +23,52 @@ CREATE TABLE zeek_history_graph(
     owner TEXT NOT NULL,
     namespace TEXT NOT NULL,
     resource_id TEXT NOT NULL,
-    digest TEXT NOT NULL,
-    source BLOB NOT NULL
+    parent_id TEXT,
+    task_id TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    full_state INTEGER NOT NULL CHECK(full_state IN (0,1)),
+    digest TEXT NOT NULL CHECK(length(digest)=64),
+    source BLOB NOT NULL,
+    UNIQUE(kind,owner,namespace,resource_id,task_id,slot)
 ) STRICT;
 CREATE INDEX ix_history_graph_owner ON zeek_history_graph(owner,namespace,resource_id,kind);
+CREATE UNIQUE INDEX ix_history_graph_resources ON zeek_history_graph(kind,resource_id)
+    WHERE kind NOT IN ('checkpoint','write');
+CREATE VIEW zeek_history_records AS
+    SELECT kind,owner,namespace,resource_id AS id,source FROM zeek_history_graph;
+CREATE TABLE zeek_history_chunks(
+    ordinal INTEGER PRIMARY KEY CHECK(ordinal>0),
+    byte_length INTEGER NOT NULL CHECK(byte_length BETWEEN 1 AND 65536),
+    digest BLOB NOT NULL CHECK(length(digest)=32),
+    stored BLOB NOT NULL CHECK(length(stored) BETWEEN 1 AND byte_length)
+) STRICT;
+CREATE TABLE zeek_history_chunk_references(
+    record INTEGER NOT NULL REFERENCES zeek_history_graph(ordinal) ON DELETE CASCADE,
+    chunk INTEGER NOT NULL REFERENCES zeek_history_chunks(ordinal),
+    PRIMARY KEY(record,chunk)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX ix_history_chunk_owners ON zeek_history_chunk_references(chunk);
+CREATE TRIGGER release_unowned_history_block AFTER DELETE ON zeek_history_chunk_references
+WHEN NOT EXISTS (SELECT 1 FROM zeek_history_chunk_references WHERE chunk=old.chunk)
+BEGIN
+    DELETE FROM zeek_history_chunks WHERE ordinal=old.chunk;
+END;
+CREATE TABLE zeek_history_dependencies(
+    ordinal INTEGER NOT NULL REFERENCES zeek_history_graph(ordinal) ON DELETE CASCADE,
+    namespace TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    PRIMARY KEY(ordinal,namespace)
+) STRICT, WITHOUT ROWID;
+-- A validated old retention report explains only a historical predecessor.
+-- Required graph dependencies and pending writes can never be waived by it.
+CREATE TABLE zeek_history_expired(
+    ordinal INTEGER PRIMARY KEY REFERENCES zeek_history_graph(ordinal) ON DELETE CASCADE,
+    owner TEXT NOT NULL,
+    namespace TEXT NOT NULL,
+    predecessor TEXT NOT NULL,
+    report_digest TEXT NOT NULL CHECK(length(report_digest)=64),
+    UNIQUE(owner,namespace,predecessor)
+) STRICT;
 -- Resolve retired private rows without parsing an entire multi-gigabyte
 -- imported history while holding the writer.
 CREATE TABLE zeek_history_owners(
@@ -103,4 +145,26 @@ CREATE TABLE zeek_backup_review(
     review_digest TEXT NOT NULL CHECK(length(review_digest)=64),
     review_json TEXT NOT NULL CHECK(json_type(review_json)='object'),
     activated_at TEXT
+) STRICT;
+
+-- Registration is separate from conversion. The first effect and the first
+-- durable mutation are fenced by the same writer transaction as the change.
+CREATE TABLE zeek_cutover(
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    binding TEXT NOT NULL CHECK(json_type(binding)='object'),
+    digest TEXT NOT NULL CHECK(length(digest)=64),
+    phase TEXT NOT NULL CHECK(phase IN ('prepared','verified','active','held','retired','restored')),
+    first_write TEXT CHECK(json_type(first_write)='object'),
+    first_effect TEXT CHECK(json_type(first_effect)='object'),
+    created_at TEXT NOT NULL,
+    verified_at TEXT,
+    activated_at TEXT,
+    closed_at TEXT
+) STRICT;
+CREATE TABLE zeek_cutover_history(
+    sequence INTEGER PRIMARY KEY,
+    phase TEXT NOT NULL,
+    binding_digest TEXT NOT NULL CHECK(length(binding_digest)=64),
+    occurred_at TEXT NOT NULL,
+    reason TEXT NOT NULL
 ) STRICT;

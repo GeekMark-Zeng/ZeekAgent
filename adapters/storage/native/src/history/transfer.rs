@@ -8,10 +8,10 @@ use super::{
 use crate::{Error, Result, profile::Profile, utc_now};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
-use std::{io::BufReader, path::Path};
-use zeekagent_history::History;
+use std::path::Path;
+use zeekagent_history::Reviewed;
 
-fn open(profile: &Profile) -> Result<Connection> {
+pub(super) fn open(profile: &Profile) -> Result<Connection> {
     let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX
         | OpenFlags::SQLITE_OPEN_NOFOLLOW;
@@ -42,6 +42,11 @@ fn space(package: &Package, target: &Path) -> Result<()> {
             .checked_add(len.checked_mul(5).ok_or_else(invalid)?)
             .ok_or_else(invalid)?;
     }
+    if let Some(layout) = &package.manifest.graph_storage {
+        reserve = reserve
+            .checked_add(layout.bytes.checked_mul(2).ok_or_else(invalid)?)
+            .ok_or_else(invalid)?;
+    }
     if fs2::available_space(parent).map_err(|_| Error::unavailable())? < reserve {
         return Err(Error::new(
             409,
@@ -68,29 +73,18 @@ fn admit(package: &Package, target: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn verify_graph(
-    package: &Package,
-    target: &Path,
-) -> Result<(History, tempfile::TempDir)> {
-    let scratch = tempfile::tempdir_in(target.parent().ok_or_else(invalid)?)
-        .map_err(|_| Error::unavailable())?;
-    let manifest = serde_json::from_value(package.manifest.graph.clone())?;
-    let db = Connection::open(scratch.path().join("verify.sqlite3"))?;
-    let history = History::import(
-        db,
-        manifest,
-        BufReader::new(package.stream("checkpoints.ndjson")?),
-    )
-    .map_err(|_| invalid().details(json!({"check":"legacy_graph"})))?;
-    Ok((history, scratch))
-}
-
 pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> {
     let package = Package::open(directory, expected).map_err(stage("manifest"))?;
     let target = location(target, true).map_err(stage("destination"))?;
     admit(&package, &target)?;
-    space(&package, &target)?;
+    let fresh = !crate::profile::plain(&target.join("native.sqlite3"), false)?;
+    if fresh {
+        space(&package, &target)?;
+    }
     let profile = Profile::claim(target).map_err(stage("profile_owner"))?;
+    if profile.fresh != fresh {
+        return Err(invalid());
+    }
     let mut db = open(&profile)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if profile.fresh {
@@ -107,19 +101,20 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
         ).optional()?.ok_or_else(invalid)?;
         match state.as_str() {
             "review" => {
+                package.confirm_sources().map_err(stage("manifest"))?;
                 review::validate(&tx, &profile.root, &digest.ok_or_else(invalid)?)?;
                 return summary(&tx);
             }
-            "loading" => (),
+            "loading" => space(&package, &profile.root)?,
             _ => return Err(invalid()),
         }
     }
     tx.commit()?;
-    drop(verify_graph(&package, &profile.root)?);
-    stream::ingest(&mut db, &package, false).map_err(stage("entities"))?;
-    stream::ingest(&mut db, &package, true).map_err(stage("checkpoints"))?;
+    stream::ingest(&mut db, &package).map_err(stage("entities"))?;
+    super::graph::ingest(&mut db, &package).map_err(stage("checkpoints"))?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.pragma_update(None, "defer_foreign_keys", true)?;
+    let boundaries = super::retention::authorize(&tx).map_err(stage("retention_proof"))?;
     stream::verify(&tx, &package.manifest).map_err(stage("row_integrity"))?;
     package
         .copy_objects(&tx, &profile.root)
@@ -127,12 +122,12 @@ pub fn import(directory: &Path, target: &Path, expected: &str) -> Result<Value> 
     verify_files(&tx, &profile.root, &package.manifest).map_err(stage("verify_objects"))?;
     let blockers = projection::materialize(&tx, &package.manifest, &profile.root)
         .map_err(stage("projection"))?;
-    let checkpoints = crate::execution::legacy::project(&tx, &profile.root)
-        .map_err(stage("checkpoint_projection"))?;
+    let checkpoints =
+        crate::execution::legacy::project(&tx).map_err(stage("checkpoint_projection"))?;
     review::integrity(&tx)?;
     let report = json!({"format":"zeekagent.transfer-review.v1","source_revision":package.manifest.source_revision,
         "source_sha256":package.manifest.source_sha256,"manifest_sha256":expected,"checkpoints":checkpoints,
-        "records":package.manifest.entities.counts,"graph":package.manifest.graph["counts"],
+        "retention_boundaries":boundaries,"records":package.manifest.entities.counts,"graph":package.manifest.graph["counts"],
         "objects":package.manifest.files.len(),"blockers":blockers,"projection_sha256":review::digest(&tx)?});
     let raw = report.to_string();
     if tx.execute(
@@ -176,12 +171,11 @@ pub fn prepare_resume(
     }
     let package = Package::open(directory, text(&report, "manifest_sha256")?)?;
     admit(&package, &profile.root)?;
-    let (graph, scratch) = verify_graph(&package, &profile.root)?;
+    super::graph::confirm_files(&package)?;
+    let graph = Reviewed::open(&tx, expected).map_err(|_| invalid())?;
     let suspended = graph
         .recoverable(session, run)
         .map_err(|_| invalid().details(json!({"check":"suspended_graph"})))?;
-    drop(graph);
-    drop(scratch);
     let mut request = crate::Call::new("prepareHistoricalResume");
     request.epoch = tx.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
         r.get(0)
@@ -220,8 +214,41 @@ pub fn prepare_resume(
         [],
         |r| r.get::<_, u64>(0)
     )?);
-    review::integrity(&tx)?;
-    report["projection_sha256"] = json!(review::digest(&tx)?);
+    finish_review(&tx, &mut report, expected)?;
+    tx.commit()?;
+    summary(&db)
+}
+
+/// A separate offline operator decision. No operation status, provider
+/// outcome, cost, or permission is inferred from an interrupted request.
+pub fn archive_probe(
+    target: &Path,
+    expected: &str,
+    job_sha256: &str,
+    operator: &str,
+) -> Result<Value> {
+    let target = location(target, false)?;
+    if !crate::profile::plain(&target.join("native.sqlite3"), false)? {
+        return Err(invalid());
+    }
+    let profile = Profile::claim(target)?;
+    let mut db = open(&profile)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    super::cutover::independent(&tx)?;
+    if super::backup::marker(&tx)?.is_some() {
+        return Err(invalid());
+    }
+    let mut report =
+        review::validate(&tx, &profile.root, expected).map_err(stage("verify_review"))?;
+    super::probes::archive(&tx, &mut report, expected, job_sha256, operator)?;
+    finish_review(&tx, &mut report, expected)?;
+    tx.commit()?;
+    summary(&db)
+}
+
+fn finish_review(tx: &Connection, report: &mut Value, expected: &str) -> Result<()> {
+    review::integrity(tx)?;
+    report["projection_sha256"] = json!(review::digest(tx)?);
     let raw = report.to_string();
     if tx.execute(
         "UPDATE zeek_history_transfer SET review_digest=?,review_json=?
@@ -231,8 +258,7 @@ pub fn prepare_resume(
     {
         return Err(invalid());
     }
-    tx.commit()?;
-    summary(&db)
+    Ok(())
 }
 
 fn summary(db: &Connection) -> Result<Value> {
@@ -243,10 +269,15 @@ fn summary(db: &Connection) -> Result<Value> {
     if stage != "loading" {
         review::check_marker(db, digest.as_deref())?;
     }
-    Ok(
-        json!({"stage":stage,"manifest_sha256":manifest,"review_sha256":digest,
-        "review":report.as_deref().map(parse).transpose()?}),
-    )
+    let mut result = json!({"stage":stage,"manifest_sha256":manifest,"review_sha256":digest,
+        "review":report.as_deref().map(parse).transpose()?});
+    if stage == "review" {
+        let candidates = super::probes::candidates(db, &result["review"])?;
+        if !candidates.is_empty() {
+            result["interrupted_provider_probes"] = json!(candidates);
+        }
+    }
+    Ok(result)
 }
 
 pub fn status(target: &Path) -> Result<Value> {
@@ -270,6 +301,7 @@ pub fn activate(target: &Path, expected: &str) -> Result<Value> {
     let profile = Profile::claim(target)?;
     let mut db = open(&profile)?;
     let restored = super::backup::marker(&db)?;
+    super::cutover::independent(&db)?;
     let current = match &restored {
         Some(v) => v.clone(),
         None => summary(&db)?,
@@ -305,7 +337,7 @@ pub fn activate(target: &Path, expected: &str) -> Result<Value> {
     summary(&db)
 }
 
-/// Reconstruct the original signed graph in a private scratch database.
+/// Reduce one answer from the fully authenticated graph in this inactive profile.
 /// Never read or update the original profile to settle this answer.
 pub fn apply_answer(
     directory: &Path,
@@ -330,34 +362,22 @@ pub fn apply_answer(
     {
         return Err(invalid().details(json!({"check":"already_applied"})));
     }
-    let (mut graph, scratch) = verify_graph(&package, &profile.root)?;
-    let bound = graph.boundary(session, run).map_err(|_| invalid())?;
-    let step = graph
-        .apply_answer(&bound)
+    super::graph::confirm_files(&package)?;
+    let step = Reviewed::open(&tx, expected)
+        .map_err(|_| invalid())?
+        .answer(session, run)
         .map_err(|_| invalid().details(json!({"check":"unsupported_boundary"})))?;
-    drop(graph);
-    drop(scratch);
     let mut req = crate::Call::new("applyLegacyAnswer");
     req.epoch = tx.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
         r.get(0)
     })?;
     crate::execution::legacy::settle_answer(&tx, &req, &step)?;
-    review::integrity(&tx)?;
     report["applied_answers"] = json!(tx.query_row(
         "SELECT count(*) FROM zeek_history_answers",
         [],
         |r| r.get::<_, u64>(0)
     )?);
-    report["projection_sha256"] = json!(review::digest(&tx)?);
-    let raw = report.to_string();
-    if tx.execute(
-        "UPDATE zeek_history_transfer SET review_digest=?,review_json=?
-        WHERE id=1 AND stage='review' AND review_digest=?",
-        params![hash(&raw), raw, expected],
-    )? != 1
-    {
-        return Err(invalid());
-    }
+    finish_review(&tx, &mut report, expected)?;
     tx.commit()?;
     summary(&db)
 }

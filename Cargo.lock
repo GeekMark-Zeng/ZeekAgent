@@ -3480,6 +3480,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+ "zeekagent-models",
 ]
 
 [[package]]
@@ -3520,6 +3521,8 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "url",
+ "uuid",
  "zeekagent-sandbox",
  "zeekagent-security",
  "zeroize",
@@ -3599,6 +3602,7 @@ dependencies = [
 name = "zeekagent-history"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "hex",
  "rusqlite",
  "serde",

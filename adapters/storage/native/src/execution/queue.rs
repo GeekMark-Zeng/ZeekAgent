@@ -49,7 +49,9 @@ AND ((r.status='queued' AND k.run_id IS NULL AND s.active_run_id IS NULL AND t.s
           WHERE older.status='queued' AND older.session_id=s.id AND earlier.ordinal<t.ordinal))
   OR (k.run_id IS NOT NULL AND s.active_run_id=r.id AND r.slot_session_id=s.id AND e.status='active'
        AND (r.status IN ('waiting_approval','waiting_input','paused','recovery_required')
-            OR (r.status='running' AND json_extract(r.snapshot_json,'$.awaiting_children')=1))))
+            OR (r.status='running' AND (json_extract(r.snapshot_json,'$.awaiting_children')=1
+                OR (json_extract(k.payload,'$.kind')='adoption'
+                    AND json_type(r.snapshot_json,'$.execution_limit')='object'))))))
 AND ((s.workspace_id IS NULL AND s.working_copy_id IS NULL) OR (
     w.id IS NOT NULL AND w.deleted_at IS NULL AND w.archived_at IS NULL
     AND b.status='ready' AND b.capture_job_id IS NULL
@@ -116,7 +118,7 @@ pub(super) fn schedule(db: &Connection, req: &Call, run: &Run, kind: &str) -> Re
     Ok(())
 }
 
-fn take_continuation(db: &Connection, req: &Call, run: &Run) -> Result<()> {
+fn take_continuation(db: &Connection, req: &Call, run: &Run) -> Result<Transition<'static>> {
     let raw: String = db.query_row(
         "SELECT payload FROM zeek_run_continuations WHERE run_id=? AND status='queued'",
         [&run.id],
@@ -127,11 +129,25 @@ fn take_continuation(db: &Connection, req: &Call, run: &Run) -> Result<()> {
     if data["kind"] == "explicit" {
         super::recovery::require_boundary(db, run, &current)?;
     }
+    let adoption = data["kind"] == "adoption";
+    if adoption
+        && !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_hyper_adoptions WHERE run_id=? AND state='accepted'
+             AND json_extract(detail_json,'$.effective.generation')=?",
+            )?
+            .exists(params![run.id, run.generation])?
+    {
+        return Err(conflict(
+            "The selected assignment no longer owns this checkpoint.",
+        ));
+    }
     let valid = matches!(
         (run.status, data["kind"].as_str()),
         (Status::WaitingInput, Some("answer"))
             | (Status::WaitingApproval, Some("approval"))
             | (Status::Paused | Status::RecoveryRequired, Some("explicit"))
+            | (Status::Running, Some("adoption"))
             | (Status::Running, Some("children"))
     );
     if !valid
@@ -154,7 +170,11 @@ fn take_continuation(db: &Connection, req: &Call, run: &Run) -> Result<()> {
     {
         return Err(conflict("This continuation is already being processed."));
     }
-    Ok(())
+    Ok(if adoption {
+        Transition::AcceptAssignment
+    } else {
+        Transition::Resume
+    })
 }
 
 pub fn claim(db: &Connection, req: &Call, worker: &str, limits: Limits) -> Result<Option<Lease>> {
@@ -164,10 +184,10 @@ pub fn claim(db: &Connection, req: &Call, worker: &str, limits: Limits) -> Resul
     };
     let mut run = Run::load(db, &id)?;
     let plan = if resume {
-        take_continuation(db, req, &run)?;
+        let next = take_continuation(db, req, &run)?;
         let mut facts = run.facts(db)?;
         facts.verified_continuation = true;
-        decide(facts, Transition::Resume).map_err(refusal)?
+        decide(facts, next).map_err(refusal)?
     } else {
         run.plan(db, Transition::Claim)?
     };
@@ -196,7 +216,12 @@ pub fn claim(db: &Connection, req: &Call, worker: &str, limits: Limits) -> Resul
         "INSERT INTO zeek_dispatch_order(run_id,owner_key) VALUES(?,?)",
         [&run.id, owner],
     )?;
-    Ok(Some(run.lease(req, worker)?))
+    let lease = run.lease(req, worker)?;
+    if resume {
+        Ok(Some(lease))
+    } else {
+        super::handover::newly_claimed(db, req, lease, limits).map(Some)
+    }
 }
 
 pub(super) fn confirm_disposition(

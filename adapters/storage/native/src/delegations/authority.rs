@@ -691,6 +691,28 @@ pub(crate) fn check_action(
             }
         }
         "run_validation" | "run_browser" => {
+            if tool == "run_browser" && !args["service"].is_null() {
+                let actor = execution::get_invocation(db, invocation)?;
+                let allowed = configuration::allowed_tools(db, &lease.configuration)?;
+                if !matches!(actor["kind"].as_str(), Some("main_agent" | "command_check"))
+                    || actor["agent_ref"] == pipeline::REVIEWER
+                    || !allowed.contains("run_validation")
+                    || !allowed.contains("run_browser")
+                    || guard_keyed(db, lease, invocation, "run_validation", key)? != scope
+                {
+                    return Err(forbidden());
+                }
+                let source = &target["service_source"];
+                let expected = crate::hyper::handoffs::service_source(
+                    db,
+                    lease,
+                    &args["service"],
+                    field(source, "digest")?,
+                )?;
+                if expected != *source {
+                    return Err(forbidden());
+                }
+            }
             let paths = args["input_paths"]
                 .as_array()
                 .filter(|v| !v.is_empty())

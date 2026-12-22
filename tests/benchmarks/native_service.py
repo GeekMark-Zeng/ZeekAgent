@@ -149,6 +149,8 @@ async def paired(directory, secret, url, *, observe=False):
     await compile_host(helper)
     env = dict(os.environ)
     env.pop("ELECTRON_RUN_AS_NODE", None)
+    env.pop("NODE_OPTIONS", None)
+    env.pop("NODE_PATH", None)
     env["ZEEK_TEST_NATIVE_BROWSER"] = str(BIN)
     env["ZEEK_HYPER_SATURATION"] = "1"
     command = [
@@ -156,14 +158,13 @@ async def paired(directory, secret, url, *, observe=False):
         str(helper),
         str(directory),
         str(ROOT / "resources/browser_sdk"),
-        secret,
         "--background-replay",
         "--isolated-pages",
     ]
     if observe:
         command.append("--observe-resources")
     async with BrowserReplayGroup() as group:
-        group.launch(command, env)
+        group.launch(command, env, stdin=secret.encode("ascii"))
         try:
             async with asyncio.timeout(15):
                 while not (directory / "browser-ready").exists():

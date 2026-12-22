@@ -5,27 +5,38 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use zeekagent_coordination::{Plan, directory::Workspace};
 
+mod adoption;
+pub(crate) mod registration;
+pub use registration::prepare as prepare_registration;
 mod config;
 mod context;
 mod controls;
 mod conversations;
 mod delivery;
+mod followup;
+pub(crate) use followup::earlier as earlier_instructions;
 pub mod handoffs;
 pub(crate) use handoffs::after_backup_restore;
 mod directory;
 mod history;
 pub(crate) use history::import_history;
 mod dispatch;
+mod replay;
+pub(crate) use dispatch::live as handover;
+pub(crate) use replay::replay_boundary;
 pub(crate) mod jobs;
 mod notices;
 mod objectives;
 mod pages;
 mod planning;
 pub(crate) mod preferences;
+mod purpose;
 mod replacement;
 mod reports;
+mod synthesis;
 mod targets;
 mod tasks;
+mod validity;
 pub(crate) use delivery::transition;
 pub(crate) use dispatch::{
     Assignment, bind_continuation, bind_retry, continuation, retry_assignment,
@@ -34,13 +45,25 @@ pub use dispatch::{drive, validate_mandate};
 use pages::{flag, page, query};
 pub(crate) use replacement::after_resolution;
 pub use reports::submit as submit_report;
+pub(crate) use validity::source_changed;
 
 pub const SCHEMA: &str = concat!(
     include_str!("schema.sql"),
     "\n",
-    include_str!("handoffs/schema.sql")
+    include_str!("handoffs/schema.sql"),
+    "\n",
+    include_str!("purpose.sql"),
+    "\n",
+    include_str!("synthesis.sql"),
+    "\n",
+    include_str!("adoption/schema.sql")
 );
 pub const OPERATIONS: &[&str] = &[
+    "ensureHyperWorkspace",
+    "listHyperAdoptionCandidates",
+    "adoptHyperTask",
+    "getHyperWorkspaceProfile",
+    "decideHyperWorkspacePurpose",
     "pauseHyperTask",
     "resumeHyperTask",
     "stopHyperTask",
@@ -228,6 +251,7 @@ pub(crate) fn retire_session_bindings(
             "hyper.task.changed",
             json!({"objective_id":goal,"task_id":task,"source_version":v+1}),
         )?;
+        validity::refresh(db, req, &goal)?;
         objectives::changed(db, req, &goal)?;
     }
     Ok(())
@@ -260,6 +284,9 @@ pub fn handle(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
         | "updateHyperWorkspacePolicy"
         | "getHyperNotificationPreferences"
         | "updateHyperNotificationPreferences" => config::handle(db, req, limits),
+        "ensureHyperWorkspace" => registration::ensure(db, req),
+        "listHyperAdoptionCandidates" | "adoptHyperTask" => adoption::handle(db, req),
+        "getHyperWorkspaceProfile" | "decideHyperWorkspacePurpose" => purpose::handle(db, req),
         "listHyperWorkspaces" | "listHyperAgents" => directory::handle(db, req),
         "listHyperTargetResolutions" | "answerHyperTargetResolution" | "resolveHyperTarget" => {
             targets::handle(db, req)

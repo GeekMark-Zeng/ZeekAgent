@@ -84,6 +84,7 @@ fn operation_bound(db: &Connection, op: &Value, attempt: &Value) -> Result<bool>
         || attempt["report_artifact_id"] != result["report_artifact_id"]
         || attempt["page_digest"] != joint["page_digest"]
         || source != &joint["source"]
+        || source != &op["target"]["service_source"]
         || source["handoff_id"] != mount["handoff_id"]
         || joint["service_entry"] != mount["entry_path"]
         || joint["mount"] != mount["mount"]
@@ -212,7 +213,7 @@ pub(super) fn attempts(db: &Connection, req: &Call) -> Result<Reply> {
     Ok(ok(page(db, req, all)?))
 }
 
-fn covered(
+pub(in crate::hyper) fn covered(
     db: &Connection,
     id: &str,
     owner: &str,

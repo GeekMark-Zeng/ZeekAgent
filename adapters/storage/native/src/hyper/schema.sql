@@ -233,7 +233,8 @@ CREATE TABLE zeek_hyper_notifications(
     published_at TEXT NOT NULL,
     sources_json TEXT NOT NULL CHECK(json_type(sources_json)='array'),
     extras_json TEXT NOT NULL CHECK(json_type(extras_json)='object'),
-    UNIQUE(objective_id,purpose,subject_id)
+    publication TEXT NOT NULL DEFAULT '',
+    UNIQUE(objective_id,purpose,subject_id,publication)
 ) STRICT;
 CREATE INDEX ix_hn_goal ON zeek_hyper_notifications(objective_id,ordinal DESC);
 

@@ -249,6 +249,11 @@ impl Control {
         self.job(epoch, id)?.resource(path).await
     }
 
+    #[cfg(windows)]
+    pub async fn application(&self, epoch: &str, id: &str, data: Value) -> Result<Value> {
+        self.job(epoch, id)?.exchange(data).await
+    }
+
     pub async fn report(&self, epoch: &str, id: &str, data: Value) -> Result<Value> {
         let frame = Frame::new(data)?;
         let job = {

@@ -55,7 +55,7 @@ fn checked(db: &Connection, req: &Call) -> Result<(Run, Value)> {
             "A context reset separates this checkpoint from the current session.",
         ));
     }
-    if managed(&source) {
+    if managed(&source) && req.operation == "resumeRun" {
         crate::hyper::retry_assignment(db, req, &source.id)?;
     }
     if req.operation == "resumeRun"
@@ -228,8 +228,13 @@ fn baseline(db: &Connection, run: &Run) -> Result<Value> {
 
 fn context(db: &Connection, req: &Call, run: &Run, saved: &Value) -> Result<Value> {
     let session = conversations::current(db, "session", &run.session)?;
+    let management = crate::hyper::replay_boundary(db, &run.id)?;
+    if management.is_null() == managed(run) {
+        return Err(changed());
+    }
     Ok(
         json!({"checkpoint_digest":digest(saved)?,"session_version":session["version"],
+        "management":management,
         "context_epoch":session["context_epoch"],"permission_revision":execution::permission_revision(db,&run.session)?,
         "epoch":req.epoch,"configuration":run.snapshot["config_digest"],"baseline":baseline(db,run)?,
         "source_version":run.version,"generation":run.generation,"run_id":run.id,"working_copy_id":run.copy}),

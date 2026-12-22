@@ -37,11 +37,11 @@ reviewed: 2026-12-22
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-19 | 7287e500b519 |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
-| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-19 | 8dcf6efab2a3 |
+| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f67e06b6ffd2 |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-19 | da35b7a1434d |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-19 | 3e9d82e465eb |
-| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-19 | 5983051006f0 |
+| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-22 | 88b0536a1249 |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |
 
 ## implementation/core-service
@@ -68,7 +68,7 @@ reviewed: 2026-12-22
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-19 | a1594dad0df5 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | e9bc0000d0d6 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | b798ada8e1b7 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-19 | bf13d0149270 |
 | [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 94886f8225d1 |
 
@@ -91,5 +91,5 @@ reviewed: 2026-12-22
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-20 | c4ef5d794ed9 |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | 5fa144680ecc |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | 38e2538f73b4 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

@@ -264,6 +264,17 @@ pub(super) fn revoke(
         impacted.insert(task);
     }
     for task in impacted {
+        let running: Option<String> = db
+            .prepare_cached(
+                "SELECT r.id FROM zeek_runs r JOIN zeek_hyper_work_items t ON r.id=t.run_id
+                WHERE t.id=? AND t.management_state='managed' AND r.status IN
+                  ('queued','running','paused','waiting_approval','waiting_input')",
+            )?
+            .query_row([&task], |row| row.get(0))
+            .optional()?;
+        if let Some(id) = running {
+            objectives::stop_run(db, req, &id)?;
+        }
         db.execute("UPDATE zeek_hyper_work_items SET version=version+1,ready_since=NULL,
            state=CASE WHEN run_id IS NULL AND state='ready' THEN 'waiting_dependency' ELSE state END,
            detail_json=json_set(detail_json,'$.closure','incomplete','$.dispatch_reason','handoff_review_required')
@@ -285,5 +296,6 @@ pub(super) fn revoke(
        requirements_revision=requirements_revision+1 WHERE id=?",
         [goal],
     )?;
+    validity::refresh(db, req, goal)?;
     Ok(())
 }

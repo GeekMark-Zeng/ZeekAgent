@@ -177,6 +177,33 @@ impl Runs {
                 context["snapshot_id"] = json!(capture.id);
                 context["manifest_digest"] = json!(capture.files.digest());
                 context["capture_digest"] = json!(capture_key);
+                if name == "run_browser" && !request.arguments["service"].is_null() {
+                    let service = request.arguments["service"].clone();
+                    let entry = service["entry_path"].as_str().ok_or_else(invalid)?;
+                    let Some(file) = capture
+                        .files
+                        .manifest()
+                        .files
+                        .iter()
+                        .find(|f| f.path == entry)
+                    else {
+                        return Ok(Err(Observation::error(
+                            &name,
+                            "Include the adopted service file in the frozen browser input paths.",
+                        )));
+                    };
+                    let owner = job.owner.clone();
+                    let hash = file.digest.clone();
+                    let source = self
+                        .store
+                        .read(move |db| {
+                            zeekagent_storage::hyper::handoffs::service_source(
+                                db, &owner, &service, &hash,
+                            )
+                        })
+                        .await?;
+                    location["service_source"] = source;
+                }
                 if name == "run_validation" {
                     let remeasure = request
                         .arguments
@@ -203,7 +230,8 @@ impl Runs {
             }
             location["program"] = request.arguments["program"].clone();
         }
-        let executor = Executor::new(self.programs().await?.sandbox.clone());
+        let sandbox = self.programs().await?.sandbox.clone();
+        let executor = Executor::new(sandbox.clone());
         let browser = self.browser.clone();
         let task = tokio::task::spawn_blocking(move || {
             let raw = match name.as_str() {
@@ -218,9 +246,22 @@ impl Runs {
                     let scenario = zeekagent_browser::Scenario::parse(request.arguments.clone())
                         .map_err(|e| Error::new(422, "invalid_request", &e.to_string()))?;
                     location["entry_path"] = json!(scenario.entry_path());
-                    let active = browser
-                        .prepare(closed.ok_or_else(invalid)?, scenario, STREAM)
-                        .map_err(|e| Error::new(422, "invalid_request", &e.to_string()))?;
+                    let frozen = closed.ok_or_else(invalid)?;
+                    let active = if let Some(service) = scenario.service() {
+                        // Persist the effective HTTP mount, including the default,
+                        // so the signed observation can be compared byte for byte.
+                        request.arguments["service"] = serde_json::to_value(service)?;
+                        browser.prepare_service(
+                            frozen,
+                            scenario,
+                            STREAM,
+                            sandbox.as_ref().ok_or_else(invalid)?,
+                            location["service_source"].clone(),
+                        )
+                    } else {
+                        browser.prepare(frozen, scenario, STREAM)
+                    }
+                    .map_err(|e| Error::new(422, "invalid_request", &e.to_string()))?;
                     return Ok(Prepared {
                         plan: Engine::Browser(Box::new(active)),
                         request,

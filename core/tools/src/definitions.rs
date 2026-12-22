@@ -145,6 +145,11 @@ pub(super) fn catalog() -> Vec<Entry> {
                     "requirement":{"type":"string","maxLength":256}}
                 }},
                 "entry_mode":{"type":"string","enum":["preview","http","file"]},
+                "service":{"type":"object","required":["handoff_id","entry_path"],"additionalProperties":false,
+                    "description":"Joint HTTP check only. Requires run_validation and an exact local copy of a Python WSGI file read via handoff.",
+                    "properties":{"handoff_id":{"type":"string","minLength":1,"maxLength":200},
+                    "entry_path":{"type":"string","minLength":1,"maxLength":4096},
+                    "mount":{"type":"string","pattern":"^(?:/[A-Za-z0-9_-]+)+$","maxLength":160,"default":"/api"}}},
                 "engine":{"type":"string","enum":["chromium"]},
                 "timeout_seconds":{"type":"integer","minimum":1,"maximum":600}
             }),

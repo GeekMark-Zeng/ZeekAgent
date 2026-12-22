@@ -90,6 +90,7 @@ zeekagent = ["py.typed"]
     "skills/*/SKILL.md",
     "browser_sdk/*.cjs",
     "browser_sdk/*.json",
+    "project-runners/*.py",
     "vendor/ripgrep/*/*",
     "vendor/mxc/*/*",
     "providers/*.json",

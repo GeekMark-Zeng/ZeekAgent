@@ -14,6 +14,7 @@ pub(super) fn supported(kind: &str) -> bool {
             | "workflow_conversion"
             | "workspace_export"
             | "workspace_import"
+            | "workspace_registration"
             | "git"
             | "session_delete"
             | "fork"
@@ -41,6 +42,16 @@ pub(super) fn resource_matches(
     let standalone =
         run.is_none() && payload["run_id"].is_null() && payload["session_id"].is_null();
     match kind {
+        "workspace_registration" => {
+            standalone
+                && policy == "restart"
+                && payload["binding"]["parent"].is_object()
+                && payload["binding"]["path"].is_string()
+                && payload["scope"]["source_input_id"].is_string()
+                && payload["scope"]["epoch"].is_string()
+                && payload["request"]["root_path"].is_string()
+                && payload["request"]["create_directory"].is_boolean()
+        }
         "git" => {
             run.is_none()
                 && policy == "reconcile"
@@ -218,7 +229,9 @@ pub(super) fn hyper_matches(
 
 pub(super) fn event(db: &Connection, req: &Call, snapshot: &Value, payload: &Value) -> Result<()> {
     let id = field(snapshot, "id")?;
-    if snapshot["kind"] == "workspace_import"
+    if snapshot["kind"] == "workspace_registration" {
+        crate::hyper::registration::sync(db, req, snapshot, payload)?;
+    } else if snapshot["kind"] == "workspace_import"
         || snapshot["kind"] == "git" && payload["session_id"].is_null()
     {
         let workspace = field(payload, "workspace_id")?;

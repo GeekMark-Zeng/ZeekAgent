@@ -4,8 +4,10 @@
 //! network clients or outbound queues are part of this crate.
 #![forbid(unsafe_code)]
 
+pub mod blocks;
 mod record;
 mod resume;
+pub mod retained;
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, Read};
@@ -16,7 +18,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub use record::{CheckpointKey, FORMAT, Manifest};
-pub use resume::{AnswerStep, Boundary, Pending, Recovery, RetainedEffect, ToolResult};
+pub use resume::{AnswerStep, Boundary, Pending, Recovery, RetainedEffect, Reviewed, ToolResult};
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -101,12 +103,16 @@ impl Audit {
         self.digest.update(line);
     }
 
-    fn verify(self, db: &Connection, manifest: &Manifest) -> Result<()> {
+    fn verify_stream(self, manifest: &Manifest) -> Result<()> {
         if manifest.counts != self.counts
             || manifest.archive_sha256 != hex::encode(self.digest.finalize())
         {
             return Err(Error::Integrity);
         }
+        Ok(())
+    }
+    fn verify(self, db: &Connection, manifest: &Manifest) -> Result<()> {
+        self.verify_stream(manifest)?;
         if db
             .query_row(MISSING_REFERENCE, [], |_| Ok(()))
             .optional()?
@@ -201,6 +207,7 @@ fn prepare(db: &Connection) -> Result<()> {
     if attached != 0 {
         return Err(Error::Destination);
     }
+    db.execute_batch("CREATE TEMP VIEW zeek_history_records AS SELECT * FROM main.records")?;
     Ok(())
 }
 

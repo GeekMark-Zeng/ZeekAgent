@@ -225,6 +225,12 @@ impl Server {
 }
 
 fn prepare(db: &Connection, call: &mut Call, profile: &std::path::Path) -> Result<()> {
+    if matches!(
+        call.operation.as_str(),
+        "ensureHyperWorkspace" | "createHyperObjective" | "submitHyperObjectiveInput"
+    ) {
+        return zeekagent_storage::hyper::prepare_registration(db, call, profile);
+    }
     if call.operation == "resolveOperation" {
         return zeekagent_storage::effects::prepare_resolution(db, call, profile);
     }

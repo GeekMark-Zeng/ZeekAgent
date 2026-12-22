@@ -21,13 +21,26 @@ fn frame(sha: &mut Sha256, tag: u8, bytes: &[u8]) {
 /// A full checkpointed digest rather than a total row count. Table identifiers
 /// are from the freshly created or exactly verified native layout only.
 pub(super) fn digest(db: &Connection) -> Result<String> {
+    projection(db, false)
+}
+
+/// An active native profile can legitimately have reclaimed old private
+/// rows. A backup must bind exactly what remains, including packed blocks
+/// that a normal initial conversion checks against its separate manifest.
+pub(super) fn backup_digest(db: &Connection) -> Result<String> {
+    projection(db, true)
+}
+
+fn projection(db: &Connection, backup: bool) -> Result<String> {
     let mut sha = Sha256::new();
     let mut tables = db.prepare(
         "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'
-          AND name NOT IN ('zeek_history_rows','zeek_history_graph','zeek_history_transfer','zeek_backup_review')
+          AND name<>'zeek_backup_review'
+          AND (?1 OR name NOT IN ('zeek_history_rows','zeek_history_chunks','zeek_history_transfer',
+                                  'zeek_cutover','zeek_cutover_history'))
           AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name",
     )?;
-    for name in tables.query_map([], |r| r.get::<_, String>(0))? {
+    for name in tables.query_map([backup], |r| r.get::<_, String>(0))? {
         let name = name?;
         if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
             return Err(invalid());
@@ -61,21 +74,37 @@ pub(super) fn check_marker(db: &Connection, expected: Option<&str>) -> Result<()
         Some((anchor, manifest, review, report))
             if hash(&manifest) == anchor
                 && hash(&report) == review
-                && parse(&report)?["manifest_sha256"] == anchor
                 && expected.is_none_or(|d| d == review) =>
         {
-            Ok(())
+            let report = parse(&report)?;
+            if report["manifest_sha256"] != anchor {
+                return Err(invalid());
+            }
+            super::probes::verify_marker(db, &report)
         }
         _ => Err(invalid()),
     }
 }
 
 pub(super) fn validate(db: &Connection, target: &Path, expected: &str) -> Result<Value> {
+    validate_stage(db, target, expected, "review")
+}
+
+pub(super) fn validate_stage(
+    db: &Connection,
+    target: &Path,
+    expected: &str,
+    stage: &str,
+) -> Result<Value> {
     check_marker(db, Some(expected))?;
-    let (manifest,report):(String,String)=db.query_row(
-        "SELECT manifest_json,review_json FROM zeek_history_transfer WHERE stage='review' AND id=1",
-        [], |r|Ok((r.get(0)?,r.get(1)?))
-    ).optional()?.ok_or_else(invalid)?;
+    let (manifest, report): (String, String) = db
+        .query_row(
+            "SELECT manifest_json,review_json FROM zeek_history_transfer WHERE stage=? AND id=1",
+            [stage],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(invalid)?;
     let manifest: Manifest = serde_json::from_value(parse(&manifest)?)?;
     manifest.validate()?;
     let report = parse(&report)?;

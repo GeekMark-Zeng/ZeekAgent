@@ -5010,7 +5010,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | name | 是 | `string` | minLength: 1 |
 | protocol | 是 | `"openai_chat" \| "openai_responses" \| "anthropic_messages" \| "google_genai" \| "ollama_chat" \| "cohere_chat" \| "contextual_generate" \| "runpod_jobs" \| "kinetica_sql" \| "google_vertex" \| "anthropic_vertex" \| "bedrock_converse" \| "watsonx_chat" \| "oci_chat" \| "oci_deployment" \| "apple_foundation" \| "kalibr_router" \| "spendguard"` |  |
 | integration_id | 否 | `(string \| null)` | 可选的内置类型，省略时保留自定义协议配置。; default: null |
-| sdk_runtime_ref | 否 | `(string \| null)` | 供工作进程集成使用的不可变 SDK 环境引用。; default: null |
+| sdk_runtime_ref | 否 | `(string \| null)` | 历史 SDK 引用，可选。原生适配器无需安装或运行 SDK。; default: null |
 | base_url | 是 | `string` | format: "uri" |
 | azure_openai | 否 | `(Schemas["AzureOpenAIOptions"] \| null)` | 仅 AzureChatOpenAI 必需。模型名称对应部署。; default: null |
 | shroud | 否 | `(Schemas["ShroudOptions"] \| null)` | 仅 1Claw 必需，credential_ref 标识智能体 API 密钥。; default: null |

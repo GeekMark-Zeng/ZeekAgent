@@ -164,7 +164,18 @@ pub(crate) fn baseline(db: &Connection, id: &str, workspace: &str) -> Result<Val
     if !data["manifest"].is_object() {
         return Err(Error::unavailable());
     }
-    Ok(data["manifest"].clone())
+    let mut manifest = data["manifest"].clone();
+    if db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_history_snapshot_files WHERE manifest_digest=? AND
+            (lower(path)='.zeek' OR lower(path) LIKE '.zeek/%' OR lower(path) LIKE '%/.zeek/%'
+             OR lower(path) LIKE '%/.zeek') LIMIT 1",
+        )?
+        .exists([field(&manifest, "digest")?])?
+    {
+        manifest["frozen_profile_metadata"] = json!(true);
+    }
+    Ok(manifest)
 }
 
 pub(crate) async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result<()> {
@@ -222,9 +233,13 @@ pub(crate) async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation
     store.write(move|db|{
         let mut req=Call::new("publishChangeSet");
         req.epoch=work.epoch.clone();
+        // Both captures advance the fork cursor. Publish in observation
+        // order before changing the checked copy version.
+        if let Some(other)=&fresh{
+            other.publish(db,&req,"working_copy",&copy_id)?;
+        }
         current.publish(db,&req,"changeset",&id)?;
         let base=if let Some(other)=fresh{
-            other.publish(db,&req,"working_copy",&copy_id)?;
             let new=other.capture.id;
             if db.execute("UPDATE zeek_working_copies SET version=version+1,updated_at=?1,snapshot_json=json_set(
                   snapshot_json,'$.version',version+1,'$.updated_at',?1,

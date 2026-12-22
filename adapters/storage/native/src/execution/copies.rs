@@ -127,6 +127,18 @@ pub struct PreparedCopy {
 }
 
 pub(super) fn path_key(path: &str) -> Result<String> {
+    if path
+        .split('/')
+        .any(|part| part.eq_ignore_ascii_case(".zeek"))
+    {
+        return Err(mismatch());
+    }
+    manifest_key(path)
+}
+
+/// Legacy manifests may cover .zeek metadata. This key only indexes
+/// sealed bytes. It never authorizes a capture, diff, restore or tool.
+pub(super) fn manifest_key(path: &str) -> Result<String> {
     if path.is_empty()
         || path.contains(['\\', ':', '\0'])
         || path.split('/').any(|part| {
@@ -138,7 +150,6 @@ pub(super) fn path_key(path: &str) -> Result<String> {
             part.is_empty()
                 || part.ends_with([' ', '.'])
                 || part.eq_ignore_ascii_case(".git")
-                || part.eq_ignore_ascii_case(".zeek")
                 || matches!(name.as_str(), "nul" | "prn" | "aux" | "con")
                 || (name.len() == 4
                     && (name.starts_with("lpt") || name.starts_with("com"))

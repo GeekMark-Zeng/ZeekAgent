@@ -233,14 +233,19 @@ fn roots(
 }
 
 pub(super) fn require_current_roots(db: &Connection, target: &Path) -> Result<()> {
+    require_disjoint_roots(db, &[target])
+}
+
+pub(super) fn require_disjoint_roots(db: &Connection, targets: &[&Path]) -> Result<()> {
     let mut q = db.prepare(
         "SELECT w.canonical_root,w.root_identity FROM zeek_workspaces w WHERE w.deleted_at IS NULL",
     )?;
     let mut rows = q.query([])?;
     while let Some(row) = rows.next()? {
         let root = location(Path::new(&row.get::<_, String>(0)?), false)?;
-        if target.starts_with(&root)
-            || root.starts_with(target)
+        if targets
+            .iter()
+            .any(|target| target.starts_with(&root) || root.starts_with(target))
             || workspaces::identity(&root).map_err(|_| invalid())?
                 != parse(&row.get::<_, String>(1)?)?
         {
@@ -359,11 +364,19 @@ pub(super) fn materialize(
     blockers.extend(
         crate::configuration::import_history(db, profile).map_err(super::stage("configuration"))?,
     );
+    // File reservations must point at a unique entry in an authenticated
+    // manifest. A lower-cased path key alone cannot identify an old write.
+    crate::execution::legacy::retain_manifests(db, profile)
+        .map_err(super::stage("snapshot_inventory"))?;
     blockers.extend(crate::delegations::import_history(db).map_err(super::stage("delegations"))?);
     blockers
         .extend(crate::workflows::import_history(db, profile).map_err(super::stage("workflows"))?);
     blockers.extend(crate::memory::import_history(db).map_err(super::stage("memory"))?);
     blockers.extend(crate::hyper::import_history(db).map_err(super::stage("hyper"))?);
+    blockers.extend(
+        crate::inference::direct::history::import_history(db)
+            .map_err(super::stage("model_routes"))?,
+    );
     index_messages(db).map_err(super::stage("message_index"))?;
     runs(db, &mut blockers).map_err(super::stage("runs"))?;
     Ok(blockers)

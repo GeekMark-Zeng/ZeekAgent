@@ -29,7 +29,15 @@ fn local_check(text: &str) -> bool {
 
 // In a batch order the common mandate must be the entire leading instruction,
 // followed by one anchored section per recipient. Refuse examples and holds.
-fn batch_order(source: &str, header: &str, names: &BTreeSet<String>) -> bool {
+pub(super) static ORDER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)\bone (?:independent |separate )?(?:work order|ticket|task) (?:per|for each) ",
+        r"(?:workspace|project|team)\b|\u6bcf(?:\u7ec4|(?:\u4e2a)?(?:\u5de5\u4f5c\u533a|\u9879\u76ee))",
+        r"\s*\u4e00(?:\u5f20|\u4e2a|\u4efd)?(?:\u72ec\u7acb)?(?:\u5de5\u5355|\u4efb\u52a1)"
+    )).unwrap()
+});
+
+pub(super) fn batch_order(source: &str, header: &str, names: &BTreeSet<String>) -> bool {
     static ISSUE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?i)^(?:please\s+)?(?:assign|dispatch|start|implement|build|develop)\b|",
@@ -38,13 +46,6 @@ fn batch_order(source: &str, header: &str, names: &BTreeSet<String>) -> bool {
             r"(?:\u5f00\u53d1|\u5b9e\u73b0|\u6d3e\u5de5|\u6d3e\u53d1|\u542f\u52a8)"
         ))
         .unwrap()
-    });
-    static ORDER: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(concat!(
-        r"(?i)\bone (?:independent |separate )?(?:work order|ticket|task) (?:per|for each) ",
-        r"(?:workspace|project|team)\b|\u6bcf(?:\u7ec4|(?:\u4e2a)?(?:\u5de5\u4f5c\u533a|\u9879\u76ee))",
-        r"\s*\u4e00(?:\u5f20|\u4e2a|\u4efd)?(?:\u72ec\u7acb)?(?:\u5de5\u5355|\u4efb\u52a1)"
-    )).unwrap()
     });
     static HOLD: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
@@ -59,11 +60,12 @@ fn batch_order(source: &str, header: &str, names: &BTreeSet<String>) -> bool {
     static SECTION: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
         r"(?mi)^[ \t]*([\w][\w .-]{0,150}?)[ \t]*[:\uff1a][ \t]*",
-        r"(?:(?:implement|build|develop|create|design|test|audit|verify|fix|update|inspect|review)\b|",
+        r"(?:(?:implement|build|develop|create|design|test|audit|verify|fix|update|check|inspect|review)\b|",
         r"\u5b9e\u73b0|\u5f00\u53d1|\u8bbe\u8ba1|\u642d\u5efa|\u6784\u5efa|\u6d4b\u8bd5|\u6838\u5bf9|\u9a8c\u8bc1|\u4fee\u590d)"
     )).unwrap()
     });
     if !ISSUE.is_match(header)
+        || header.contains(['?', '\u{ff1f}'])
         || !ORDER.is_match(header)
         || HOLD.is_match(source)
         || conversation::discussion(source)
