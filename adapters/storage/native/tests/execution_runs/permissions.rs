@@ -61,6 +61,7 @@ fn attempt(
         req,
         lease,
         Dispatch {
+            public_call: Some(("call-review", "review")),
             key,
             invocation: actor,
             proposal: &proposed,
@@ -220,6 +221,93 @@ async fn revoking_an_exact_grant_before_use_invalidates_the_live_permit() {
             assert!(effects::authority(db, req, &lease, second_op).is_ok());
             assert_eq!(effects::handle(db, &revoke)?.status, 204);
             assert!(effects::authority(db, req, &lease, second_op).is_err());
+            Ok(())
+        })
+        .await
+    })
+    .await
+}
+
+#[tokio::test]
+async fn interrupted_tool_reports_unknown_once_after_the_approved_dispatch() {
+    setup(async |svc| {
+        let (id, approval) = waiting(svc, true).await?;
+        decide(svc, &approval, "approve", "none").await?;
+        let lease = svc.lease().await?;
+        svc.write(move |db, req| {
+            use zeekagent_storage::events::Subscription;
+            let sub = Subscription::new(None, Some(lease.run_id.clone()), true)?;
+            let start = sub.start(db, None)?;
+            let Admission::Granted(authorized) = attempt(db, req, &lease, &id, "round-1", true, 3)?
+            else {
+                panic!("Expected an authorized dispatch");
+            };
+            // A cold startup first recovers effect ownership, then stale workers.
+            assert_eq!(effects::recover(db, req)?, 1);
+            execution::recover(db, req)?;
+            execution::recover(db, req)?;
+            let events = sub.read(db, &start)?;
+            let reports = events
+                .frames
+                .iter()
+                .filter(|e| e.kind == "tool.execution")
+                .map(|e| &e.data)
+                .collect::<Vec<_>>();
+            assert_eq!(reports.len(), 2);
+            assert_eq!(reports[0]["payload"]["status"], "running");
+            assert_eq!(reports[1]["payload"]["status"], "unknown");
+            for report in reports {
+                assert_eq!(report["attempt_id"], authorized.attempt_id);
+                assert_eq!(report["payload"]["tool_call_id"], "call-review");
+                assert_eq!(report["payload"]["operation_id"], approval["operation_id"]);
+            }
+            Ok(())
+        })
+        .await
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_known_denial_at_publication_is_not_an_unknown_effect() {
+    setup(async |svc| {
+        let (id, approval) = waiting(svc, true).await?;
+        decide(svc, &approval, "approve", "none").await?;
+        let lease = svc.lease().await?;
+        svc.write(move |db, req| {
+            use zeekagent_storage::events::Subscription;
+            let sub = Subscription::new(None, Some(lease.run_id.clone()), true)?;
+            let start = sub.start(db, None)?;
+            let Admission::Granted(authorized) = attempt(db, req, &lease, &id, "round-1", true, 3)?
+            else {
+                panic!("Expected an authorized dispatch");
+            };
+            // A redirect can have a definitive failure without an attempt diagnostic.
+            effects::settle(
+                db,
+                req,
+                effects::Owner::Run(&lease),
+                approval["operation_id"].as_str().unwrap(),
+                effects::Outcome::Failed,
+                json!({"error":"The result was withheld."}),
+            )?;
+            execution::finish_attempt(
+                db,
+                req,
+                &lease,
+                &authorized.attempt_id,
+                "failed",
+                None,
+                None,
+            )?;
+            let events = sub.read(db, &start)?;
+            let status = events
+                .frames
+                .iter()
+                .filter(|e| e.kind == "tool.execution")
+                .map(|e| e.data["payload"]["status"].as_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(status, ["running", "failed"]);
             Ok(())
         })
         .await

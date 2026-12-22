@@ -15,6 +15,8 @@ use zeekagent_security::{
 /// Only an adapter with a concrete, prepared operation may supply this.
 pub struct Dispatch<'a> {
     pub key: &'a str,
+    /// Public provider call ID and alias. Internal probes are not model calls.
+    pub public_call: Option<(&'a str, &'a str)>,
     pub invocation: &'a str,
     pub proposal: &'a ProposedAction,
     pub arguments: Value,
@@ -390,8 +392,11 @@ fn admit_inner(
             ));
         }
     }
-    let registration =
-        execution::begin_attempt(db, req, lease, &AttemptSpec::tool(dispatch.invocation, key))?;
+    let mut attempt_spec = AttemptSpec::tool(dispatch.invocation, key);
+    if let Some((id, name)) = dispatch.public_call {
+        attempt_spec = attempt_spec.bind_call(id, name, Some(op_id));
+    }
+    let registration = execution::begin_attempt(db, req, lease, &attempt_spec)?;
     if !registration.created {
         return Err(Error::outstanding());
     }

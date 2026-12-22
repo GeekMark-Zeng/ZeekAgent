@@ -41,6 +41,7 @@ impl Runs {
             }
             let owner = job.owner.clone();
             let actor = job.invocation.clone();
+            let public_call = job.public_call.clone();
             let key = format!("{}/web/{index}", job.key);
             let tool = name.clone();
             let args = request.arguments.clone();
@@ -54,6 +55,9 @@ impl Runs {
                         &owner,
                         web::Proposal {
                             actor: &actor,
+                            public_call: public_call
+                                .as_ref()
+                                .map(|(id, name)| (id.as_str(), name.as_str())),
                             key: &key,
                             tool: &tool,
                             args: &args,

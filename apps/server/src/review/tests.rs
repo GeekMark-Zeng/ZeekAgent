@@ -174,7 +174,8 @@ impl ReviewHost for Host {
             let target=execution::capture_target(db,&req,Owner::Run(&owner),execution::CaptureStage::Current)?;
             let proposal=ProposedAction{workspace_id:target.workspace_id.clone(),tool:"read_file".into(),
                 effect:Effect::FileRead,targets:Targets::AllInside,high_risk:false,fingerprint:[7;32]};
-            let dispatch=effects::Dispatch{key:&key,invocation:&actor,proposal:&proposal,
+            let dispatch=effects::Dispatch{
+                public_call:None,key:&key,invocation:&actor,proposal:&proposal,
                 arguments:json!({"path":SOURCE}),target:json!({"workspace_id":target.workspace_id,"path":SOURCE}),
                 context:json!({"mode":owner.configuration["execution_mode"],"working_copy_id":owner.working_copy_id,
                                "capture_digest":digest(&target.settings)}),

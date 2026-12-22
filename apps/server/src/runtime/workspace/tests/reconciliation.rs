@@ -9,6 +9,7 @@ async fn stage(store: &Store, owner: &Arc<Lease>, actor: &str) -> Result<String>
             tool:"delete_directory".into(),effect:Effect::FileDelete,targets:Targets::AllInside,
             high_risk:true,fingerprint:[91;32]};
         let admitted=effects::admit(db,&req,&current,Dispatch{
+            public_call:None,
             key:"delete/test",invocation:&user,proposal:&proposal,arguments:json!({"path":"tmp"}),
             target:json!({"workspace_id":current.workspace_id,"path":"tmp",
                 "tree_digest":format!("sha256:{}","0".repeat(64)),"entries":1}),

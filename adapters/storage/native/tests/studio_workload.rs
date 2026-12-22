@@ -140,6 +140,7 @@ impl World {
             let proposal=ProposedAction{workspace_id:owner.workspace_id.clone().unwrap(),
                 tool:"write_file".into(),effect:Effect::FileWrite,targets:Targets::AllInside,high_risk:false,fingerprint};
             let spec=effects::Dispatch{
+                public_call:None,
                 key:"fixture/large-report",invocation:&actor,proposal:&proposal,
                 arguments:json!({"path":REPORT,"expected_digest":digest}),
                 target:json!({"path":REPORT,"workspace_id":owner.workspace_id}),

@@ -508,12 +508,13 @@ impl Runs {
         let req = call(&self.store, "publishToolResult");
         self.store
             .write(move |db| {
-                let registration = execution::begin_attempt(
-                    db,
-                    &req,
-                    &frame.owner,
-                    &AttemptSpec::tool(&frame.invocation, &frame.cursor.tool_key()),
-                )?;
+                let mut spec = AttemptSpec::tool(&frame.invocation, &frame.cursor.tool_key());
+                // A redirected request can already have a closed dispatch
+                // attempt. Its local message must not emit a second verdict.
+                if !result.value["operation_id"].is_string() {
+                    spec = spec.for_call(&proposal.call_id, &proposal.name);
+                }
+                let registration = execution::begin_attempt(db, &req, &frame.owner, &spec)?;
                 if !registration.created {
                     return Err(Error::outstanding());
                 }
@@ -585,6 +586,10 @@ pub(super) fn publish(
         )?;
         return Ok(None);
     }
+    let browser = result.name == "run_browser"
+        && result.value["process_id"].is_string()
+        && result.value["report_artifact_id"].is_string()
+        && result.value["report"].is_object();
     execution::publish_message(
         db,
         req,
@@ -593,7 +598,8 @@ pub(super) fn publish(
         "tool",
         vec![json!({
             "type":"tool_result","tool_call_id":proposal.call_id,"tool_name":proposal.name,"text":result.value.to_string(),
-            "data":{"failed":result.failed,"tool":result.name,"operation_id":result.value["operation_id"]}
+            "data":{"failed":result.failed,"tool":result.name,"operation_id":result.value["operation_id"],
+                    "status":if result.failed {"error"}else{"success"},"native_tool_result":browser}
         })],
     )?;
     if frame.cursor.calls_remaining() == 0 {

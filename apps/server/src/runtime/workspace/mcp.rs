@@ -39,6 +39,7 @@ impl Runs {
             owner: frame.owner.clone(),
             invocation: frame.invocation.clone(),
             key: frame.cursor.tool_key(),
+            public_call: None,
             suite_source: None,
             read_only: false,
         };

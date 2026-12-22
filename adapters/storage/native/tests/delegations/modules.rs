@@ -277,6 +277,7 @@ async fn observe(trial: &Trial, work: &pipeline::Review, path: &str) -> Result<S
         let proposal=ProposedAction{workspace_id:lease.workspace_id.clone().unwrap(),tool:"read_file".into(),
             effect:Effect::FileRead,targets:Targets::AllInside,high_risk:false,fingerprint:[3;32]};
         let dispatch=effects::Dispatch{
+            public_call:None,
             key:&format!("module/{actor}"),invocation:&actor,proposal:&proposal,arguments:json!({"path":path}),
             target:json!({"workspace_id":lease.workspace_id,"path":path}),
             context:json!({"mode":lease.configuration["execution_mode"],"working_copy_id":lease.working_copy_id,

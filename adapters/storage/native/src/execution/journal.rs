@@ -53,6 +53,7 @@ pub struct AttemptSpec {
     pub kind: String,
     pub parent_attempt_id: Option<String>,
     pub model_ref: Option<String>,
+    public_call: Option<Value>,
 }
 
 impl AttemptSpec {
@@ -63,6 +64,7 @@ impl AttemptSpec {
             kind: "model".into(),
             parent_attempt_id: None,
             model_ref: Some(model_ref.to_owned()),
+            public_call: None,
         }
     }
     pub fn tool(invocation_id: &str, key: &str) -> Self {
@@ -72,7 +74,21 @@ impl AttemptSpec {
             kind: "tool".into(),
             parent_attempt_id: None,
             model_ref: None,
+            public_call: None,
         }
+    }
+
+    /// Keep the provider's identifier and visible alias. Arguments and observations
+    /// belong to messages, not to broadly subscribed progress streams.
+    pub fn for_call(self, call_id: &str, name: &str) -> Self {
+        self.bind_call(call_id, name, None)
+    }
+
+    pub(crate) fn bind_call(mut self, call_id: &str, name: &str, operation: Option<&str>) -> Self {
+        self.public_call = Some(json!({
+            "tool_call_id":call_id,"tool_name":name,"operation_id":operation
+        }));
+        self
     }
 }
 
@@ -264,23 +280,90 @@ pub(super) fn attempt(db: &Connection, run: &Run, id: &str) -> Result<Value> {
     Ok(serde_json::from_str(&raw)?)
 }
 
+/// An attempt can fail after an operation has a definitive receipt, or while
+/// its outcome is still unknown. Only the matching effect can tell them apart.
+fn visible_tool_status(
+    db: &Connection,
+    run: &Run,
+    row: &Value,
+    begin: bool,
+) -> Result<Option<&'static str>> {
+    let Some(id) = row["tool_execution"]["operation_id"].as_str() else {
+        return Ok((!begin).then_some(if row["status"] == "succeeded" {
+            "succeeded"
+        } else {
+            "failed"
+        }));
+    };
+    let effect = db
+        .prepare_cached(
+            "SELECT status, json_extract(snapshot_json,'$.normalized_action.kind')
+         FROM zeek_operations WHERE id=? AND run_id=? AND generation=?
+           AND json_extract(snapshot_json,'$.invocation_id')=?",
+        )?
+        .query_row(
+            params![id, run.id, run.generation, field(row, "invocation_id")?],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
+        )
+        .optional()?;
+    let Some((state, kind)) = effect else {
+        return Ok((!begin).then_some("unknown"));
+    };
+    // A physical MCP round may only have returned a question. Expose the
+    // dispatch and any uncertainty, but reserve success for the logical call.
+    if begin {
+        return Ok((kind.as_deref() != Some("mcp_tool")).then_some("running"));
+    }
+    let status = match state.as_str() {
+        "succeeded" => "succeeded",
+        "failed" => "failed",
+        _ => "unknown",
+    };
+    Ok((kind.as_deref() != Some("mcp_round") || status == "unknown").then_some(status))
+}
+
 fn event(db: &Connection, req: &Call, run: &Run, row: &Value, begin: bool) -> Result<()> {
     let mut scope = run.scope();
     scope["invocation_id"] = row["invocation_id"].clone();
     scope["attempt_id"] = row["id"].clone();
-    emit(
-        db,
-        req,
-        if begin {
-            "attempt.started"
-        } else {
-            "attempt.finished"
-        },
-        json!({
-           "attempt_id":row["id"],"kind":row["kind"],"attempt_number":row["attempt_number"],"status":row["status"]
-        }),
-        scope,
-    )?;
+    let attempt = |kind| {
+        emit(
+            db,
+            req,
+            kind,
+            json!({
+                "attempt_id":row["id"],"kind":row["kind"],
+                "attempt_number":row["attempt_number"],"status":row["status"]
+            }),
+            scope.clone(),
+        )
+    };
+    if begin {
+        attempt("attempt.started")?;
+    }
+    let progress = &row["tool_execution"];
+    // Never announce a running effect for a locally rejected proposal. Tool
+    // attempts without a public model call (e.g. a Git probe) stay private.
+    if row["kind"] == "tool"
+        && progress.is_object()
+        && let Some(status) = visible_tool_status(db, run, row, begin)?
+    {
+        emit(
+            db,
+            req,
+            "tool.execution",
+            json!({
+                "tool_call_id":field(progress,"tool_call_id")?,
+                "tool_name":field(progress,"tool_name")?,
+                "operation_id":progress["operation_id"].as_str(),
+                "status":status,
+            }),
+            scope.clone(),
+        )?;
+    }
+    if !begin {
+        attempt("attempt.finished")?;
+    }
     Ok(())
 }
 
@@ -305,6 +388,15 @@ pub(crate) fn begin_bound_attempt(
     if !key_valid(&spec.execution_key)
         || !matches!(spec.kind.as_str(), "graph" | "model" | "tool")
         || spec.kind != "model" && (spec.model_ref.is_some() || fallback.is_some())
+        || spec.public_call.as_ref().is_some_and(|call| {
+            spec.kind != "tool"
+                || !call["tool_call_id"]
+                    .as_str()
+                    .is_some_and(|id| !id.trim().is_empty())
+                || !call["tool_name"]
+                    .as_str()
+                    .is_some_and(|name| !name.trim().is_empty())
+        })
     {
         return Err(Error::invalid("Invalid attempt identity."));
     }
@@ -351,6 +443,7 @@ pub(crate) fn begin_bound_attempt(
             || snapshot["kind"] != spec.kind
             || snapshot["parent_attempt_id"].as_str() != spec.parent_attempt_id.as_deref()
             || snapshot["model_ref"].as_str() != model
+            || snapshot.get("tool_execution") != spec.public_call.as_ref()
         {
             return Err(mismatch());
         }
@@ -374,11 +467,14 @@ pub(crate) fn begin_bound_attempt(
         |r| r.get(0),
     )?;
     let id = new_id("attempt");
-    let snapshot = json!({
+    let mut snapshot = json!({
         "id":id,"version":1,"created_at":req.now,"updated_at":req.now,"run_id":run.id,
         "invocation_id":spec.invocation_id,"parent_attempt_id":spec.parent_attempt_id,
         "kind":spec.kind,"attempt_number":number,"model_ref":model,"status":"running","error":null
     });
+    if let Some(call) = &spec.public_call {
+        snapshot["tool_execution"] = call.clone();
+    }
     db.execute(
         "INSERT INTO zeek_attempts(id,version,created_at,updated_at,run_id,invocation_id,parent_attempt_id,
             ordinal,execution_key,kind,attempt_number,status,snapshot_json)

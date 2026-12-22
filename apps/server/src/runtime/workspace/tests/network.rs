@@ -52,6 +52,7 @@ async fn page(
             owner: lease,
             invocation: actor.into(),
             key: "web/one".into(),
+            public_call: None,
             suite_source: None,
             read_only: false,
         },
@@ -158,6 +159,7 @@ async fn a_conversation_subject_cannot_impersonate_a_workspace_for_other_effects
                     fingerprint: [0; 32],
                 };
                 let dispatch = Dispatch {
+                    public_call: None,
                     key: "unrelated",
                     invocation: &actor,
                     proposal: &fake,

@@ -48,6 +48,7 @@ async fn issue(
         owner,
         invocation: actor.into(),
         key: key.into(),
+        public_call: None,
         suite_source: None,
         read_only: false,
     };

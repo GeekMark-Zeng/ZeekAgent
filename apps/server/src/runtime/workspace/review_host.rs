@@ -202,6 +202,7 @@ impl Runs {
             owner: owner.clone(),
             invocation: invocation.into(),
             key: key.into(),
+            public_call: None,
             suite_source: None,
             read_only,
         };

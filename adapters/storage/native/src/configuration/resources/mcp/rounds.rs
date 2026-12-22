@@ -118,6 +118,7 @@ enum Body {
 }
 
 pub struct Receipt {
+    call_id: String,
     child: Value,
     parent: Value,
     tool: McpInvocation,
@@ -245,6 +246,7 @@ pub async fn execute(
             let evidence =
                 Evidence::stage(store, &task, previous, &data, prompt.is_some(), true).await?;
             return Ok(Progress::Received(Box::new(Receipt {
+                call_id: task.call_id.clone(),
                 child: previous.clone(),
                 parent,
                 tool,
@@ -277,6 +279,7 @@ pub async fn execute(
                 &t.lease,
                 Dispatch {
                     key: &t.key,
+                    public_call: None,
                     invocation: &t.actor,
                     proposal: &original.proposal,
                     arguments: original.arguments,
@@ -346,6 +349,7 @@ pub async fn execute(
         Err(e) => Body::Failed(e.message),
     };
     Ok(Progress::Received(Box::new(Receipt {
+        call_id: task.call_id.clone(),
         child,
         parent,
         tool,
@@ -453,7 +457,11 @@ impl Receipt {
                     db,
                     req,
                     lease,
-                    &execution::AttemptSpec::tool(actor, &self.key),
+                    &execution::AttemptSpec::tool(actor, &self.key).bind_call(
+                        &self.call_id,
+                        name,
+                        Some(parent),
+                    ),
                 )?;
                 if !target.created {
                     return Err(conflict());

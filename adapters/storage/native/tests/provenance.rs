@@ -21,6 +21,7 @@ async fn review(trial: &Trial, readable: bool) -> Result<Materialized> {
                 fingerprint: [7; 32],
             };
             let plan = effects::Dispatch {
+                public_call: None,
                 key: "create",
                 invocation: &actor,
                 proposal: &action,

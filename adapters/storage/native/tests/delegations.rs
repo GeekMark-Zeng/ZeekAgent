@@ -97,6 +97,7 @@ impl Trial {
                 tool:"write_file".into(),effect:Effect::FileWrite,targets:Targets::AllInside,high_risk:false,
                 fingerprint:[4;32]};
             let plan=effects::Dispatch{
+                public_call:None,
                key:"child/create",invocation:&actor,proposal:&proposal,arguments:json!({"path":LEAF}),
                target:json!({"path":LEAF,"workspace_id":lease.workspace_id}),
                context:json!({"candidate_task_id":id,"capture_digest":capture,
@@ -802,6 +803,7 @@ fn request_write(
         fingerprint: [5; 32],
     };
     let plan = effects::Dispatch {
+        public_call: None,
         key,
         invocation: actor,
         proposal: &proposal,

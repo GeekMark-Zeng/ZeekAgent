@@ -13,7 +13,8 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
             let proposal=ProposedAction{workspace_id:target.workspace_id.clone(),tool:"run_shell".into(),
                 effect:Effect::WorkspaceCommand{read_only:false},targets:Targets::AllInside,high_risk:false,
                 fingerprint:[9;32]};
-            let dispatch=Dispatch{key:"run",invocation:&parent,proposal:&proposal,
+            let dispatch=Dispatch{
+                public_call:None,key:"run",invocation:&parent,proposal:&proposal,
                 arguments:json!({"program":"python","argv":["check.py"]}),
                 target:json!({"workspace_id":target.workspace_id}),
                 context:json!({"mode":lease.configuration["execution_mode"],"working_copy_id":lease.working_copy_id}),
@@ -77,7 +78,8 @@ async fn running(
             targets:Targets::AllInside,high_risk:false,fingerprint:[2;32]};
         let arguments=if name=="run_shell"{json!({"program":"python","argv":["check.py"]})}
           else {json!({"input_paths":["policy.md"],"entry_path":"policy.md"})};
-        let dispatch=Dispatch{key:"execution",invocation:&actor,proposal:&proposal,arguments,
+        let dispatch=Dispatch{
+            public_call:None,key:"execution",invocation:&actor,proposal:&proposal,arguments,
              target:json!({"workspace_id":target.workspace_id}),
              context:json!({"mode":lease.configuration["execution_mode"],"working_copy_id":lease.working_copy_id,
                "manifest_digest":"input"}),permission_revision:target.permission_revision,

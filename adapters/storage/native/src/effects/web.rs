@@ -164,6 +164,7 @@ pub struct Approved {
 
 pub struct Proposal<'a> {
     pub actor: &'a str,
+    pub public_call: Option<(&'a str, &'a str)>,
     pub key: &'a str,
     pub tool: &'a str,
     pub args: &'a Value,
@@ -246,6 +247,7 @@ pub fn admit(db: &Connection, req: &Call, lease: &Lease, input: Proposal<'_>) ->
         lease,
         Dispatch {
             key: input.key,
+            public_call: input.public_call,
             invocation: input.actor,
             proposal: plan.action(),
             arguments: plan.arguments().clone(),

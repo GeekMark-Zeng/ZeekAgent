@@ -28,6 +28,7 @@ struct Job {
     owner: Arc<Lease>,
     invocation: String,
     key: String,
+    public_call: Option<(String, String)>,
     suite_source: Option<(String, String)>,
     read_only: bool,
 }
@@ -222,6 +223,7 @@ impl Runs {
             owner: frame.owner.clone(),
             invocation: frame.invocation.clone(),
             key: frame.cursor.tool_key(),
+            public_call: Some((tool.call_id.clone(), tool.name.clone())),
             suite_source: frame.cursor.suite_source(&tool),
             read_only: false,
         };
@@ -307,6 +309,10 @@ impl Runs {
                     &current,
                     Dispatch {
                         key: &job.key,
+                        public_call: job
+                            .public_call
+                            .as_ref()
+                            .map(|(id, name)| (id.as_str(), name.as_str())),
                         invocation: &job.invocation,
                         proposal: plan.plan.action(),
                         arguments: args,

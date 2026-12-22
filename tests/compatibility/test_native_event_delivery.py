@@ -22,7 +22,7 @@ from tests.compatibility.test_native_coordination import (
     plan,
     wait_plan,
 )
-from tests.compatibility.test_native_runtime import FINAL, response, route, run_path
+from tests.compatibility.test_native_runtime import FINAL, messages, response, route, run_path
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ZEEK_NATIVE_HTTP") != "1", reason="Requires the native service."
@@ -148,3 +148,77 @@ def test_live_coordinator_receipt_announces_its_actual_decision_once(tmp_path):
             context_epoch=decision["context_epoch"],
         )
         assert text not in str(event)
+
+
+def test_tool_execution_events_pair_with_the_original_model_call_and_effect(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "private.txt").write_text("Sensitive_canary_518", encoding="utf-8")
+
+    def answer(data):
+        if any(item["role"] == "tool" for item in data["messages"]):
+            return response("Done.")
+        return response(tool="read", name="lookup-1", path="private.txt")
+
+    with local_model(route(answer)) as (url, _), native_client(tmp_path / "native") as client:
+        provider(client, url, tools=True)
+        task = begin(client, "Read private.txt.", project)
+        run = resource(client, run_path(task), FINAL)
+        events = history(client, run["id"])
+        pair = [(key, row) for key, row in events if row["type"] == "tool.execution"]
+        assert [row["payload"]["status"] for _, row in pair] == ["running", "succeeded"]
+        start, end = [row for _, row in pair]
+        assert start["attempt_id"] and start["attempt_id"] == end["attempt_id"]
+        assert start["invocation_id"] and start["invocation_id"] == end["invocation_id"]
+        boundaries = [
+            row["type"]
+            for _, row in events
+            if row.get("attempt_id") == start["attempt_id"]
+            and row["type"] in ("attempt.started", "tool.execution", "attempt.finished")
+        ]
+        assert boundaries == [
+            "attempt.started",
+            "tool.execution",
+            "tool.execution",
+            "attempt.finished",
+        ]
+        operation = start["payload"]["operation_id"]
+        assert operation and end["payload"]["operation_id"] == operation
+        for _, row in pair:
+            assert_design_schema("ToolExecutionEvent", row)
+            assert row["payload"]["tool_call_id"] == "lookup-1"
+            assert row["payload"]["tool_name"] == "read"
+            assert "private.txt" not in str(row) and "Sensitive_canary_518" not in str(row)
+        (receipt,) = [item for item in messages(client, task) if item["role"] == "tool"]
+        result = receipt["content_blocks"][0]
+        assert result["data"]["operation_id"] == operation
+        assert result["data"]["status"] == "success" and result["data"]["failed"] is False
+        rest = history(client, run["id"], pair[0][0])
+        assert [row for _, row in rest if row["type"] == "tool.execution"] == [end]
+
+
+def test_rejected_local_proposal_has_no_operation_or_running_indicator(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+
+    def answer(data):
+        if any(item["role"] == "tool" for item in data["messages"]):
+            return response("The parameters were rejected.")
+        return response(tool="read", name="invalid-1", path="../other-project/private.txt")
+
+    with local_model(route(answer)) as (url, _), native_client(tmp_path / "native") as client:
+        provider(client, url, tools=True)
+        task = begin(client, "Look at the file.", project)
+        run = resource(client, run_path(task), FINAL)
+        events = history(client, run["id"])
+        (failed,) = [row for _, row in events if row["type"] == "tool.execution"]
+        assert_design_schema("ToolExecutionEvent", failed)
+        (receipt,) = [item for item in messages(client, task) if item["role"] == "tool"]
+        data = receipt["content_blocks"][0]["data"]
+        assert data["status"] == "error" and data["failed"] is True
+        assert failed["payload"] == {
+            "tool_call_id": "invalid-1",
+            "tool_name": "read",
+            "operation_id": None,
+            "status": "failed",
+        }

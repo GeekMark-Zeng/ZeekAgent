@@ -22,6 +22,7 @@ impl Trial {
                 tool:"read_file".into(),effect:Effect::FileRead,targets:Targets::AllInside,
                 high_risk:false,fingerprint:[5;32]};
             let dispatch=effects::Dispatch{
+                public_call:None,
                 key:&format!("read/{actor}"),invocation:&actor,proposal:&proposal,arguments:json!({"path":SOURCE}),
                 target:json!({"workspace_id":lease.workspace_id,"path":SOURCE}),
                 context:json!({"mode":lease.configuration["execution_mode"],"working_copy_id":lease.working_copy_id,

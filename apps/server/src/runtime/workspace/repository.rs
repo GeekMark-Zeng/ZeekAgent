@@ -61,6 +61,7 @@ impl Runs {
                     owner: owner.clone(),
                     invocation: job.invocation.clone(),
                     key: repository::probe_key(&job.key),
+                    public_call: None,
                     suite_source: None,
                     read_only: false,
                 };

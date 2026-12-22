@@ -411,6 +411,7 @@ fn admit(
         req,
         lease,
         effects::Dispatch {
+            public_call: None,
             key: "call-ping",
             invocation,
             proposal: &item.proposal,
