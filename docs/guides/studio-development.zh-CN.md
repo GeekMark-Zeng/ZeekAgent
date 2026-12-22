@@ -35,6 +35,7 @@ flowchart LR
 | 开发启动 | `npm start` 或 `npm run dev` |
 | 检查两端 TypeScript | `npm run typecheck` |
 | 更新内置运行时 | `npm run prepare:sidecar` |
+| 离线检查随包服务 | `npm run test:sidecar` |
 | 构建并打开生产界面 | `npm run build` 后运行 `npm run desktop:run` |
 | 生成 Windows 解包版 | `npm run desktop:pack` |
 | 构建 x64 NSIS 安装包 | `npm run desktop:build` |
@@ -42,6 +43,16 @@ flowchart LR
 开发时 React 和 CSS 支持热更新。修改宿主、预加载脚本或服务后需重启。替换运行时前先关闭正在使用它的 Studio。关闭窗口或停止启动脚本时，桌面端会请求自己启动的内置服务正常退出。外部服务仍独立运行。
 
 开发模式下，持有配置目录锁的 Electron 主实例通知启动器在 localhost:1420 启动 Vite。端口被其他程序占用时停止启动。正常关闭过程中再次启动，清理完成后只重开一次。从启动器终止或关停失败时取消重开。
+
+### 在独立 Windows 环境检查安装包
+
+将 [portable-service.mjs](../../tooling/development/portable-service.mjs) 单独复制到受信任的发行版旁。在包含 `resources` 的目录打开 PowerShell，执行下列命令。无需仓库、编译器、另装 Node.js 或 Python，也无需模型账号。
+
+~~~powershell
+& '.\resources\core-runtime\browser_sdk\node.exe' '.\portable-service.mjs'
+~~~
+
+脚本按随包清单校验程序摘要，使用临时资料和本机模拟服务，检查对话、拒绝和批准本地读取、HyperAgent 派工、独立复核、Markdown 导出及重启后继续回答问题。结果包含构建指纹和请求次数。开发机上限制服务仅搜索 System32 仍可能使用预装系统库，发布前需单独记录干净 Windows 环境的实测结果。
 
 ### 隔离开发和调试
 

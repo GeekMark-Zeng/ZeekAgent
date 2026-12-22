@@ -35,6 +35,7 @@ flowchart LR
 | Launch dev mode | `npm start` or `npm run dev` |
 | Type-check both processes | `npm run typecheck` |
 | Refresh the runtime | `npm run prepare:sidecar` |
+| Verify the bundled service offline | `npm run test:sidecar` |
 | Build and open production assets | `npm run build` then `npm run desktop:run` |
 | Package a Windows directory | `npm run desktop:pack` |
 | Build the x64 NSIS installer | `npm run desktop:build` |
@@ -42,6 +43,16 @@ flowchart LR
 React and CSS hot-reload in development. Restart after changing the host, preload or service. Close Studio before replacing the runtime. Closing the window or stopping the launcher requests a graceful shutdown of the owned service. An external service keeps running independently.
 
 In development, the Electron instance that holds the profile lock asks its launcher to bind Vite to localhost:1420. If the port is occupied by another service, startup stops. A second launch during normal shutdown requests one reopen after cleanup. A stop from the launcher or a failed shutdown cancels that request.
+
+### Check a standalone Windows installation
+
+Copy [portable-service.mjs](../../tooling/development/portable-service.mjs) beside the trusted distribution for testing. From the folder containing `resources`, run the following in PowerShell. No repository, compiler, separately installed Node.js, Python or model account is required.
+
+~~~powershell
+& '.\resources\core-runtime\browser_sdk\node.exe' '.\portable-service.mjs'
+~~~
+
+The script checks executable digests against the package receipt and uses a fresh temporary profile. A loopback fixture exercises chat, a refused and a permitted local read, HyperAgent dispatch, independent verification, Markdown export and answering an open question after restart. The summary includes the build fingerprint and request counts. Restricting the service search path to System32 on a development machine cannot prove that system libraries are absent. Record the separate clean Windows result before release.
 
 ### Isolated development and debugging
 
