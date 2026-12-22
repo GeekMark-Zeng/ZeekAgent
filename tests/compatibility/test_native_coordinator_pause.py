@@ -112,3 +112,71 @@ def test_resume_after_a_restart_keeps_the_same_objective_and_current_authorizati
         assert done["status"] == "succeeded" and detail["planning"]["job_id"] == done["id"]
         assert detail["planning"]["plan"]["summary"] == "After resume"
         assert done["result"]["usage"]["total_tokens"] == 50 and len(calls) == 2
+
+
+@pytest.mark.parametrize("follow", [False, True], ids=["new", "existing"])
+def test_chat_reactivation_links_a_single_new_decision_to_the_accepted_turn(tmp_path, follow):
+    from tests.compatibility.test_native_coordination import ROOT, wait_plan
+
+    project = tmp_path / "Release"
+    project.mkdir()
+    initial = f'Inspect guide.txt in "{project}" and summarize it.'
+    text = "Follow up on the current task and check the wording." if follow else initial
+    started, finish = threading.Event(), threading.Event()
+    prior = follow
+
+    def exchange(_):
+        nonlocal prior
+        if prior:
+            prior = False
+            return response(json.dumps(plan(initial, project)))
+        late = not started.is_set()
+        started.set()
+        assert finish.wait(8)
+        item = plan(text, project)
+        item["summary"] = "Discarded" if late else "Accepted"
+        decision = dict(
+            kind="delegate",
+            authorization=text,
+            destination="current" if follow else "new",
+            plan=item,
+        )
+        return response(json.dumps({"decision": decision}))
+
+    with (
+        local_model(route(exchange)) as (url, calls),
+        native_client(tmp_path / "profile") as client,
+    ):
+        epoch = install(client, url)
+        post(client, "/workspaces", {"root_path": str(project)})
+        path = ROOT + "/objectives"
+        if follow:
+            existing = objective(client, epoch, initial)
+            wait_plan(client, existing)
+            submit = existing + "/inputs"
+        else:
+            submit = path + "?new_conversation=true"
+        body = dict(database_epoch=epoch, text=text, interpretation="conversation")
+        turn = post(client, submit, body, status=202)
+        try:
+            assert started.wait(8)
+            configure(client, enabled=False)
+            configure(client, enabled=True)
+        finally:
+            finish.set()
+        activity = ROOT + "/conversations/" + turn["conversation_id"] + "/turns"
+        page = wait_for(client, activity, lambda p: p["items"][0]["status"] != "pending")
+        item = page["items"][0]
+        assert item["id"] == turn["turn_id"] and item["status"] == "delegated", item.get("reason")
+        (goal,) = resource(client, path)["items"]
+        receipt = path + "/" + goal["id"]
+        assert not follow or receipt == existing
+        assert resource(client, receipt)["planning"]["plan"]["summary"] == "Accepted"
+        decisions = resource(client, receipt + "/context")["items"]
+        assert len(decisions) == 1 + int(follow)
+        current = next(d for d in decisions if d["input_revision"] == 1 + int(follow))
+        assert current["source_count"] == 1 + int(follow)
+        job = resource(client, "/jobs/" + current["job_id"])
+        assert job["result"]["usage"]["total_tokens"] == 50
+        assert len(calls) == 2 + int(follow)
+        assert resource(client, "/sessions")["items"] == []

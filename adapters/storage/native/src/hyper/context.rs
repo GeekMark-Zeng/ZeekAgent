@@ -47,8 +47,16 @@ pub(super) fn record(
         "input_revision":info["input_revision"],"context_epoch":info["context_epoch"],
         "control_epoch":info["control_epoch"],"requirements_revision":info["requirements_revision"],
         "source_count":sources.len(),"prepared_at":crate::utc_now()});
-    // Resuming an admitted job must not create another context decision.
-    // Retain the original time and ID only when all selected inputs match.
+    // A conversation creates its first instruction and receipt together on
+    // publication. A restarted model attempt does not imply a prior input.
+    // The pending-turn check and UNIQUE(job_id) still permit only one.
+    match job.kind.as_str() {
+        "hyper_conversation" => return save(db, goal, &row, &sources),
+        "hyper_coordination" if p["input_id"] == input && p["objective_id"] == goal => {}
+        _ => return Err(conflict("coordination_context_changed")),
+    }
+    // Direct plans already own an input. Retain the original time and ID
+    // on resume only when all selected sources and bindings still match.
     if job.attempt > 1 {
         let saved = db
             .prepare_cached(
