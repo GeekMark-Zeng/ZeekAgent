@@ -29,32 +29,67 @@ function close() {
 }
 for (const event of ["SIGINT", "SIGTERM", "disconnect"]) process.once(event, close);
 
+async function startRenderer(child) {
+  try {
+    if (!server) {
+      const { createServer } = await import("vite");
+      if (!child.connected) return;
+      const created = await createServer({
+        configFile: join(root, "vite.config.ts"),
+        server: { host: "localhost", port: 1420, strictPort: true },
+      });
+      if (!child.connected) return await created.close();
+      server = created;
+      await server.listen();
+      server.httpServer?.once("close", close);
+      server.printUrls();
+    }
+    const address = server.httpServer?.address();
+    if (!server.httpServer?.listening || address?.port !== 1420 || !["127.0.0.1", "::1"].includes(address.address))
+      throw new Error("Studio requires its own Vite listener on localhost:1420.");
+    if (child.connected) child.send("studio:vite-ready", error => {
+      if (error && child.connected) child.disconnect();
+    });
+  } catch (error) {
+    console.error(error);
+    if (child.connected) child.send("studio:vite-failed", () => {});
+  }
+}
+
 async function start() {
   if (!built) {
     await run(process.execPath, ["tooling/packaging/prepare-sidecar.mjs"]);
     if (closing) return;
     await run(process.execPath, ["tooling/build/build-desktop.mjs", "--dev"]);
     if (closing) return;
-    const { createServer } = await import("vite");
-    server = await createServer({ configFile: join(root, "vite.config.ts") });
-    if (closing) return;
-    await server.listen();
-    server.printUrls();
-    environment.STUDIO_DEV_SERVER = "1";
+    environment.STUDIO_DEV_SERVER = "launcher";
   }
   if (closing) return;
   const args = debug
     ? ["--remote-debugging-address=127.0.0.1", "--remote-debugging-port=9222", root]
     : [root];
-  // Windows applies the parent's first-show flag to the real Electron window.
-  desktop = spawn(electron, args, {
-    cwd: root,
-    env: environment,
-    stdio: ["inherit", "inherit", "inherit", "ipc"],
-  });
-  if (debug) console.log("Starting Studio renderer debugger on port 9222");
-  const [code] = await once(desktop, "exit");
-  process.exitCode = code ?? 1;
+  while (!closing) {
+    // Windows applies the parent's first-show flag to the real Electron window.
+    const child = spawn(electron, args, {
+      cwd: root,
+      env: environment,
+      stdio: ["inherit", "inherit", "inherit", "ipc"],
+    });
+    desktop = child;
+    if (debug) console.log("Starting Studio renderer debugger on port 9222");
+    let reopen = false;
+    let requested = false;
+    child.on("message", (message) => {
+      if (!built && !closing && message === "studio:vite" && !requested) {
+        requested = true;
+        void startRenderer(child);
+      }
+      if (message === "studio:reopen") reopen = true;
+    });
+    const [code] = await once(child, "exit");
+    process.exitCode = code ?? 1;
+    if (code !== 0 || !reopen) break;
+  }
 }
 
 try {

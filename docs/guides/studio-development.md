@@ -21,8 +21,8 @@ flowchart LR
   A[Root npm script] --> B[tooling/development]
   B --> C[Verify native runtime]
   C --> D[Build host and preload]
-  D --> E[Vite on port 1420]
-  E --> F[Electron]
+  D --> F[Electron instance lock]
+  F <-->|Private launcher IPC| E[Vite on port 1420]
   F --> G[Supervisor]
   G --> H[Local service]
   H <-->|Private pairing| F
@@ -40,6 +40,8 @@ flowchart LR
 | Build the x64 NSIS installer | `npm run desktop:build` |
 
 React and CSS hot-reload in development. Restart after changing the host, preload or service. Close Studio before replacing the runtime. Closing the window or stopping the launcher requests a graceful shutdown of the owned service. An external service keeps running independently.
+
+In development, the Electron instance that holds the profile lock asks its launcher to bind Vite to localhost:1420. If the port is occupied by another service, startup stops. A second launch during normal shutdown requests one reopen after cleanup. A stop from the launcher or a failed shutdown cancels that request.
 
 ### Isolated development and debugging
 

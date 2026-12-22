@@ -1,4 +1,5 @@
 import { app, dialog, Menu, protocol, session } from "electron";
+import process from "node:process";
 import { dirname, join, resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { startProcessMonitor } from "./process-monitor";
@@ -23,7 +24,8 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true },
   },
 ]);
-const development = !app.isPackaged && process.env.STUDIO_DEV_SERVER === "1";
+const launched = !app.isPackaged && process.env.STUDIO_DEV_SERVER === "launcher";
+const development = launched || (!app.isPackaged && process.env.STUDIO_DEV_SERVER === "1");
 const project = resolve(__dirname, "..");
 const paths = servicePaths({
   localData: process.env.LOCALAPPDATA || app.getPath("appData"),
@@ -43,14 +45,60 @@ let service: ServiceManager | undefined;
 let monitor: ReturnType<typeof startProcessMonitor> | undefined;
 let quitting = false;
 let quitReady = false;
+let reopen = false;
+let exitOnly = false;
+const activate = "studio:activate";
 
-if (!app.requestSingleInstanceLock()) app.quit();
+function stop() {
+  exitOnly = true;
+  app.quit();
+}
+
+// Only the lock owner asks its own launcher to bind the development server.
+// A pre-existing listener is never a readiness signal or a source of URLs.
+function confirmRenderer(): Promise<boolean> {
+  if (!launched) return Promise.resolve(true);
+  if (!process.channel || !process.connected || !process.send) return Promise.resolve(false);
+  const send = process.send.bind(process);
+  return new Promise((resolve) => {
+    const finish = (ready: boolean) => {
+      clearTimeout(timer);
+      process.off("message", answer);
+      resolve(ready);
+    };
+    const answer = (message: unknown) => finish(message === "studio:vite-ready");
+    const timer = setTimeout(() => finish(false), 30000);
+    process.once("message", answer);
+    send("studio:vite", (error) => {
+      if (error) finish(false);
+    });
+  });
+}
+
+async function reopenAfterShutdown() {
+  if (exitOnly || !reopen) return;
+  if (!app.isPackaged && process.channel) {
+    // Only the original launcher owns Vite and its lifetime.
+    if (process.connected && process.send) {
+      const send = process.send.bind(process);
+      await new Promise<void>((done) => send("studio:reopen", () => done()));
+    }
+    return;
+  }
+  // Never replay the other process's executable, flags or working directory.
+  app.relaunch({ args: app.isPackaged ? [] : [project] });
+}
+
+if (!app.requestSingleInstanceLock({ action: activate })) app.quit();
 else {
-  if (!app.isPackaged && process.channel)
-    process.once("disconnect", () => app.quit());
-  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => app.quit());
-  app.on("second-instance", () => {
-    if (quitting) return;
+  if (!app.isPackaged && process.channel) process.once("disconnect", stop);
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stop);
+  app.on("second-instance", (_event, _args, _cwd, data) => {
+    if (quitting) {
+      if (data && typeof data === "object" && "action" in data && data.action === activate)
+        reopen = true;
+      return;
+    }
     if (window?.isMinimized()) window.restore();
     window?.show();
     window?.focus();
@@ -87,6 +135,7 @@ else {
       await diagnostic.flush();
       quitReady = true;
       if (window && !window.isDestroyed()) window.destroy();
+      await reopenAfterShutdown();
       // Service shutdown and storage flush are complete. Do not wait on the
       // independent observer that is itself waiting for this process to exit.
       app.exit(0);
@@ -105,17 +154,24 @@ else {
       category: error.name,
       stack: error.stack?.split("\n").slice(1).join("\n"),
     });
-    app.quit();
+    stop();
   });
   process.on("unhandledRejection", (error) =>
     diagnostic.record("desktop_unhandled_rejection", {
       category: error instanceof Error ? error.name : "UnknownError",
     }),
   );
-  void app
-    .whenReady()
-    .then(async () => {
+  void confirmRenderer()
+    .then(async (ready) => {
+      if (quitting) return;
+      if (!ready) {
+        app.exit(1);
+        return;
+      }
+      await app.whenReady();
+      if (quitting) return;
       await mkdir(paths.userData, { recursive: true });
+      if (quitting) return;
       diagnostic.record("desktop_start", {
         version: app.getVersion(),
         electron: process.versions.electron,
@@ -244,7 +300,7 @@ else {
             "ZeekAgent Studio",
             "Unable to start the desktop client. Check the client log and rebuild or reinstall Studio.",
           ),
-        () => app.quit(),
+        stop,
       ),
     );
 }

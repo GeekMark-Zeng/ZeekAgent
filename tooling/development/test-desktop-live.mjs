@@ -22,6 +22,7 @@ const child = spawn(
           "tests/client/desktop-resource-form-live.test.ts",
           "tests/client/desktop-service-live.test.ts",
           "tests/client/desktop-shutdown-live.test.ts",
+          "tests/client/desktop-reopen-live.test.ts",
           "tests/client/desktop-monitor.test.ts",
           "tests/client/desktop-workflows-live.test.ts",
           "tests/client/desktop-workflow-viewport-live.test.ts",

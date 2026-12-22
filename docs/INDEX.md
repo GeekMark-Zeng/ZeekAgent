@@ -41,7 +41,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 0072e02a20e2 |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-19 | d88229b2d8a2 |
-| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 723405963826 |
+| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 21d8b390d992 |
 | [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-19 | 325fbcd8f81b |
 
 ## implementation/core-service
