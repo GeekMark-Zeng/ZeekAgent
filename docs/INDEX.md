@@ -54,7 +54,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Repository map](overview/project-structure.md) | current | 2026-12-22 | 98bee7bb3c23 |
+| [Repository map](overview/project-structure.md) | current | 2026-12-22 | c43434a4ddaf |
 
 ## reference
 

@@ -18,9 +18,14 @@ function command() {
     const local = join(repository, ".tools", "bootstrap", "Scripts", "uv.exe");
     return [env.STUDIO_UV || (existsSync(local) ? local : "uv"), "sync", "--locked", ...args];
   }
-  if (task === "schemas" || task === "fixtures-test") {
+  const module = new Map([
+    ["schemas", "tooling.codegen.runtime_contracts"],
+    ["fixtures-test", "pytest"],
+    ["fixtures-architecture", "tooling.module_boundaries"],
+  ]).get(task);
+  if (module) {
     const python = join(repository, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-    return [python, "-m", task === "schemas" ? "tooling.codegen.runtime_contracts" : "pytest", ...args];
+    return [python, "-m", module, ...args];
   }
   return ["cargo", ...nativeCommand(task, args, repository)];
 }

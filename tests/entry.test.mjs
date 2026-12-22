@@ -26,6 +26,15 @@ test("CoreService entry preserves invalid command failures from any directory", 
   assert.match(result.stderr, /Expected setup/);
 });
 
+test("the cross-platform architecture gate runs native, fixture and regression checks", () => {
+  const { scripts } = manifest("package.json");
+  for (const key of ["check:architecture", "fixtures:architecture", "test:entry"]) {
+    assert.ok(scripts[key], key);
+    assert.ok(scripts["ci:architecture"]?.split(" && ").includes("npm run " + key), key);
+  }
+  assert.match(scripts["test:entry"], /tests\/rust-architecture\.test\.mjs/);
+});
+
 test("standalone development resolves an explicit profile exactly once from the repository root", async () => {
   const { nativeCommand } = await import("../tooling/development/core-command.mjs");
   const argv = nativeCommand("serve", ["--port", "8767", "--data-dir", "my data"], root);

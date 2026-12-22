@@ -54,7 +54,7 @@ reviewed: 2026-12-22
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-22 | ea777e1b20d9 |
+| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-22 | 0258cf995d42 |
 
 ## reference
 
