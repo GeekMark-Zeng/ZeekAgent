@@ -69,6 +69,7 @@ pub(crate) fn require_route(
             return Err(denied());
         }
         if checks.is_none() {
+            current_sources(db, session, epoch)?;
             checks = Some((identity(db, session)?, routes(model)?))
         }
         let (location, enabled) = checks.as_ref().ok_or_else(denied)?;
@@ -90,9 +91,48 @@ pub(crate) fn require_route(
     Ok(())
 }
 
+/// Current moderation and retirement bind the original instruction even if
+/// this conversation is a fork. Reapproval may reopen the original route but
+/// does not replace any of the frozen destination fingerprints.
+fn current_sources(db: &Connection, session: &str, epoch: u64) -> Result<()> {
+    if db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_history_route_fences f
+         JOIN zeek_messages m ON m.id=f.message_id
+         JOIN zeek_hyper_instructions h ON h.session_id=m.owner_session_id AND h.message_id=m.id
+         LEFT JOIN zeek_hyper_work_items t ON t.id=h.work_item_id AND t.session_id=h.session_id
+             AND t.objective_id=h.objective_id
+         LEFT JOIN zeek_hyper_objectives g ON g.id=h.objective_id
+         LEFT JOIN zeek_hyper_conversations c ON c.id=g.conversation_id
+         WHERE f.session_id=? AND f.context_epoch=? AND
+            (m.role<>'user' OR m.status<>'completed' OR m.version<>h.message_version
+             OR m.content_digest<>h.message_digest OR t.id IS NULL OR g.id IS NULL OR c.id IS NULL
+             OR t.management_state='source_retired' OR t.intent='stopped'
+             OR (t.management_state='managed' AND
+                 (g.review_required<>0 OR g.intent='stopped' OR c.deleted_at IS NOT NULL)))",
+        )?
+        .exists(params![session, epoch])?
+    {
+        return Err(denied());
+    }
+    Ok(())
+}
+
 /// Freeze the grant on the first input of a managed turn. An inherited
 /// prefix containing any of its answers always contains this anchor.
 pub(crate) fn record(db: &Connection, session: &str, turn: &str, cfg: &Value) -> Result<()> {
+    record_input(db, session, turn, cfg, None)
+}
+
+/// A live transfer appends an instruction to a private turn. Only the
+/// appended message and descendants are covered by that additional grant.
+pub(crate) fn record_input(
+    db: &Connection,
+    session: &str,
+    turn: &str,
+    cfg: &Value,
+    input: Option<&str>,
+) -> Result<()> {
     let name = cfg["model_ref"].as_str().ok_or_else(denied)?;
     let selected = providers::load_binding(db, cfg["workspace_id"].as_str(), name)?;
     if cfg["model_binding_digest"] != format!("sha256:{}", hex::encode(selected.fingerprint()))
@@ -110,11 +150,19 @@ pub(crate) fn record(db: &Connection, session: &str, turn: &str, cfg: &Value) ->
         WHERE l.session_id=?1 AND m.owner_session_id=?1 AND l.context_epoch=?2
            AND m.turn_id=?3 AND m.role='user' AND m.status='completed'
            AND l.inherited_from IS NULL AND l.frozen_version IS NULL AND l.context_visible=1
+           AND (?4 IS NULL OR (m.id=?4 AND ?5 IS NOT NULL AND m.source_ids=json_array(?5)))
         ORDER BY l.ordinal LIMIT 1",
         )?
-        .query_row(params![session, epoch, turn], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row(
+            params![
+                session,
+                epoch,
+                turn,
+                input,
+                cfg["mandate"]["input_id"].as_str()
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .map_err(|_| denied())?;
     db.execute("INSERT INTO zeek_history_route_fences(session_id,message_id,context_epoch,source_version,
        workspace_identity,destinations,require_handoff) VALUES(?,?,?,?,?,?,0) ON CONFLICT DO NOTHING",

@@ -271,6 +271,68 @@ fn a_copy_commit_includes_approved_new_files_without_removing_excluded_tracked_f
 }
 
 #[test]
+fn a_copy_commit_preserves_staging_outside_the_approved_selection() {
+    let dir = staged();
+    let root = dir.path();
+    git(root, &["commit", "-qm", "seed"]);
+    fs::write(root.join("private"), b"user staging\n").unwrap();
+    git(root, &["add", "private"]);
+    fs::write(root.join("a"), b"approved\n").unwrap();
+    let identity = Files::open("workspace", root, &[], FileScope::default())
+        .unwrap()
+        .identity();
+    let tree = Tree {
+        workspace: "workspace",
+        root,
+        identity,
+        denied: &[],
+        scope: &FileScope::default(),
+    };
+    let head = fs::read_to_string(root.join(".git/refs/heads").join(branch(root))).unwrap();
+    let args = json!({"expected_head":head.trim_end(),"branch":branch(root),"message":"selected"});
+    run(tree
+        .commit(&args, Some(&["a".into()]), Some(1_800_000_000), Some(true))
+        .unwrap())
+    .unwrap();
+    git(root, &["ls-files", "--error-unmatch", "private"]);
+    git(root, &["diff", "--exit-code", "--", "private"]);
+    git(root, &["diff", "--cached", "--exit-code", "--", "a"]);
+    git(
+        root,
+        &["diff", "--exit-code", "HEAD~1", "HEAD", "--", "private"],
+    );
+}
+
+#[test]
+fn a_copy_commit_cannot_discard_a_partially_staged_file() {
+    let dir = staged();
+    let root = dir.path();
+    git(root, &["commit", "-qm", "seed"]);
+    fs::write(root.join("a"), b"user staging\n").unwrap();
+    git(root, &["add", "a"]);
+    let index = fs::read(root.join(".git/index")).unwrap();
+    fs::write(root.join("a"), b"unstaged changes\n").unwrap();
+    let identity = Files::open("workspace", root, &[], FileScope::default())
+        .unwrap()
+        .identity();
+    let tree = Tree {
+        workspace: "workspace",
+        root,
+        identity,
+        denied: &[],
+        scope: &FileScope::default(),
+    };
+    let head = fs::read_to_string(root.join(".git/refs/heads").join(branch(root))).unwrap();
+    let args =
+        json!({"expected_head":head.trim_end(),"branch":branch(root),"message":"overlapping"});
+    assert!(matches!(
+        tree.commit(&args, Some(&["a".into()]), Some(1_800_000_000), Some(true)),
+        Err(Error::FileConflict)
+    ));
+    assert_eq!(fs::read(root.join(".git/index")).unwrap(), index);
+}
+
+#[test]
 fn the_reviewed_copy_tree_cannot_be_replaced_during_approval() {
     let dir = staged();
     let root = dir.path();

@@ -274,3 +274,6 @@ pub(super) fn conversation(
 }
 
 pub(crate) use worker::published;
+
+#[cfg(all(test, windows))]
+mod tests;

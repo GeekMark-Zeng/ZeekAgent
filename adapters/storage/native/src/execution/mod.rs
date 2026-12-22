@@ -11,6 +11,7 @@ mod copies;
 pub(crate) use copies::review as copy_review;
 mod git;
 mod handover;
+pub(crate) use handover::managed_permission;
 pub use handover::transfer_at_boundary;
 mod history;
 pub mod input_digest;
@@ -48,10 +49,10 @@ pub use copies::{
 };
 pub use git::{GIT_READS, GitRunner, read_git};
 pub use inputs::{Boundary, boundary};
-pub(crate) use job_control::stop_job;
 pub use job_control::{
     cancel_connection_job, recover_jobs, resume_approved_job, wait_job_approval,
 };
+pub(crate) use job_control::{reconcile_git_job, stop_job};
 pub use job_workers::{claim_job, complete_job, complete_title, job_ready, validate_job_lease};
 pub use jobs::enqueue_job;
 pub use journal::{

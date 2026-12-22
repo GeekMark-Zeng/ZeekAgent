@@ -396,6 +396,7 @@ pub(crate) fn transition(db: &Connection, req: &Call, run: &Value, cfg: &Value) 
     }
     if matches!(status, "succeeded" | "failed" | "cancelled") {
         followup::advance(db, req, work)?;
+        settled(db, req, goal)?;
     }
     event(
         db,
@@ -405,4 +406,160 @@ pub(crate) fn transition(db: &Connection, req: &Call, run: &Value, cfg: &Value) 
     )?;
     objectives::changed(db, req, goal)?;
     Ok(())
+}
+
+// A live transfer leaves the private configuration and its hash untouched.
+// Only its authenticated adoption for this exact generation may supply the
+// effective mandate. A stale transfer suppresses the summary, not settlement.
+fn adopted(db: &Connection, row: &rusqlite::Row<'_>, goal: &str, input: &str) -> Result<bool> {
+    let run: Value = serde_json::from_str(&row.get::<_, String>(14)?)?;
+    let mut cfg: Value = serde_json::from_str(&row.get::<_, String>(15)?)?;
+    if run["config_digest"] != crate::conversations::digest(&cfg)?
+        || run["id"] != row.get::<_, String>(4)?
+        || run["generation"] != row.get::<_, i64>(6)?
+        || run["session_id"] != row.get::<_, String>(3)?
+        || !cfg["execution_limit"].is_null()
+    {
+        return Ok(false);
+    }
+    if let Err(err) = handover::restore(db, &run, &mut cfg) {
+        return if err.status == 403 {
+            Ok(false)
+        } else {
+            Err(err)
+        };
+    }
+    let grant = &cfg["mandate"];
+    Ok(grant["objective_id"] == goal
+        && grant["input_id"] == input
+        && grant["task_id"] == row.get::<_, String>(0)?
+        && grant["workspace_id"] == row.get::<_, String>(1)?
+        && grant["location_epoch"] == row.get::<_, i64>(16)?)
+}
+
+/// The ordinary result list is a terminal execution snapshot. It never
+/// changes an objective's closure, submits evidence or starts inference.
+pub(super) fn settled(db: &Connection, req: &Call, goal: &str) -> Result<()> {
+    let Some((revision,input))=db.prepare_cached(
+        "SELECT g.input_revision,i.id FROM zeek_hyper_objectives g
+         JOIN zeek_hyper_inputs i ON g.id=i.objective_id AND i.input_revision=g.input_revision
+         JOIN zeek_hyper_conversations c ON c.id=g.conversation_id AND c.deleted_at IS NULL
+         WHERE g.id=? AND g.intent='active' AND g.review_required=0 AND i.issuer_kind='user'
+           AND json_extract(i.planning_json,'$.status')='proposed'
+           AND coalesce(json_extract(i.request_json,'$.execution_settings.verification_strategy'),'standard')='standard'"
+    )?.query_row([goal],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).optional()?else{return Ok(())};
+    let mut select=db.prepare_cached(
+        "SELECT t.id,t.workspace_id,w.display_name,t.session_id,r.id,r.status,r.generation,t.intent,t.management_state,
+           d.decision,m.id,
+           c.digest=json_extract(r.snapshot_json,'$.config_digest')
+            AND json_extract(r.snapshot_json,'$.execution_limit.work_item_id')=t.id
+            AND (json_extract(c.snapshot_json,'$.mandate') IS NULL OR (
+               json_extract(r.snapshot_json,'$.execution_limit.mandate_id')=json_extract(c.snapshot_json,'$.mandate.id')
+               AND json_extract(c.snapshot_json,'$.mandate.task_id')=t.id
+               AND json_extract(c.snapshot_json,'$.mandate.objective_id')=?1
+               AND json_extract(c.snapshot_json,'$.mandate.input_id')=?2
+               AND json_extract(c.snapshot_json,'$.mandate.workspace_id')=w.id
+               AND json_extract(c.snapshot_json,'$.mandate.location_epoch')=w.location_epoch))
+            AND json_extract(c.snapshot_json,'$.verification_policy.strategy')='standard'
+            AND coalesce(json_extract(v.snapshot_json,'$.verification_policy.strategy'),'standard')='standard'
+            AND x.status='settled',
+           w.id IS NOT NULL AND (t.session_id IS NULL OR s.id IS NOT NULL) AND t.intent<>'paused'
+            AND coalesce(json_extract(t.detail_json,'$.legacy'),0)=0
+            AND coalesce(json_extract(t.detail_json,'$.requested_settings.verification_strategy'),'standard')='standard',
+           json_extract(t.detail_json,'$.delivery.message_digest')=m.content_digest
+            AND json_extract(t.detail_json,'$.delivery.message_version')=m.version
+            AND json_extract(t.detail_json,'$.delivery.message_id')=m.id,
+           CASE WHEN json_extract(c.snapshot_json,'$.mandate') IS NULL THEN r.snapshot_json END,
+           CASE WHEN json_extract(c.snapshot_json,'$.mandate') IS NULL THEN c.snapshot_json END,
+           w.location_epoch
+         FROM zeek_hyper_targets p
+         LEFT JOIN zeek_hyper_work_items t ON t.id=p.work_item_id AND t.objective_id=p.objective_id
+            AND t.source_input_id=p.input_id AND t.input_revision=?3
+         LEFT JOIN zeek_workspaces w ON w.id=t.workspace_id AND w.location_epoch=json_extract(t.detail_json,'$.location_epoch')
+            AND w.archived_at IS NULL AND w.deleted_at IS NULL
+         LEFT JOIN zeek_sessions s ON s.id=t.session_id AND s.workspace_id=w.id AND s.deleted_at IS NULL AND s.archived_at IS NULL
+         LEFT JOIN zeek_runs r ON r.id=t.run_id AND r.session_id=s.id
+         LEFT JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
+         LEFT JOIN zeek_developments v ON v.id=t.development_id AND v.session_id=s.id
+         LEFT JOIN zeek_development_executions x ON x.run_id=r.id AND x.development_id=v.id
+         LEFT JOIN zeek_run_dispositions d ON d.run_id=r.id AND d.generation=r.generation AND d.config_digest=c.digest
+         LEFT JOIN zeek_messages m ON m.id=json_extract(d.details_json,'$.final_message_id')
+            AND m.turn_id=r.turn_id AND m.owner_session_id=s.id AND m.role='assistant' AND m.status='completed'
+         WHERE p.objective_id=?1 AND p.input_id=?2 ORDER BY p.proposal_index"
+    )?;
+    let mut rows = select.query(params![goal, &input, revision])?;
+    let mut identity = Vec::new();
+    let mut results = Vec::new();
+    let mut seen = BTreeSet::new();
+    while let Some(row) = rows.next()? {
+        let Some(id) = row.get::<_, Option<String>>(0)? else {
+            return Ok(());
+        };
+        if !row.get::<_, Option<bool>>(12)?.unwrap_or(false) {
+            return Ok(());
+        }
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        let run: Option<String> = row.get(4)?;
+        let status: Option<String> = row.get(5)?;
+        let intent: String = row.get(7)?;
+        let managed: String = row.get(8)?;
+        let session: Option<String> = row.get(3)?;
+        if let Some(run) = run.as_deref() {
+            if !matches!(
+                status.as_deref(),
+                Some("succeeded" | "failed" | "cancelled")
+            ) || row.get::<_, Option<bool>>(11)? != Some(true)
+                || (row.get_ref(14)? != rusqlite::types::ValueRef::Null
+                    && !adopted(db, row, goal, &input)?)
+            {
+                return Ok(());
+            }
+            match crate::effects::ensure_settled(db, Some(run), None) {
+                Ok(()) => {}
+                Err(e) if e.status == 409 => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        } else if session.is_some() || intent != "stopped" {
+            return Ok(());
+        }
+        let mut result = json!({"task_id":id,"workspace_id":row.get::<_,String>(1)?,
+            "workspace_name":row.get::<_,String>(2)?,"session_id":session,"status":"incomplete"});
+        if intent != "stopped" && managed == "managed" {
+            let decision: Option<String> = row.get(9)?;
+            match status.as_deref() {
+                Some("failed") => {
+                    result["status"] = json!("failed");
+                    if let Some(issue @ ("failed" | "blocked")) = decision.as_deref() {
+                        result["verification_status"] = json!("incomplete");
+                        result["verification_issue"] = json!(issue);
+                    }
+                }
+                Some("succeeded") if row.get::<_, Option<String>>(10)?.is_some() => {
+                    result["status"] = json!("completed");
+                    result["verification_status"] = json!(match decision.as_deref() {
+                        Some("verified") if row.get::<_, Option<bool>>(13)? == Some(true) =>
+                            "completed",
+                        Some("not_required") => "not_applicable",
+                        _ => "incomplete",
+                    });
+                }
+                _ => {}
+            }
+        }
+        identity.push(json!([
+            id,
+            run,
+            row.get::<_, Option<i64>>(6)?,
+            status,
+            intent,
+            managed
+        ]));
+        results.push(result);
+    }
+    if results.is_empty() || !handoffs::ready_to_close(db, goal)? {
+        return Ok(());
+    }
+    notices::summary(db, req, goal, revision, &Value::Array(identity), &results)
 }

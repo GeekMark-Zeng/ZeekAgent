@@ -348,7 +348,7 @@ pub(super) fn require_session(conn: &Connection, id: &str, writable: bool) -> Re
     Ok(())
 }
 
-fn timestamp(text: &str) -> Result<time::OffsetDateTime> {
+pub(crate) fn timestamp(text: &str) -> Result<time::OffsetDateTime> {
     time::OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339)
         .map_err(|_| Error::unavailable())
 }

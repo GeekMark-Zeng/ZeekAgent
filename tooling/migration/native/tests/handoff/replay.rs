@@ -119,11 +119,9 @@ async fn reviewing_an_old_conversation_never_reissues_prior_work_or_inherits_a_w
     db.shutdown().await.unwrap();
 }
 
-#[tokio::test]
-async fn retry_of_an_unfinished_replay_preserves_the_effective_old_read_only_ceiling() {
+async fn retried(case: &Case) -> (Value, Value) {
     use zeekagent_storage::conversations;
-    let case = Case::boundary("metadata");
-    let (store, source, item) = historical(&case).await;
+    let (store, source, item) = historical(case).await;
     let preview = replay(&store, &source, &item, None).await.unwrap();
     let result = replay(&store, &source, &item, Some(&preview))
         .await
@@ -184,12 +182,141 @@ async fn retry_of_an_unfinished_replay_preserves_the_effective_old_read_only_cei
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(next.configuration["permission_level"], "workspace_readonly");
-    assert_eq!(
-        next.configuration["historical_boundary"]["allowed_tools"],
-        original.configuration["historical_boundary"]["allowed_tools"]
-    );
-    assert!(next.configuration["historical_boundary"]["approval_id"].is_null());
-    assert!(next.configuration["historical_boundary"]["actor"].is_null());
     store.shutdown().await.unwrap();
+    (original.configuration, next.configuration)
+}
+
+#[tokio::test]
+async fn retry_of_an_unfinished_replay_preserves_the_effective_old_read_only_ceiling() {
+    let (original, next) = retried(&Case::boundary("metadata")).await;
+    assert_eq!(next["permission_level"], "workspace_readonly");
+    assert_eq!(
+        next["historical_boundary"]["allowed_tools"],
+        original["historical_boundary"]["allowed_tools"]
+    );
+    assert!(next["historical_boundary"]["approval_id"].is_null());
+    assert!(next["historical_boundary"]["actor"].is_null());
+}
+
+#[tokio::test]
+async fn pre_harness_development_keeps_the_same_legacy_mode_on_retry() {
+    let (first, next) = retried(&Case::boundary("pre-harness")).await;
+    assert_eq!(
+        first["harness"],
+        json!({"mode":"standard","source":"default","version":1})
+    );
+    assert_eq!(next["harness"], first["harness"]);
+}
+
+#[tokio::test]
+async fn legacy_replay_never_pins_a_later_message_from_the_same_millisecond() {
+    use zeekagent_storage::conversations::{NewMessage, append_message};
+    let case = Case::build(true);
+    let (store, run, item) = historical(&case).await;
+    let saved = item["saved_at"].as_str().unwrap();
+    let utc = saved.trim_end_matches("+00:00").trim_end_matches('Z');
+    let later = if utc.contains('.') {
+        format!("{utc}1Z")
+    } else {
+        format!("{utc}.0000001Z")
+    };
+    let seen = saved.to_owned();
+    let source = run.clone();
+    let ids = store
+        .write(move |db| {
+            [seen, later]
+                .map(|at| {
+                    let mut req = Call::new("append");
+                    req.now = at;
+                    let record = append_message(
+                        db,
+                        &req,
+                        NewMessage {
+                            session_id: source["session_id"].as_str().unwrap(),
+                            turn_id: source["turn_id"].as_str(),
+                            invocation_id: None,
+                            attempt_id: None,
+                            role: "assistant",
+                            agent_name: None,
+                            status: "completed",
+                            blocks: vec![json!({"type":"text","text":"Separate version."})],
+                            source_ids: vec![],
+                        },
+                    )?;
+                    Ok(record["id"].as_str().unwrap().to_owned())
+                })
+                .into_iter()
+                .collect::<zeekagent_storage::Result<Vec<_>>>()
+        })
+        .await
+        .unwrap();
+    let summary = replay(&store, &run, &item, None).await.unwrap();
+    let included = store
+        .read(move |db| {
+            let mut rows =
+                db.prepare("SELECT message_id FROM zeek_replay_sources WHERE preview_id=?")?;
+            let saved = rows
+                .query_map([summary["id"].as_str()], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(ids.iter().map(|id| saved.contains(id)).collect::<Vec<_>>())
+        })
+        .await
+        .unwrap();
+    assert_eq!(included, [true, false]);
+    store.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn managed_legacy_replay_requires_the_reviewed_owner_and_a_new_grant() {
+    let case = Case::boundary("managed");
+    let (db, run, item) = historical(&case).await;
+    let preview = replay(&db, &run, &item, None).await.unwrap();
+    let accepted = replay(&db, &run, &item, Some(&preview))
+        .await
+        .expect("issued current grant");
+    let mut check = Call::new("claim");
+    check.epoch = db.epoch().into();
+    db.write(move |conn| {
+        let lease = execution::claim(conn, &check, "test", execution::Limits::new(1))?
+            .expect("controlled continuation");
+        assert_eq!(accepted["run_id"], lease.run_id);
+        let before = &run["execution_limit"];
+        let live = &lease.run["execution_limit"];
+        assert_eq!(live["work_item_id"], before["work_item_id"]);
+        assert_ne!(live["id"], before["id"]);
+        assert_ne!(live["mandate_id"], before["mandate_id"]);
+        assert_eq!(
+            lease.configuration["permission_level"],
+            "workspace_readonly"
+        );
+        assert_eq!(lease.run["pending_approval_ids"], json!([]));
+        assert_eq!(
+            lease.configuration["mandate"]["source_passages"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(lease.configuration["mandate"]["id"], live["mandate_id"]);
+        assert_eq!(
+            execution::replay_source(conn, &check, &lease)?.unwrap()["reference"],
+            item["checkpoint_ref"]
+        );
+        Ok(())
+    })
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn managed_legacy_replay_rejects_a_task_still_marked_for_restore_review() {
+    let case = Case::boundary("managed-open");
+    let (app, run, record) = historical(&case).await;
+    let preview = replay(&app, &run, &record, None).await.unwrap();
+    let refusal = replay(&app, &run, &record, Some(&preview))
+        .await
+        .unwrap_err();
+    assert_eq!(refusal.status, 409);
+    app.shutdown().await.unwrap();
 }

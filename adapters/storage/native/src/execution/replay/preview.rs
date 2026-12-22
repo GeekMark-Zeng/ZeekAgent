@@ -75,6 +75,42 @@ fn checked(db: &Connection, req: &Call) -> Result<(Run, Value)> {
     Ok((source, saved))
 }
 
+/// SQLite's Julian-day comparison rounds timestamps to milliseconds. The
+/// legacy framework recorded finer precision, so a coarse candidate can
+/// still belong to a later update. Never silently unfreeze a fork version.
+fn legacy_message(
+    db: &Connection,
+    raw: &str,
+    pinned: bool,
+    until: time::OffsetDateTime,
+) -> Result<Option<(Value, usize)>> {
+    let item: Value = serde_json::from_str(raw)?;
+    let eligible = |row: &Value| -> Result<bool> {
+        Ok(conversations::timestamp(field(row, "updated_at")?)? <= until)
+    };
+    if eligible(&item)? {
+        return Ok(Some((item, raw.len())));
+    }
+    if pinned {
+        return Ok(None);
+    }
+    let mut versions = db.prepare_cached(
+        "SELECT snapshot_json FROM zeek_message_versions WHERE message_id=? AND version<? ORDER BY version DESC"
+    )?;
+    let mut rows = versions.query(params![
+        field(&item, "id")?,
+        item["version"].as_i64().ok_or_else(changed)?
+    ])?;
+    while let Some(row) = rows.next()? {
+        let data = row.get_ref(0)?.as_str().map_err(|_| changed())?;
+        let earlier: Value = serde_json::from_str(data)?;
+        if eligible(&earlier)? {
+            return Ok(Some((earlier, data.len())));
+        }
+    }
+    Ok(None)
+}
+
 fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
     let mut input = conversations::current(db, "turn", &run.turn)?["input"].clone();
     let settings = &settings::read(db)?["forks"];
@@ -86,8 +122,13 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
         .ok_or_else(rejected)?;
     let cut = &saved["message_boundary"];
     let at = field(saved, "created_at")?;
+    let generation = saved["generation"].as_i64().ok_or_else(changed)?;
+    let until = cut["version"]
+        .is_null()
+        .then(|| conversations::timestamp(at))
+        .transpose()?;
     let mut selected=db.prepare_cached(
-        "SELECT v.snapshot_json,m.turn_id,m.role,l.ordinal FROM zeek_session_messages l
+        "SELECT v.snapshot_json,m.turn_id,l.frozen_version IS NOT NULL FROM zeek_session_messages l
           JOIN zeek_messages m ON m.id=l.message_id
           JOIN zeek_message_versions v ON v.message_id=l.message_id AND v.version=coalesce(l.frozen_version,(
             SELECT max(p.version) FROM zeek_message_versions p WHERE p.message_id=l.message_id
@@ -102,7 +143,7 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
             AND (t.id IS NOT ?2 OR m.invocation_id IS NULL OR EXISTS(
                 SELECT 1 FROM zeek_invocations WHERE id=m.invocation_id AND run_id=?7))
             AND NOT EXISTS(SELECT 1 FROM zeek_invocations WHERE id=m.invocation_id AND parent_id IS NOT NULL)
-            AND json_extract(v.snapshot_json,'$.status')='completed'
+            AND (?4 IS NULL OR json_extract(v.snapshot_json,'$.status')='completed')
           ORDER BY l.ordinal")?;
     let epoch = run.config["context_epoch"].as_i64().unwrap_or(0);
     let mut rows = selected.query(params![
@@ -119,12 +160,22 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
     let mut original = false;
     let mut support = Vec::new();
     while let Some(row) = rows.next()? {
-        let raw: String = row.get(0)?;
-        bytes = bytes.checked_sub(raw.len() as u64).ok_or_else(rejected)?;
+        let raw = row.get_ref(0)?.as_str().map_err(|_| changed())?;
+        let (item, size) = if let Some(until) = until {
+            let Some((eligible, size)) = legacy_message(db, raw, row.get(2)?, until)? else {
+                continue;
+            };
+            if eligible["status"] != "completed" {
+                continue;
+            }
+            (eligible, size)
+        } else {
+            (serde_json::from_str(raw)?, raw.len())
+        };
+        bytes = bytes.checked_sub(size as u64).ok_or_else(rejected)?;
         if refs.len() as u64 >= count {
             return Err(rejected());
         }
-        let item: Value = serde_json::from_str(&raw)?;
         let same = row.get::<_, Option<String>>(1)?.as_deref() == Some(&run.turn);
         if digest(&item["content_blocks"])? != item["content_digest"] {
             return Err(changed());
@@ -154,7 +205,7 @@ fn transcript(db: &Connection, run: &Run, saved: &Value) -> Result<Value> {
             let extra: Value = serde_json::from_str(&text)?;
             if extra["applied_generation"]
                 .as_i64()
-                .is_none_or(|g| g > run.generation)
+                .is_none_or(|g| g <= 0 || g > generation)
             {
                 continue;
             }

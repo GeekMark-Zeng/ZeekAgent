@@ -18,7 +18,7 @@ fn verify(db: &Connection, req: &Call, job: &JobLease) -> Result<()> {
     if source(db, &req.epoch, input, &data["request"])? != data["scope"] {
         return Err(conflict("source_changed"));
     }
-    project::valid(db, data)?;
+    project::valid(db, job)?;
     crate::history::cutover::check_workspace(db, Path::new(field(&data["binding"], "path")?))?;
     Ok(())
 }
@@ -140,7 +140,7 @@ fn publish(
         };
         (field(&created.body, "id")?.to_owned(), outcome)
     };
-    project::complete(db, req, &job.payload, &workspace)?;
+    project::complete(db, req, job, &workspace)?;
     let receipt = json!({"kind":"workspace_registration","outcome":outcome,"root_path":path,
         "workspace_id":workspace,"source_input_id":job.payload["scope"]["source_input_id"]});
     execution::complete_job(db, req, job, "succeeded", receipt, vec![])?;

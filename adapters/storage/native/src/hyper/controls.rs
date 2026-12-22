@@ -60,10 +60,7 @@ fn control(db: &Connection, req: &Call, mut item: Value) -> Result<Reply> {
     }
     if (detach && item["management_state"] != "detached") || item["intent"] != next {
         if detach && let Some(run) = item["run_id"].as_str() {
-            let (r,c):(String,String)=db.query_row("SELECT r.snapshot_json,c.snapshot_json FROM zeek_runs r
-                JOIN zeek_config_snapshots c ON r.config_snapshot_id=c.id WHERE r.id=? AND r.session_id=?",
-                params![run,item["session_id"].as_str()],|r|Ok((r.get(0)?,r.get(1)?)))?;
-            dispatch::validate_mandate(db, &serde_json::from_str(&r)?, &serde_json::from_str(&c)?)?;
+            execution::managed_permission(db, run, field(&item, "session_id")?, id)?;
         }
         if next == "stopped"
             && let Some(run) = item["run_id"].as_str()
@@ -109,6 +106,9 @@ fn control(db: &Connection, req: &Call, mut item: Value) -> Result<Reply> {
         }
         if !detach && next == "active" {
             delivery::complete(db, req, &goal)?;
+        }
+        if detach || next != "paused" {
+            delivery::settled(db, req, &goal)?;
         }
         item = changed(db, req, id, &goal)?;
     }

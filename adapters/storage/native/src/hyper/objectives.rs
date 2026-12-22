@@ -276,6 +276,10 @@ pub(super) fn create_input(
     let input = new_id("instruction");
     let delivery = json!({"delivery_state":if directory_only{"workspace_registration"}else if active{"pending"}else{"held"}});
     let mut stored = body.clone();
+    stored
+        .as_object_mut()
+        .ok_or_else(|| invalid("user_input"))?
+        .remove("directory_binding");
     stored["directory_control"] = objectives::get(db, &id)?["control_epoch"].clone();
     db.execute("INSERT INTO zeek_hyper_inputs(id,objective_id,input_revision,issuer_kind,text,request_json,created_at,
         delivery_json) VALUES(?,?,?,'user',?,?,?,?)",params![input,id,rev,text,stored.to_string(),req.now,delivery.to_string()])?;
@@ -444,6 +448,7 @@ fn control(db: &Connection, req: &Call, id: &str, brief: bool) -> Result<Reply> 
         if next == "active" {
             followup::resume(db, req, id)?;
             delivery::complete(db, req, id)?;
+            delivery::settled(db, req, id)?;
         }
         changed(db, req, id)?
     } else {

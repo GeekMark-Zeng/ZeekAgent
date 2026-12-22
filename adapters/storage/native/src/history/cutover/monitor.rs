@@ -29,6 +29,10 @@ pub(crate) fn attach(profile: &mut Profile) -> Result<Option<Admission>> {
         return Ok(None);
     }
     let db = Profile::reader(&profile.file)?;
+    // Opening the writer switches SQLite to WAL and changes its header.
+    // Reject any inactive transfer or backup before that can happen. The
+    // writer repeats the same check in its own exclusive admission step.
+    super::super::ready(&db)?;
     let Some(saved) = registered(&db)? else {
         return Ok(None);
     };

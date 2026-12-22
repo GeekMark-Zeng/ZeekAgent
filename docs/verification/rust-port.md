@@ -163,3 +163,19 @@ The fixed integration snapshot passed strict Clippy across all targets and 676 R
 The first complete review of a stopped `current-26` copy took 852.204 seconds, peaking at 170,934,272 bytes. Repeating the import took 279.567 seconds. An independent profile check took 261.776 seconds. The archive contains 61 workspaces, 174 sessions, 244 runs and 24,616 messages. Only 6 workspaces, 34 sessions, 66 runs, 4,108 messages and 631 retained checkpoints were visible. All 725 missing predecessors had matching signed retention boundaries. The rehearsal did not activate the database.
 
 Review identified an interrupted provider test, historical delegation contracts, outstanding write reservations and managed message restrictions. These require separate reconciliation. A provider test without a receipt stays unconfirmed. An old grant or a matching directory name alone cannot authorize new work.
+
+### Reconciliation and delivery replay
+
+A second conversion took 918.322 seconds and peaked at 168,116,224 bytes. Reconstructing the original instructions, data scopes and outstanding leases reduced four classes of review holds to the interrupted provider test alone. Archiving a probe preserves its unknown result. It cannot authorize a retry. The transfer still targets a stopped copy.
+
+| Case | Observation |
+| --- | --- |
+| [Managed replay](../../tooling/migration/native/tests/handoff/replay.rs) | A confirmed replay of completed work issued a fresh mandate with the original read-only ceiling. Pending review blocked execution. Input equality survived serializer whitespace or object key order, while all values and original passages remained significant. |
+| [Directory registration](../../tests/compatibility/test_native_workspace_registration.py) | A worker could finish before planning and leave a valid request awaiting directory selection. The planner now consumes the original receipt bound to that exact directory. Replacement and revocation prevent dispatch. Registering a file reports `not_directory` and leaves the file intact. |
+| [Five projects](../../tests/compatibility/test_native_batch_projects.py) | The 1,162-character request and 24 sealed files were verified by digest. The native tools reconstructed the projects in empty directories. The first incomplete browser sequence correctly prevented closure. After the missing click was added, two 52-step Chromium routes and the project commands supported 7/7 requirements. Archiving one workspace retained four results, invalidated two and reopened joint review. The 53 local protocol requests included no extra inference for progress messages. |
+
+The frozen follow-up passed 573 checks across storage, sandbox, coordination and migration plus strict workspace Clippy. Two additional managed replay cases used the original framework in an isolated fixture.
+
+## I · Candidate packaging
+
+The Windows directory includes six native executables, the pinned Windows broker and the browser SDK. Archive integrity, the packaged file inventory, Electron fuses and the CLI restart check passed. Only System32 was on the test service's PATH. The host still has project toolchains installed. This run does not establish clean-machine or user-profile cutover readiness.

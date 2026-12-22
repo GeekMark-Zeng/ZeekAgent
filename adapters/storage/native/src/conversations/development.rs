@@ -176,7 +176,11 @@ pub(super) fn route(
     let epoch = item["execution_epoch"]
         .as_i64()
         .ok_or_else(Error::unavailable)?;
-    let harness = item["harness"].clone();
+    let harness = if item["harness"].is_null() {
+        crate::execution::legacy::original_harness(conn, &id, session)?
+    } else {
+        item["harness"].clone()
+    };
     if harness["mode"] == "sim"
         && req.body["input"]["mentioned_agents"]
             .as_array()

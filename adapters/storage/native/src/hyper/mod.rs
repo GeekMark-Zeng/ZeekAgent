@@ -42,6 +42,7 @@ pub(crate) use dispatch::{
     Assignment, bind_continuation, bind_retry, continuation, retry_assignment,
 };
 pub use dispatch::{drive, validate_mandate};
+pub(crate) use notices::milestone;
 use pages::{flag, page, query};
 pub(crate) use replacement::after_resolution;
 pub use reports::submit as submit_report;

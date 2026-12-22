@@ -37,16 +37,53 @@ pub(in crate::hyper) fn attach(
     }
     let input = field(target, "source_input_id")?;
     proposal["scope"] = source(db, &req.epoch, input, &proposal["request"])?;
-    proposal["resolution"] = copy(target, &["id", "version", "workspace_reference", "state"]);
-    queue(db, req, &proposal)?;
+    // The explicit registration endpoint may have already created or even
+    // leased this job. Never change its payload or start another mkdir.
+    let receipt = queue(db, req, &proposal)?;
+    let id = field(&receipt, "job_id")?;
+    let stored: String = db
+        .query_row(
+            "SELECT payload_json FROM zeek_jobs WHERE id=?
+         AND kind='workspace_registration' AND status IN('queued','running')",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| conflict("registration_unavailable"))?;
+    if serde_json::from_str::<Value>(&stored)? != proposal {
+        return Err(conflict("directory_changed"));
+    }
+    let snapshot = copy(target, &["id", "version", "workspace_reference", "state"]);
+    let link =
+        json!({"job":id,"resolution":snapshot,"digest":crate::conversations::digest(&proposal)?});
+    if db.execute("UPDATE zeek_hyper_inputs SET request_json=json_set(request_json,'$.directory_binding',json(?))
+        WHERE id=? AND json_type(request_json,'$.directory_binding') IS NULL",
+        params![link.to_string(),input])?!=1{
+        return Err(conflict("ambiguous_registration"))
+    }
     Ok(())
 }
 
-pub(super) fn valid(db: &Connection, job: &Value) -> Result<Option<Value>> {
-    let expected = &job["resolution"];
-    if expected.is_null() {
-        return Ok(None);
+pub(super) fn valid(db: &Connection, lease: &execution::JobLease) -> Result<Option<Value>> {
+    let job = &lease.payload;
+    let raw: Option<String> = db
+        .prepare_cached(
+            "SELECT json_extract(request_json,'$.directory_binding')
+        FROM zeek_hyper_inputs WHERE id=? AND objective_id=?",
+        )?
+        .query_row(
+            [
+                field(&job["scope"], "source_input_id")?,
+                field(&job["scope"], "objective_id")?,
+            ],
+            |r| r.get(0),
+        )?;
+    let Some(raw) = raw else { return Ok(None) };
+    let link: Value = serde_json::from_str(&raw)?;
+    if link["job"] != lease.job_id || link["digest"] != crate::conversations::digest(job)? {
+        return Err(conflict("registration_changed"));
     }
+    let expected = &link["resolution"];
     let current = targets::get(
         db,
         field(&job["scope"], "objective_id")?,
@@ -64,8 +101,14 @@ pub(super) fn valid(db: &Connection, job: &Value) -> Result<Option<Value>> {
     Ok(Some(current))
 }
 
-pub(super) fn complete(db: &Connection, req: &Call, job: &Value, workspace: &str) -> Result<()> {
-    let Some(mut target) = valid(db, job)? else {
+pub(super) fn complete(
+    db: &Connection,
+    req: &Call,
+    lease: &execution::JobLease,
+    workspace: &str,
+) -> Result<()> {
+    let job = &lease.payload;
+    let Some(mut target) = valid(db, lease)? else {
         return Ok(());
     };
     let item = directory::registered(db)?

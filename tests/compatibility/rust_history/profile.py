@@ -20,7 +20,12 @@ def export_case(
 ) -> str:
     directory.mkdir()
     boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
-    source = asyncio.run(capture(directory, answer=answer, finished=finished, state=boundary))
+    if state in {"managed", "managed-open"}:
+        from tests.compatibility.rust_history.managed import managed
+
+        source = asyncio.run(managed(directory, complete=state == "managed"))
+    else:
+        source = asyncio.run(capture(directory, answer=answer, finished=finished, state=boundary))
     if state in {"probe-workspace", "probe-pin"}:
         with closing(sqlite3.connect(source)) as db, db:
             if state == "probe-workspace":
@@ -102,12 +107,16 @@ if __name__ == "__main__":
                 in {
                     "paused",
                     "waiting_input",
+                    "managed",
+                    "managed-open",
                     "waiting_approval",
                     "recovery_required",
                     "pruned",
                     "no-retention-proof",
                     "wrong-retention-proof",
                     "metadata",
+                    "pre-harness",
+                    "pre-harness-paused",
                     "probe",
                     "probe-operation",
                     "probe-workspace",

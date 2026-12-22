@@ -14,6 +14,22 @@ fn refused() -> Error {
     conflict("The original owner, policy, provider or permission boundary cannot be reconstructed.")
 }
 
+/// Runs from before the harness selector used the standard execution loop.
+/// Never infer that behavior from a missing current policy or a draft override.
+/// The old source configuration and development stay byte-for-byte intact.
+pub(crate) fn original_harness(db: &Connection, development: &str, session: &str) -> Result<Value> {
+    let (count, explicit): (i64, i64) = db.prepare_cached(
+        "SELECT count(*), count(json_extract(c.snapshot_json,'$.harness'))
+           FROM zeek_development_executions e JOIN zeek_history_runs h ON h.run_id=e.run_id
+           JOIN zeek_config_snapshots c ON c.id=h.config_id
+          WHERE e.development_id=? AND h.session_id=? AND json_extract(c.snapshot_json,'$.development_id')=?"
+    )?.query_row([development,session,development],|r| Ok((r.get(0)?,r.get(1)?)))?;
+    if count == 0 || explicit != 0 {
+        return Err(refused());
+    }
+    Ok(json!({"mode":"standard","source":"default","version":1}))
+}
+
 fn model(db: &Connection, owner: Option<&str>, old: &Value) -> Result<()> {
     let binding = &old["model_binding"];
     let expected = field(old, "model_ref")?;
@@ -106,7 +122,8 @@ pub(super) fn rebuild(db: &Connection, req: &Call, run: &Run, source: &Value) ->
             .as_array()
             .is_some_and(|v| !v.is_empty())
         || old["mcp_tools"].as_array().is_some_and(|v| !v.is_empty())
-        || !matches!(old["harness"]["mode"].as_str(), Some("sim" | "standard"))
+        || !old["harness"].is_null()
+            && !matches!(old["harness"]["mode"].as_str(), Some("sim" | "standard"))
     {
         return Err(refused().details(json!({"check":"execution_boundary"})));
     }
@@ -133,7 +150,7 @@ pub(super) fn rebuild(db: &Connection, req: &Call, run: &Run, source: &Value) ->
     if dev["active_run_id"] != run.id
         || dev["execution_epoch"] != old["development_epoch"]
         || dev["session_id"] != run.session
-        || dev["harness"]["mode"] != old["harness"]["mode"]
+        || dev["harness"] != old["harness"]
         || !matches!(policy["strategy"].as_str(), Some("standard" | "goal"))
         || old["verification_policy"] != *policy
         || !db
@@ -172,7 +189,11 @@ pub(super) fn rebuild(db: &Connection, req: &Call, run: &Run, source: &Value) ->
     config["development_id"] = json!(id);
     config["development_epoch"] = dev["execution_epoch"].clone();
     config["verification_policy"] = policy.clone();
-    config["harness"] = old["harness"].clone();
+    config["harness"] = if old["harness"].is_null() {
+        original_harness(db, id, &run.session)?
+    } else {
+        old["harness"].clone()
+    };
     config["historical_boundary"] = json!({"source":source,"allowed_tools":permission_tools,
         "permission_revision":super::super::permission_revision(db,&run.session)?});
     config["workflow_tools"] = json!([]);
@@ -282,9 +303,12 @@ pub(crate) fn restrict_replay(
         model(db, run.workspace.as_deref(), previous)?;
         narrow(&current, previous, frozen)?
     };
-    if previous["harness"].is_null() && frozen["harness"].is_null() {
-        frozen["harness"] = json!({"mode":"standard","source":"default","version":1});
-    } else if previous["harness"]["mode"] != frozen["harness"]["mode"] {
+    let expected = if legacy && previous["harness"].is_null() {
+        original_harness(db, field(previous, "development_id")?, session)?
+    } else {
+        previous["harness"].clone()
+    };
+    if frozen["harness"] != expected || expected.is_null() {
         return Err(refused());
     }
     frozen["historical_boundary"] = json!({"allowed_tools":allowed,

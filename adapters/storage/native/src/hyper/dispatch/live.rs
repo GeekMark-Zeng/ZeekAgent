@@ -163,6 +163,13 @@ pub(crate) fn begin(db: &Connection, req: &Call, lease: &execution::Lease) -> Re
             source_ids: vec![ticket.input.clone()],
         },
     )?;
+    crate::inference::direct::history::record_input(
+        db,
+        &lease.session_id,
+        &lease.turn_id,
+        &config,
+        Some(field(&msg, "id")?),
+    )?;
     crate::emit(
         db,
         req,

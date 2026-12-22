@@ -294,13 +294,9 @@ pub(super) fn supports(
     let Some(citations) = prior["citations"].as_array() else {
         return Ok(false);
     };
-    // A historical factual batch attached each versioned result verbatim
+    // A factual batch attaches each versioned result verbatim
     // to one deterministic finding. Partial passages cannot replace it.
-    let rollup = summary
-        == format!(
-            "Formal acceptance is complete for {} workspaces. The versioned workspace findings and verification evidence are attached below.",
-            subjects.len()
-        );
+    let rollup = summary == synthesis::factual_summary(subjects.len());
     if rollup
         && (subjects.len() < 2
             || requested.len() != 1

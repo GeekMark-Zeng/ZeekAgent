@@ -5,6 +5,7 @@ use crate::{Store, configuration, conversations as sessions};
 use std::sync::Arc;
 use tokio::sync::watch;
 
+mod legacy;
 pub(crate) mod live;
 const NEXT:&str="
 SELECT i.id,i.version,i.objective_id,i.workspace_id,i.source_input_id,i.detail_json,
@@ -167,18 +168,19 @@ pub fn validate_mandate(db: &Connection, run: &Value, config: &Value) -> Result<
     handoffs::validate_mandate(db, run, config)
 }
 
-fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(Call, Assignment)> {
+fn passages(db: &Connection, ticket: &Ticket, reissue: bool) -> Result<(Vec<Value>, Vec<String>)> {
     let mut claims = Vec::new();
     let mut lines = Vec::new();
     let mut stmt = db.prepare_cached(
         "SELECT a.id,a.start,a.end,a.detail_json,a.owner_task_id,i.text
           FROM zeek_hyper_requirements a JOIN zeek_hyper_inputs i ON a.source_input_id=i.id
-         WHERE a.objective_id=? AND i.id=? AND a.required=1 AND a.state IN ('awaiting_evidence','joint_evidence_required')
+         WHERE a.objective_id=? AND i.id=? AND a.required=1 AND (a.state IN ('awaiting_evidence','joint_evidence_required')
+             OR (?4 AND a.state IN ('local_verified','evidence_stale')))
           AND (a.owner_task_id=?3 OR coalesce(json_extract(a.detail_json,'$.separate_acceptance'),0)=1)
           AND EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.participants') p
                      WHERE json_extract(p.value,'$.task_id')=?3) ORDER BY a.start",
     )?;
-    let mut rows = stmt.query(params![ticket.goal, ticket.input, ticket.task])?;
+    let mut rows = stmt.query(params![ticket.goal, ticket.input, ticket.task, reissue])?;
     while let Some(row) = rows.next()? {
         let (start, end) = (row.get::<_, usize>(1)?, row.get::<_, usize>(2)?);
         let evidence: Value = serde_json::from_str(&row.get::<_, String>(3)?)?;
@@ -214,6 +216,30 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(C
     if lines.is_empty() {
         return Err(denied());
     }
+    Ok((claims, lines))
+}
+
+fn issue(
+    db: &Connection,
+    ticket: &Ticket,
+    claims: Vec<Value>,
+    permission: zeekagent_security::PermissionLevel,
+    routed: &str,
+) -> Result<Assignment> {
+    let base = &ticket.detail;
+    let mandate_id = new_id("mandate");
+    let mandate = json!({"id":mandate_id,"task_id":ticket.task,"workspace_id":ticket.workspace,
+        "location_epoch":base["location_epoch"],"objective_id":ticket.goal,"input_id":ticket.input,
+        "source_passages":claims,"objective_control_epoch":ticket.epoch,"settings_revision":base["settings_revision"],
+        "outcome":base["outcome"],"files":handoffs::declarations(db,&ticket.task,routed)?});
+    let limit = json!({"id":new_id("run_limit"),"work_item_id":ticket.task,"mandate_id":mandate_id,
+        "mandate_revision":base["settings_revision"],"permission_level":permission,"authorized_permission":base["permission_ceiling"],
+        "source_passages_verified":true,"development_history_only":false});
+    Ok(Assignment { mandate, limit })
+}
+
+fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(Call, Assignment)> {
+    let (claims, lines) = passages(db, ticket, false)?;
     let mode = &ticket.mode;
     let base = &ticket.detail;
     let mut preferences = base["requested_settings"].clone();
@@ -278,15 +304,8 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(C
     } else {
         sessions::prepare(db, &mut req)?;
     }
-    let mandate_id = new_id("mandate");
-    let mandate = json!({"id":mandate_id,"task_id":ticket.task,"workspace_id":ticket.workspace,
-        "location_epoch":base["location_epoch"],"objective_id":ticket.goal,"input_id":ticket.input,
-        "source_passages":claims,"objective_control_epoch":ticket.epoch,"settings_revision":base["settings_revision"],
-        "outcome":base["outcome"],"files":handoffs::declarations(db,&ticket.task,&routed)?});
-    let limit = json!({"id":new_id("run_limit"),"work_item_id":ticket.task,"mandate_id":mandate_id,
-        "mandate_revision":base["settings_revision"],"permission_level":permission,"authorized_permission":base["permission_ceiling"],
-        "source_passages_verified":true,"development_history_only":false});
-    Ok((req, Assignment { mandate, limit }))
+    let grant = issue(db, ticket, claims, permission, &routed)?;
+    Ok((req, grant))
 }
 
 fn admit(db: &Connection, ticket: &Ticket, req: Call, assignment: Assignment) -> Result<()> {
@@ -482,6 +501,12 @@ pub(crate) fn retry_assignment(db: &Connection, req: &Call, source: &str) -> Res
         .ok_or_else(||conflict("managed_assignment_superseded"))?;
     let run: Value = serde_json::from_str(&raw)?;
     let mut cfg: Value = serde_json::from_str(&frozen)?;
+    if run["graph_version"] != "zeek-native-v1" {
+        if !crate::history::legacy_config(db, source, field(&run, "config_digest")?, &frozen)? {
+            return Err(denied());
+        }
+        return legacy::reissue(db, req, &run, &cfg);
+    }
     live::restore(db, &run, &mut cfg)?;
     validate_mandate(db, &run, &cfg)?;
     let task = tasks::get(db, field(&cfg["mandate"], "task_id")?)?;
@@ -543,14 +568,25 @@ fn bind_next(
     let task = field(&grant.mandate, "task_id")?;
     let goal = field(&grant.mandate, "objective_id")?;
     let original = field(&grant.mandate, "input_id")?;
-    let replay:bool=db.query_row(
-        "SELECT old.turn_id<>fresh.turn_id FROM zeek_runs old JOIN zeek_runs fresh ON old.session_id=fresh.session_id
+    let (replay,before,after,same_owner):(bool,String,String,bool)=db.query_row(
+        "SELECT old.turn_id<>fresh.turn_id,a.input_json,b.input_json,
+                json_extract(old.snapshot_json,'$.development_id') IS NOT NULL AND
+                json_extract(old.snapshot_json,'$.development_id')=json_extract(fresh.snapshot_json,'$.development_id')
+         FROM zeek_runs old JOIN zeek_runs fresh ON old.session_id=fresh.session_id
          JOIN zeek_turns a ON a.id=old.turn_id AND a.session_id=old.session_id
          JOIN zeek_turns b ON b.id=fresh.turn_id AND b.session_id=fresh.session_id
-         WHERE old.id=? AND fresh.id=? AND (a.input_json=b.input_json OR
-            (? AND a.id<>b.id AND json_extract(old.snapshot_json,'$.development_id')=
-                      json_extract(fresh.snapshot_json,'$.development_id')))",params![source,run,personal],|r|r.get(0)
+         WHERE old.id=? AND fresh.id=?",[source,run],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))
     ).optional()?.ok_or_else(||conflict("retry_input_changed"))?;
+    // Older serializers used a different key order and whitespace. Compare
+    // the full strict documents. Do not erase fields or normalize prose.
+    if !(personal && replay && same_owner) && before != after {
+        let parse = |text: &str| {
+            zeekagent_domain::strict_json(text).map_err(|_| conflict("retry_input_changed"))
+        };
+        if parse(&before)? != parse(&after)? {
+            return Err(conflict("retry_input_changed"));
+        }
+    }
     if db.execute("INSERT INTO zeek_detached_executions(run_id,task_id,source_run_id)
         SELECT ?1,a.task_id,a.source_run_id FROM zeek_detached_executions a JOIN zeek_hyper_work_items w
         ON w.id=a.task_id AND w.run_id=a.source_run_id AND w.management_state='detached'
@@ -558,7 +594,10 @@ fn bind_next(
         return Ok(())
     }
     handoffs::rebind(db, req, goal, task, source)?;
-    if replay && !personal{
+    if grant.mandate["reissued_from"]==source{
+        if personal{return Err(denied())}
+        legacy::record(db,req,source,run,grant,replay)?;
+    }else if replay && !personal{
         if db.execute("INSERT INTO zeek_hyper_instructions(id,objective_id,work_item_id,input_id,session_id,run_id,
             message_id,message_version,message_digest,mandate_json,created_at)
             SELECT ?1,h.objective_id,h.work_item_id,h.input_id,h.session_id,r.id,

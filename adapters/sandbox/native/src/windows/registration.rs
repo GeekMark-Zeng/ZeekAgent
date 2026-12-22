@@ -37,6 +37,9 @@ impl DirectoryPin {
             .path
             .join(requested.file_name().ok_or(Error::FileScope)?);
         let directory = match fs::symlink_metadata(&path) {
+            Ok(entry) if entry.is_file() => {
+                return Err(io::Error::from(io::ErrorKind::NotADirectory).into());
+            }
             Ok(_) => Some(pins.directory(&path)?),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.into()),

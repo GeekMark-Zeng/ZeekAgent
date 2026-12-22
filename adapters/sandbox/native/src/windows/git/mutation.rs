@@ -101,6 +101,10 @@ fn selected(
     }
     let source = view.private.path().join("selected-paths");
     fs::write(&source, paths).map_err(io_status)?;
+    let original = view.private.path().join("index");
+    if present(&original)? {
+        fs::rename(original, view.private.path().join("user-index")).map_err(io_status)?;
+    }
     host.run(&["read-tree", &view.head], 128)?;
     let file = format!("--pathspec-from-file={}", source.to_str().ok_or(DENIED)?);
     host.run(
@@ -133,6 +137,25 @@ fn selected(
     {
         return Err(DENIED);
     }
+    Ok(())
+}
+
+/// Selection is built from HEAD, so the resulting tree never contains
+/// unrelated user staging. Update a second private copy of the actual index
+/// with just the HEAD-to-tree change. A two-tree merge refuses partial staging
+/// on a changed path and keeps unrelated index entries. It never checks out.
+fn update_index(view: &View<'_>, host: &Host<'_>, tree: &str) -> Local<()> {
+    let index = view.private.path().join("user-index");
+    if !present(&index)? {
+        let data = bytes(&view.private.path().join("index"), MAX_INDEX)?;
+        return fs::write(index, data).map_err(io_status);
+    }
+    host.run_with(
+        &["read-tree", "-i", "-m", &view.head, tree],
+        128,
+        &[("GIT_INDEX_FILE", index.to_str().ok_or(DENIED)?)],
+    )
+    .map_err(|code| if code == SOURCE { STALE } else { code })?;
     Ok(())
 }
 
@@ -171,6 +194,9 @@ pub(super) fn material(
     let tree = host.run(&["write-tree"], 128)?;
     let tree = hash(&tree)?;
     ordinary_tree(host, tree)?;
+    if paths.is_some() {
+        update_index(view, host, tree)?;
+    }
     let body = view.private.path().join("MESSAGE");
     fs::write(&body, message).map_err(io_status)?;
     let mut args = vec!["commit-tree", tree];
@@ -224,7 +250,7 @@ fn commit(
     let refresh = if copy {
         Some((
             Lock::new(scope, git, "index")?,
-            bytes(&view.private.path().join("index"), MAX_INDEX)?,
+            bytes(&view.private.path().join("user-index"), MAX_INDEX)?,
         ))
     } else {
         None

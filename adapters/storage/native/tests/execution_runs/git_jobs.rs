@@ -268,8 +268,7 @@ async fn worktree_commit_uses_the_union_of_the_frozen_project_and_current_select
     .await
 }
 
-#[tokio::test]
-async fn a_lost_git_receipt_requires_the_exact_prepared_head_and_never_repeats_the_commit() {
+async fn lost_receipt(abort: bool) {
     use zeekagent_storage::{artifacts, effects};
     setup(async |svc|{
         let (path,ws,head)=fixture(svc).await?;
@@ -308,11 +307,25 @@ async fn a_lost_git_receipt_requires_the_exact_prepared_head_and_never_repeats_t
         req.body=json!({"expected_version":op["version"],"action_digest":op["action_digest"],"outcome":"confirmed_succeeded",
             "note":"Verified the branch.","evidence_artifact_ids":[evidence["id"]],
             "result":{"kind":"git","operation_id":op["id"],"branch":"main","head":head,"diagnostics":[]}});
+        if abort {
+            req.body["outcome"]=json!("abort");
+            req.body.as_object_mut().unwrap().remove("result");
+        }
         let profile=svc.store.directory().to_owned();
         let prepared=svc.store.read(move |db|{
             effects::prepare_resolution(db,&mut req,&profile)?;
             Ok(req)
         }).await?;
+        if abort {
+            svc.write(move|db,_| effects::handle(db,&prepared)).await?;
+            let closed=status(svc,&id).await?;
+            assert_eq!(closed["status"],"failed");
+            assert!(closed["result"].is_null());
+            svc.start("Check independent work",Some(&ws),false).await?;
+            copies::capture(svc).await?;
+            assert_eq!(git(&path,&["rev-list","--count","HEAD"]),"2");
+            return Ok(());
+        }
         let mut prepared=svc.write(move|db,_|{
             assert_eq!(effects::handle(db,&prepared).err().unwrap().status,422);
             Ok(prepared)
@@ -324,4 +337,14 @@ async fn a_lost_git_receipt_requires_the_exact_prepared_head_and_never_repeats_t
         assert_eq!(git(&path,&["rev-list","--count","HEAD"]),"2");
         Ok(())
     }).await
+}
+
+#[tokio::test]
+async fn a_lost_git_receipt_requires_the_exact_prepared_head_and_never_repeats_the_commit() {
+    lost_receipt(false).await;
+}
+
+#[tokio::test]
+async fn aborting_an_interrupted_git_job_keeps_the_outcome_unclaimed_and_frees_the_workspace() {
+    lost_receipt(true).await;
 }

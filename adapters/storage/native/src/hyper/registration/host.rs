@@ -42,6 +42,11 @@ impl Guard {
                 {
                     refuse("directory_missing", 422)
                 }
+                zeekagent_sandbox::Error::Preparation(e)
+                    if e.kind() == std::io::ErrorKind::NotADirectory =>
+                {
+                    refuse("not_directory", 422)
+                }
                 _ => refuse("invalid_root", 422),
             })
     }

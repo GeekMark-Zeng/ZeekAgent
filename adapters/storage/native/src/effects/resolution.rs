@@ -250,6 +250,11 @@ pub(super) fn resolve(db: &Connection, req: &Call) -> Result<Reply> {
         )?;
     }
     let updated = ledger::update(db, req, op, status, value, None)?;
+    if updated["normalized_action"]["kind"] == "git"
+        && let Some(job) = updated["job_id"].as_str()
+    {
+        crate::execution::reconcile_git_job(db, req, job)?;
+    }
     if let Some(run) = updated["run_id"].as_str() {
         let scope = db.query_row(
             "SELECT session_id,turn_id,generation FROM zeek_runs WHERE id=?",

@@ -48,16 +48,29 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let results = flag(req, "include_execution_summaries")?;
     let mut stmt=db.prepare_cached(
         "SELECT n.id,n.objective_id,g.title,n.purpose,n.subject_id,n.state,n.semantic_revision,n.read_revision,
-         n.published_at,n.sources_json,n.extras_json FROM zeek_hyper_notifications n
+         n.published_at,n.sources_json,n.extras_json,g.review_required FROM zeek_hyper_notifications n
          JOIN zeek_hyper_objectives g ON g.id=n.objective_id
          JOIN zeek_hyper_conversations c ON c.id=g.conversation_id
          WHERE c.deleted_at IS NULL AND (?1 IS NULL OR n.objective_id=?1) AND (?2 IS NULL OR g.conversation_id=?2)
+           AND (?3 OR n.purpose NOT IN ('milestone','execution_summary'))
          ORDER BY n.published_at DESC,n.ordinal DESC")?;
-    let mut rows = stmt.query([query(req, "objective_id"), query(req, "conversation_id")])?;
+    let mut rows = stmt.query(params![
+        query(req, "objective_id"),
+        query(req, "conversation_id"),
+        results
+    ])?;
     let (mut unread_count, mut reminders) = (0u64, 0u64);
     let mut items = Vec::new();
     while let Some(row) = rows.next()? {
-        let state: String = row.get(5)?;
+        let state: String = if row.get::<_, bool>(11)?
+            && matches!(
+                row.get::<_, String>(3)?.as_str(),
+                "execution_summary" | "milestone"
+            ) {
+            "review_required".into()
+        } else {
+            row.get(5)?
+        };
         let (version, seen) = (row.get::<_, i64>(6)?, row.get::<_, i64>(7)?);
         let new = version > seen && !matches!(state.as_str(), "resolved" | "unavailable");
         let open = matches!(state.as_str(), "pending" | "review_required");
@@ -66,7 +79,7 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
         if (unread && !new) || (pending && !open) {
             continue;
         }
-        let sources: Vec<Value> = if state == "unavailable" {
+        let sources: Vec<Value> = if matches!(state.as_str(), "unavailable" | "review_required") {
             vec![]
         } else {
             serde_json::from_str(&row.get::<_, String>(9)?)?
@@ -79,12 +92,17 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
         if previews {
             item["stage_previews"] = json!(sources.iter().take(3).collect::<Vec<_>>());
         }
-        if results && extras["execution_summary"].is_array() {
+        if results && state == "recorded" && extras["execution_summary"].is_array() {
+            item["source_count"] =
+                json!(extras["execution_summary"].as_array().map_or(0, Vec::len));
             item["execution_summary"] = extras["execution_summary"].clone();
         }
         items.push(item);
     }
     let mut data = page(db, req, items)?;
+    if results {
+        visible_summaries(db, &mut data)?;
+    }
     data["unread_count"] = json!(unread_count);
     if flag(req, "include_reminder_count")? {
         data["reminder_count"] = json!(reminders);
@@ -160,5 +178,178 @@ pub(super) fn mark_seen(db: &Connection, chat: &str, goal: Option<&str>, upto: i
          AND EXISTS(SELECT 1 FROM zeek_hyper_activity a WHERE a.conversation_id=?2
            AND a.objective_id IS ?1 AND a.ordinal<=?3 AND a.message_id=n.id AND a.revision=n.semantic_revision)",
         params![goal,chat,upto])?;
+    Ok(())
+}
+
+struct Publication<'a> {
+    purpose: &'a str,
+    subject: &'a str,
+    key: &'a str,
+    sources: &'a [Value],
+    extra: Value,
+    revision: i64,
+}
+
+/// Extra conversation facts are immutable within their publication batch.
+/// A replay must not create a second message, even after the first was read.
+fn once(db: &Connection, req: &Call, goal: &str, publication: Publication<'_>) -> Result<()> {
+    let Publication {
+        purpose,
+        subject,
+        key,
+        sources,
+        extra,
+        revision,
+    } = publication;
+    let chat = visible(db, goal)?;
+    let id = new_id("notice");
+    let seen = if purpose == "execution_summary" {
+        revision
+    } else {
+        0
+    };
+    if db.execute(
+        "INSERT INTO zeek_hyper_notifications(id,objective_id,purpose,subject_id,state,
+          semantic_revision,read_revision,published_at,sources_json,extras_json,publication)
+         VALUES(?,?,?,?,'recorded',?,?,?,?,?,?)
+         ON CONFLICT(objective_id,purpose,subject_id,publication) DO NOTHING",
+        params![
+            id,
+            goal,
+            purpose,
+            subject,
+            revision,
+            seen,
+            req.now,
+            serde_json::to_string(sources)?,
+            extra.to_string(),
+            key
+        ],
+    )? == 1
+    {
+        if seen == 0 {
+            conversations::activity(db, req, &chat, Some(goal), &id, revision)?;
+        }
+        event(
+            db,
+            req,
+            "hyper.notification.published",
+            json!({"notification_id":id,"objective_id":goal,
+            "purpose":purpose,"state":"recorded","subject_id":subject,"semantic_revision":revision}),
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn summary(
+    db: &Connection,
+    req: &Call,
+    goal: &str,
+    revision: i64,
+    identity: &Value,
+    results: &[Value],
+) -> Result<()> {
+    let key = crate::conversations::digest(&json!([req.epoch, goal, revision, identity]))?;
+    once(
+        db,
+        req,
+        goal,
+        Publication {
+            purpose: "execution_summary",
+            subject: goal,
+            key: &key,
+            sources: &[],
+            extra: json!({"execution_summary":results}),
+            revision,
+        },
+    )
+}
+
+pub(crate) fn milestone(
+    db: &Connection,
+    req: &Call,
+    lease: &execution::Lease,
+    stage: &str,
+    count: usize,
+) -> Result<()> {
+    let Some(task) = lease.run["execution_limit"]["work_item_id"]
+        .as_str()
+        .filter(|_| count > 0)
+    else {
+        return Ok(());
+    };
+    let Some((goal,source))=db.prepare_cached(
+        "SELECT g.id,json_object('kind','run','id',r.id,'version',r.version,'run_id',r.id,
+         'generation',r.generation,'task_id',t.id,'workspace_id',w.id,'workspace_name',w.display_name,
+         'session_id',s.id,'milestone',?5,'count',?6)
+         FROM zeek_hyper_work_items t JOIN zeek_hyper_objectives g ON g.id=t.objective_id
+         JOIN zeek_hyper_conversations c ON c.id=g.conversation_id AND c.deleted_at IS NULL
+         JOIN zeek_workspaces w ON w.id=t.workspace_id AND w.archived_at IS NULL AND w.deleted_at IS NULL
+           AND w.location_epoch=json_extract(t.detail_json,'$.location_epoch')
+         JOIN zeek_sessions s ON s.id=t.session_id AND s.workspace_id=w.id AND s.archived_at IS NULL AND s.deleted_at IS NULL
+         JOIN zeek_runs r ON r.id=t.run_id AND r.session_id=s.id AND r.status='running'
+         WHERE t.id=?1 AND r.id=?2 AND r.generation=?3 AND r.worker_owner=?4
+           AND g.intent='active' AND g.review_required=0 AND t.management_state='managed' AND t.intent='active'
+           AND json_extract(r.snapshot_json,'$.execution_limit.work_item_id')=t.id"
+    )?.query_row(params![task,lease.run_id,lease.generation,lease.token,stage,count],
+       |r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?else{return Ok(())};
+    let subject = format!("{}:{stage}", lease.run_id);
+    let key = crate::conversations::digest(&json!([task, lease.run_id, lease.generation, stage]))?;
+    once(
+        db,
+        req,
+        &goal,
+        Publication {
+            purpose: "milestone",
+            subject: &subject,
+            key: &key,
+            sources: &[serde_json::from_str(&source)?],
+            extra: json!({}),
+            revision: 1,
+        },
+    )
+}
+
+/// Preserve the recorded result when a workspace is archived, but drop the
+/// navigation target and any diagnosis that can no longer be inspected.
+fn visible_summaries(db: &Connection, page: &mut Value) -> Result<()> {
+    let Some(rows) = page["items"].as_array_mut() else {
+        return Ok(());
+    };
+    if !rows.iter().any(|r| r["execution_summary"].is_array()) {
+        return Ok(());
+    }
+    let links = rows
+        .iter()
+        .flat_map(|r| r["execution_summary"].as_array().into_iter().flatten())
+        .filter_map(|r| Some((r["workspace_id"].as_str()?, r["session_id"].as_str()?)))
+        .collect::<Vec<_>>();
+    let valid=db.prepare_cached(
+        "SELECT s.id,w.id FROM json_each(?) x
+         JOIN zeek_sessions s ON s.id=json_extract(x.value,'$[1]') AND s.archived_at IS NULL AND s.deleted_at IS NULL
+         JOIN zeek_workspaces w ON s.workspace_id=w.id AND w.id=json_extract(x.value,'$[0]')
+          AND w.archived_at IS NULL AND w.deleted_at IS NULL"
+    )?.query_map([serde_json::to_string(&links)?],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?)))?
+        .collect::<rusqlite::Result<std::collections::BTreeMap<_,_>>>()?;
+    for notice in rows {
+        if let Some(results) = notice
+            .get_mut("execution_summary")
+            .and_then(Value::as_array_mut)
+        {
+            for result in results {
+                if !result["session_id"]
+                    .as_str()
+                    .and_then(|s| valid.get(s))
+                    .is_some_and(|w| result["workspace_id"] == *w)
+                {
+                    result["session_id"] = Value::Null;
+                    result
+                        .as_object_mut()
+                        .ok_or_else(Error::unavailable)?
+                        .remove("verification_issue");
+                }
+            }
+        }
+    }
     Ok(())
 }

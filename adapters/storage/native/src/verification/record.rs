@@ -67,6 +67,10 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         return Err(conflict());
     }
     let prior = current(db, &lease.run_id)?;
+    if prior.is_none() && !lease.run["execution_limit"].is_null() {
+        let count = frozen.changes["files"].as_array().map_or(0, Vec::len);
+        crate::hyper::milestone(db, req, lease, "checking", count)?;
+    }
     if let Some(doc) = &prior
         && doc["version"] == result.version
     {
@@ -274,6 +278,17 @@ fn admit(
     if db.execute("INSERT INTO zeek_verification_admissions(run_id,generation,input_revision,action,operation_key,
         source_id,invocation_id,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
         params![lease.run_id,lease.generation,input,action,decision.operation_key,id,actor,req.now])?==1{
+        if !lease.run["execution_limit"].is_null(){
+            let fixing=decision.next==Next::RepairProduct;
+            let report=&doc["checkpoint"];
+            let count=if fixing{
+                report["findings"].as_array().into_iter().flatten()
+                    .filter(|item|item.as_str().is_some_and(|s|!s.trim().is_empty())).count()
+            }else if report["status"]=="blocked"{
+                report["acceptance_items"].as_array().into_iter().flatten().filter(|v|v["status"]=="blocked").count()
+            }else{0};
+            crate::hyper::milestone(db,req,lease,if fixing{"repairing"}else{"rechecking"},count)?;
+        }
         return Ok(true)
     }
     if !db.prepare_cached("SELECT 1 FROM zeek_verification_admissions WHERE run_id=? AND generation=?

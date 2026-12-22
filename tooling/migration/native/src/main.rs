@@ -15,6 +15,7 @@ use thiserror::Error;
 use zeekagent_history::{History, Manifest};
 use zeekagent_storage::history;
 use zeekagent_storage::history::cutover;
+mod views;
 
 #[derive(clap::Args)]
 struct Bound {
@@ -170,6 +171,9 @@ enum Command {
         target: PathBuf,
         #[arg(long)]
         review_sha256: String,
+        /// Read Studio's visible workspaces, chats, checkpoint pages, evidence and diffs.
+        #[arg(long)]
+        views: bool,
     },
     /// Authorize startup on a fully reviewed candidate. Cannot switch or delete the old installation.
     Activate {
@@ -343,10 +347,15 @@ fn execute(command: Command) -> Result<Value, Error> {
         Command::VerifyProfile {
             target,
             review_sha256,
+            views,
         } => {
-            let _view = history::Inspection::open(&target, &review_sha256)
+            let view = history::Inspection::open(&target, &review_sha256)
                 .map_err(stage("verify_profile"))?;
-            Ok(json!({"review_sha256":review_sha256,"integrity":"verified"}))
+            let mut result = json!({"review_sha256":review_sha256,"integrity":"verified"});
+            if views {
+                result["views"] = views::verify(&view)?;
+            }
+            Ok(result)
         }
         Command::Activate {
             target,

@@ -129,6 +129,12 @@ async fn workflow(
         .expect("expected an explicitly authorized continuation");
     assert_eq!(owner.run_id, run);
     assert_eq!(owner.session_id, session);
+    if scenario == "pre-harness-paused" {
+        assert_eq!(
+            owner.configuration["harness"],
+            json!({"mode":"standard","source":"default","version":1})
+        );
+    }
     assert!(claim(&store).await?.is_none());
     let current = owner.clone();
     let mut cmd = Call::new("load");
@@ -213,6 +219,12 @@ async fn a_pending_question_can_be_answered_once_on_the_new_runtime() {
 #[tokio::test]
 async fn interrupted_provider_waits_for_explicit_resume() {
     workflow("paused", "paused", false, None).await.unwrap();
+}
+#[tokio::test]
+async fn paused_before_a_harness_selector_resumes_only_with_explicit_confirmation() {
+    workflow("pre-harness-paused", "paused", false, None)
+        .await
+        .unwrap();
 }
 #[tokio::test]
 async fn rejecting_the_original_approval_never_reopens_its_file() {

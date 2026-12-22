@@ -21,7 +21,7 @@ mod authorities;
 mod exchange;
 mod recovery;
 pub(super) use authorities::preview_identity;
-pub(crate) use authorities::restrict_replay;
+pub(crate) use authorities::{original_harness, restrict_replay};
 pub use exchange::denied_by_history;
 pub(crate) use exchange::restored_calls;
 pub(crate) use recovery::prepare;

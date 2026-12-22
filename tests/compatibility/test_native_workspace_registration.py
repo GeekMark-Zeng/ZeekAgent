@@ -138,6 +138,18 @@ def test_unavailable_directory_keeps_the_existing_objective_unchanged(tmp_path):
         assert not missing.exists()
 
 
+def test_registering_a_file_reports_the_original_reason_without_touching_it(tmp_path):
+    target = tmp_path / "existing-file"
+    target.write_text("owner data", encoding="utf-8")
+    with native_client(tmp_path / "profile") as client:
+        epoch = configure(client, enabled=True)
+        source = submit(client, epoch, f'Register the workspace at "{target}".')
+        result = register(client, epoch, source, target, status=422)
+        assert result["error"]["details"]["reason"] == "not_directory"
+        assert not resource(client, "/workspaces")["items"]
+    assert target.read_text(encoding="utf-8") == "owner data"
+
+
 def test_profile_itself_is_never_registered_as_a_project(tmp_path):
     profile = tmp_path / "profile"
     with native_client(profile) as client:

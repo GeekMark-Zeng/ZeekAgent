@@ -8,7 +8,8 @@ const PROJECT:&str="SELECT json_object('id',t.id,'version',t.version,'workspace_
  t.detail_json,r.status,r.generation,d.status,b.status,p.intake,w.archived_at IS NOT NULL OR w.deleted_at IS NOT NULL,
  t.session_id IS NOT NULL AND (s.id IS NULL OR s.deleted_at IS NOT NULL OR s.archived_at IS NOT NULL),
  json_extract(r.snapshot_json,'$.checkpoint_ref.checkpoint_id'),json_extract(f.snapshot_json,'$.model_ref'),
- json_extract(f.snapshot_json,'$.permission_level'),json_extract(f.snapshot_json,'$.verification_policy.strategy'),
+ coalesce(json_extract(r.snapshot_json,'$.execution_limit.permission_level'),
+          json_extract(f.snapshot_json,'$.permission_level')),json_extract(f.snapshot_json,'$.verification_policy.strategy'),
  json_extract(f.snapshot_json,'$.harness.mode'),json_extract(f.snapshot_json,'$.reasoning_effort'),s.permission_level
  FROM zeek_hyper_work_items t JOIN zeek_hyper_objectives o ON t.objective_id=o.id
  JOIN zeek_hyper_conversations c ON o.conversation_id=c.id JOIN zeek_workspaces w ON w.id=t.workspace_id

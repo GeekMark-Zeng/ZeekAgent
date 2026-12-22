@@ -28,7 +28,7 @@ pub(super) fn record(
         .map(|s| s.text.as_str())
         .collect::<Vec<_>>();
     let state = json!({"public":{"requirements":lines,"status":"awaiting_evidence"},
-        "readonly":allocation.read_only});
+        "readonly":allocation.read_only,"factual":allocation.factual});
     db.execute("INSERT INTO zeek_hyper_synthesis(objective_id,input_revision,input_id,scope_json,state_json,review_id)
         VALUES(?,?,?,?,?,?)",params![goal,revision,input,serde_json::to_string(&allocation.conclusions)?,
         state.to_string(),new_id("decision")])?;
@@ -82,6 +82,27 @@ pub(super) fn view(db: &Connection, goal: &str) -> Result<Option<Value>> {
 }
 
 impl Pending {
+    fn append(&self, db: &Connection, outcomes: &mut Vec<Value>) -> Result<bool> {
+        let public = &self.state["public"];
+        let offset = outcomes.len();
+        for (k, line) in public["requirements"]
+            .as_array()
+            .ok_or_else(denied)?
+            .iter()
+            .enumerate()
+        {
+            let item = json!({"id":format!("{}-{}",self.id,k+1),"requirement":line,"required":true,
+                "state":"coordinator_verified","synthesis":public});
+            crate::configuration::validate_api("HyperDeliveryOutcome", &item)?;
+            outcomes.push(item);
+        }
+        if !validity::supports(db, &self.goal, public, outcomes)? {
+            outcomes.truncate(offset);
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
     fn save(&mut self, db: &Connection, req: &Call, job: Option<&str>) -> Result<()> {
         crate::configuration::validate_api("HyperSynthesis", &self.state["public"])?;
         let n = db.execute(
@@ -141,7 +162,7 @@ fn materials(db: &Connection, goal: &str, model: &Binding) -> Result<Vec<Value>>
                 .or_insert(item);
         }
     }
-    let mut q=db.prepare_cached("SELECT t.id,json_extract(c.snapshot_json,'$.permission_level'),
+    let mut q=db.prepare_cached("SELECT t.id,t.session_id,
             json_extract(c.snapshot_json,'$.execution_mode'),t.run_id,d.source_id
         FROM zeek_hyper_work_items t
         LEFT JOIN zeek_runs r ON r.id=t.run_id AND r.status='succeeded'
@@ -162,7 +183,8 @@ fn materials(db: &Connection, goal: &str, model: &Binding) -> Result<Vec<Value>>
             return Err(denied());
         };
         crate::verification::require_pass(db, &run, &source)?;
-        report["execution"] = json!({"permission_level":row.get::<_,String>(1)?,
+        let permission = execution::managed_permission(db, &run, &row.get::<_, String>(1)?, &id)?;
+        report["execution"] = json!({"permission_level":permission,
             "execution_mode":row.get::<_,Option<String>>(2)?,"verification_status":"completed"});
         reports.push(report);
     }
@@ -170,6 +192,12 @@ fn materials(db: &Connection, goal: &str, model: &Binding) -> Result<Vec<Value>>
         return Err(conflict("missing_decision_source"));
     }
     Ok(reports)
+}
+
+pub(super) fn factual_summary(count: usize) -> String {
+    format!(
+        "Formal acceptance is complete for {count} workspaces. The versioned workspace findings and verification evidence are attached below."
+    )
 }
 
 pub(super) fn finish(
@@ -183,20 +211,7 @@ pub(super) fn finish(
     };
     let public = &p.state["public"];
     match public["status"].as_str() {
-        Some("verified") => {
-            for (k, line) in public["requirements"]
-                .as_array()
-                .ok_or_else(denied)?
-                .iter()
-                .enumerate()
-            {
-                let item = json!({"id":format!("{}-{}",p.id,k+1),"requirement":line,"required":true,
-                    "state":"coordinator_verified","synthesis":public});
-                crate::configuration::validate_api("HyperDeliveryOutcome", &item)?;
-                outcomes.push(item);
-            }
-            Ok(true)
-        }
+        Some("verified") => p.append(db, outcomes),
         Some("awaiting_evidence") => {
             let Some(name) = config::model(db)? else {
                 p.block(db, req, "model_not_configured")?;
@@ -218,8 +233,23 @@ pub(super) fn finish(
                 p.block(db, req, "synthesis_execution_scope")?;
                 return Ok(false);
             }
-            p.state["public"]["status"] = json!("reviewing");
             p.stamp = Some(digest(&json!(rows))?);
+            if p.state["factual"] == true && p.revision == 1 {
+                // This is a verbatim index of verified findings. No new
+                // judgment or recommendation can be added here.
+                let citations = rows.iter().map(|row| json!({
+                    "source":reports::reference(row),"quote":row["summary"],"claim_numbers":[1]
+                })).collect::<Vec<_>>();
+                p.state = json!({"public":{"status":"verified","requirements":public["requirements"],
+                    "summary":factual_summary(rows.len()),"citations":citations}});
+                if !p.append(db, outcomes)? {
+                    p.block(db, req, "missing_decision_source")?;
+                    return Ok(false);
+                }
+                p.save(db, req, None)?;
+                return Ok(true);
+            }
+            p.state["public"]["status"] = json!("reviewing");
             p.queue(db, req, "draft", &binding, &name)?;
             Ok(false)
         }

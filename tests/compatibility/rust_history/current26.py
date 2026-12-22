@@ -21,6 +21,7 @@ from tests.api.test_run_execution import ProviderProbe, create_turn, wait_status
 from tests.integration.test_models import binding
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.config import AppSettings
+from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.service.bootstrap import create_app
 
 NOTE = "First committed attachment.\n" * 128
@@ -50,7 +51,10 @@ async def capture(
     root: Path, *, answer: bool = True, finished: bool = False, state: str = ""
 ) -> Path:
     prune = state == "pruned"
-    metadata = state == "metadata"
+    pre_harness = state in {"pre-harness", "pre-harness-paused"}
+    metadata = state in {"metadata", "pre-harness"}
+    if state == "pre-harness-paused":
+        state = "paused"
     interrupted = state in {"probe", "probe-operation", "probe-workspace", "probe-pin"}
     has_operation = state == "probe-operation"
     if prune or metadata or interrupted:
@@ -164,7 +168,15 @@ async def capture(
                             break
                         await asyncio.sleep(0.05)
             request = "Say hello." if finished else "Write a note and ask whether to keep it."
-            response = await create_turn(client, session["id"], "note", text=request)
+            # Preserve the old no-policy path through real development admission,
+            # graph execution, serialization and checkpoint retention.
+            policy = (
+                patch.object(HarnessPolicy, "select", return_value=None)
+                if pre_harness
+                else nullcontext()
+            )
+            with policy:
+                response = await create_turn(client, session["id"], "note", text=request)
             assert response.status_code == 202
             run = await wait_status(
                 client,

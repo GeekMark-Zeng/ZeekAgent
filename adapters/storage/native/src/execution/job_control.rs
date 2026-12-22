@@ -167,6 +167,39 @@ fn can_retry(db: &Connection, id: &str) -> Result<bool> {
     )?.exists([id])?)
 }
 
+/// An aborted Git operation is deliberately non-retryable. Once every
+/// effect has been reconciled, close its job and release the workspace in
+/// the very same transaction. Abort never manufactures a success receipt.
+pub(crate) fn reconcile_git_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
+    transaction(db, req)?;
+    let mut row = record(db, id)?;
+    if row.snapshot["kind"] != "git" || row.snapshot["status"] != "recovery_required"
+        || !db.prepare_cached(
+            "SELECT 1 FROM zeek_operations o JOIN zeek_operation_resolutions r ON r.operation_id=o.id
+              WHERE o.job_id=?1 AND o.status='failed' AND json_extract(r.request_json,'$.outcome')='abort'
+                AND NOT EXISTS(SELECT 1 FROM zeek_history_jobs WHERE job_id=?1 AND held=1)"
+        )?.exists([id])?
+    {
+        return Ok(());
+    }
+    match effects::ensure_settled(db, None, Some(id)) {
+        Ok(()) => (),
+        Err(e) if e.status == 409 => return Ok(()),
+        Err(e) => return Err(e),
+    }
+    approvals::withdraw(
+        db,
+        req,
+        None,
+        Some(id),
+        json!({"job_id":id,"session_id":row.payload["session_id"]}),
+    )?;
+    row.snapshot["approval_ids"] = json!([]);
+    row.snapshot["result"] = Value::Null;
+    release(db, req, row, "failed")?;
+    Ok(())
+}
+
 /// Only the startup owner may recover every active job. A model operation
 /// that left the process requires its original receipt before any restart.
 pub fn recover_jobs(db: &Connection, req: &Call) -> Result<Vec<Value>> {

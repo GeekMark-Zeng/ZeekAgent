@@ -67,7 +67,13 @@ async fn review_is_repeatable_and_never_activates_pending_work() {
     assert_eq!(report, history::status(&case.target).unwrap());
     let digest = report["review_sha256"].as_str().unwrap();
     assert!(history::activate(&case.target, digest).is_err());
+    let candidate = case.target.join("native.sqlite3");
+    let reviewed = fs::read(&candidate).unwrap();
     assert!(Store::open(case.target.clone()).await.is_err());
+    assert!(
+        fs::read(&candidate).unwrap() == reviewed,
+        "Refusing a review profile must not switch its SQLite journal mode or header."
+    );
     assert_eq!(original, fs::read(case.source.join("stopped.db")).unwrap());
 }
 
@@ -575,4 +581,33 @@ async fn offline_review_opens_the_same_change_set_page_as_the_service_without_cr
             .status,
         403
     );
+}
+
+#[test]
+fn reviewing_all_views_exposes_counts_without_publishing_content_or_opening_a_worker() {
+    let case = Case::new();
+    let review = case.import();
+    let digest = review["review_sha256"].as_str().unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_zeekagent-migrate"))
+        .args(["verify-profile", "--views", "--target"])
+        .arg(&case.target)
+        .args(["--review-sha256", digest])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let contents = String::from_utf8(result.stdout).unwrap();
+    let data: Value = serde_json::from_str(&contents).unwrap();
+    assert!(!contents.contains("note.txt") && !contents.contains("First committed attachment."));
+    assert_eq!(data["integrity"], "verified");
+    assert_eq!(data["views"]["workspaces"], 1);
+    assert_eq!(data["views"]["sessions"], 1);
+    assert_eq!(data["views"]["runs"], 1);
+    assert_eq!(data["views"]["checkpoints"], 5);
+    assert_eq!(data["views"]["diffs"], 1);
+    assert_eq!(data["views"]["omitted"], serde_json::json!({}));
+    assert_eq!(history::status(&case.target).unwrap(), review);
 }

@@ -6,6 +6,27 @@ use crate::{Call, Error, Result, hyper::handover};
 use rusqlite::Connection;
 use serde_json::json;
 use zeekagent_kernel::EffectState;
+use zeekagent_security::PermissionLevel;
+
+/// A private run adopted in progress keeps its original configuration
+/// digest. Read its authenticated live overlay before presenting a status
+/// or transferring control of the execution back to the workspace.
+pub(crate) fn managed_permission(
+    db: &Connection,
+    run_id: &str,
+    session: &str,
+    task: &str,
+) -> Result<PermissionLevel> {
+    let run = Run::load(db, run_id)?;
+    if !run.enabled
+        || run.session != session
+        || run.snapshot["execution_limit"]["work_item_id"] != task
+    {
+        return Err(super::conflict("The managed task owner changed."));
+    }
+    crate::hyper::validate_mandate(db, &run.snapshot, &run.config)?;
+    Ok(run.permission)
+}
 
 fn idle(db: &Connection, run: &Run) -> Result<bool> {
     let facts = run.facts(db)?;

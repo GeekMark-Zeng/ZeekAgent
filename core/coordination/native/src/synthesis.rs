@@ -29,6 +29,63 @@ pub struct Allocation {
     pub orders: Vec<Assignment>,
     pub conclusions: Vec<Assignment>,
     pub read_only: bool,
+    pub factual: bool,
+}
+
+/// An exact factual tail can replay signed findings. A recommendation,
+/// release judgment, extra action or partial batch still needs its own owner.
+fn factual_tail(
+    plan: &Plan,
+    source: &str,
+    orders: &[Assignment],
+    names: &BTreeSet<String>,
+) -> bool {
+    static BREAK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\r?\n[ \t]*\r?\n").unwrap());
+    static TAIL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+        r"(?i)^(?:(?:finally|lastly)[, ]+(?:please )?(?:report|list|summari[sz]e)\s+",
+        r"(?:the\s+)?(?:tested deliveries|deliverables|workspace results|test results)",
+        r"(?:[, ]+(?:and )?(?:arte?fact locations|test results|(?:known |remaining )?limitations))*\.?",
+        r"|(?:\u6700\u540e|\u6700\u7ec8)[ \uff0c,]*(?:\u8bf7)?(?:\u5206\u522b)?",
+        r"(?:\u5217\u51fa|\u6c47\u603b)(?:[\w]{1,4}\u9879)?\u4ea7\u7269\u7684?\u4f4d\u7f6e",
+        r"[\u3001\uff0c,](?:\u771f\u5b9e|\u5b9e\u9645)?\u6d4b\u8bd5\u7ed3\u679c",
+        r"(?:[\u548c\u3001\uff0c,](?:\u5269\u4f59|\u5df2\u77e5)?\u5c40\u9650)?",
+        r"(?:[\uff0c,]\s*\u7ed9\u51fa\u8de8\u5de5\u4f5c\u533a\u7684?\u4ea4\u4ed8\u7ed3\u8bba)?",
+        r"(?:[\uff0c,]\s*\u5e76?\u5bfc\u51fa(?:\u6b63\u5f0f)?(?:\u9a8c\u6536)?\u62a5\u544a)?\u3002?)$"
+    )).unwrap()
+    });
+    let [header, locals @ .., tail] = orders else {
+        return false;
+    };
+    if locals.len() < 2
+        || locals.len() != plan.proposals.len()
+        || names.len() != locals.len()
+        || !header.separate_acceptance
+        || header.participants.len() != locals.len()
+        || tail.owner.is_some()
+        || !tail.participants.is_empty()
+        || !TAIL.is_match(&tail.text)
+        || !independent::batch_order(source, &header.text, names)
+    {
+        return false;
+    }
+    let mut distinct = BTreeSet::new();
+    let assigned = locals.iter().all(|s| {
+        let Some(k) = s.owner else { return false };
+        s.participants == [k]
+            && distinct.insert(k)
+            && plan.proposals[k]
+                .workspace_reference
+                .as_ref()
+                .is_some_and(|name| {
+                    super::directory::mentioned(&normalized(&s.text), &normalized(name))
+                })
+    });
+    assigned
+        && BREAK
+            .split(source.trim())
+            .map(str::trim)
+            .eq(orders.iter().map(|s| s.text.as_str()))
 }
 
 fn conclusion(clause: &str) -> bool {
@@ -95,7 +152,10 @@ pub fn allocate(plan: &Plan, revision: u64, source: &str) -> Result<Allocation, 
         r.owner.is_some()
             && (ADDRESSED.is_match(&r.text) || r.owner.is_some_and(|o| anchored.contains_key(&o)))
     });
-    if addressed && DECISION.is_match(source) && !super::conversation::discussion(source) {
+    let factual = revision == 1 && factual_tail(plan, source, &orders, &names);
+    if factual {
+        conclusions.push(orders.pop().ok_or(Invalid::Unassigned)?);
+    } else if addressed && DECISION.is_match(source) && !super::conversation::discussion(source) {
         let mut frames = vec![];
         for row in &orders {
             if row.owner.is_some() || !row.participants.is_empty() {
@@ -122,6 +182,7 @@ pub fn allocate(plan: &Plan, revision: u64, source: &str) -> Result<Allocation, 
         orders,
         conclusions,
         read_only,
+        factual,
     })
 }
 
