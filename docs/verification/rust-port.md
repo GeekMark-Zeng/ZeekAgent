@@ -179,3 +179,9 @@ The frozen follow-up passed 573 checks across storage, sandbox, coordination and
 ## I · Candidate packaging
 
 The Windows directory includes six native executables, the pinned Windows broker and the browser SDK. Archive integrity, the packaged file inventory, Electron fuses and the CLI restart check passed. Only System32 was on the test service's PATH. The host still has project toolchains installed. This run does not establish clean-machine or user-profile cutover readiness.
+
+### Keeping file names out of execution intent
+
+The original saturation runner creates a directory named `run`. A literal path containing that word incorrectly required an executed assertion for 26 inspections. The reverse error was possible with a directory named `read-only`. The intent check now excludes path tokens while preserving the exact original text, evidence, changed-file and process checks. The first debug retest still launched the old release executable and repeated the failure.
+
+After checking the release executable (SHA-256 prefix `199b146a44c3`), the same directory and timing gates reached 28/28 with 24 executions, ten model slots and 142 controlled requests in 7.40 s. The claim and writer queue P95 values were 90.79 ms and 170.73 ms. This was a regression run, separate from the alternating final comparison.

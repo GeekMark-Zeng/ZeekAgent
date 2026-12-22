@@ -277,6 +277,24 @@ impl Requirements {
     }
 }
 
+// A path names the object of a request. Its directories are neither
+// instructions to execute a command nor restrictions on verification.
+// Never apply this lexical projection to recorded requirements or citations.
+fn instruction_text(input: &str) -> std::borrow::Cow<'_, str> {
+    static PATHS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r#"(?x)"#,
+            r#""(?:[A-Za-z]:|\.\.?)?[\\/][^"\r\n]*"|"#,
+            r#"'(?:[A-Za-z]:|\.\.?)?[\\/][^'\r\n]*'|"#,
+            r"\x60(?:[A-Za-z]:|\.\.?)?[\\/][^\x60\r\n]*\x60|",
+            r"(?:[A-Za-z]:[\\/]|(?:^|[\s(\[{])(?:\.\.?)?[\\/]|\\\\)",
+            r#"[^\s\x60"'<>()\[\]{},;!?\u3002\uff0c\uff1b\uff01\uff1f]+"#,
+        ))
+        .expect("valid path token grammar")
+    });
+    PATHS.replace_all(input, " <path> ")
+}
+
 static EXECUTION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
     r"(?i)\b(?:implement|develop|execute|build|test|run|exercise|replay|benchmark|deploy)\b|",
@@ -296,6 +314,8 @@ impl Requirements {
     /// A new execution is never authorized by this flag. Code edits and
     /// observed executions are separate, authoritative reasons for checking.
     pub fn requests_execution(text: &str) -> bool {
+        let words = instruction_text(text);
+        let text = words.as_ref();
         if !EXECUTION.is_match(text) {
             return false;
         }

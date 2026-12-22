@@ -111,3 +111,37 @@ fn stale_evidence_blocks_export_even_when_the_version_matches() {
     let report = assess(&plan, &facts, candidate).unwrap();
     assert_eq!(report.markdown(&plan, &report.version), Err(Error::Version));
 }
+
+#[test]
+fn intent_inspecting_an_absolute_path_does_not_request_a_process() {
+    for text in [
+        r#"Inspect the Blue release note in "C:\Temp\zeek-load-x\run\projects\Blue-01\project"."#,
+        r#"Inspect the note under "D:\Team files\build\test-app"."#,
+        "Inspect the note in /home/project/benchmark/README.md",
+        "Check the specifications in ../deploy/overview.md",
+        r"Review the notes in \\fileserver\team\execute\notes.",
+    ] {
+        assert!(!Requirements::requests_execution(text), "{text}");
+        assert!(Requirements::requests_evidence(text), "{text}");
+    }
+}
+
+#[test]
+fn intent_a_directory_named_read_only_cannot_waive_an_execution_requirement() {
+    assert!(Requirements::requests_execution(
+        r#"Implement the new feature in "C:\projects\read-only\tools"."#
+    ));
+}
+
+#[test]
+fn intent_explicit_instructions_remain_authoritative_next_to_paths() {
+    for text in [
+        "Inspect /home/team/data and run the tests.",
+        r#"Read the document "C:\Workspace\test\notes.txt", then execute the sample."#,
+        r#"Please run "C:\tools\verify.exe"."#,
+        "Build/test both products.",
+        r"Use .\docs\README.md; run all checks.",
+    ] {
+        assert!(Requirements::requests_execution(text), "{text}");
+    }
+}
