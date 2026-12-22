@@ -663,6 +663,33 @@ pub fn replay_coverage(plan: &Plan, facts: &Facts, report: Value) -> Result<Cove
 }
 
 pub fn assess(plan: &Plan, facts: &Facts, report: Value) -> Result<Assessment> {
+    let needs_index = report["acceptance_items"].as_array().is_some_and(|items| {
+        items.len() <= 64
+            && items.iter().any(|row| {
+                row["scenario"]["assertions"]
+                    .as_array()
+                    .is_some_and(|refs| {
+                        refs.len() <= 32
+                            && (row.get("process_ids").is_none()
+                                || report.get("process_ids").is_none()
+                                || refs.iter().any(|r| {
+                                    r.get("process_id").is_none()
+                                        || r.get("test_name").is_some()
+                                            && r.get("test_path").is_none()
+                                }))
+                    })
+            })
+    });
+    let report = if needs_index {
+        crate::AssertionCatalog::observe(plan, facts, true).expand(report)
+    } else {
+        report
+    };
+    assess_explicit(plan, facts, report)
+}
+
+/// Assess a full report without resolving shorthand selected by a model.
+pub fn assess_explicit(plan: &Plan, facts: &Facts, report: Value) -> Result<Assessment> {
     plan.validate()?;
     if plan.passages.is_empty() && plan.criteria.is_empty() && plan.coverage.is_empty() {
         return Err(crate::Error::Plan);

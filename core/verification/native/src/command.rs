@@ -212,6 +212,14 @@ impl TestIndex {
             .as_ref()
     }
 
+    pub(crate) fn sources(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.names.iter().filter_map(|((path, name), item)| {
+            item.as_ref()
+                .filter(|method| method.canonical == *name)
+                .map(|_| (path.as_str(), name.as_str()))
+        })
+    }
+
     pub fn passed(&self) -> BTreeSet<&str> {
         self.names
             .values()

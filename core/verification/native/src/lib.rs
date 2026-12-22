@@ -11,10 +11,13 @@ mod inspection;
 mod markdown;
 mod measurement;
 mod receipts;
+mod references;
 mod report;
+pub use references::AssertionCatalog;
 mod requirements;
 pub use assessment::{
-    Assessment, CoverageReview, Issue, Item, Status, Witness, assess, replay_coverage,
+    Assessment, CoverageReview, Issue, Item, Status, Witness, assess, assess_explicit,
+    replay_coverage,
 };
 pub use browser::BrowserProof;
 pub use command::{LaunchBinding, NamedTest, TestIndex, launch_reference, passing_unittests};

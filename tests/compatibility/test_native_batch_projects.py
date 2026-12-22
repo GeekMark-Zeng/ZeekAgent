@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import httpx
 import pytest
@@ -387,6 +387,24 @@ def proof(name, files, review):
         entry = item(requirement, selected)
         entry["coverage_id"] = kind
         claims.append(entry)
+    if project in {"LumenBoard", "MosaicJournal"}:
+        # The selected assertions stay identical. Exercise both tool wire formats.
+        lookup = {
+            json.dumps({"process_id": row["process_id"], **source}, sort_keys=True): label
+            for row in available
+            for label, source in row.get("assertion_refs", {}).items()
+        }
+        for claim in claims:
+            refs = claim["scenario"]["assertions"]
+            claim["scenario"]["assertions"] = [
+                lookup[json.dumps(ref, sort_keys=True)] for ref in refs
+            ]
+            # Tests outside the browser's frozen inputs need their own process.
+            # Drop redundant IDs only where the cited assertions cover the full claim.
+            cited = {ref["process_id"] for ref in refs}
+            inputs = [p for row in available if row["process_id"] in cited for p in row["inputs"]]
+            if all(any(PurePosixPath(p).is_relative_to(root) for root in inputs) for p in files):
+                del claim["process_ids"]
     return response(
         tool="submit_verification",
         name="conclude",

@@ -208,3 +208,11 @@ The 8.23 GB copy passed a read-only walk through 6 visible workspaces, 34 sessio
 ### Large historical sessions
 
 A zero-overlap comparison previously exhausted the two-second limit. The bounded sparse comparison now shows both ends of the 80,000-line diff. Reopening unchanged content reuses only a document from the same validated scope. Replacing the file invalidates that entry. The original two-window workload reached 20/20 with 481 messages and 24 trusted clicks. Two initial runs measured panel P95 at 65.6 and 65.4 ms, above the 60 ms target. Detail P95 was 65.6 and 65.5 ms. The 32 Hz environment measured 32.7 ms between idle frames. The original two-frame check is retained.
+
+### Exact assertion references and the review profile
+
+A native review now offers short keys for authenticated assertions. The key covers the action, run generation, actor, input snapshot, environment and result. An ambiguous name, changed receipt or later failure cannot supply a missing field. A mismatched browser requirement invalidates the receipt even with an explicit step. Disabling automatic binding removes shorthand from tool discovery and review. The persisted report still uses the complete schema.
+
+On the five frozen projects the first shortened submission incorrectly omitted the supporting test process for three LumenBoard observations. The browser did not consume the test files, so the read check blocked the submission. Keeping that process where the assertion alone did not cover all declared dependencies restored 7/7. A second run after tightening browser matching also passed. Both used the existing eight local executions, including two 52-step browser checks. No paid inference or product edits were involved.
+
+Historical import into the same stopped candidate repeated in 199.868 s at a 102,166,528-byte peak. The receipt, original event position and count of uncertain effects did not change. Directly opening the physical Studio sibling now checks the old owner as well. A managed continuation with a missing original agent binding stopped before a new run or provider request.

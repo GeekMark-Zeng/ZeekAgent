@@ -29,6 +29,7 @@ pub struct ReviewRequest {
 }
 
 pub struct FrozenReview {
+    pub(super) abbreviate: bool,
     pub(super) epoch: String,
     pub(super) key: String,
     pub(super) input_revision: u64,
@@ -273,6 +274,7 @@ pub fn prepare(
         metadata["manifest"]
     ]));
     Ok(FrozenReview {
+        abbreviate: super::abbreviations(lease),
         epoch: req.epoch.clone(),
         key,
         input_revision: input,

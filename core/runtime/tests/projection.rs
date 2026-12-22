@@ -471,3 +471,24 @@ fn a_verified_handoff_resumes_only_the_pending_frozen_question() {
     assert!(cursor.formal);
     assert!(cursor.settled(&item, "ask_user", false, "receipt").is_err());
 }
+
+#[test]
+fn disabled_receipt_binding_does_not_advertise_shorthand_during_discovery() {
+    let mut access = editable();
+    access.review = true;
+    access.disabled.insert("automatic_evidence_binding".into());
+    let result = access
+        .tools(&cursor())
+        .search(&json!({
+            "query": "submit_verification", "include_schema": true,
+        }))
+        .unwrap()
+        .0;
+    let offered = &result["items"][0]["parameters"];
+    assert!(
+        offered["oneOf"][0]["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("process_ids"))
+    );
+}

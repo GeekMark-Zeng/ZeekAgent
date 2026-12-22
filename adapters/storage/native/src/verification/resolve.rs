@@ -177,6 +177,7 @@ impl Evaluated {
 }
 
 pub struct Materialized {
+    abbreviate: bool,
     request: ReviewRequest,
     key: String,
     revision: u64,
@@ -257,6 +258,10 @@ impl Materialized {
         Ok(Some(decision))
     }
 
+    pub fn abbreviations_allowed(&self) -> bool {
+        self.abbreviate
+    }
+
     pub fn plan(&self) -> &Plan {
         &self.plan
     }
@@ -264,44 +269,7 @@ impl Materialized {
     /// Current ids and observed checks only. Contents of unapproved files,
     /// command lines and output streams are deliberately omitted.
     pub fn available(&self) -> Value {
-        let mut entries = Vec::new();
-        for process in &self.facts.processes {
-            if !process.successful()
-                || !self.facts.authorized.contains(&process.operation_id)
-                || self.plan.snapshot.environment_digest != process.environment_digest
-                || self.plan.snapshot.policy_digest != process.policy_digest
-                || self.facts.current_views.get(&process.operation_id)
-                    != Some(&process.capture_digest)
-            {
-                continue;
-            }
-            let Some(snapshot) = self.plan.snapshot.manifest.project(&process.input_paths) else {
-                continue;
-            };
-            if snapshot.digest() != process.input_digest
-                || snapshot
-                    .files
-                    .keys()
-                    .any(|k| !self.plan.readable.contains(k))
-            {
-                continue;
-            }
-            let methods = verify::TestIndex::observe(
-                process,
-                &snapshot,
-                &self.facts,
-                self.plan.cli_entry.as_deref(),
-            );
-            let browser = verify::BrowserProof::observe(process);
-            let indices = (0..128)
-                .filter(|&i| browser.as_ref().is_some_and(|proof| proof.assertion(i)))
-                .collect::<Vec<_>>();
-            entries.push(
-                json!({"process_id":process.process_id,"inputs":process.input_paths,
-                          "tests":methods.passed(),"browser_steps":indices}),
-            );
-        }
-        json!(entries)
+        verify::AssertionCatalog::observe(&self.plan, &self.facts, self.abbreviate).available()
     }
 
     pub fn measurement(
@@ -321,7 +289,12 @@ impl Materialized {
     }
 
     pub fn evaluate(self, report: Value) -> Result<Evaluated> {
-        let assessment = verify::assess(&self.plan, &self.facts, report)
+        let check = if self.abbreviate {
+            verify::assess
+        } else {
+            verify::assess_explicit
+        };
+        let assessment = check(&self.plan, &self.facts, report)
             .map_err(|why| Error::new(422, "invalid_request", &why.to_string()))?;
         Ok(Evaluated {
             request: self.request,
@@ -502,6 +475,7 @@ impl FrozenReview {
             }
         }
         Ok(Materialized {
+            abbreviate: self.abbreviate,
             request,
             key: self.key,
             revision: self.input_revision,

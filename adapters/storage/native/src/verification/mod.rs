@@ -30,6 +30,16 @@ fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
         .ok_or_else(conflict)
 }
 
+fn abbreviations(lease: &crate::execution::Lease) -> bool {
+    !lease.configuration["harness"]["disabled"]
+        .as_array()
+        .is_some_and(|flags| {
+            flags
+                .iter()
+                .any(|name| name == "automatic_evidence_binding")
+        })
+}
+
 fn input_revision(db: &Connection, run: &str) -> Result<u64> {
     Ok(db.query_row(
         "SELECT count(*) FROM zeek_run_inputs WHERE run_id=? AND status='applied'",

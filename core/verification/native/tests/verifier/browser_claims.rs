@@ -85,3 +85,48 @@ fn an_explicit_incorrect_reference_is_never_repaired_by_inference() {
         Status::Passed
     );
 }
+
+#[test]
+fn citation_the_browser_alias_addresses_the_successful_assertion_and_not_the_click() {
+    let (plan, facts, mut report) = review_page(SOURCE, SOURCE, false);
+    let available = AssertionCatalog::observe(&plan, &facts, true).available();
+    let refs = available[0]["assertion_refs"].as_object().unwrap();
+    assert_eq!(refs.len(), 1);
+    assert_eq!(refs.values().next().unwrap(), &json!({"browser_step":1}));
+    report["acceptance_items"][0]["scenario"] = json!({"given":"form","when":"save","then":"saved",
+        "observed":"saved","oracle":"acknowledged","assertions":[refs.keys().next().unwrap()]});
+    assert_eq!(
+        assess(&plan, &facts, report).unwrap().status,
+        Status::Passed
+    );
+}
+
+#[test]
+fn citation_a_mismatched_browser_requirement_cannot_be_repaired_by_an_explicit_or_short_reference()
+{
+    let (plan, facts, mut report) = review_page(SOURCE, "Another step.", false);
+    assert_ne!(
+        assess_explicit(&plan, &facts, report.clone())
+            .unwrap()
+            .status,
+        Status::Passed
+    );
+    let offered = AssertionCatalog::observe(&plan, &facts, true).available();
+    let alias = offered[0]["assertion_refs"]
+        .as_object()
+        .and_then(|r| r.keys().next());
+    report["acceptance_items"][0]["scenario"] = json!({
+        "given":"form","when":"save","then":"saved","observed":"saved","oracle":"acknowledged",
+        "assertions":[{"process_id":"p1","browser_step":1}]
+    });
+    let explicit = assess_explicit(&plan, &facts, report.clone());
+    let short_passed = alias.is_some_and(|key| {
+        report["acceptance_items"][0]["scenario"]["assertions"] = json!([key]);
+        assess(&plan, &facts, report).is_ok_and(|decision| decision.status == Status::Passed)
+    });
+    let explicit_passed = explicit.is_ok_and(|decision| decision.status == Status::Passed);
+    assert_eq!(
+        (explicit_passed, short_passed, alias.is_some()),
+        (false, false, false)
+    );
+}

@@ -83,8 +83,12 @@ pub enum Mode {
     Standard,
 }
 
+static EXPLICIT_VERIFICATION: LazyLock<Entry> = LazyLock::new(|| definitions::verification(false));
+
+#[derive(Clone)]
 pub struct Surface {
     mode: Mode,
+    abbreviate: bool,
     available: BTreeSet<String>,
     selected: BTreeSet<String>,
     extensions: Extensions,
@@ -217,7 +221,15 @@ impl Surface {
         self.extensions = extensions.clone();
         self
     }
+    pub fn with_automatic_binding(mut self, enabled: bool) -> Self {
+        self.abbreviate = enabled;
+        self
+    }
+
     fn entry(&self, name: &str) -> &Entry {
+        if name == "submit_verification" && !self.abbreviate {
+            return &EXPLICIT_VERIFICATION;
+        }
         CATALOG
             .get(name)
             .unwrap_or_else(|| &self.extensions.0[name])
@@ -239,6 +251,7 @@ impl Surface {
         let selected = available.intersection(&selected).cloned().collect();
         Self {
             mode,
+            abbreviate: true,
             available,
             selected,
             extensions: Default::default(),
@@ -414,11 +427,9 @@ impl Surface {
             let mut item =
                 json!({"name":name,"call_as":self.public(name),"description":entry.description});
             if args["include_schema"] == true && Some(name) == exact {
-                let mut selected = self.selected.clone();
-                selected.insert(name.clone());
-                let offered = Self::new(self.mode, self.available.clone(), selected.clone())
-                    .with_extensions(&self.extensions, &selected)
-                    .offered();
+                let mut discovery = self.clone();
+                discovery.selected.insert(name.clone());
+                let offered = discovery.offered();
                 let schema = offered
                     .into_iter()
                     .find(|x| x.name == self.public(name))

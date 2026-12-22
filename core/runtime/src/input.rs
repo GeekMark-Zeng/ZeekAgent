@@ -131,6 +131,7 @@ impl Access {
         } else {
             zeekagent_standard::surface(available, selected)
         }
+        .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))
         .with_extensions(&self.extension_tools, &cursor.loaded);
         if static_tools {
             surface.all_authorized()

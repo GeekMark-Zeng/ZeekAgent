@@ -124,6 +124,7 @@ pub(crate) struct Index<'a> {
 
 impl<'a> Index<'a> {
     pub fn build(plan: &Plan, facts: &'a Facts, identifiers: &[&str]) -> Self {
+        let identifiers: std::collections::BTreeSet<_> = identifiers.iter().copied().collect();
         let mut records = BTreeMap::new();
         let mut by_id = BTreeMap::new();
         let mut by_operation = BTreeMap::new();

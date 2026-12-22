@@ -297,7 +297,7 @@ pub fn citation_patch(
 
 /// Return a provider-neutral proposal schema. Runtime validation remains
 /// authoritative even for providers that do not implement JSON Schema.
-pub fn submission_schema(inspection: bool) -> Value {
+pub fn submission_schema(inspection: bool, abbreviate: bool) -> Value {
     if inspection {
         return json!({
             "type":"object","additionalProperties":false,"required":["observations"],
@@ -325,6 +325,26 @@ pub fn submission_schema(inspection: bool) -> Value {
     obj.remove("$schema");
     obj.remove("title");
     obj.remove("description");
+    // Only proposals may carry an assertion shorthand. The stored document
+    // must still satisfy the full, versioned schema after resolution.
+    if abbreviate {
+        schema["required"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|key| *key != "process_ids");
+        let full = json!({"$ref":"#/$defs/AssertionReference"});
+        let choices = &mut schema["$defs"]["BehaviorScenario"]["properties"]["assertions"];
+        choices["items"] = json!({"anyOf":[
+            full,
+            {"type":"string","pattern":"^E[0-9a-f]{12}$","description":"Exact assertion_refs key from a current execution."},
+            {"type":"object","additionalProperties":false,
+             "properties":{"test_name":{"type":"string","minLength":1,"maxLength":2048},
+              "test_path":{"type":"string","minLength":1},"browser_step":{"type":"integer","minimum":0},
+              "process_id":{"type":"string","minLength":1,"maxLength":256}},
+             "oneOf":[{"required":["test_name"]},{"required":["browser_step"],"not":{"required":["test_path"]}}],
+             "description":"Use a unique observed check name or browser index within the stated process IDs."}
+        ]});
+    }
     schema["$defs"]["AcceptanceEvidence"]["properties"]["source_passage_ids"] = json!({
         "type":"array","items":{"type":"string","pattern":"^p[1-9][0-9]*$"},
         "uniqueItems":true,"maxItems":256,

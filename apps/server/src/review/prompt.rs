@@ -19,7 +19,7 @@ pub(super) fn allowed(host: &impl ReviewHost, lease: &Lease, work: &Materialized
 }
 
 /// Scope and ownership never come from a tool call. Unknown keys are rejected.
-pub(crate) fn submit_tool(inspection: bool) -> ToolDefinition {
+fn submit_tool(inspection: bool, abbreviate: bool) -> ToolDefinition {
     ToolDefinition {
         name: SUBMIT.into(),
         description: if inspection {
@@ -28,7 +28,10 @@ pub(crate) fn submit_tool(inspection: bool) -> ToolDefinition {
             "Submit a report with the original labels and references to actual observed assertions."
                 .into()
         },
-        parameters: submission_schema(inspection).as_object().unwrap().clone(),
+        parameters: submission_schema(inspection, abbreviate)
+            .as_object()
+            .unwrap()
+            .clone(),
         strict: Parameter::Omitted,
     }
 }
@@ -74,7 +77,10 @@ pub(super) fn request(surface: &Surface, view: &Materialized) -> ModelRequest {
         Message::user(description.to_string()),
     ]);
     request.tools = surface.offered();
-    request.tools.push(submit_tool(!plan.requires_process));
+    request.tools.push(submit_tool(
+        !plan.requires_process,
+        view.abbreviations_allowed(),
+    ));
     request.tools.push(ToolDefinition {
         name: BLOCKED.into(),
         description: "Preserve an unresolved requirement and explain the missing proof.".into(),

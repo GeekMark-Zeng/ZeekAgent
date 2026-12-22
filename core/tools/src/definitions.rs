@@ -201,8 +201,13 @@ pub(super) fn catalog() -> Vec<Entry> {
     entries.extend(super::tasks::catalog());
     entries.extend(super::repository::catalog());
     entries.extend(super::pipeline::catalog());
-    let mut submission = zeekagent_verification::submission_schema(false);
-    let inspection = zeekagent_verification::submission_schema(true);
+    entries.push(verification(true));
+    entries
+}
+
+pub(super) fn verification(abbreviate: bool) -> Entry {
+    let mut submission = zeekagent_verification::submission_schema(false, abbreviate);
+    let inspection = zeekagent_verification::submission_schema(true, false);
     let required = submission["required"].take();
     submission.as_object_mut().unwrap().remove("required");
     submission["properties"]["observations"] = inspection["properties"]["observations"].clone();
@@ -210,8 +215,9 @@ pub(super) fn catalog() -> Vec<Entry> {
         {"required":required,"not":{"required":["observations"]}},
         {"required":["observations"],"maxProperties":1}
     ]);
-    entries.push(Entry::from_schema("submit_verification",
+    Entry::from_schema(
+        "submit_verification",
         "Submit a verification report by itself. For inspection, send only observations with criterion_id, finding and exact quotes from your reads. Otherwise reference observed process assertions and original passage labels.",
-        submission));
-    entries
+        submission,
+    )
 }

@@ -184,7 +184,10 @@ impl<'a> BrowserProof<'a> {
             let step = &steps[idx + 1];
             let action = tool(call);
             let args = &call["arguments"];
+            let requirement = |v: &'a Value| v.get("requirement").map_or(Some(""), Value::as_str);
+            let label = requirement(call)?;
             if action.is_empty()
+                || requirement(step)? != label
                 || step["tool"] != action
                 || (action != "browser_tap" && step.get("touch").is_some())
             {
@@ -291,17 +294,17 @@ impl<'a> BrowserProof<'a> {
             }
             if assertion(action) {
                 proof.asserted.insert(idx);
-                if let Some(label) = call["requirement"]
-                    .as_str()
-                    .filter(|s| !s.trim().is_empty())
-                    && step["requirement"] == label
-                {
+                if !label.trim().is_empty() {
                     proof.labelled.insert(idx, label);
                 }
             }
             proof.widths.push(view.map(|(width, _)| width));
         }
         (report["assertions"].as_u64() == Some(proof.asserted.len() as u64)).then_some(proof)
+    }
+
+    pub(crate) fn steps(&self) -> impl Iterator<Item = usize> + '_ {
+        self.asserted.iter().copied()
     }
 
     pub fn assertion(&self, index: usize) -> bool {

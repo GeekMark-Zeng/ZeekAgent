@@ -13,6 +13,8 @@ mod finalization;
 mod operations;
 #[path = "verifier/reads.rs"]
 mod reads;
+#[path = "verifier/references.rs"]
+mod references;
 #[path = "verifier/source_policy.rs"]
 mod source_policy;
 
