@@ -266,24 +266,23 @@ fn configuration(
     } else {
         json!([])
     };
-    Ok((
-        json!({
-            "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
-            "extraction_target":extraction,"workflow_tools":workflows,
-            "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
-            "template_bindings":bindings.templates,
-            "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
-            "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
-            "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
-            "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
-            "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
-            "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
-            "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
-            "available_harness_modes":global["available_harness_modes"],
-            "harness":harness
-        }),
-        Some(selected),
-    ))
+    let mut configuration = json!({
+        "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
+        "extraction_target":extraction,"workflow_tools":workflows,
+        "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
+        "template_bindings":bindings.templates,
+        "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+        "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
+        "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
+        "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
+        "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
+        "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
+        "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
+        "available_harness_modes":global["available_harness_modes"],
+        "harness":harness
+    });
+    crate::inference::run::freeze_fallbacks(conn, workspace, &selected, &mut configuration)?;
+    Ok((configuration, Some(selected)))
 }
 
 fn admission_request<'a>(conn: &Connection, req: &'a Call) -> Result<(Option<&'a str>, Value)> {

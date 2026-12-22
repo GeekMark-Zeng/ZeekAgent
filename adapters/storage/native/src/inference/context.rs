@@ -23,7 +23,7 @@ pub(super) fn profile_key(db: &Connection) -> Result<Zeroizing<[u8; 32]>> {
 pub struct WorkingView {
     pub view: View,
     pub(crate) summary_digest: Option<String>,
-    continuations: Vec<(String, Continuation)>,
+    continuations: Vec<(String, [u8; 32], Continuation)>,
     pub pending: Vec<ToolCall>,
     pub input: Vec<String>,
     pub latest_user: Option<Value>,
@@ -32,14 +32,16 @@ pub struct WorkingView {
 impl WorkingView {
     /// Compression may remove an entire issued exchange. Its opaque state must not
     /// constrain the surviving messages or be routed to a different leaf model.
-    pub fn continuations(&self, source_ids: &[String]) -> Vec<&Continuation> {
+    pub fn continuations(&self, source_ids: &[String], binding: &Binding) -> Vec<&Continuation> {
         if self.continuations.is_empty() {
             return vec![];
         }
         let selected = source_ids.iter().collect::<BTreeSet<_>>();
         self.continuations
             .iter()
-            .filter_map(|(id, value)| selected.contains(id).then_some(value))
+            .filter_map(|(id, issuer, value)| {
+                (*issuer == binding.fingerprint() && selected.contains(id)).then_some(value)
+            })
             .collect()
     }
 }
@@ -168,18 +170,31 @@ fn resume(
     binding: &Binding,
     attempt: &str,
     calls: &[ToolCall],
-) -> Result<Option<Continuation>> {
+) -> Result<Option<([u8; 32], Continuation)>> {
     let record=db.prepare_cached(
-        "SELECT c.operation_id,c.generation,c.sealed FROM zeek_provider_continuations c
+        "SELECT c.operation_id,c.generation,c.sealed,json_extract(a.snapshot_json,'$.model_ref'),
+                  json_extract(o.snapshot_json,'$.target.binding_digest') FROM zeek_provider_continuations c
          JOIN zeek_operations o ON o.id=c.operation_id AND o.run_id=c.run_id
          JOIN zeek_attempts a ON a.id=c.attempt_id AND a.invocation_id=json_extract(o.snapshot_json,'$.invocation_id')
          WHERE c.attempt_id=? AND c.run_id=? AND c.generation=o.generation AND o.status='succeeded'
-           AND a.run_id=c.run_id AND a.status='succeeded'"
-    )?.query_row([attempt,&lease.run_id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,u64>(1)?,r.get::<_,Vec<u8>>(2)?)))
+           AND a.run_id=c.run_id AND a.status='succeeded' AND a.kind='model'
+           AND json_extract(a.snapshot_json,'$.model_ref')=json_extract(o.snapshot_json,'$.normalized_action.model_ref')"
+    )?.query_row([attempt,&lease.run_id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,u64>(1)?,r.get::<_,Vec<u8>>(2)?,
+        r.get::<_,String>(3)?,r.get::<_,String>(4)?)))
         .optional()?;
-    let Some((id, generation, ciphertext)) = record else {
+    let Some((id, generation, ciphertext, name, digest)) = record else {
         return Ok(None);
     };
+    let alternate;
+    let issuer = if binding.model_ref().as_deref() == Some(name.as_str()) {
+        binding
+    } else {
+        alternate = run::issuer(db, lease, &name)?;
+        &alternate
+    };
+    if digest != format!("sha256:{}", hex::encode(issuer.fingerprint())) {
+        return Err(conflict());
+    }
     let issued = Invocation {
         operation_id: id,
         generation,
@@ -187,10 +202,11 @@ fn resume(
         workspace_id: lease.workspace_id.clone(),
     };
     let key = profile_key(db)?;
-    Ok(Some(
-        Continuation::unseal_from_checkpoint(binding, &issued, calls, &key, &ciphertext)
+    Ok(Some((
+        issuer.fingerprint(),
+        Continuation::unseal_from_checkpoint(issuer, &issued, calls, &key, &ciphertext)
             .map_err(|_| conflict())?,
-    ))
+    )))
 }
 
 /// Isolated reviewer and child exchanges have no main-session messages.
@@ -216,7 +232,11 @@ pub fn actor_continuations(
         if row.get::<_, bool>(1)? {
             let calls = turns.get(index).ok_or_else(conflict)?;
             let id: String = row.get(0)?;
-            output.push(resume(db, lease, &binding, &id, calls)?.ok_or_else(conflict)?);
+            let (issuer, saved) = resume(db, lease, &binding, &id, calls)?.ok_or_else(conflict)?;
+            if issuer != binding.fingerprint() {
+                return Err(conflict());
+            }
+            output.push(saved);
         }
         index += 1;
     }
@@ -592,8 +612,10 @@ fn prepare(
                 };
                 if !tool_calls.is_empty() {
                     let attempt: String = row.get(4)?;
-                    if let Some(saved) = resume(db, lease, &binding, &attempt, &tool_calls)? {
-                        continuations.push((id.clone(), saved));
+                    if let Some((issuer, saved)) =
+                        resume(db, lease, &binding, &attempt, &tool_calls)?
+                    {
+                        continuations.push((id.clone(), issuer, saved));
                     }
                     removable = tool_calls.iter().all(|call| {
                         editable(&call.name)

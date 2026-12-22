@@ -68,11 +68,29 @@ pub(super) fn authorized_at_delivery(
     binding: &Binding,
     purpose: Purpose,
 ) -> Result<bool> {
+    current_access(db, inv, binding, purpose, false)
+}
+
+pub(super) fn authorized_to_stream(
+    db: &Connection,
+    inv: &Invocation,
+    binding: &Binding,
+) -> Result<bool> {
+    current_access(db, inv, binding, Purpose::Inference, true)
+}
+
+fn current_access(
+    db: &Connection,
+    inv: &Invocation,
+    binding: &Binding,
+    purpose: Purpose,
+    streaming: bool,
+) -> Result<bool> {
     let mut stmt = db.prepare_cached(
         "SELECT DISTINCT provider_id,provider_version,credential_revision,purpose
-         FROM zeek_model_requests WHERE operation_id=? AND receipt_json IS NOT NULL",
+         FROM zeek_model_requests WHERE operation_id=? AND (? OR receipt_json IS NOT NULL)",
     )?;
-    let mut rows = stmt.query([&inv.operation_id])?;
+    let mut rows = stmt.query(params![inv.operation_id, streaming])?;
     let mut root = false;
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;

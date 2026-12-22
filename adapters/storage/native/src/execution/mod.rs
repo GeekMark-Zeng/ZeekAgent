@@ -56,6 +56,7 @@ pub use job_control::{
 pub(crate) use job_control::{reconcile_git_job, stop_job};
 pub use job_workers::{claim_job, complete_job, complete_title, job_ready, validate_job_lease};
 pub use jobs::enqueue_job;
+pub(crate) use journal::begin_bound_attempt;
 pub use journal::{
     AttemptSpec, InvocationSpec, Registered, begin_attempt, begin_invocation, finish_attempt,
     finish_invocation, get_attempt, get_invocation,

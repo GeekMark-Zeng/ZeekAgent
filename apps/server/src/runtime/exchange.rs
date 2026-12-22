@@ -1,13 +1,13 @@
 use super::*;
-use execution::{Delta, append_deltas};
+use execution::Delta;
 use inference::run::{self, Reply};
 use tokio::sync::mpsc;
 use zeekagent_model_api::ModelEvent;
 
 async fn project_stream(
     store: &Store,
-    owner: Arc<Lease>,
     attempt: &str,
+    preview: Arc<run::StreamPreview>,
     mut input: mpsc::Receiver<ModelEvent>,
 ) -> Result<()> {
     let mut next = 0u64;
@@ -40,12 +40,9 @@ async fn project_stream(
         }
         if !fragments.is_empty() {
             let req = call(store, "projectModelStream");
-            let live = owner.clone();
+            let authority = preview.clone();
             store
-                .write(move |db| {
-                    execution::validate_lease(db, &req, &live)?;
-                    append_deltas(db, &req, &live, &fragments).map(|_| ())
-                })
+                .write(move |db| authority.append(db, &req, &fragments))
                 .await?;
         }
     }
@@ -199,6 +196,7 @@ impl Runs {
             input.feedback(model.model().ok_or_else(invalid)?, cycle, &current);
         }
         let mut delayed = false;
+        let mut fallback = None;
         let (pending, stream, attempt) = loop {
             let slot = self
                 .models
@@ -215,6 +213,7 @@ impl Runs {
                 key.push_str("/after-429")
             }
             let req = call(&self.store, "prepareGeneration");
+            let selected = fallback.take();
             let observed = zeekagent_storage::context::Capture::new(&input.request)?
                 .sources(&view.view, &input.source_ids)?
                 .with_summaries(view)
@@ -222,19 +221,21 @@ impl Runs {
             let prepared = self
                 .store
                 .write(move |db| {
-                    let task = run::prepare_run(db, &req, owner.clone(), &actor, &key)?;
+                    let task = run::prepare_bound(db, &req, owner.clone(), &actor, &key, selected)?;
                     observed.record(db, &req, &owner, &actor, task.attempt_id(), task.model())?;
                     Ok(task)
                 })
                 .await?;
             let attempt = prepared.attempt_id().to_string();
+            let preview = prepared.stream_preview();
+            let continuations = view.continuations(&input.source_ids, prepared.model());
             let (tx, rx) = mpsc::channel(64);
             let worker = async {
                 let pending = prepared
                     .generate(
                         self.store.clone(),
                         &input.request,
-                        &view.continuations(&input.source_ids),
+                        &continuations,
                         Some(&tx),
                         stop,
                     )
@@ -242,10 +243,8 @@ impl Runs {
                 drop(tx);
                 pending
             };
-            let (pending, stream) = tokio::join!(
-                worker,
-                project_stream(&self.store, frame.owner.clone(), &attempt, rx)
-            );
+            let (pending, stream) =
+                tokio::join!(worker, project_stream(&self.store, &attempt, preview, rx));
             drop(slot);
             if !delayed
                 && !stop.cancelled()
@@ -253,25 +252,20 @@ impl Runs {
                 && let Some(delay) = pending.retry_delay()
             {
                 let req = call(&self.store, "recordRateLimit");
-                self.store
-                    .write(move |db| {
-                        if !matches!(
-                            pending.settle(db, &req)?,
-                            Reply::Failed {
-                                uncertain: false,
-                                ..
-                            }
-                        ) {
-                            return Err(invalid());
-                        }
-                        Ok(())
-                    })
+                let limited = self
+                    .store
+                    .write(move |db| pending.settle_rate_limit(db, &req))
                     .await?;
                 // Neither a model slot nor a write transaction is held here.
                 // Re-admit the exact input through the normal grant and source checks.
                 tokio::select! {
                     _=stop.wait()=>return Err(invalid()),
                     _=tokio::time::sleep(delay)=>{}
+                }
+                if let Some(proof) = limited {
+                    let req = call(&self.store, "selectFallback");
+                    let plan = self.store.read(move |db| proof.plan(db, &req)).await?;
+                    fallback = plan.choose(&input.request, input.estimated_input);
                 }
                 delayed = true;
                 continue;

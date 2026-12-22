@@ -290,11 +290,21 @@ pub fn begin_attempt(
     lease: &Lease,
     spec: &AttemptSpec,
 ) -> Result<Registered> {
+    begin_bound_attempt(db, req, lease, spec, None)
+}
+
+pub(crate) fn begin_bound_attempt(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    spec: &AttemptSpec,
+    fallback: Option<&crate::inference::run::Fallback>,
+) -> Result<Registered> {
     let run = Run::leased(db, req, lease)?;
     run.current_authority(db)?;
     if !key_valid(&spec.execution_key)
         || !matches!(spec.kind.as_str(), "graph" | "model" | "tool")
-        || spec.kind != "model" && spec.model_ref.is_some()
+        || spec.kind != "model" && (spec.model_ref.is_some() || fallback.is_some())
     {
         return Err(Error::invalid("Invalid attempt identity."));
     }
@@ -306,9 +316,22 @@ pub fn begin_attempt(
             .or_else(|| own["model_ref"].as_str())
             .ok_or_else(mismatch)?;
         let pinned = crate::workflows::actor_binding(db, lease, &spec.invocation_id)?;
-        if pinned.as_ref().unwrap_or(&run.config)["model_ref"] != selected
-            || own["model_ref"] != selected
-        {
+        let primary = &pinned.as_ref().unwrap_or(&run.config)["model_ref"];
+        if own["model_ref"] != *primary {
+            return Err(mismatch());
+        }
+        if let Some(proof) = fallback {
+            if pinned.is_some()
+                || !own["parent_id"].is_null()
+                || own["kind"] != "main_agent"
+                || spec.parent_attempt_id.is_some()
+                || primary == selected
+                || !proof.matches(lease, &spec.invocation_id, &spec.execution_key, selected)
+            {
+                return Err(mismatch());
+            }
+            proof.verify(db)?;
+        } else if primary != selected {
             return Err(mismatch());
         }
         Some(selected)

@@ -94,6 +94,7 @@ enum Scope {
         lease: Arc<Lease>,
         attempt_id: String,
         invocation_id: String,
+        fallback: Option<Arc<run::Fallback>>,
     },
 }
 
@@ -119,6 +120,16 @@ impl Scope {
             generation: generation.try_into().map_err(|_| conflict())?,
         })
     }
+    fn retry_current(&self, db: &Connection) -> Result<()> {
+        if let Self::Run {
+            fallback: Some(proof),
+            ..
+        } = self
+        {
+            proof.verify(db)?;
+        }
+        Ok(())
+    }
     fn verify(&self, db: &Connection, req: &Call) -> Result<()> {
         match self {
             Self::Embedding(_, batch) => batch.validate(db)?,
@@ -141,8 +152,10 @@ impl Scope {
                 lease,
                 invocation_id,
                 attempt_id,
+                ..
             } => {
                 self.owner().validate(db, req, false)?;
+                self.retry_current(db)?;
                 if !db.prepare_cached(
                     "SELECT 1 FROM zeek_attempts a JOIN zeek_invocations i ON i.id=a.invocation_id
                      WHERE a.id=? AND a.run_id=? AND i.id=? AND i.generation=?
@@ -223,6 +236,7 @@ impl Scope {
                 lease,
                 attempt_id,
                 invocation_id,
+                ..
             } => (
                 format!("model/{attempt_id}"),
                 Some(invocation_id.as_str()),

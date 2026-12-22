@@ -1,9 +1,14 @@
 //! A run's model call cannot be re-bound to a different provider, attempt,
 //! turn or credential. User-visible output follows the validated terminal event.
+mod fallback;
+pub(crate) use fallback::freeze as freeze_fallbacks;
+pub(super) use fallback::issuer;
+pub use fallback::{Fallback, RateLimit, RetryPlan};
+
 use super::*;
 use crate::{
     Store,
-    execution::{AttemptSpec, begin_attempt, finish_attempt},
+    execution::{AttemptSpec, begin_bound_attempt, finish_attempt},
 };
 use std::sync::Arc;
 use tokio::sync::mpsc::Sender;
@@ -25,6 +30,41 @@ pub struct Pending {
     sources_valid: bool,
     received: gate::Received,
     response: std::result::Result<Exchange, RequestError>,
+}
+
+/// A read-only projection of one admitted model call. It can publish only
+/// that attempt's deltas and cannot issue or replay a transport request.
+pub struct StreamPreview {
+    scope: Scope,
+    binding: Binding,
+    invocation: Invocation,
+}
+
+impl StreamPreview {
+    pub fn append(
+        &self,
+        db: &Connection,
+        req: &Call,
+        fragments: &[execution::Delta],
+    ) -> Result<()> {
+        let Scope::Run {
+            lease, attempt_id, ..
+        } = &self.scope
+        else {
+            return Err(conflict());
+        };
+        if fragments.iter().any(|f| f.attempt_id != *attempt_id) {
+            return Err(conflict());
+        }
+        // The primary, any fallback and every live input grant must still
+        // authorize delivery in the same transaction that publishes the batch.
+        self.scope.verify(db, req)?;
+        self.scope.handoff_route(db, &self.binding)?;
+        if !gate::authorized_to_stream(db, &self.invocation, &self.binding)? {
+            return Err(conflict());
+        }
+        execution::append_deltas(db, req, lease, fragments).map(|_| ())
+    }
 }
 
 pub enum Reply {
@@ -63,14 +103,29 @@ pub fn prepare_run(
     invocation_id: &str,
     key: &str,
 ) -> Result<Prepared> {
+    prepare_bound(db, req, lease, invocation_id, key, None)
+}
+
+pub fn prepare_bound(
+    db: &Connection,
+    req: &Call,
+    lease: Arc<Lease>,
+    invocation_id: &str,
+    key: &str,
+    fallback: Option<Fallback>,
+) -> Result<Prepared> {
     execution::validate_lease(db, req, &lease)?;
-    let binding = actor_binding(db, &lease, invocation_id)?;
+    let binding = match &fallback {
+        Some(choice) => choice.binding().clone(),
+        None => actor_binding(db, &lease, invocation_id)?,
+    };
     let model_ref = binding.model_ref().ok_or_else(conflict)?;
-    let registration = begin_attempt(
+    let registration = begin_bound_attempt(
         db,
         req,
         &lease,
         &AttemptSpec::model(invocation_id, key, &model_ref),
+        fallback.as_ref(),
     )?;
     if !registration.created && registration.snapshot["status"] != "running" {
         return Err(Error::outstanding());
@@ -83,6 +138,7 @@ pub fn prepare_run(
         lease,
         attempt_id,
         invocation_id: invocation_id.into(),
+        fallback: fallback.map(Arc::new),
     };
     let invocation = scope.register(db, req, &binding, Purpose::Inference)?;
     Ok(Prepared {
@@ -102,6 +158,14 @@ impl Prepared {
 
     pub fn model(&self) -> &Binding {
         &self.binding
+    }
+
+    pub fn stream_preview(&self) -> Arc<StreamPreview> {
+        Arc::new(StreamPreview {
+            scope: self.scope.clone(),
+            binding: self.binding.clone(),
+            invocation: self.invocation.clone(),
+        })
     }
 
     pub async fn generate(
@@ -216,6 +280,7 @@ impl Pending {
                         "actual_model_ref":exchange.actual_model_ref}),
                 )?;
                 let error = if !self.sources_valid
+                    || scope.retry_current(db).is_err()
                     || scope.handoff_route(db, &self.call.binding).is_err()
                     || crate::memory::verify_recall(db, lease, attempt).is_err()
                     || execution::validate_lease(db, req, lease).is_err()
