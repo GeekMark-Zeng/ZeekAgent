@@ -236,11 +236,7 @@ pub(super) fn live(db: &Connection, run: &Value, config: &Value) -> Result<()> {
     {return Err(changed())}
     let approved = duties(db, task, assignment)?;
     let claims = grant["source_passages"].as_array().ok_or_else(changed)?;
-    if claims.len() != approved.len()
-        || !claims
-            .iter()
-            .all(|c| c["owner"] == true && c["id"].as_str().is_some_and(|id| approved.contains(id)))
-    {
+    if !zeekagent_coordination::inquiry::covers_acceptance(approved, claims) {
         return Err(changed());
     }
     Ok(())

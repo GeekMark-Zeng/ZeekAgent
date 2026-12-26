@@ -1,8 +1,18 @@
 use serde_json::json;
 use zeekagent_coordination::{
     Plan,
+    inquiry::covers_acceptance,
     synthesis::{allocate, passages},
 };
+
+#[test]
+fn repeating_one_duty_does_not_cover_another_approved_check() {
+    let duty = json!({"id":"verify-weights","owner":true});
+    assert!(!covers_acceptance(
+        ["verify-weights".into(), "verify-prices".into()].into(),
+        &[duty.clone(), duty]
+    ));
+}
 fn draft() -> Plan {
     Plan::from_draft(json!({"summary":"Inspect two sites","proposals":[{"workspace_reference":"East","outcome":"Check data"},
  {"workspace_reference":"West","outcome":"Check service"}],"dependencies":[],

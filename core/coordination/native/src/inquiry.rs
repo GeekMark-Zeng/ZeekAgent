@@ -1,7 +1,18 @@
 //! A status question never acquires execution rights or modifies a planning
 //! revision. Only whole, unambiguous questions take this path.
 use regex::Regex;
+use serde_json::Value;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
+
+/// The receiving mandate must cover the complete set of approved duties.
+pub fn covers_acceptance(mut approved: BTreeSet<String>, claims: &[Value]) -> bool {
+    !approved.is_empty()
+        && claims.len() == approved.len()
+        && claims
+            .iter()
+            .all(|c| c["owner"] == true && c["id"].as_str().is_some_and(|id| approved.remove(id)))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Question {
