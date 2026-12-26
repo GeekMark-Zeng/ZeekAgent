@@ -207,20 +207,7 @@ async fn invoke(
             let result = host
                 .mcp(owner, &work.invocation, &input, &work.key, stop)
                 .await?;
-            Ok(result
-                .map(|mut value| {
-                    if value["isError"] == true || value["error"].is_string() {
-                        return Answer::Failed;
-                    }
-                    let field = ["structuredContent", "structured_content"]
-                        .into_iter()
-                        .find(|name| value.get(*name).is_some());
-                    work.check_output(match field {
-                        Some(key) => value[key].take(),
-                        None => value,
-                    })
-                })
-                .map(|answer| (answer, None)))
+            Ok(result.map(|receipt| (work.tool_answer(receipt), None)))
         }
         _ => Err(invalid()),
     }

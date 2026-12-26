@@ -433,6 +433,72 @@ pub struct Work {
 }
 
 impl Work {
+    /// The broker wraps the protocol result in an operation receipt. A valid
+    /// schema must never turn that wrapper or display text into node output.
+    pub fn tool_answer(&self, mut receipt: Value) -> Answer {
+        let result = &receipt["result"];
+        if self.step.action != Action::Tool
+            || receipt["operation_id"].as_str().is_none_or(str::is_empty)
+            || !receipt["error"].is_null()
+            || !result["content"].is_array()
+            || result["isError"] == true
+            || result["is_error"] == true
+            || !result["error"].is_null()
+            || result.get("structuredContent").is_none()
+        {
+            return Answer::Failed;
+        }
+        // The protocol adapter has already validated the tool's output schema
+        // and normalized the SDK alias. Check the graph's own schema too.
+        self.check_output(receipt["result"]["structuredContent"].take())
+    }
+
+    fn check_tool_receipt(&self, db: &Connection, lease: &Lease, output: &Value) -> Result<()> {
+        use crate::effects::{self, Owner};
+        let op = effects::registered(db, Owner::Run(lease), &self.key)?
+            .ok_or_else(Error::outstanding)?;
+        let target = &op["target"];
+        let receipt = &op["result"];
+        let action = &op["normalized_action"];
+        if op["status"] != "succeeded"
+            || op["run_id"] != lease.run_id
+            || op["generation"] != lease.generation
+            || op["invocation_id"] != self.invocation
+            || op["id"] != receipt["operation_id"]
+            || target["session_id"] != lease.session_id
+            || target["server_id"] != self.binding["server_id"]
+            || target["server_version"] != self.binding["version"]
+            || target["catalog_digest"] != self.binding["catalog_digest"]
+            || target["tool_id"] != self.binding["name"]
+            || action["tool"] != self.binding["name"]
+            || action["arguments"] != self.step.input
+            || receipt["result"].get("structuredContent") != Some(output)
+        {
+            return Err(Error::outstanding());
+        }
+        let permitted = db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_effect_permits p
+                 JOIN zeek_attempts t ON t.id=p.attempt_id AND t.invocation_id=p.invocation_id
+                 JOIN zeek_approvals a ON a.id=p.approval_id AND a.operation_id=p.operation_id
+                 WHERE p.operation_id=? AND p.invocation_id=? AND p.native_digest=? AND p.permission_revision=?
+                   AND t.run_id=? AND t.kind='tool' AND t.status='succeeded' AND a.run_id=t.run_id
+                   AND a.status='approved' AND json_extract(a.snapshot_json,'$.action_digest')=?"
+            )?
+            .exists(params![
+                field(&op, "id")?,
+                self.invocation,
+                field(action, "request_digest")?,
+                execution::permission_revision(db, &lease.session_id)?,
+                lease.run_id,
+                field(&op, "action_digest")?
+            ])?;
+        if !permitted {
+            return Err(Error::outstanding());
+        }
+        Ok(())
+    }
+
     /// Retrying a failed step does not undo its writes. Carry the changes
     /// forward only within this graph frame and iteration, never its verdict.
     pub(crate) fn review_actors(&self, db: &Connection, lease: &Lease) -> Result<Vec<String>> {
@@ -745,7 +811,7 @@ fn external(
                 AND json_extract(o.snapshot_json,'$.invocation_id')=n.invocation_id
              WHERE n.run_id=? AND n.generation=? AND n.actor_key=? AND n.request_digest=? AND n.resolution_json IS NULL
               AND o.status='not_started' AND EXISTS(SELECT 1 FROM zeek_approvals a WHERE a.operation_id=o.id
-                 AND a.status IN ('approved','denied'))"
+                 AND a.status IN ('approved','rejected'))"
         )?.query_row(params![lease.run_id,lease.generation,key,fingerprint],|r|r.get::<_,String>(0))
           .optional()?.ok_or_else(Error::outstanding)?
     };
@@ -798,6 +864,11 @@ pub fn complete_reviewed(
         return Err(stale());
     }
     work.validate_pending(db, lease)?;
+    if work.step.action == Action::Tool
+        && let Answer::Output(value) = &answer
+    {
+        work.check_tool_receipt(db, lease, value)?;
+    }
     if work.step.action == Action::Agent
         && crate::delegations::workflow_tasks_pending(db, lease, &work.invocation)?
     {

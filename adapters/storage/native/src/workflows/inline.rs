@@ -434,7 +434,7 @@ pub(crate) fn only_suspended_root(db: &Connection, run: &str, generation: i64) -
             AND ((r.status='waiting_input' AND json_type(w.control_json,'$.waiting')='object')
               OR (r.status='waiting_approval' AND EXISTS(
                    SELECT 1 FROM zeek_operations o JOIN zeek_approvals a ON a.operation_id=o.id
-                     AND a.status IN ('approved','denied') WHERE o.run_id=?1 AND o.generation=?2
+                     AND a.status IN ('approved','rejected') WHERE o.run_id=?1 AND o.generation=?2
                      AND o.logical_key=json_extract(w.control_json,'$.pending.key')
                      AND o.status='not_started')))"
     )?.query_row(params![run,generation],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
