@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NodeInspector } from "../../apps/studio/src/features/workflows/NodeInspector";
 import { newNode } from "../../apps/studio/src/features/workflows/workflow-model";
 import type { RecordValue } from "../../packages/client-core/records";
-vi.mock("../../apps/studio/src/preferences", () => ({
-  usePreferences: () => ({ preferences: { language: "en" } }),
-}));
+import { renderEnglish as render } from "./helpers/render-english";
 afterEach(cleanup);
 
 function Editor({

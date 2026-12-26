@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   act,
   cleanup,
-  render,
   fireEvent,
   screen,
 } from "@testing-library/react";
@@ -18,9 +17,7 @@ vi.mock("@xyflow/react", async () => ({
     return props.children;
   },
 }));
-vi.mock("../../apps/studio/src/preferences", () => ({
-  usePreferences: () => ({ preferences: { language: "en" } }),
-}));
+import { renderEnglish as render } from "./helpers/render-english";
 import { WorkflowCanvas } from "../../apps/studio/src/features/workflows/WorkflowCanvas";
 import { newDocument, newNode } from "../../apps/studio/src/features/workflows/workflow-model";
 import type { RecordValue } from "../../packages/client-core/records";
