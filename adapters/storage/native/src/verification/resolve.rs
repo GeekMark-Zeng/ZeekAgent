@@ -242,7 +242,6 @@ impl Materialized {
         )
     }
 
-
     /// An explicit submission must match the original developer proposal,
     /// even if an independent worker published the current conclusion.
     pub fn checked_submission(
