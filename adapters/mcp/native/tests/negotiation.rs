@@ -56,8 +56,9 @@ async fn discovery_chooses_the_per_request_envelope_without_advertising_sampling
     ]);
     let mut session = Session::start(io, 2).await.unwrap();
     assert_eq!(session.protocol(), "2026-07-28");
+    let catalog = session.digest().to_owned();
     session
-        .invoke_round(&session.digest().to_owned(), "status", json!({}), None)
+        .invoke_round(&catalog, "status", json!({}), None)
         .await
         .unwrap();
     let sent = log.lock().unwrap();

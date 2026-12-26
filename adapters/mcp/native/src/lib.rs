@@ -1,6 +1,7 @@
 //! MCP configuration and protocol execution for authorized local connections.
 //! Parsing a declaration or discovering a tool does not grant execution.
 #![forbid(unsafe_code)]
+pub mod container;
 mod definition;
 pub mod elicitation;
 mod http;

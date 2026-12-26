@@ -121,7 +121,7 @@ pub(crate) fn endpoint(value: &str) -> Result<Url> {
     Ok(url)
 }
 
-fn host(value: &str) -> Result<String> {
+pub(crate) fn host(value: &str) -> Result<String> {
     if let Ok(ip) = value.parse::<IpAddr>() {
         return Ok(ip.to_string());
     }

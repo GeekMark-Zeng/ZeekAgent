@@ -1,0 +1,332 @@
+//! Local Engine HTTP over a pinned pipe. One exchange per connection,
+//! bounded responses, no redirect, proxy, credential forwarding or retry.
+use super::*;
+use std::io;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
+use zeroize::Zeroizing;
+
+const HEADER_LIMIT: usize = 16 * 1024;
+const API: &str = "/v1.43";
+
+pub trait Pipe: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Pipe for T {}
+
+pub trait Connector: Send + Sync {
+    fn open(&self) -> Pending<'_, Box<dyn Pipe>>;
+}
+
+struct Local;
+
+impl Connector for Local {
+    fn open(&self) -> Pending<'_, Box<dyn Pipe>> {
+        Box::pin(async {
+            #[cfg(windows)]
+            let pipe = tokio::net::windows::named_pipe::ClientOptions::new()
+                .open(r"\\.\pipe\docker_engine")
+                .map_err(transport)?;
+            #[cfg(unix)]
+            let pipe = tokio::net::UnixStream::connect("/var/run/docker.sock")
+                .await
+                .map_err(transport)?;
+            #[cfg(any(windows, unix))]
+            return Ok(Box::new(pipe) as Box<dyn Pipe>);
+            #[cfg(not(any(windows, unix)))]
+            Err(Error::Unsupported)
+        })
+    }
+}
+
+pub(super) fn transport(_: io::Error) -> Error {
+    Error::Transport
+}
+
+#[derive(Clone)]
+pub struct Engine(Arc<dyn Connector>);
+
+type Wire = BufReader<Box<dyn Pipe>>;
+
+struct Response {
+    socket: Wire,
+    status: u16,
+    length: Option<usize>,
+    chunked: bool,
+    upgrade: bool,
+}
+
+async fn line(socket: &mut Wire, remaining: &mut usize) -> Result<String> {
+    let mut bytes = Vec::new();
+    let used = socket
+        .take(*remaining as u64)
+        .read_until(b'\n', &mut bytes)
+        .await
+        .map_err(transport)?;
+    *remaining -= used;
+    let text = std::str::from_utf8(&bytes).map_err(|_| Error::Protocol)?;
+    Ok(text.strip_suffix("\r\n").ok_or(Error::Protocol)?.to_owned())
+}
+
+impl Response {
+    async fn receive(mut socket: Wire) -> Result<Self> {
+        let mut budget = HEADER_LIMIT;
+        let status = line(&mut socket, &mut budget).await?;
+        let code = status
+            .strip_prefix("HTTP/1.1 ")
+            .and_then(|s| s.split(' ').next())
+            .filter(|s| s.len() == 3)
+            .and_then(|s| s.parse().ok())
+            .ok_or(Error::Protocol)?;
+        let mut length = None;
+        let mut chunked = false;
+        let mut upgrade = false;
+        loop {
+            let hdr = line(&mut socket, &mut budget).await?;
+            if hdr.is_empty() {
+                break;
+            }
+            let (name, value) = hdr.split_once(':').ok_or(Error::Protocol)?;
+            let value = value.trim();
+            match name.to_ascii_lowercase().as_str() {
+                "content-length" if length.is_none() && !chunked => {
+                    length = Some(value.parse::<usize>().map_err(|_| Error::Protocol)?)
+                }
+                "transfer-encoding"
+                    if length.is_none() && !chunked && value.eq_ignore_ascii_case("chunked") =>
+                {
+                    chunked = true
+                }
+                "upgrade" if value.eq_ignore_ascii_case("tcp") && !upgrade => upgrade = true,
+                "upgrade" | "content-length" | "transfer-encoding" | "content-encoding" => {
+                    return Err(Error::Protocol);
+                }
+                _ => (),
+            }
+        }
+        Ok(Self {
+            socket,
+            status: code,
+            length,
+            chunked,
+            upgrade,
+        })
+    }
+
+    async fn body(mut self) -> Result<Value> {
+        let mut bytes = Vec::new();
+        let mut budget = HEADER_LIMIT;
+        loop {
+            let size = if self.chunked {
+                let header = line(&mut self.socket, &mut budget).await?;
+                usize::from_str_radix(&header, 16).map_err(|_| Error::Protocol)?
+            } else {
+                self.length.ok_or(Error::Protocol)?
+            };
+            let start = bytes.len();
+            if size > LIMIT - start {
+                return Err(Error::Limit);
+            }
+            if size == 0 {
+                if self.chunked && !line(&mut self.socket, &mut budget).await?.is_empty() {
+                    return Err(Error::Protocol);
+                }
+                break;
+            }
+            bytes.resize(start + size, 0);
+            self.socket
+                .read_exact(&mut bytes[start..])
+                .await
+                .map_err(transport)?;
+            if !self.chunked {
+                break;
+            }
+            if !line(&mut self.socket, &mut budget).await?.is_empty() {
+                return Err(Error::Protocol);
+            }
+        }
+        let text = std::str::from_utf8(&bytes).map_err(|_| Error::Protocol)?;
+        zeekagent_domain::strict_json(text).map_err(|_| Error::Protocol)
+    }
+}
+
+impl Engine {
+    pub fn local() -> Self {
+        Self(Arc::new(Local))
+    }
+
+    /// Only host assembly can provide an in-process test peer. There is no
+    /// corresponding network address, environment variable or API parameter.
+    pub fn with_connector(connector: Arc<dyn Connector>) -> Self {
+        Self(connector)
+    }
+
+    async fn exchange(
+        &self,
+        method: &str,
+        path: &str,
+        request: Option<&Value>,
+        upgrade: bool,
+    ) -> Result<Response> {
+        if !path.starts_with('/') || !path.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(Error::Protocol);
+        }
+        let body = Zeroizing::new(match request {
+            Some(value) => serde_json::to_vec(value).map_err(|_| Error::Protocol)?,
+            None => vec![],
+        });
+        if body.len() > LIMIT {
+            return Err(Error::Limit);
+        }
+        let connection = if upgrade {
+            "Connection: Upgrade\r\nUpgrade: tcp"
+        } else {
+            "Connection: close"
+        };
+        let header = format!(
+            "{method} {API}{path} HTTP/1.1\r\nHost: localhost\r\n{connection}\r\n\
+            Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        let mut socket = self.0.open().await?;
+        socket
+            .write_all(header.as_bytes())
+            .await
+            .map_err(transport)?;
+        socket.write_all(&body).await.map_err(transport)?;
+        socket.flush().await.map_err(transport)?;
+        Response::receive(BufReader::new(socket)).await
+    }
+
+    pub(super) async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        request: Option<&Value>,
+        status: u16,
+    ) -> Result<Value> {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let reply = self.exchange(method, path, request, false).await?;
+            if reply.status == 404 && matches!(method, "GET" | "DELETE") {
+                return Ok(Value::Null);
+            }
+            if reply.status != status || reply.upgrade {
+                return Err(Error::Transport);
+            }
+            if status == 204 {
+                return Ok(Value::Null);
+            }
+            let value = reply.body().await?;
+            if !value.is_object() {
+                return Err(Error::Protocol);
+            }
+            Ok(value)
+        })
+        .await
+        .map_err(|_| Error::Timeout)?
+    }
+
+    pub(super) async fn attach(&self, path: &str, body: Option<&Value>) -> Result<Stream> {
+        let response = tokio::time::timeout(
+            Duration::from_secs(5),
+            self.exchange("POST", path, body, true),
+        )
+        .await
+        .map_err(|_| Error::Timeout)??;
+        if response.status != 101
+            || !response.upgrade
+            || response.chunked
+            || response.length.is_some_and(|n| n > 0)
+        {
+            return Err(Error::Protocol);
+        }
+        Ok(Stream {
+            socket: response.socket,
+            stderr: LIMIT,
+            bytes: vec![],
+            offset: 0,
+        })
+    }
+}
+
+/// The Engine demultiplexer keeps an incremental buffer. MCP and guard
+/// messages may cross frame boundaries, and stderr is never model input.
+pub(super) struct Stream {
+    socket: Wire,
+    stderr: usize,
+    bytes: Vec<u8>,
+    offset: usize,
+}
+
+impl Stream {
+    pub(super) async fn control(&mut self, message: &str) -> Result<()> {
+        if message.len() > 65534 || message.contains(['\r', '\n']) {
+            return Err(Error::Limit);
+        }
+        let sink = self.socket.get_mut();
+        sink.write_all(message.as_bytes())
+            .await
+            .map_err(transport)?;
+        sink.write_all(b"\n").await.map_err(transport)?;
+        sink.flush().await.map_err(transport)
+    }
+
+    pub(super) async fn write(&mut self, message: &Value) -> Result<()> {
+        let mut bytes = Zeroizing::new(serde_json::to_vec(message).map_err(|_| Error::Protocol)?);
+        if bytes.len() > LIMIT {
+            return Err(Error::Limit);
+        }
+        bytes.push(b'\n');
+        self.socket
+            .get_mut()
+            .write_all(&bytes)
+            .await
+            .map_err(transport)?;
+        self.socket.get_mut().flush().await.map_err(transport)
+    }
+
+    pub(super) async fn read(&mut self) -> Result<Value> {
+        loop {
+            if let Some(pos) = self.bytes[self.offset..].iter().position(|b| *b == b'\n') {
+                let end = self.offset + pos;
+                if end > LIMIT {
+                    return Err(Error::Limit);
+                }
+                let text = std::str::from_utf8(&self.bytes[..end]).map_err(|_| Error::Protocol)?;
+                let value = zeekagent_domain::strict_json(text).map_err(|_| Error::Protocol)?;
+                self.bytes.drain(..=end);
+                self.offset = 0;
+                return Ok(value);
+            }
+            if self.bytes.len() > LIMIT {
+                return Err(Error::Limit);
+            }
+            self.offset = self.bytes.len();
+            let mut frame = [0u8; 8];
+            self.socket
+                .read_exact(&mut frame)
+                .await
+                .map_err(transport)?;
+            if !matches!(frame[0], 1 | 2) || frame[1..4] != [0, 0, 0] {
+                return Err(Error::Protocol);
+            }
+            let length = u32::from_be_bytes(frame[4..].try_into().unwrap()) as usize;
+            if length == 0 || length > LIMIT {
+                return Err(Error::Limit);
+            }
+            if frame[0] == 2 {
+                self.stderr = self.stderr.checked_sub(length).ok_or(Error::Limit)?;
+                let mut sink = tokio::io::sink();
+                let used = tokio::io::copy(&mut (&mut self.socket).take(length as u64), &mut sink)
+                    .await
+                    .map_err(transport)?;
+                if used != length as u64 {
+                    return Err(Error::Transport);
+                }
+            } else {
+                self.bytes.resize(self.offset + length, 0);
+                self.socket
+                    .read_exact(&mut self.bytes[self.offset..])
+                    .await
+                    .map_err(transport)?;
+            }
+        }
+    }
+}
