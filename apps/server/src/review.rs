@@ -381,7 +381,9 @@ pub(crate) async fn review(
         if cancel.cancelled() {
             return Err(invalid());
         }
-        decision = independent(host, store, lease.clone(), parent, cancel).await?;
+        // A reviewer may itself run tools. Keep its state separate from the
+        // caller's handoff, without detaching it from the current cancellation.
+        decision = Box::pin(independent(host, store, lease.clone(), parent, cancel)).await?;
     }
     Ok(Review::Decided(decision))
 }

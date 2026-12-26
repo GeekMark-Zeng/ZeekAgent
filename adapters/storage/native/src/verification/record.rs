@@ -188,7 +188,7 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     checkpoint["repair_count"] = json!(histories.repairs);
     let export = result.markdown(plan, revision).ok();
     let exportable = export.is_some();
-    let watermark = evidence::watermark(
+    let (watermark, evidence_count) = evidence::watermark(
         db,
         &lease.run_id,
         lease.generation,
@@ -197,7 +197,7 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     )?;
     let doc = json!({
         "id":id,"version":revision,"round":round,"run_id":lease.run_id,"input_revision":review.revision,
-        "evidence_watermark":watermark,
+        "evidence_watermark":watermark,"evidence_count":evidence_count,
         "project_policy":frozen.project.fingerprint,
         "project_checks":frozen.project.selected,
         "requirement_key":requirements,
@@ -247,15 +247,22 @@ pub fn latest_decision(db: &Connection, run_id: &str) -> Result<Option<(String, 
         .transpose()
 }
 
-fn publication(db: &Connection, run_id: &str, version: &str) -> Result<Value> {
-    let doc = current(db, run_id)?.ok_or_else(Error::missing)?;
-    if doc["version"] != version
-        || doc["changes_revision"] != execution::recorded_changes(db, run_id)?["revision"]
-        || !evidence::matches_watermark(db, &doc)?
+pub(super) fn publishable(db: &Connection, doc: &Value) -> Result<bool> {
+    let run_id = field(doc, "run_id")?;
+    if doc["changes_revision"] != execution::recorded_changes(db, run_id)?["revision"]
+        || !evidence::matches_watermark(db, doc)?
     {
-        return Err(conflict());
+        return Ok(false);
     }
     crate::effects::ensure_settled(db, Some(run_id), None)?;
+    Ok(true)
+}
+
+fn publication(db: &Connection, run_id: &str, version: &str) -> Result<Value> {
+    let doc = current(db, run_id)?.ok_or_else(Error::missing)?;
+    if doc["version"] != version || !publishable(db, &doc)? {
+        return Err(conflict());
+    }
     Ok(doc)
 }
 
@@ -265,15 +272,20 @@ pub fn require_pass(db: &Connection, run_id: &str, version: &str) -> Result<()> 
 
 pub(crate) fn passed_document(db: &Connection, run_id: &str, version: &str) -> Result<Value> {
     let doc = publication(db, run_id, version)?;
+    confirm_pass(&doc)?;
+    Ok(doc)
+}
+
+pub(super) fn confirm_pass(doc: &Value) -> Result<()> {
     if doc["status"] != "passed"
         || doc["decision"]["next"] != "complete"
         || doc["checkpoint"]["status"] != "passed"
-        || doc["receipt"]["version"] != version
+        || doc["receipt"]["version"] != field(doc, "version")?
         || !doc["markdown"].is_string()
     {
         return Err(conflict());
     }
-    Ok(doc)
+    Ok(())
 }
 
 pub fn markdown(db: &Connection, run_id: &str, version: &str) -> Result<String> {

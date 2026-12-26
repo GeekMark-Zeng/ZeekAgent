@@ -274,19 +274,21 @@ impl Runs {
         }
     }
 
-    async fn dispatch(
-        &self,
+    // Keep the largest transport state out of callers' futures. In particular,
+    // verification and workflow callers may already be several actions deep.
+    fn dispatch<'a>(
+        &'a self,
         job: Job,
         request: Request,
-        cancel: &Cancellation,
-    ) -> Result<Progress> {
+        cancel: &'a Cancellation,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Progress>> + Send + 'a>> {
         if matches!(request.name.as_str(), "web_fetch" | "web_search") {
-            return self.web_task(job, request, cancel).await;
+            return Box::pin(self.web_task(job, request, cancel));
         }
         if matches!(request.name.as_str(), "git_push" | "git_pull") {
-            return self.sync_remote(job, request, cancel).await;
+            return Box::pin(self.sync_remote(job, request, cancel));
         }
-        self.dispatch_one(job, request, cancel, None).await
+        Box::pin(self.dispatch_one(job, request, cancel, None))
     }
 
     async fn dispatch_one(

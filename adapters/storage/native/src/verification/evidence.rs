@@ -268,20 +268,8 @@ pub(super) fn load(
     rev: u64,
     read_only: bool,
 ) -> Result<Vec<Trusted>> {
-    watermark(db, &lease.run_id, lease.generation, input, rev)?;
-    let mut query=db.prepare_cached(
-        "SELECT ordinal,operation_id,record_digest FROM zeek_verification_evidence
-         WHERE run_id=? AND generation=? AND input_revision=? AND permission_revision=? ORDER BY ordinal"
-    )?;
     let mut out = vec![];
-    for row in query.query_map(params![lease.run_id, lease.generation, input, rev], |r| {
-        Ok((
-            r.get::<_, u64>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, String>(2)?,
-        ))
-    })? {
-        let (seq, id, expected) = row?;
+    for (seq, id, expected) in identities(db, &lease.run_id, lease.generation, input, rev)? {
         let mut proof = trusted(db, lease, &id, rev, read_only)?;
         if expected != proof.hash {
             return Err(conflict());
@@ -292,19 +280,22 @@ pub(super) fn load(
     Ok(out)
 }
 
+type Identity = (u64, String, String);
+
 /// Include each admitted identity and its completed tool attempt. A missing
 /// join must reject, rather than silently reducing the set being checked.
-pub(super) fn watermark(
+fn identities(
     db: &Connection,
     run: &str,
     generation: i64,
     input: u64,
     rev: u64,
-) -> Result<String> {
+) -> Result<Vec<Identity>> {
     let mut query=db.prepare_cached(
         "SELECT v.ordinal,v.operation_id,v.record_digest,
             CASE WHEN o.status IN ('succeeded','failed') AND a.kind='tool'
                AND a.status IN ('succeeded','failed') AND (o.status='failed' OR a.status='succeeded')
+               AND json_extract(o.snapshot_json,'$.invocation_id')=v.invocation_id
                AND json_extract(a.snapshot_json,'$.status')=a.status
                AND json_extract(o.snapshot_json,'$.normalized_action.request_digest')=p.native_digest
                THEN 1 ELSE 0 END
@@ -327,17 +318,94 @@ pub(super) fn watermark(
             row.get::<_, String>(2)?,
         ));
     }
-    Ok(digest(&json!(identities)))
+    Ok(identities)
+}
+
+pub(super) fn watermark(
+    db: &Connection,
+    run: &str,
+    generation: i64,
+    input: u64,
+    rev: u64,
+) -> Result<(String, usize)> {
+    let ids = identities(db, run, generation, input, rev)?;
+    Ok((digest(&json!(ids)), ids.len()))
+}
+
+/// Verify the full receipt before comparing the operation. Preserve the
+/// actor, action, captured range, bytes and all execution constraints.
+fn read_key(db: &Connection, doc: &Value, identity: &Identity) -> Result<Option<String>> {
+    let (_, id, expected) = identity;
+    let mut op = effects::get(db, id)?;
+    let scope = &doc["attempt"]["scope"];
+    let context = &op["execution_context"];
+    let parent = &doc["parent"];
+    if op["normalized_action"]["tool"] != "read_file"
+        || op["status"] != "succeeded"
+        || op["invocation_id"] != parent["invocation_id"]
+        || parent["role"] != "developer"
+        || op["run_id"] != scope["run_id"]
+        || op["generation"] != scope["generation"]
+        || op["permission_epoch"] != scope["permission_revision"]
+        || op["target"]["workspace_id"] != scope["workspace_id"]
+        || context["working_copy_id"] != scope["working_copy_id"]
+        || context["environment_digest"] != doc["environment_digest"]
+        || context["policy_digest"] != doc["attempt"]["policy_digest"]
+        || context["capture_digest"] != doc["attempt"]["capture_digest"]
+        || op["result"]["operation_id"] != *id
+        || !op["result"]["text"].is_string()
+        || !op["result"]["artifact_id"].is_null()
+    {
+        return Ok(None);
+    }
+    if digest(&json!(["observed/1", op, null, parent, {}])) != *expected {
+        return Err(conflict());
+    }
+    for key in ["id", "created_at", "updated_at"] {
+        op[key] = Value::Null;
+    }
+    op["result"]["operation_id"] = Value::Null;
+    Ok(Some(digest(&op)))
 }
 
 pub(super) fn matches_watermark(db: &Connection, doc: &Value) -> Result<bool> {
     let scope = &doc["attempt"]["scope"];
-    let found = watermark(
+    let found = identities(
         db,
         field(doc, "run_id")?,
         scope["generation"].as_i64().ok_or_else(conflict)?,
         doc["input_revision"].as_u64().ok_or_else(conflict)?,
         scope["permission_revision"].as_u64().ok_or_else(conflict)?,
     )?;
-    Ok(doc["evidence_watermark"] == found)
+    let Some(count) = doc.get("evidence_count") else {
+        // Older records do not identify the original prefix.
+        return Ok(doc["evidence_watermark"] == digest(&json!(found)));
+    };
+    let end = count
+        .as_u64()
+        .and_then(|n| n.try_into().ok())
+        .ok_or_else(conflict)?;
+    let (original, later) = found.split_at_checked(end).ok_or_else(conflict)?;
+    if doc["evidence_watermark"] != digest(&json!(original)) {
+        return Err(conflict());
+    }
+    if later.is_empty() {
+        return Ok(true);
+    }
+    let mut repeats = BTreeSet::new();
+    for entry in later {
+        let Some(key) = read_key(db, doc, entry)? else {
+            return Ok(false);
+        };
+        repeats.insert(key);
+    }
+    for entry in original.iter().rev() {
+        if let Some(key) = read_key(db, doc, entry)? {
+            repeats.remove(&key);
+            if repeats.is_empty() {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }

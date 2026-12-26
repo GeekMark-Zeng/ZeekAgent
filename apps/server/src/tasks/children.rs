@@ -14,7 +14,8 @@ pub(crate) async fn drive(
     lease: Arc<Lease>,
     parent: &str,
     cancel: &Cancellation,
-    main: impl Future<Output = Result<()>> + Send,
+    // Pin before constructing the driver, including on the no-delegation path.
+    mut main: Job<'_>,
 ) -> Result<()> {
     if lease.configuration["harness"]["mode"] != "standard"
         || lease.configuration["agent_binding"]["definition"]["delegation"]["enabled"] != true
@@ -24,7 +25,6 @@ pub(crate) async fn drive(
     let mut signals = store.subscribe();
     let stopped = Cancellation::new();
     let mut active: Vec<Job<'_>> = Vec::new();
-    let mut main = Box::pin(main);
     let mut result = None;
     let mut failure = None;
     let mut pending = true;

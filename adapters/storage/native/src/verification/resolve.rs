@@ -252,6 +252,8 @@ impl Materialized {
             || doc["environment_digest"] != snapshot.environment_digest
             || doc["attempt"]["capture_digest"] != snapshot.capture_digest
             || doc["attempt"]["policy_digest"] != snapshot.policy_digest
+            || doc["requirement_key"] != digest(&json!(self.request.requirements))
+            || !super::record::publishable(db, &doc)?
         {
             return Ok(None);
         }
@@ -266,7 +268,7 @@ impl Materialized {
         }
         let decision: super::Decision = serde_json::from_value(doc["decision"].clone())?;
         if decision.next == super::Next::Complete {
-            super::require_pass(db, &self.plan.scope.run_id, field(&doc, "version")?)?;
+            super::record::confirm_pass(&doc)?;
         }
         Ok(Some(decision))
     }

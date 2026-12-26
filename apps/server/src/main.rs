@@ -1,5 +1,7 @@
 //! Standalone local service entry.
 #![forbid(unsafe_code)]
+// Deep tool and review chains share the runtime's normal worker stacks.
+#![warn(clippy::large_futures, clippy::large_stack_frames)]
 
 #[cfg(windows)]
 mod copies;

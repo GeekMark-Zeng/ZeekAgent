@@ -146,7 +146,7 @@ async fn waiting_parent_runs_two_isolated_children_without_a_second_run_slot() {
             }
             Ok(())
         };
-        tokio::time::timeout(Duration::from_secs(6),drive(&host,store,owner.clone(),parent,&signal,main))
+        tokio::time::timeout(Duration::from_secs(6),drive(&host,store,owner.clone(),parent,&signal,Box::pin(main)))
             .await.expect("child scheduling stalled")?;
         assert_eq!(host.started.load(Ordering::SeqCst),4);
         Ok(())

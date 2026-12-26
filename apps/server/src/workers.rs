@@ -135,9 +135,13 @@ impl Queue for Jobs {
                     .await
                     .map(|_| ())
             } else {
-                inference::execute_job(self.store.clone(), lease, cancel.clone())
-                    .await
-                    .map(|_| ())
+                Box::pin(inference::execute_job(
+                    self.store.clone(),
+                    lease,
+                    cancel.clone(),
+                ))
+                .await
+                .map(|_| ())
             }
         };
         tokio::pin!(work);

@@ -135,11 +135,11 @@ impl Runs {
                 frame.owner.clone(),
                 &source,
                 stop,
-                self.advance(frame, stop),
+                Box::pin(self.advance(frame, stop)),
             )
             .await;
         }
-        self.advance(frame, stop).await
+        Box::pin(self.advance(frame, stop)).await
     }
 
     #[cfg(not(windows))]
