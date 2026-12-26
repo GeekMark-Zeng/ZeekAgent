@@ -305,7 +305,11 @@ fn complete_chat(
     let chat = field(p, "conversation_id")?;
     let turn = field(p, "turn_id")?;
     let goal = p["objective_id"].as_str();
-    let next = p["input_revision"].as_u64().unwrap_or(0) + 1;
+    let next = match goal {
+        Some(id) => u64::try_from(objectives::next_input_revision(db, id)?)
+            .map_err(|_| Error::unavailable())?,
+        None => 1,
+    };
     let action = conversation::route(&text, goal.is_some(), raw, next);
     let mut receipt = json!({"model_ref":p["model_ref"]});
     let (status, actual) = match action {

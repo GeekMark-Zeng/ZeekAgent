@@ -2,6 +2,7 @@
 
 import json
 import os
+from threading import Event
 
 import pytest
 
@@ -54,6 +55,126 @@ def test_local_status_has_its_own_message_revision_without_altering_the_plan(tmp
             3,
             1,
         ]
+
+
+def test_status_keeps_the_running_workspace_highlight_after_the_run_finishes(tmp_path):
+    folder = tmp_path / "Ledger"
+    folder.mkdir()
+    text, received, exchange = dispatch_case(folder)
+    entered, release = Event(), Event()
+
+    def held(data):
+        if len(received) == 1:
+            entered.set()
+            assert release.wait(10)
+        return exchange(data)
+
+    with local_model(route(held)) as (url, calls), native_client(tmp_path / "profile") as client:
+        try:
+            path, _, task = launch(client, url, folder, text)
+            assert entered.wait(5)
+            epoch = resource(client, ROOT)["database_epoch"]
+            count = len(calls)
+            asked = submit(client, path, epoch, "/status")
+            review = path + "/reviews/" + asked["input_id"]
+            snapshot = resource(client, review)["snapshot"]
+            assert_design_schema("HyperProgressSnapshot", snapshot)
+            assert snapshot["activities"] == {"running": 1}
+            assert snapshot.get("highlights") == [
+                {
+                    "task_id": task["id"],
+                    "workspace_name": task["workspace_name"],
+                    "outcome": task["outcome"],
+                    "activity": "running",
+                }
+            ]
+            assert len(calls) == count
+        finally:
+            release.set()
+        assert resource(client, "/runs/" + task["run_id"], FINAL)["status"] == "succeeded"
+        assert resource(client, review)["snapshot"] == snapshot
+        assert resource(client, path + "/progress")["activities"] == {"execution_finished": 1}
+
+
+def test_progress_prioritizes_an_unavailable_workspace_and_keeps_full_activity_totals(tmp_path):
+    folders = [tmp_path / name for name in ("Sales", "Returns", "Supplies", "Imports", "Exports")]
+    lines = [f'Review the entries in "{folder}".' for folder in folders]
+    draft = {
+        "summary": "Review all entries",
+        "proposals": [
+            {"outcome": f"Review {folder.name} entries", "workspace_reference": str(folder)}
+            for folder in folders
+        ],
+        "source_assignments": [
+            {"quote": line, "owner_index": index, "participant_indices": [index]}
+            for index, line in enumerate(lines)
+        ],
+        "dependencies": [],
+    }
+    with (
+        local_model(route(lambda _: response(json.dumps(draft)))) as (url, calls),
+        native_client(tmp_path / "profile") as client,
+    ):
+        epoch = install(client, url)
+        for folder in folders:
+            folder.mkdir()
+            post(client, "/workspaces", {"root_path": str(folder)})
+        path = objective(client, epoch, "\n".join(lines))
+        goal = wait_plan(client, path)
+        assert goal["planning"]["status"] == "proposed"
+        tasks = resource(client, ROOT + "/tasks?objective_id=" + goal["id"])["items"]
+        assert len(tasks) == 5
+        tasks.sort(key=lambda row: row["id"])
+        retired = tasks.pop()
+        endpoint = API + "/workspaces/" + retired["workspace_id"]
+        headers = {"Idempotency-Key": "archive", "If-Match": client.get(endpoint).headers["etag"]}
+        client.patch(endpoint, headers=headers, json={"archived": True}).raise_for_status()
+        progress = resource(client, path + "/progress")
+        assert_design_schema("HyperProgressSnapshot", progress)
+        assert progress["activities"] == {"workspace_unavailable": 1, tasks[0]["activity"]: 4}
+        assert [row["task_id"] for row in progress["highlights"]] == [
+            retired["id"],
+            tasks[0]["id"],
+            tasks[1]["id"],
+        ]
+        assert len(calls) == 1
+
+
+def test_progress_identifies_the_published_input_revision_after_a_local_question(tmp_path):
+    from tests.compatibility.test_native_dialogue import dialogue, resolved_order, say
+
+    folder = tmp_path / "Stock"
+    folder.mkdir()
+    (folder / "guide.txt").write_text("Inventory is public.", encoding="utf-8")
+    handler, _ = dialogue(folder)
+    with local_model(route(handler)) as (url, _), native_client(tmp_path / "profile") as client:
+        epoch = install(client, url, dispatch=True)
+        post(client, "/workspaces", {"root_path": str(folder)})
+        first = say(
+            client,
+            epoch,
+            f'Inspect guide.txt in "{folder}" and summarize it.',
+            preferences={
+                "model_ref": MODEL,
+                "permission_level": "workspace_full",
+                "verification_strategy": "standard",
+                "harness_mode": "sim",
+            },
+        )
+        resolved_order(client, first)
+        path = ROOT + "/objectives/" + first["objective_id"]
+        assert submit(client, path, epoch, "/status")["input_revision"] == 2
+        follow = say(
+            client,
+            epoch,
+            "Follow up on the current task and check the inventory wording.",
+            goal=first["objective_id"],
+        )
+        resolved_order(client, follow)
+        completed = resource(client, path)["completion"]
+        progress = resource(client, path + "/progress")
+        assert progress["delivery_id"] == completed["id"]
+        assert progress["delivery_revision"] == completed["input_revision"] == 3
 
 
 def test_review_remains_local_and_blocked_without_any_eligible_workspace_report(tmp_path):
@@ -433,6 +554,8 @@ def test_native_backup_retains_a_partial_delivery_without_importing_the_grant(tm
     with native_client(destination) as client:
         goal = resource(client, path)
         assert goal["review_required"] and goal["closure"] == "open"
+        paused = resource(client, path + "/progress")
+        assert paused["review_required"] and not paused.get("highlights")
         descriptor = sink + "/handoffs/" + grant["id"] + "/source?objective_id=" + goal["id"]
         assert client.get(API + descriptor).status_code == 404
         first = resource(client, path + "/restore-review?limit=1")

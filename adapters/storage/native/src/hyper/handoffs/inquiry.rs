@@ -211,12 +211,7 @@ pub(in crate::hyper) fn record(
         "status_report"
     };
     let snapshot = objectives::progress(db, req, goal)?.body;
-    let rev: i64 = db.query_row(
-        "SELECT coalesce(max(input_revision),0)+1 FROM zeek_hyper_inputs
-        WHERE objective_id=?",
-        [goal],
-        |r| r.get(0),
-    )?;
+    let rev = objectives::next_input_revision(db, goal)?;
     db.execute("INSERT INTO zeek_hyper_inputs(id,objective_id,input_revision,issuer_kind,text,request_json,
         created_at,delivery_json) VALUES(?,?,?,'user',?,?,?,json_object('delivery_state',?))",
         params![id,goal,rev,text,body.to_string(),req.now,status])?;

@@ -209,6 +209,16 @@ pub(super) fn requirements(db: &Connection, goal: &str) -> Result<Vec<Value>> {
     Ok(data)
 }
 
+// The active plan can lag the user input log after a local question. Both
+// conversation delegation and direct inputs must bind the actual next row.
+pub(super) fn next_input_revision(db: &Connection, goal: &str) -> Result<i64> {
+    Ok(db.query_row(
+        "SELECT coalesce(max(input_revision),0)+1 FROM zeek_hyper_inputs WHERE objective_id=?",
+        [goal],
+        |r| r.get(0),
+    )?)
+}
+
 pub(super) fn create_input(
     db: &Connection,
     req: &Call,
@@ -230,11 +240,7 @@ pub(super) fn create_input(
         if doc["intent"] == "stopped" {
             return Err(conflict("objective_stopped"));
         }
-        let n: i64 = db.query_row(
-            "SELECT coalesce(max(input_revision),0)+1 FROM zeek_hyper_inputs WHERE objective_id=?",
-            [id],
-            |r| r.get(0),
-        )?;
+        let n = next_input_revision(db, id)?;
         if directory_only {
             if doc["intent"] != "active" || doc["closure"] != "open" {
                 return Err(conflict("source_changed"));
@@ -470,22 +476,10 @@ pub(super) fn progress(db: &Connection, req: &Call, id: &str) -> Result<Reply> {
     );
     result["captured_at"] = json!(req.now);
     result["plan_revision"] = goal["input_revision"].clone();
-    result["activities"] = json!({});
-    let mut stmt=db.prepare_cached("SELECT coalesce(r.status,w.state),count(*) FROM zeek_hyper_work_items w
-        LEFT JOIN zeek_runs r ON w.run_id=r.id WHERE w.objective_id=? GROUP BY coalesce(r.status,w.state)")?;
-    let mut rows = stmt.query([id])?;
-    while let Some(row) = rows.next()? {
-        let name: String = row.get(0)?;
-        let name = match name.as_str() {
-            "succeeded" => "execution_finished",
-            "failed" | "cancelled" => "execution_failed",
-            v => v,
-        };
-        result["activities"][name] = json!(row.get::<_, i64>(1)?);
-    }
+    tasks::progress(db, id, &mut result)?;
     if !goal["completion"].is_null() {
         result["delivery_id"] = goal["completion"]["id"].clone();
-        result["delivery_revision"] = goal["completion"]["requirements_revision"].clone();
+        result["delivery_revision"] = goal["completion"]["input_revision"].clone();
         result["verified_count"] = goal["completion"]["outcome_count"].clone();
     }
     Ok(ok(result))

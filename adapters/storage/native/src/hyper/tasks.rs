@@ -157,6 +157,51 @@ pub(super) fn get(db: &Connection, id: &str) -> Result<Value> {
     Ok(task)
 }
 
+/// Project the same activity as the task list. Count all tasks but keep
+/// only three candidates per activity before ranking the visible examples.
+pub(super) fn progress(db: &Connection, goal: &str, snapshot: &mut Value) -> Result<()> {
+    let mut stmt = db.prepare_cached(&format!("{PROJECT} AND t.objective_id=? ORDER BY t.id"))?;
+    let mut rows = stmt.query([goal])?;
+    let mut counts = std::collections::BTreeMap::<String, usize>::new();
+    let mut examples = Vec::new();
+    while let Some(raw) = rows.next()? {
+        let task = row(raw, false)?;
+        let activity = field(&task, "activity")?;
+        let position = counts.entry(activity.to_owned()).or_default();
+        *position += 1;
+        if *position > 3 || snapshot["review_required"] != false {
+            continue;
+        }
+        let priority = match activity {
+            "waiting_approval"
+            | "waiting_input"
+            | "dispatch_blocked"
+            | "execution_failed"
+            | "review_required"
+            | "workspace_unavailable"
+            | "session_unavailable" => 0,
+            "execution_finished" => 2,
+            _ => 1,
+        };
+        let id = field(&task, "id")?;
+        let mut highlight = copy(&task, &["workspace_name", "outcome", "activity"]);
+        highlight["task_id"] = json!(id);
+        examples.push(((priority, *position, id.to_owned()), highlight));
+    }
+    snapshot["activities"] = json!(counts);
+    if !examples.is_empty() {
+        examples.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        snapshot["highlights"] = Value::Array(
+            examples
+                .into_iter()
+                .take(3)
+                .map(|(_, value)| value)
+                .collect(),
+        );
+    }
+    Ok(())
+}
+
 fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let mut stmt=db.prepare_cached(&format!("{PROJECT} AND (?1 IS NULL OR o.id=?1) AND (?2 IS NULL OR t.id=?2)
         AND (?3 IS NULL OR w.id=?3) AND (?4 IS NULL OR o.conversation_id=?4) AND (?5 IS NULL OR t.state=?5)
