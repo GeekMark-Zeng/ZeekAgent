@@ -457,15 +457,24 @@ impl Runs {
         if collector && (view.project_fingerprint().is_some() || view.blocked_project_review()) {
             return Ok(None);
         }
-        let Some(m) = view.measurement(&request.arguments, paths, remeasure) else {
+        let developer = &view.plan().developer.invocation_id;
+        // A failed or stale collector sample also supersedes an earlier
+        // developer sample. Do not fall back to a second search on a miss.
+        let reference = if cfg!(windows) && collector && remeasure.is_none() {
+            view.collected_script(&request.arguments, paths)
+        } else {
+            view.measurement(&request.arguments, paths, remeasure)
+                .map(|m| (m, developer.clone()))
+        };
+        let Some((m, source)) = reference else {
             return Ok(None);
         };
+        let from_collection = &source != developer;
         if m.validation_snapshot_digest != capture.files.digest() || cancel.cancelled() {
             return Ok(None);
         }
         let id = m.process_id.clone();
         let owner = job.owner.clone();
-        let developer = view.plan().developer.invocation_id.clone();
         let ordinary_review = !view.plan().independent_required();
         let actor = job.invocation.clone();
         let key = job.key.clone();
@@ -475,13 +484,26 @@ impl Runs {
             if collector && !may_reference_measurement(db,&owner,&actor,&key,ordinary_review)? {
                 return Ok(None);
             }
+            if from_collection && !db.prepare_cached(
+                "SELECT 1 FROM zeek_verification_admissions a
+                 WHERE a.run_id=?1 AND a.generation=?2 AND a.invocation_id=?3
+                   AND a.action='collect_references'
+                   AND EXISTS (
+                     SELECT 1 FROM zeek_verification_admissions b
+                     JOIN zeek_invocations i ON i.id=b.invocation_id
+                     WHERE b.run_id=a.run_id AND b.generation=a.generation
+                       AND b.input_revision=a.input_revision AND b.action=a.action
+                       AND b.invocation_id=?4 AND i.status='succeeded')"
+            )?.exists(rusqlite::params![owner.run_id,owner.generation,actor,source])? {
+                return Ok(None);
+            }
             delegations::guard_keyed(db,&owner,&actor,"run_validation",&key)?;
             let raw:String=db.prepare_cached("SELECT o.snapshot_json FROM zeek_processes p JOIN zeek_operations o
                 ON p.operation_id=o.id JOIN zeek_verification_evidence v ON v.operation_id=o.id AND v.process_id=p.id
                 WHERE p.id=? AND o.run_id=? AND o.generation=? AND o.status='succeeded' AND p.status='exited'
                 AND v.invocation_id=? AND v.permission_revision=? AND v.input_revision=(
                     SELECT count(*) FROM zeek_run_inputs i WHERE i.run_id=o.run_id AND i.status='applied'
-                )")?.query_row(rusqlite::params![id,owner.run_id,owner.generation,developer,
+                )")?.query_row(rusqlite::params![id,owner.run_id,owner.generation,source,
                     execution::permission_revision(db,&owner.session_id)?],
                     |row|row.get(0))?;
             let operation: Value = serde_json::from_str(&raw)?;
@@ -496,6 +518,7 @@ impl Runs {
                 }
                 // No new operation, stream handles or independent test observations.
                 return Ok(Some(json!({"process_id":id, "source_operation_id":operation["id"],
+                    "source_argv":operation["normalized_action"]["arguments"]["argv"],
                     "validation_snapshot_digest":m.validation_snapshot_digest,
                     "elapsed_ms":result["elapsed_ms"], "stdout":stdout, "stdout_digest":result["stdout_digest"]})));
             }

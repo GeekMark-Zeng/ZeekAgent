@@ -62,7 +62,7 @@ fn selectors(request: &Value) -> Option<Vec<&str>> {
     Some(selected.to_vec())
 }
 
-/// A standalone script has one literal entry and an explicit list of files.
+/// A standalone script has one literal entry inside a declared input scope.
 /// No module dispatch, directory launches, flags or user arguments.
 fn script_path(request: &Value) -> Option<String> {
     if !matches!(request["program"].as_str(), Some("python" | "python3"))
@@ -97,7 +97,11 @@ fn script_path(request: &Value) -> Option<String> {
     };
     let paths = request["input_paths"].as_array()?;
     (crate::path(&path)
-        && paths.iter().any(|file| file == &path)
+        && paths.iter().any(|input| {
+            input
+                .as_str()
+                .is_some_and(|root| crate::contract::covers(root, &path))
+        })
         && paths
             .iter()
             .all(|file| file.as_str().is_some_and(crate::path)))
@@ -208,11 +212,10 @@ fn recorded_script(
     record: &ProcessReceipt,
     path: &str,
 ) -> Option<()> {
-    if record
-        .input_paths
-        .iter()
-        .any(|p| !closed.files.contains_key(p))
-        || facts.current_views.get(&record.operation_id) != Some(&record.capture_digest)
+    // binding() expanded the exact input list, checked every current grant
+    // and matched the digest including all directory members. Never use a
+    // path prefix alone as evidence that the script was actually captured.
+    if facts.current_views.get(&record.operation_id) != Some(&record.capture_digest)
         || closed
             .files
             .keys()
@@ -336,6 +339,55 @@ pub fn reuse_measurement(
     environment: &str,
     remeasure: Option<&str>,
 ) -> Option<Measurement> {
+    select(plan, facts, request, inputs, environment, remeasure, false)
+}
+
+/// Reference-only on the Windows validation host, which disables bytecode
+/// writes for all isolated Python commands. The caller must verify that both
+/// admissions were ordinary collection, then disclose the original argv.
+pub fn collected_script(
+    plan: &Plan,
+    facts: &Facts,
+    request: &Value,
+    inputs: &[String],
+) -> Option<Measurement> {
+    if plan.observer.role != Role::Reviewer {
+        return None;
+    }
+    script_path(request)?;
+    select(
+        plan,
+        facts,
+        request,
+        inputs,
+        &plan.snapshot.environment_digest,
+        None,
+        true,
+    )
+}
+
+fn same_script(a: &Value, b: &Value) -> bool {
+    if script_path(a).is_none() {
+        return false;
+    }
+    let mut issued = a.clone();
+    // script_path admits no other interpreter flags or script arguments.
+    if a["argv"].as_array().and_then(|v| v.last()) != b["argv"].as_array().and_then(|v| v.last()) {
+        return false;
+    }
+    issued["argv"] = b["argv"].clone();
+    same_command(&issued, b)
+}
+
+fn select(
+    plan: &Plan,
+    facts: &Facts,
+    request: &Value,
+    inputs: &[String],
+    environment: &str,
+    remeasure: Option<&str>,
+    collection: bool,
+) -> Option<Measurement> {
     plan.validate().ok()?;
     let script = script_path(request);
     let developer = plan.observer.role == Role::Developer && plan.observer == plan.developer;
@@ -376,14 +428,18 @@ pub fn reuse_measurement(
     if rows.iter().any(|row| !unique.insert(row.sequence)) {
         return None;
     }
-    let record = rows
-        .into_iter()
-        .take(32)
-        .find(|row| same_command(&row.arguments, request))?;
+    let record = rows.into_iter().take(32).find(|row| {
+        same_command(&row.arguments, request) || collection && same_script(&row.arguments, request)
+    })?;
+    let peer = collection
+        && record.actor.role == Role::Reviewer
+        && record.actor.independent_of(&plan.developer)
+        && record.actor.invocation_id != plan.observer.invocation_id
+        && facts.reusable.contains(&record.process_id);
     if !record.successful()
         || remeasure == Some(record.process_id.as_str())
         || record.input_paths != inputs
-        || record.actor != plan.developer
+        || (!peer && (record.actor != plan.developer || !same_command(&record.arguments, request)))
         || facts
             .processes
             .iter()
@@ -407,6 +463,14 @@ pub fn reuse_measurement(
     let closed = binding(plan, facts, record).ok()?;
     if let Some(path) = script {
         recorded_script(&closed, facts, record, &path)?;
+        if record.arguments["argv"] != request["argv"] {
+            for file in closed.files.keys().filter(|name| name.ends_with(".py")) {
+                let code = facts.sources.get(file)?;
+                if !closed.files[file].matches(code.as_bytes()) || code.contains("orig_argv") {
+                    return None;
+                }
+            }
+        }
     } else {
         let selected = selected?;
         python_arguments(record)?;

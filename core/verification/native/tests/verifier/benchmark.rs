@@ -31,6 +31,10 @@ if __name__ == "__main__":
 "#;
 
 fn script_sample(source: &str, stdout: &str) -> (Plan, Facts, Value) {
+    script_inputs(source, stdout, &["bench/throughput.py", "bench/order.py"])
+}
+
+fn script_inputs(source: &str, stdout: &str, inputs: &[&str]) -> (Plan, Facts, Value) {
     let (mut plan, mut facts, _) = execution();
     let script = "bench/throughput.py";
     plan.snapshot.manifest.directories.insert("bench".into());
@@ -46,7 +50,7 @@ fn script_sample(source: &str, stdout: &str) -> (Plan, Facts, Value) {
         plan.readable.insert(path.into());
     }
     let process = &mut facts.processes[0];
-    process.input_paths = vec![script.into(), "bench/order.py".into()];
+    process.input_paths = inputs.iter().map(|s| (*s).to_owned()).collect();
     process.arguments = json!({
         "program":"python", "argv":["-B","throughput.py"], "cwd":"bench",
         "input_paths":process.input_paths,"timeout_seconds":120
@@ -88,6 +92,41 @@ fn script_sample(source: &str, stdout: &str) -> (Plan, Facts, Value) {
 const METRICS: &str = "{\"count\":800,\"latency\":22.99,\"machine\":\"test\"}\n";
 
 #[test]
+fn a_scoped_directory_can_identify_the_same_closed_measurement() {
+    let (plan, facts, request) = script_inputs(SCRIPT, METRICS, &["bench"]);
+    let reference = select(&plan, &facts, &request, None).unwrap();
+    assert_eq!(reference.process_id, "p1");
+    assert!(!reference.new_process_started);
+}
+
+#[test]
+fn directory_reuse_checks_every_file_and_current_access() {
+    let (plan, facts, request) = script_inputs(SCRIPT, METRICS, &["bench"]);
+    for changed in ["bench/order.py", "bench/new.py"] {
+        let mut edited = plan.clone();
+        edited.readable.insert(changed.into());
+        edited
+            .snapshot
+            .manifest
+            .files
+            .insert(changed.into(), FileVersion::new(b"updated", false));
+        assert!(select(&edited, &facts, &request, None).is_none());
+    }
+    let mut restricted = plan;
+    restricted.readable.remove("bench/order.py");
+    assert!(select(&restricted, &facts, &request, None).is_none());
+}
+
+#[test]
+fn no_workspace_root_or_similar_name_can_nominate_a_script() {
+    for inputs in [&["."], &["ben"], &["bench/orders"]] {
+        let (_, _, mut request) = script_sample(SCRIPT, METRICS);
+        request["input_paths"] = json!(inputs);
+        assert!(!named_measurement(&request));
+    }
+}
+
+#[test]
 fn a_read_only_collector_can_reference_a_closed_script_measurement() {
     let (plan, facts, request) = script_sample(SCRIPT, METRICS);
     let sample = select(&plan, &facts, &request, None).expect("the original process is reusable");
@@ -97,6 +136,13 @@ fn a_read_only_collector_can_reference_a_closed_script_measurement() {
         facts.processes[0].input_digest
     );
     assert!(sample.reused_measurement && !sample.new_process_started);
+}
+
+#[test]
+fn a_developer_receipt_requires_the_same_interpreter_flags() {
+    let (plan, facts, mut request) = script_sample(SCRIPT, METRICS);
+    request["argv"] = json!(["throughput.py"]);
+    assert!(collected_script(&plan, &facts, &request, &facts.processes[0].input_paths).is_none());
 }
 
 #[test]

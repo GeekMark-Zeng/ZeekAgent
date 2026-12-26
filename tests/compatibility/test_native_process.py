@@ -64,11 +64,15 @@ class Measurement(unittest.TestCase):
         assert report(run)["status"] == "blocked"
 
 
-def script_reviews(tmp_path, task, *, strategy="standard", remeasure=False):
+def script_reviews(
+    tmp_path, task, *, strategy="standard", remeasure=False, folder=False, followup=False
+):
     project = tmp_path / "project"
     project.mkdir()
-    (project / "sample.py").write_text("def cost(i): return i * i\n", encoding="utf-8")
-    (project / "benchmark.py").write_text(
+    directory = project / "bench" if folder else project
+    directory.mkdir(exist_ok=True)
+    (directory / "sample.py").write_text("def cost(i): return i * i\n", encoding="utf-8")
+    (directory / "benchmark.py").write_text(
         """import json, time
 from sample import cost
 start = time.perf_counter()
@@ -86,15 +90,15 @@ print(json.dumps({"items": work, "duration": duration, "device": "fixture"}))
         observer = reviewer(request)
         outputs = _tool_messages(request)
         if not outputs:
-            extra = {}
-            if observer and remeasure:
+            extra = {"cwd": "bench"} if folder else {}
+            if observer and (remeasure or followup and not references):
                 extra["remeasure_process_id"] = measured[0]["process_id"]
             return response(
                 tool="run_validation" if observer else "run",
                 name="observe" if observer else "measure",
                 program="python",
-                argv=["-B", "benchmark.py"],
-                input_paths=["benchmark.py", "sample.py"],
+                argv=["benchmark.py"] if followup and references else ["-B", "benchmark.py"],
+                input_paths=["bench"] if folder else ["benchmark.py", "sample.py"],
                 timeout_seconds=60 if observer else 120,
                 **extra,
             )
@@ -151,6 +155,31 @@ def test_mandatory_script_executions_each_keep_their_own_process(tmp_path, task,
     for observed in references:
         assert observed["new_process_started"] is True
         assert observed["process_id"] != source["process_id"]
+
+
+def test_directory_measurement_reuses_the_original_process_without_a_second_receipt(tmp_path):
+    source, references, processes = script_reviews(
+        tmp_path, "Run the benchmark and verify the result.", folder=True
+    )
+    assert len(processes) == 1
+    assert all(r["process_id"] == source["process_id"] for r in references)
+    assert all(r["reused_measurement"] and not r["new_process_started"] for r in references)
+
+
+def test_collectors_reference_the_latest_authorized_sample_even_after_bytecode_flag_change(
+    tmp_path,
+):
+    _, references, processes = script_reviews(
+        tmp_path, "Run the benchmark and verify the result.", folder=True, followup=True
+    )
+    first, second = references
+    assert first["new_process_started"] is True
+    assert len(processes) == 2
+    assert second["process_id"] == first["process_id"]
+    assert second["source_operation_id"] == first["operation_id"]
+    assert second["reused_measurement"] and not second["new_process_started"]
+    assert second["source_argv"] == ["-B", "benchmark.py"]
+    assert second["stdout"] == first["stdout"]
 
 
 def test_required_independent_review_needs_its_own_measurement(tmp_path):

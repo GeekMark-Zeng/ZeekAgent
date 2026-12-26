@@ -301,6 +301,22 @@ impl Materialized {
         verify::AssertionCatalog::observe(&self.plan, &self.facts, self.abbreviate).available()
     }
 
+    /// A separate reference path keeps ordinary collection out of execution
+    /// and independent-review semantics. Both admissions are rechecked in SQL.
+    pub fn collected_script(
+        &self,
+        args: &Value,
+        inputs: &[String],
+    ) -> Option<(Measurement, String)> {
+        let m = verify::collected_script(&self.plan, &self.facts, args, inputs)?;
+        let source = self
+            .facts
+            .processes
+            .iter()
+            .find(|p| p.process_id == m.process_id)?;
+        Some((m, source.actor.invocation_id.clone()))
+    }
+
     pub fn measurement(
         &self,
         args: &Value,

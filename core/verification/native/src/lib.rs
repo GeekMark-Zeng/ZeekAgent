@@ -33,7 +33,9 @@ pub use command::{
 pub use contract::*;
 pub use decision::{Attempt, Decision, Next, ReviewHistory, decide_review};
 pub use inspection::{Citation, SourceQuote, locate_quote};
-pub use measurement::{Measurement, benchmark_name, named_measurement, reuse_measurement};
+pub use measurement::{
+    Measurement, benchmark_name, collected_script, named_measurement, reuse_measurement,
+};
 pub use readiness::{
     MissingEvidence, ReadinessEntry, ReadinessGap, missing_evidence, missing_transition,
 };
