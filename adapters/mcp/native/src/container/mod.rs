@@ -227,6 +227,9 @@ impl Drop for Transport {
 }
 
 impl Channel for Transport {
+    fn available(&self) -> bool {
+        !self.monitor.is_finished()
+    }
     fn discover_first(&self) -> bool {
         true
     }

@@ -44,6 +44,7 @@ pub fn install_mcp_sandbox(store: &Store, sandbox: zeekagent_sandbox::Sandbox) -
 
 pub(super) struct Live {
     installing: std::sync::atomic::AtomicBool,
+    isolated: bool,
     pub(super) job: String,
     pub(super) closing: Cancellation,
     pub(super) channel: tokio::sync::Mutex<Session>,
@@ -109,11 +110,15 @@ pub async fn watch_mcp(
         if *shutdown.borrow() {
             return Ok(());
         }
-        let idle = store.mcp.0.lock().map_err(|_| conflict())?.is_empty();
+        let (idle, leased) = {
+            let live = store.mcp.0.lock().map_err(|_| conflict())?;
+            (live.is_empty(), live.values().any(|item| item.isolated))
+        };
         tokio::select! {
             biased;
             done=shutdown.changed()=>{if done.is_err()||*shutdown.borrow(){return Ok(())}}
             _=store.mcp.1.notified()=>{},
+            _=tokio::time::sleep(Duration::from_secs(2)),if leased=>{},
             event=changes.changed(),if !idle=>{if event.is_err(){return Ok(())}}
         }
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -137,7 +142,17 @@ pub(in crate::configuration) async fn prune(
         .map_err(|_| conflict())?
         .iter()
         .filter(|(_, item)| !item.installing.load(std::sync::atomic::Ordering::Acquire))
-        .map(|(id, item)| (id.clone(), item.job.clone()))
+        .map(|(id, item)| {
+            (
+                id.clone(),
+                item.job.clone(),
+                item.isolated
+                    && item
+                        .channel
+                        .try_lock()
+                        .is_ok_and(|session| !session.available()),
+            )
+        })
         .collect();
     if entries.is_empty() {
         return Ok(());
@@ -155,8 +170,8 @@ pub(in crate::configuration) async fn prune(
             AND (json_extract(j.payload_json,'$.credential_revision') IS NULL OR EXISTS(
                 SELECT 1 FROM zeek_credentials k WHERE k.id=json_extract(j.payload_json,'$.credential_id')
                 AND k.version=json_extract(j.payload_json,'$.credential_revision') AND k.revoked_at IS NULL))")?;
-        for (id,job) in entries{
-            if !stmt.exists(params![id,job])?{keys.push((id,job))}
+        for (id,job,expired) in entries{
+            if expired||!stmt.exists(params![id,job])?{keys.push((id,job))}
         }
         Ok(keys)
     }).await?;
@@ -169,7 +184,10 @@ pub(in crate::configuration) async fn prune(
         if notify {
             let _ = tokio::time::timeout(Duration::from_secs(2), guard.close()).await;
         }
-        guard.abort().await.map_err(|_| Error::outstanding())?;
+        let unconfirmed = guard.abort().await.is_err();
+        if unconfirmed && !live.isolated {
+            return Err(Error::outstanding());
+        }
         drop(guard);
         let req = request(store);
         store.write(move|db|{
@@ -180,14 +198,31 @@ pub(in crate::configuration) async fn prune(
             if let Some((raw,revision))=current{
                 let mut row:Value=serde_json::from_str(&raw)?;
                 next(&req,&mut row)?;
-                row["status"]=json!("disconnected");
-                row["protocol_version"]=Value::Null;
+                mark_closed(&mut row, unconfirmed);
                 save(db,&req,revision,&row,None)?;
             }
             Ok(())
         }).await?;
+        if notify && unconfirmed {
+            return Err(Error::outstanding());
+        }
     }
     Ok(())
+}
+
+fn mark_closed(row: &mut Value, unconfirmed: bool) {
+    row["protocol_version"] = Value::Null;
+    if unconfirmed {
+        row["status"] = json!("failed");
+        row["last_error"] = diagnostic(
+            "operation_result_unknown",
+            "error",
+            "The previous isolated MCP container could not be verified or removed.",
+            json!({}),
+        );
+    } else {
+        row["status"] = json!("disconnected");
+    }
 }
 
 pub(in crate::configuration) async fn recover(store: &Store) -> Result<()> {
@@ -196,6 +231,7 @@ pub(in crate::configuration) async fn recover(store: &Store) -> Result<()> {
     if !pending {
         return Ok(());
     }
+    let outstanding = container::recover(store).await?;
     let req = request(store);
     store
         .write(move |db| {
@@ -209,8 +245,8 @@ pub(in crate::configuration) async fn recover(store: &Store) -> Result<()> {
             for (raw, revision) in records {
                 let mut value: Value = serde_json::from_str(&raw)?;
                 next(&req, &mut value)?;
-                value["status"] = json!("disconnected");
-                value["protocol_version"] = Value::Null;
+                let unconfirmed = outstanding.contains(field(&value, "id")?);
+                mark_closed(&mut value, unconfirmed);
                 save(db, &req, revision, &value, None)?;
             }
             Ok(())
@@ -248,10 +284,13 @@ pub(super) fn approved(db: &Connection, req: &Call, lease: &JobLease) -> Result<
     let server = &payload["server"];
     let session = field(payload, "session_id")?;
     let value = get(db, field(server, "id")?, session)?.ok_or_else(conflict)?;
+    container::verify(db, payload)?;
+    let mut submitted = value["execution_context"].clone();
+    submitted["environment_id"] = Value::Null;
     if value["id"] != payload["connection_id"]
         || value["job_id"] != lease.job_id
         || value["execution_context"] != payload["execution_context"]
-        || context(db, server, session, &value["execution_context"])? != value["execution_context"]
+        || context(db, server, session, &submitted)? != submitted
         || payload["permission_revision"] != execution::permission_revision(db, session)?
         || payload["credential_id"] != json!(oauth::credential_id(db, server)?)
         || payload["credential_revision"]
@@ -316,8 +355,18 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
         return Err(conflict());
     }
     refresh(store, lease.workspace_id.as_deref(), None, "mcp").await?;
-    let pipe = stdio::prepare(store, lease).await?;
-    let proposed = pipe.as_ref().map(stdio::Pipe::proposal);
+    container::refresh_binding(store, &lease.payload).await?;
+    let isolated = lease.payload["container"].is_object();
+    let pipe = if isolated {
+        None
+    } else {
+        stdio::prepare(store, lease).await?
+    };
+    let proposed = if isolated {
+        Some(container::proposal(lease)?)
+    } else {
+        pipe.as_ref().map(stdio::Pipe::proposal)
+    };
     let req = request(store);
     let job = lease.clone();
     let review = store
@@ -365,7 +414,12 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
     } else {
         secret
     };
-    let prepared = if pipe.is_none() {
+    let linux = if isolated {
+        Some(container::prepare(store, lease).await?)
+    } else {
+        None
+    };
+    let prepared = if pipe.is_none() && !isolated {
         Some(
             tokio::task::spawn_blocking(move || preflight(server, secret))
                 .await
@@ -378,6 +432,7 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
         return Err(conflict());
     }
     refresh(store, lease.workspace_id.as_deref(), None, "mcp").await?;
+    container::refresh_binding(store, &lease.payload).await?;
     let req = request(store);
     let job = lease.clone();
     let (operation, grant) = store
@@ -398,9 +453,14 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
         .filter(|n| *n > 0)
         .ok_or_else(conflict)?;
     let transport = async {
-        let channel = match (prepared, pipe, grant) {
-            (Some(http), None, None) => http.open().await.map_err(start_error)?,
-            (None, Some(pipe), Some(grant)) => stdio::launch(store, lease, pipe, grant).await?,
+        let channel = match (prepared, pipe, linux, grant) {
+            (Some(http), None, None, None) => http.open().await.map_err(start_error)?,
+            (None, Some(pipe), None, Some(grant)) => {
+                stdio::launch(store, lease, pipe, grant).await?
+            }
+            (None, None, Some(plan), Some(grant)) => {
+                container::launch(store, lease, plan, grant).await?
+            }
             _ => return Err(conflict()),
         };
         Session::start(channel, 1024).await.map_err(start_error)
@@ -414,6 +474,7 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
     let digest = client.digest().to_string();
     let tools = client.tools().to_owned();
     let live = Arc::new(Live {
+        isolated,
         installing: true.into(),
         channel: tokio::sync::Mutex::new(client),
         job: lease.job_id.clone(),
@@ -508,12 +569,14 @@ pub async fn mcp_job(store: &Store, req: Call, lease: JobLease, stop: &Cancellat
                     uncertain = true
                 }
             }
-            let note = diagnostic(
-                &error.code,
-                "error",
-                "The MCP connection could not be established.",
-                json!({}),
-            );
+            let reason = if lease.payload["container"].is_object()
+                && error.code == "dependency_unavailable"
+            {
+                "The local Linux engine, installed image or required MCP guard is unavailable."
+            } else {
+                "The MCP connection could not be established."
+            };
+            let note = diagnostic(&error.code, "error", reason, json!({}));
             let body = &lease.payload;
             if let Some(mut row) = get(
                 db,

@@ -1,6 +1,20 @@
 //! Keep the existing Windows read-only process container separate from
 //! declarations which need an isolated Linux image and a private mount.
 use super::*;
+mod binding;
+mod launch;
+#[cfg(test)]
+mod tests;
+pub(super) use binding::{admit, refresh_binding, source, verify};
+pub(super) use launch::{launch, prepare, proposal, recover};
+
+fn engine() -> zeekagent_mcp::container::Engine {
+    #[cfg(test)]
+    if let Ok(peer) = tests::ENGINE.try_with(Clone::clone) {
+        return peer;
+    }
+    zeekagent_mcp::container::Engine::local()
+}
 
 pub(super) fn required(config: &Value, workspace: Option<&str>) -> bool {
     config["transport"] == "stdio"

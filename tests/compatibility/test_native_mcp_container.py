@@ -1,10 +1,12 @@
 """Isolated stdio must never implicitly gain access to a trusted host process."""
 
+import json
 import os
 import secrets
 from contextlib import contextmanager
 
 import pytest
+import yaml
 
 from tests.compatibility.native_service import (
     API,
@@ -128,3 +130,89 @@ def test_an_existing_readonly_windows_binding_still_requires_startup_review(tmp_
         ticket = resource(client, "/approvals/" + approval)
         assert ticket["allowed_grant_scopes"] == ["none"]
         assert ticket["target"]["session_id"] == session
+
+
+IMAGE = "sha256:" + "1" * 64
+
+
+def configure(root, **options):
+    file = root / "config.yaml"
+    data = yaml.safe_load(file.read_text(encoding="utf-8")) if file.exists() else {}
+    data.setdefault("settings", {})["sandbox"] = {"enabled": True, "image": IMAGE, **options}
+    file.write_text(json.dumps(data), encoding="utf-8")
+
+
+def startup(client, target, session):
+    result = connect(client, target, session)
+    assert result.status_code == 201, result.text
+    queued = result.json()
+    job = resource(client, "/jobs/" + queued["job_id"], FINAL)
+    assert job["status"] == "waiting_approval", job
+    (review,) = job["approval_ids"]
+    return queued, resource(client, "/approvals/" + review)
+
+
+@pytest.mark.parametrize("unbound", [True, False])
+def test_the_review_binds_the_image_private_snapshot_and_only_declared_targets(tmp_path, unbound):
+    with isolated(tmp_path, unbound=unbound) as (client, session):
+        configure(tmp_path / "profile")
+        hosts = [{"host": "example.invalid", "port": 443, "allow_private": False}]
+        target = declare(
+            client, command="/usr/bin/tool", network_targets=hosts, env={"V": "$ONLY_SYNTHETIC"}
+        )
+        queued, ticket = startup(client, target, session)
+        assert ticket["allowed_grant_scopes"] == ["none"]
+        scope = ticket["target"]["container"]
+        assert scope["image"] == IMAGE and scope["read_only"] is True
+        assert scope["network_targets"] == hosts
+        assert (scope["snapshot"] is None) == unbound
+        environment = queued["execution_context"]["environment_id"]
+        assert environment.startswith("zeek-mcp-env_") and scope["environment_id"] == environment
+        assert str(tmp_path / "workspace") not in str(scope)
+        duplicate = connect(client, target, session).raise_for_status().json()
+        assert duplicate["job_id"] == queued["job_id"]
+        assert duplicate["execution_context"]["environment_id"] == environment
+
+
+def test_a_different_image_after_review_never_starts_or_rebinds_the_original_job(tmp_path):
+    with isolated(tmp_path) as (client, session):
+        configure(tmp_path / "profile")
+        target = declare(client, workspace_access="workspace_full")
+        queued, ticket = startup(client, target, session)
+        assert ticket["target"]["container"]["read_only"] is False
+        configure(tmp_path / "profile", image="sha256:" + "2" * 64)
+        assert connect(client, target, session).status_code == 409
+        post(
+            client,
+            "/approvals/" + ticket["id"] + "/decisions",
+            {
+                "decision": "approve",
+                "grant_scope": "none",
+                "expected_version": ticket["version"],
+                "action_digest": ticket["action_digest"],
+            },
+            status=200,
+            headers={"If-Match": f'"{ticket["version"]}"'},
+        )
+        job = resource(client, "/jobs/" + queued["job_id"], FINAL)
+        assert job["status"] == "failed"
+        assert resource(client, "/operations/" + ticket["operation_id"])["status"] == "not_started"
+
+
+def test_workspace_configuration_cannot_enable_the_local_engine(tmp_path):
+    with isolated(tmp_path) as (client, session):
+        directory = tmp_path / "workspace" / ".zeek"
+        directory.mkdir(exist_ok=True)
+        configure(directory)
+        target = declare(client, command="/usr/bin/tool")
+        assert connect(client, target, session).status_code == 503
+        assert resource(client, target)["items"] == []
+
+
+@pytest.mark.parametrize("options", [{"endpoint": "tcp://127.0.0.1:1"}, {"image": "tool:latest"}])
+def test_untrusted_engine_and_mutable_image_selection_fail_before_review(tmp_path, options):
+    with isolated(tmp_path) as (client, session):
+        configure(tmp_path / "profile", **options)
+        target = declare(client)
+        assert connect(client, target, session).status_code == 422
+        assert resource(client, target)["items"] == []

@@ -108,7 +108,7 @@ pub enum Progress {
     Received(Box<Receipt>),
 }
 
-pub struct Startup(Arc<Task>);
+pub struct Startup(Arc<Task>, Value);
 
 impl Startup {
     /// The caller commits this job and the local error observation together.
@@ -133,7 +133,14 @@ impl Startup {
             return Err(conflict());
         }
         let context = json!({"mode":lease.configuration["execution_mode"]});
-        let row = connections::request(db, req, &binding.server, &lease.session_id, &context)?;
+        let row = connections::request(
+            db,
+            req,
+            &binding.server,
+            &lease.session_id,
+            &context,
+            &self.1,
+        )?;
         let job = field(&row, "job_id")?;
         Ok(format!(
             "MCP is not connected for this session. Review startup job {job} at /api/v1/jobs/{job}. \
@@ -290,7 +297,9 @@ pub async fn execute(
         if stop.cancelled() {
             return Err(forbidden());
         }
-        return Ok(Progress::Startup(Startup(task)));
+        let selected =
+            container::source(store, &task.lease.configuration["execution_mode"]).await?;
+        return Ok(Progress::Startup(Startup(task, selected)));
     };
     let mut state = None;
     let mut response = None;

@@ -47,6 +47,14 @@ pub(super) fn session_remote(server: &Value) -> bool {
         )
 }
 
+pub(super) fn session_server(server: &Value, mode: &Value) -> bool {
+    session_remote(server)
+        || mode == "isolated"
+            && server["source"]["scope"] == managed(None)
+            && server["source"]["scope_id"].is_null()
+            && container::required(&server["connection"], None)
+}
+
 pub(super) fn context(
     db: &Connection,
     server: &Value,
@@ -97,7 +105,6 @@ pub(super) fn context(
         }
         if linux {
             container::cwd(config)?;
-            return Err(container::unavailable());
         }
     }
     Ok(
@@ -200,10 +207,20 @@ pub(in crate::configuration::resources) fn server_changed(
     Ok(())
 }
 
-fn reuse(db: &Connection, row: &Value, revision: i64, context: &Value) -> Result<bool> {
-    let (current,status):(i64,Option<String>)=db.query_row(
-        "SELECT c.server_version,j.status FROM zeek_mcp_connections c LEFT JOIN zeek_jobs j ON c.job_id=j.id
-            WHERE c.id=?",[field(row,"id")?],|r|Ok((r.get(0)?,r.get(1)?)))?;
+fn reuse(
+    db: &Connection,
+    row: &Value,
+    revision: i64,
+    context: &Value,
+    container: &Value,
+) -> Result<bool> {
+    let (current, status, prior): (i64, Option<String>, Option<String>) = db.query_row(
+        "SELECT c.server_version,j.status,json_extract(j.payload_json,'$.container')
+            FROM zeek_mcp_connections c LEFT JOIN zeek_jobs j ON c.job_id=j.id
+            WHERE c.id=?",
+        [field(row, "id")?],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
     if status.as_deref() == Some("recovery_required") {
         return Err(Error::new(
             409,
@@ -221,7 +238,15 @@ fn reuse(db: &Connection, row: &Value, revision: i64, context: &Value) -> Result
         row["status"].as_str(),
         Some("connecting" | "ready" | "idle" | "closing")
     ) {
-        if current != revision || row["execution_context"] != *context {
+        let previous: Value = prior
+            .map(|s| serde_json::from_str(&s))
+            .transpose()?
+            .unwrap_or_default();
+        let mut expected = context.clone();
+        if container.is_object() {
+            expected["environment_id"] = row["execution_context"]["environment_id"].clone();
+        }
+        if current != revision || row["execution_context"] != expected || previous != *container {
             return Err(conflict());
         }
         return Ok(true);
@@ -231,7 +256,14 @@ fn reuse(db: &Connection, row: &Value, revision: i64, context: &Value) -> Result
 
 pub(super) fn create(db: &Connection, req: &Call, server: &Value) -> Result<Reply> {
     let session = field(&req.body, "session_id")?;
-    let row = request(db, req, server, session, &req.body["execution_context"])?;
+    let row = request(
+        db,
+        req,
+        server,
+        session,
+        &req.body["execution_context"],
+        &req.prepared["mcp_sandbox"],
+    )?;
     let id = field(server, "id")?;
     let v = version(&row)?;
     Ok(Reply::json(201, row).version(v).location(format!(
@@ -245,13 +277,15 @@ pub(super) fn request(
     server: &Value,
     session: &str,
     execution_context: &Value,
+    source: &Value,
 ) -> Result<Value> {
-    let ctx = context(db, server, session, execution_context)?;
+    let mut ctx = context(db, server, session, execution_context)?;
     let workspace = session_workspace(db, session, true)?;
+    let isolated = container::admit(db, server, session, workspace.as_deref(), &ctx, source)?;
     let id = field(server, "id")?;
     let previous = get(db, id, session)?;
     let mut row = if let Some(mut row) = previous {
-        if reuse(db, &row, version(server)?, &ctx)? {
+        if reuse(db, &row, version(server)?, &ctx, &isolated)? {
             return Ok(row);
         }
         execution::cancel_connection_job(db, req, session, field(&row, "id")?)?;
@@ -268,12 +302,15 @@ pub(super) fn request(
     }
     .filter(|s| *s > 0)
     .ok_or_else(conflict)?;
+    if isolated.is_object() {
+        ctx["environment_id"] = json!(new_id("zeek-mcp-env"));
+    }
     let job = execution::enqueue_job(
         db,
         req,
         "mcp_connection",
         json!({"connection_id":row["id"],"server":server,"execution_context":ctx,
-            "workspace_id":workspace,"session_id":session,
+            "workspace_id":workspace,"session_id":session,"container":isolated,
             "credential_id":oauth::credential_id(db,server)?,
             "timeout_seconds":seconds,"credential_revision":runtime::credential(db,server)?.map(|v|v.revision()),
             "permission_revision":execution::permission_revision(db,session)?}),

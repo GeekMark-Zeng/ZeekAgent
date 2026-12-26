@@ -124,7 +124,12 @@ pub(crate) fn authority(
         .clone()
         .unwrap_or_else(|| format!("session:{session}"));
     let automatic = if data["server"]["connection"]["transport"] == "stdio" {
-        if lease.workspace_id.is_none() {
+        if lease.workspace_id.is_none()
+            && (!data["container"].is_object()
+                || data["server"]["connection"]["execution_mode"] != "isolated"
+                || data["execution_context"]["mode"] != "isolated"
+                || !data["execution_context"]["environment_id"].is_string())
+        {
             return Err(changed());
         }
         let access = data["server"]["connection"]["workspace_access"]
@@ -179,6 +184,12 @@ pub(crate) fn review(
     if prepared.is_some() != stdio {
         return Err(changed());
     }
+    let mut target = json!({"connection_id":body["connection_id"],"server_id":server["id"],
+            "workspace_id":body["workspace_id"],"session_id":body["session_id"]});
+    if body["container"].is_object() {
+        target["container"] = body["container"].clone();
+        target["container"]["environment_id"] = body["execution_context"]["environment_id"].clone();
+    }
     let operation = register(
         db,
         req,
@@ -190,8 +201,7 @@ pub(crate) fn review(
             "permission_revision":revision,"session_id":body["session_id"],
             "credential_revision":body["credential_revision"],
             "request_digest":prepared.as_ref().map(|a|hex::encode(a.fingerprint))}),
-            target: json!({"connection_id":body["connection_id"],"server_id":server["id"],
-            "workspace_id":body["workspace_id"],"session_id":body["session_id"]}),
+            target,
             context: body["execution_context"].clone(),
             permission_epoch: revision,
         },

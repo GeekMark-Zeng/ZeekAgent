@@ -231,7 +231,7 @@ pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) 
         "closeMcpConnection" | "listMcpConnections" | "listMcpTools" => (),
         _ => return Err(Error::missing()),
     }
-    let (req, id, owner) = store
+    let (mut req, id, owner) = store
         .read(move |db| {
             let id = if let Some(tool) = req.parameter("tool_id") {
                 db.query_row(
@@ -263,6 +263,10 @@ pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) 
         })
         .await?;
     refresh(store, owner.as_deref(), None, "mcp").await?;
+    if create {
+        req.prepared["mcp_sandbox"] =
+            container::source(store, &req.body["execution_context"]["mode"]).await?;
+    }
     let read = req.operation.starts_with("list");
     let action = move |db: &Connection| {
         if let Some(item) = &key

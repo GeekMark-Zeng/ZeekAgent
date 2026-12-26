@@ -48,7 +48,11 @@ fn bindings(
     }
     let servers = catalog::effective(catalog::load(db, "mcp", workspace)?.values())
         .into_iter()
-        .filter(|v| v["enabled"] == true && (workspace.is_some() || connections::session_remote(v)))
+        .filter(|v| {
+            v["enabled"] == true
+                && (workspace.is_some()
+                    || connections::session_server(v, &config["execution_mode"]))
+        })
         .map(|v| Ok((field(&v, "id")?.to_owned(), Arc::new(v))))
         .collect::<Result<BTreeMap<_, _>>>()?;
     if servers.is_empty() {
@@ -84,8 +88,7 @@ fn bindings(
         }
         if session.is_some()
             && server["connection"]["transport"] == "stdio"
-            && (server["connection"]["execution_mode"] != config["execution_mode"]
-                || container::required(&server["connection"], workspace))
+            && server["connection"]["execution_mode"] != config["execution_mode"]
         {
             // Lazy startup never opts an isolated session into a trusted host.
             continue;

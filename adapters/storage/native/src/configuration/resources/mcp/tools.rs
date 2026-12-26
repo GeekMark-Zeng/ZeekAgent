@@ -58,7 +58,11 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
     let revision = execution::permission_revision(db, &lease.session_id)?;
     let servers = catalog::effective(catalog::load(db, "mcp", workspace)?.values())
         .into_iter()
-        .filter(|v| v["enabled"] == true && (workspace.is_some() || connections::session_remote(v)))
+        .filter(|v| {
+            v["enabled"] == true
+                && (workspace.is_some()
+                    || connections::session_server(v, &lease.configuration["execution_mode"]))
+        })
         .map(|v| Ok((field(&v, "id")?.to_owned(), v)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     let mut q=db.prepare_cached("SELECT t.id,t.snapshot_json,c.snapshot_json,c.catalog_digest,j.payload_json
@@ -109,6 +113,9 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
             continue;
         }
         if !checked.contains(server_id) {
+            if container::verify(db, &payload).is_err() {
+                continue;
+            }
             let Ok(secret) = runtime::credential(db, server) else {
                 continue;
             };
@@ -119,12 +126,16 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
             }
             checked.insert(server_id.to_owned());
         }
-        let target = json!({"server_id":server_id,"server_version":server["version"],"connection_id":connection["id"],
+        let mut target = json!({"server_id":server_id,"server_version":server["version"],"connection_id":connection["id"],
             "protocol_version":connection["protocol_version"],
             "connection_version":connection["version"],"connection_job_id":connection["job_id"],"workspace_id":workspace,
             "session_id":lease.session_id,"catalog_digest":catalog,"qualified_name":tool["qualified_name"],
             "tool_name":tool["name"],"tool_id":name,"tool_version":tool["version"],
             "credential_id":payload["credential_id"],"credential_revision":payload["credential_revision"]});
+        if payload["container"].is_object() {
+            target["container"] = payload["container"].clone();
+            target["container"]["environment_id"] = context["environment_id"].clone();
+        }
         approved.push(Candidate {
             tool,
             target,

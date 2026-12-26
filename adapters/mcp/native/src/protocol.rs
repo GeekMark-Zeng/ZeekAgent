@@ -13,6 +13,9 @@ use std::{
 pub type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 pub trait Channel: Send {
+    fn available(&self) -> bool {
+        true
+    }
     /// Classic SSE and embedded handshake-only transports keep their existing protocol.
     fn discover_first(&self) -> bool {
         false
@@ -141,6 +144,10 @@ fn normalize(tool: &Value) -> Result<(String, Value)> {
 }
 
 impl Session {
+    pub fn available(&self) -> bool {
+        self.channel.available()
+    }
+
     pub async fn start(channel: Box<dyn Channel>, max_tools: usize) -> Result<Self> {
         if max_tools == 0 {
             return Err(Error::Limit);
