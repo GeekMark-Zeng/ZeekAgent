@@ -19,7 +19,7 @@ The example builds the [Rust guard](../../adapters/containers/native/src/bin/zee
 FROM local-approved-rust-builder AS guard
 WORKDIR /build
 COPY adapters/containers/native/src/bin/zeekagent-mcp-guard.rs src/bin/
-COPY adapters/containers/native/src/container/guard.rs adapters/containers/native/src/container/relay.rs src/container/
+COPY adapters/containers/native/src/container/guard.rs adapters/containers/native/src/container/relay.rs adapters/containers/native/src/container/export.rs src/container/
 RUN ["rustc", "--edition", "2024", "-O", "-Dwarnings", "src/bin/zeekagent-mcp-guard.rs", "-o", "/build/zeekagent-mcp-guard"]
 
 FROM local-approved-mcp-runtime

@@ -53,11 +53,30 @@ pub(super) async fn populate(
 }
 
 pub(super) async fn renew(
-    mut control: Stream,
+    control: Stream,
     settings: Settings,
     targets: Vec<Target>,
     access: Arc<dyn Access>,
 ) -> Result<()> {
+    supervise(
+        control,
+        settings,
+        targets,
+        access,
+        std::future::pending::<Result<()>>(),
+    )
+    .await
+    .map(|_| ())
+}
+
+pub(super) async fn supervise<T>(
+    mut control: Stream,
+    settings: Settings,
+    targets: Vec<Target>,
+    access: Arc<dyn Access>,
+    receive: impl Future<Output = Result<T>>,
+) -> Result<(Stream, T)> {
+    tokio::pin!(receive);
     let interval = settings.heartbeat();
     let mut proxy = (!targets.is_empty())
         .then(|| proxy::Proxy::new(targets, &settings.network_limits, access.clone()));
@@ -68,7 +87,12 @@ pub(super) async fn renew(
     };
     let mut last = tokio::time::Instant::now();
     loop {
-        tokio::time::sleep(tick).await;
+        // Hand the control stream back only between complete heartbeat
+        // exchanges. An output frame can arrive in the middle of a renewal.
+        tokio::select! {
+            result = &mut receive => return Ok((control, result?)),
+            _ = tokio::time::sleep(tick) => {}
+        }
         tokio::time::timeout(interval, async {
             if last.elapsed() >= interval {
                 access.check().await?;

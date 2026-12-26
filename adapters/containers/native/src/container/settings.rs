@@ -139,11 +139,22 @@ pub struct Identity {
 }
 
 impl Identity {
+    pub(super) fn command(&self) -> bool {
+        self.environment.starts_with("zeek-cmd-env_")
+    }
+
     pub(super) fn validate(&self) -> Result<()> {
         if !hex_id(&self.owner)
             || !self.image.strip_prefix("sha256:").is_some_and(hex_id)
             || ![
-                (&self.environment, "zeek-mcp-env_"),
+                (
+                    &self.environment,
+                    if self.command() {
+                        "zeek-cmd-env_"
+                    } else {
+                        "zeek-mcp-env_"
+                    },
+                ),
                 (&self.operation, "operation_"),
             ]
             .iter()
@@ -201,6 +212,7 @@ impl Plan {
     pub(super) fn validate(&self) -> Result<()> {
         self.identity.validate()?;
         if self.settings.image()? != self.identity.image
+            || self.identity.command() && self.read_only
             || self.arguments.first().is_none_or(|s| s.trim().is_empty())
             || self.arguments.iter().any(|s| s.contains('\0'))
             || !(self.cwd == "/workspace" || self.cwd.starts_with("/workspace/"))
@@ -250,7 +262,7 @@ impl Plan {
             "Image":self.identity.image,"Labels":self.identity.labels(),
             "User":format!("{user}:{group}"),"WorkingDir":"/","Entrypoint":[GUARD],
             "Cmd":[(self.settings.lease_seconds*1000.0).round().to_string(),
-                self.read_only.to_string(),capacity.to_string()],
+                if self.identity.command() { "command".to_owned() } else { self.read_only.to_string() },capacity.to_string()],
             "Tty":false,"OpenStdin":true,"StdinOnce":true,
             "AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"NetworkDisabled":true,
             "Healthcheck":{"Test":["NONE"]},
@@ -300,6 +312,9 @@ impl Plan {
             ]
             .iter()
             .any(|key| host[key] != plan["HostConfig"][key])
+            || host["PidMode"]
+                .as_str()
+                .is_some_and(|pid| !pid.is_empty() && pid != "private")
             || host["CapDrop"] != json!(["ALL"])
             || host["SecurityOpt"] != json!(["no-new-privileges:true"])
             || host["LogConfig"]["Type"] != "none"

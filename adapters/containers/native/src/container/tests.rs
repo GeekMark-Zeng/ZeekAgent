@@ -1,4 +1,5 @@
 use super::*;
+mod commands;
 mod egress;
 use std::{
     path::PathBuf,
@@ -97,7 +98,7 @@ fn guard_rejects_a_directory_outside_the_empty_input_tree() {
         std::io::sink(),
         &root.0,
         Duration::from_secs(1),
-        true,
+        guard::Mode::ReadOnly,
         0,
     );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidData);
@@ -114,7 +115,7 @@ fn guard_stops_when_the_owner_keeps_stdin_open_but_fails_to_renew() {
         std::io::sink(),
         &root.0,
         Duration::from_millis(25),
-        true,
+        guard::Mode::ReadOnly,
         0,
     );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
@@ -145,6 +146,7 @@ struct Scenario {
     tool: Vec<Value>,
     proxy: bool,
     idle: bool,
+    command: Option<commands::Scenario>,
 }
 #[derive(Default, Clone)]
 struct Fake(Arc<Mutex<Scenario>>);
@@ -202,8 +204,11 @@ impl Fake {
         if path.contains("/attach?") || path.ends_with("/start") && path.starts_with("/exec/") {
             io.get_mut().write_all(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n").await?;
             let guard = path.contains("/attach?");
+            let command = self.0.lock().unwrap().command;
             if guard {
                 frame(&mut io, &json!({"guard":1})).await?;
+            } else if let Some(event) = command {
+                return event.output(&mut io).await;
             } else if self.0.lock().unwrap().idle {
                 let notice =
                     b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n";
@@ -223,6 +228,11 @@ impl Fake {
                 }
                 if guard {
                     self.0.lock().unwrap().control.push(line.trim().to_owned());
+                    if line.trim() == "EXPORT"
+                        && let Some(event) = command
+                    {
+                        return event.export(&mut io).await;
+                    }
                     if line.trim() == "READY" {
                         frame(&mut io, &json!({"ready":true})).await?;
                     }
@@ -249,12 +259,17 @@ impl Fake {
                 (
                     200,
                     json!({"Id":format!("sha256:{CONTAINER}"),"Os":"linux",
-                    "Config":{"Labels":{"org.zeekagent.mcp.guard":"1","org.zeekagent.mcp.proxy":proxy}}}),
+                    "Config":{"Labels":{"org.zeekagent.mcp.guard":"1","org.zeekagent.mcp.proxy":proxy,
+                        "org.zeekagent.command.guard":if state.command.is_some() {"1"} else {"0"}}}}),
                 )
             } else if path.starts_with("/containers/create?") {
                 assert!(!body.to_string().contains("only-for-the-child"));
                 state.definition = Some(body);
                 (201, json!({"Id":CONTAINER,"Warnings":[]}))
+            } else if path == format!("/exec/{EXEC}/json") {
+                (200, state.command.unwrap().exit())
+            } else if path.ends_with("/json") && state.definition.is_none() {
+                (404, json!({}))
             } else if path.ends_with("/json") {
                 let mut config = state.definition.clone().unwrap();
                 let name = format!(
@@ -271,7 +286,12 @@ impl Fake {
                 )
             } else if path.ends_with("/exec") {
                 assert_eq!(body["Cmd"], json!([TOOL, "sample argument"]));
-                assert_eq!(body["Env"], json!(["LABEL=only-for-the-child"]));
+                if state.command.is_some() {
+                    assert_eq!(body["Env"], json!([]));
+                    assert_eq!(body["AttachStdin"], false);
+                } else {
+                    assert_eq!(body["Env"], json!(["LABEL=only-for-the-child"]));
+                }
                 assert_eq!(body["Privileged"], false);
                 assert_eq!(body["User"], "1000:1000");
                 (201, json!({"Id":EXEC}))

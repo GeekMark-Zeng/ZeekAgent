@@ -19,11 +19,13 @@ fn main() -> ExitCode {
     let [duration, readonly, capacity] = args.as_slice() else {
         return ExitCode::from(125);
     };
-    let (Ok(ms), Ok(readonly), Ok(capacity)) = (
-        duration.parse::<u64>(),
-        readonly.parse(),
-        capacity.parse::<u8>(),
-    ) else {
+    let usage = match readonly.as_str() {
+        "true" => guard::Mode::ReadOnly,
+        "false" => guard::Mode::Scratch,
+        "command" => guard::Mode::Command,
+        _ => return ExitCode::from(125),
+    };
+    let (Ok(ms), Ok(capacity)) = (duration.parse::<u64>(), capacity.parse::<u8>()) else {
         return ExitCode::from(125);
     };
     if !(5000..=60000).contains(&ms) || capacity > 64 {
@@ -56,7 +58,7 @@ fn main() -> ExitCode {
         io::stdout().lock(),
         Path::new("/workspace"),
         lease,
-        readonly,
+        usage,
         capacity,
     );
     ExitCode::from(125)

@@ -304,6 +304,41 @@ impl Stream {
         Ok(())
     }
 
+    /// Exec writes opaque stdout and stderr. Only a clean EOF between
+    /// frames ends a command. A truncated frame is not an exit receipt.
+    pub(super) async fn output(&mut self, limit: usize) -> Result<(Vec<u8>, Vec<u8>)> {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let mut remaining = limit;
+        loop {
+            if self.frame.is_empty() && self.socket.fill_buf().await.map_err(transport)?.is_empty()
+            {
+                return Ok((stdout, stderr));
+            }
+            let (channel, size) = self.header().await?;
+            remaining = remaining.checked_sub(size).ok_or(Error::Limit)?;
+            self.fill(size + 8).await?;
+            let target = if channel == 1 {
+                &mut stdout
+            } else {
+                &mut stderr
+            };
+            target.extend_from_slice(&self.frame[8..]);
+            self.frame.clear();
+        }
+    }
+
+    async fn header(&mut self) -> Result<(u8, usize)> {
+        self.fill(8).await?;
+        if !matches!(self.frame[0], 1 | 2) || self.frame[1..4] != [0, 0, 0] {
+            return Err(Error::Protocol);
+        }
+        let size = u32::from_be_bytes(self.frame[4..8].try_into().unwrap()) as usize;
+        if size == 0 || size > LIMIT {
+            return Err(Error::Limit);
+        }
+        Ok((self.frame[0], size))
+    }
+
     pub(super) async fn read(&mut self) -> Result<Value> {
         loop {
             if let Some(pos) = self.bytes[self.offset..].iter().position(|b| *b == b'\n') {
@@ -321,14 +356,7 @@ impl Stream {
                 return Err(Error::Limit);
             }
             self.offset = self.bytes.len();
-            self.fill(8).await?;
-            if !matches!(self.frame[0], 1 | 2) || self.frame[1..4] != [0, 0, 0] {
-                return Err(Error::Protocol);
-            }
-            let length = u32::from_be_bytes(self.frame[4..8].try_into().unwrap()) as usize;
-            if length == 0 || length > LIMIT {
-                return Err(Error::Limit);
-            }
+            let (_, length) = self.header().await?;
             self.fill(8 + length).await?;
             if self.frame[0] == 2 {
                 self.stderr = self.stderr.checked_sub(length).ok_or(Error::Limit)?;

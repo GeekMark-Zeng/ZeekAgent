@@ -89,7 +89,7 @@ impl Bridge {
                 Replies(output),
                 &scratch.0,
                 Duration::from_secs(5),
-                true,
+                guard::Mode::ReadOnly,
                 limits.max_connections as u8,
             );
             assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);

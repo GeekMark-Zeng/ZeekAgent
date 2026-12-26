@@ -8,6 +8,16 @@ use std::{
     time::Duration,
 };
 
+#[path = "export.rs"]
+mod export;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mode {
+    ReadOnly,
+    Scratch,
+    Command,
+}
+
 #[path = "relay.rs"]
 mod relay;
 
@@ -71,9 +81,10 @@ pub fn serve(
     mut sink: impl Write,
     root: &Path,
     lease: Duration,
-    readonly: bool,
+    usage: Mode,
     capacity: u8,
 ) -> io::Result<()> {
+    let readonly = usage == Mode::ReadOnly;
     let directory_mode = if readonly { 0o750 } else { 0o770 };
     if !fs::symlink_metadata(root)?.is_dir() || fs::read_dir(root)?.next().is_some() {
         return Err(invalid());
@@ -139,6 +150,10 @@ pub fn serve(
         reply(&mut sink, ready.as_bytes())?;
         loop {
             let frame = receive(input, lease)?;
+            if frame == "EXPORT" && usage == Mode::Command {
+                drop(relay);
+                return export::send(input, &mut sink, root, lease);
+            }
             if frame == "PING" {
                 reply(&mut sink, relay.poll()?.as_bytes())?;
             } else {
@@ -148,7 +163,11 @@ pub fn serve(
     }
     reply(&mut sink, b"{\"ready\":true}\n")?;
     loop {
-        if receive(input, lease)? != "PING" {
+        let frame = receive(input, lease)?;
+        if frame == "EXPORT" && usage == Mode::Command {
+            return export::send(input, &mut sink, root, lease);
+        }
+        if frame != "PING" {
             return Err(invalid());
         }
         reply(&mut sink, b"{\"alive\":true}\n")?;

@@ -37,7 +37,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-22 | ec1da9b2e036 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-19 | 26abdb617cb2 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-26 | 2b054d49254e |
-| [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-26 | 01e470137106 |
+| [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-26 | fb943d022e50 |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | e902fb7a1f1d |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 757d9b8aa5f4 |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |

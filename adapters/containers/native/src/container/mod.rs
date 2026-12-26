@@ -1,6 +1,8 @@
 //! Docker-compatible Linux stdio over local Engine sockets. The service
 //! never presents the engine socket or a host mount to the tool.
+mod command;
 mod engine;
+pub use command::{CommandExit, CommandLimits, ExitReason, WorkspaceOutput};
 #[cfg(test)]
 mod guard;
 mod proxy;
@@ -105,6 +107,7 @@ impl Engine {
         if image["Id"] != plan.identity.image
             || image["Os"] != "linux"
             || config["Labels"]["org.zeekagent.mcp.guard"] != "1"
+            || plan.identity.command() && config["Labels"]["org.zeekagent.command.guard"] != "1"
             || !config["Volumes"].is_null() && config["Volumes"] != json!({})
             || !plan.targets.is_empty() && config["Labels"]["org.zeekagent.mcp.proxy"] != "1"
         {
@@ -135,9 +138,38 @@ impl Engine {
         &self,
         plan: Plan,
         inputs: Inputs,
-        mut secrets: Zeroizing<Vec<String>>,
+        secrets: Zeroizing<Vec<String>>,
         access: Arc<dyn Access>,
     ) -> Result<Transport> {
+        if plan.identity.command() {
+            return Err(Error::Authority);
+        }
+        let mut cleanup = Cleanup::default();
+        let Started { tool, control, .. } = self
+            .spawn(&plan, &inputs, secrets, access.as_ref(), &mut cleanup)
+            .await?;
+        let monitor = tokio::spawn(supervisor::renew(
+            control,
+            plan.settings,
+            plan.targets,
+            access.clone(),
+        ));
+        Ok(Transport {
+            tool,
+            access,
+            monitor,
+            cleanup,
+        })
+    }
+
+    async fn spawn(
+        &self,
+        plan: &Plan,
+        inputs: &Inputs,
+        mut secrets: Zeroizing<Vec<String>>,
+        access: &dyn Access,
+        cleanup: &mut Cleanup,
+    ) -> Result<Started> {
         plan.validate()?;
         inputs.validate(&plan.settings, &plan.cwd)?;
         let routed = !plan.targets.is_empty();
@@ -157,7 +189,7 @@ impl Engine {
             return Err(Error::Definition);
         }
         access.check().await?;
-        let mut cleanup = Cleanup(Some((self.clone(), plan.identity.clone())));
+        cleanup.pending = Some((self.clone(), plan.identity.clone()));
         let path = format!("/containers/create?name={}", plan.identity.environment);
         let response = self
             .request("POST", &path, Some(&plan.definition()), 201)
@@ -166,6 +198,7 @@ impl Engine {
             .as_str()
             .filter(|s| hex_id(s))
             .ok_or(Error::Protocol)?;
+        cleanup.confirmed = true;
         if !response["Warnings"].is_null() && response["Warnings"] != json!([]) {
             return Err(Error::Authority);
         }
@@ -180,9 +213,7 @@ impl Engine {
         access.check().await?;
         self.request("POST", &format!("{base}/start"), None, 204)
             .await?;
-        if let Some(port) =
-            supervisor::populate(&mut control, &inputs, access.as_ref(), routed).await?
-        {
+        if let Some(port) = supervisor::populate(&mut control, inputs, access, routed).await? {
             for name in [
                 "HTTP_PROXY",
                 "HTTPS_PROXY",
@@ -197,7 +228,7 @@ impl Engine {
         }
         access.check().await?;
         let mut request = json!({
-            "AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"Privileged":false,
+            "AttachStdin":!plan.identity.command(),"AttachStdout":true,"AttachStderr":true,"Privileged":false,
             "Tty":false,"WorkingDir":plan.cwd,"Cmd":plan.arguments,
             "User":format!("{}:{}",plan.settings.uid,plan.settings.gid),"Env":&*secrets
         });
@@ -220,26 +251,45 @@ impl Engine {
         let tool = self
             .attach(&format!("/exec/{exec_id}/start"), Some(&body))
             .await?;
-        let monitor = tokio::spawn(supervisor::renew(
-            control,
-            plan.settings,
-            plan.targets,
-            access.clone(),
-        ));
-        Ok(Transport {
+        Ok(Started {
             tool,
-            access,
-            monitor,
-            cleanup: Cleanup(cleanup.0.take()),
+            control,
+            container_id: id.to_owned(),
+            exec_id: exec_id.to_owned(),
         })
     }
 }
 
-struct Cleanup(Option<(Engine, Identity)>);
+struct Started {
+    tool: Stream,
+    control: Stream,
+    container_id: String,
+    exec_id: String,
+}
+
+#[derive(Default)]
+struct Cleanup {
+    pending: Option<(Engine, Identity)>,
+    confirmed: bool,
+}
+
+impl Cleanup {
+    async fn finish(&mut self) -> Result<()> {
+        if let Some((engine, owner)) = &self.pending {
+            engine.remove(owner).await?;
+            self.pending = None;
+            if !self.confirmed {
+                // Absence does not rule out an outstanding create request.
+                return Err(Error::Transport);
+            }
+        }
+        Ok(())
+    }
+}
 
 impl Drop for Cleanup {
     fn drop(&mut self) {
-        if let Some((engine, owner)) = self.0.take()
+        if let Some((engine, owner)) = self.pending.take()
             && let Ok(handle) = tokio::runtime::Handle::try_current()
         {
             handle.spawn(async move {
@@ -294,11 +344,7 @@ impl Transport {
     pub fn abort(&mut self) -> Pending<'_, ()> {
         Box::pin(async move {
             self.monitor.abort();
-            if let Some((engine, owner)) = &self.cleanup.0 {
-                engine.remove(owner).await?;
-                self.cleanup.0 = None;
-            }
-            Ok(())
+            self.cleanup.finish().await
         })
     }
 }
