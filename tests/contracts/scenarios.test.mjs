@@ -26,8 +26,14 @@ test("the Windows load gate reports a missing isolated browser runtime before di
   const root = mkdtempSync(join(tmpdir(), "zeek-load-preflight-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "evals/runners"), { recursive: true });
-  mkdirSync(join(root, "tooling"));
-  for (const file of ["evals/runners/load.mjs", "tooling/layout.mjs"]) {
+  mkdirSync(join(root, "tooling/packaging"), { recursive: true });
+  for (const file of [
+    "evals/runners/load.mjs",
+    "evals/runners/runtime.mjs",
+    "tooling/layout.mjs",
+    "tooling/packaging/native-runtime.mjs",
+    "tooling/packaging/sidecar-fingerprint.mjs",
+  ]) {
     copyFileSync(resolve(import.meta.dirname, "../..", file), join(root, file));
   }
   writeFileSync(join(root, "tooling/core.mjs"), 'throw new Error("unexpected dispatch");');
