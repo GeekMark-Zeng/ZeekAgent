@@ -252,6 +252,11 @@ fn admit_inner(
     let owner = Owner::Run(lease);
     owner.validate(db, req, false)?;
     let p = dispatch.proposal;
+    // A session label cannot turn a Windows workspace grant into a container
+    // permit. Check the executor independently of the model's tool selection.
+    if p.tool == "run_shell" && lease.configuration["execution_mode"] != "trusted_local" {
+        return Err(changed());
+    }
     let external_kind = external::kind(&dispatch)?;
     let workspace = if external_kind.is_some() {
         if review.is_none() || round.is_some() {

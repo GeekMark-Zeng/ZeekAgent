@@ -280,6 +280,12 @@ impl Runs {
         remote: Option<String>,
     ) -> Result<Progress> {
         let name = request.name.clone();
+        if name == "run_shell" && job.owner.configuration["execution_mode"] != "trusted_local" {
+            return Ok(Progress::Skip(Observation::error(
+                &name,
+                "Isolated commands require an available, approved container. No local command was started.",
+            )));
+        }
         if external::selected(&job, &request) {
             return match external::prepare(&self.store, &job, request).await {
                 Ok((plan, review)) => self.execute_plan(job, plan, cancel, Some(review)).await,
