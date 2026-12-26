@@ -199,7 +199,8 @@ pub(crate) async fn module(
         .intersection(work.tools())
         .cloned()
         .collect::<BTreeSet<_>>();
-    let tools = Surface::new(Mode::Standard, available.clone(), available);
+    let tools = Surface::new(Mode::Standard, available.clone(), available)
+        .with_tool_timeout(lease.configuration["limits"]["tool_timeout_seconds"].as_u64());
     let mut journal = journal::Journal::new(
         store,
         lease,

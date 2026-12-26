@@ -17,6 +17,7 @@ pub(super) fn allowed(host: &impl ReviewHost, lease: &Lease, work: &Materialized
         })
         .collect::<BTreeSet<_>>();
     Surface::new(Mode::Standard, selected.clone(), selected)
+        .with_tool_timeout(lease.configuration["limits"]["tool_timeout_seconds"].as_u64())
 }
 
 /// Scope and ownership never come from a tool call. Unknown keys are rejected.

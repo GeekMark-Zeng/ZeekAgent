@@ -167,6 +167,7 @@ pub struct Surface {
     abbreviate: bool,
     python: bool,
     container: bool,
+    tool_timeout_seconds: Option<u64>,
     available: BTreeSet<String>,
     selected: BTreeSet<String>,
     extensions: Extensions,
@@ -305,6 +306,12 @@ impl Surface {
         self
     }
 
+    /// Project the run's frozen deadline. The executor still validates every request.
+    pub fn with_tool_timeout(mut self, seconds: Option<u64>) -> Self {
+        self.tool_timeout_seconds = seconds;
+        self
+    }
+
     pub fn with_container(mut self, enabled: bool) -> Self {
         self.container = enabled;
         if enabled {
@@ -353,6 +360,7 @@ impl Surface {
             abbreviate: true,
             python: false,
             container: false,
+            tool_timeout_seconds: None,
             available,
             selected,
             extensions: Default::default(),
@@ -404,6 +412,16 @@ impl Surface {
         for name in &self.selected {
             let public = self.public(name);
             let mut tool = self.entry(name).to_model(public);
+            if matches!(
+                name.as_str(),
+                "run_validation" | "run_shell" | "run_browser"
+            ) && let Some(limit) = self.tool_timeout_seconds
+            {
+                let maximum = &mut tool.parameters["properties"]["timeout_seconds"]["maximum"];
+                if maximum.as_u64().is_some_and(|ceiling| limit < ceiling) {
+                    *maximum = json!(limit);
+                }
+            }
             if self.local_selections() && matches!(public, "edit" | "write") {
                 tool.parameters["properties"]["expected_digest"] = json!({
                     "type":"string", "pattern":"^(?:sha256:[a-f0-9]{64}|rev:[a-f0-9]{16})$",
@@ -428,10 +446,15 @@ impl Surface {
                     .filter_map(|(k, v)| self.selected.contains(k).then_some(v))
                     .collect();
                 tool.description = if self.container {
-                    "Use target workspace and direct program arguments in the selected Linux image. Default network access is denied."
+                    "Use target workspace and direct program arguments in the selected Linux image. Default network access is denied.".into()
+                } else if self.selected.contains("run_validation") {
+                    format!(
+                        "{} Workspace commands require explicit target workspace.",
+                        definitions::VALIDATION
+                    )
                 } else {
-                    "Choose validation for an offline frozen test with input_paths. Workspace commands require explicit target workspace."
-                }.into();
+                    "Workspace commands require explicit target workspace.".into()
+                };
                 // The compact alias uses direct argv throughout. Literal shell
                 // syntax belongs to the standard tool, not to validation.
                 if name == "run_shell" {

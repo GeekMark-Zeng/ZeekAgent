@@ -1,6 +1,11 @@
 use super::Entry;
 use serde_json::json;
 
+pub(super) const VALIDATION: &str = concat!(
+    "Validation runs offline on a frozen, read-only snapshot of input_paths. ",
+    "Write only to its system temp directory (ZEEK_VALIDATION_SCRATCH)."
+);
+
 pub(super) fn catalog() -> Vec<Entry> {
     let path = json!({"type":"string","minLength":1,"maxLength":4096});
     let digest = json!({"type":"string","pattern":"^sha256:[a-f0-9]{64}$"});
@@ -128,7 +133,7 @@ pub(super) fn catalog() -> Vec<Entry> {
         ),
         Entry::new(
             "run_validation",
-            "Validate a declared set of frozen inputs. Offline, write only in scratch.",
+            VALIDATION,
             {
                 let mut validation = command;
                 validation["remeasure_process_id"] = path.clone();

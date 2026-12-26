@@ -93,6 +93,7 @@ impl Runs {
                     review: workspace,
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: local && command,
+                    tool_timeout_seconds: owner.configuration["limits"]["tool_timeout_seconds"].as_u64(),
                     command: if local {command} else {cfg!(windows) && workspace && owner.run["execution_limit"].is_null()},
                     container:owner.configuration["execution_mode"]=="isolated",
                     python:local && python,

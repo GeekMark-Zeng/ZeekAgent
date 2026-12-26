@@ -55,6 +55,68 @@ fn single_developer_uses_only_the_four_development_aliases_and_discovery() {
 }
 
 #[test]
+fn command_deadlines_follow_the_frozen_run_in_both_harnesses() {
+    for single in [true, false] {
+        for seconds in [37_u64, 900, 7200] {
+            let mut state = cursor();
+            let access = Access {
+                single,
+                command: true,
+                browser: true,
+                tool_timeout_seconds: Some(seconds),
+                ..editable()
+            };
+            for (name, ceiling) in [
+                ("run_validation", 3600),
+                ("run_shell", 3600),
+                ("run_browser", 600),
+            ] {
+                let expected = json!(seconds.min(ceiling));
+                let (found, loaded) = access
+                    .tools(&state)
+                    .search(&json!({"query":name,"include_schema":true,"load":true}))
+                    .unwrap();
+                let item = &found["items"][0];
+                assert_eq!(
+                    item["parameters"]["properties"]["timeout_seconds"]["maximum"],
+                    expected
+                );
+                state.loaded.insert(loaded.unwrap());
+                let offered = access
+                    .tools(&state)
+                    .offered()
+                    .into_iter()
+                    .find(|tool| tool.name == item["call_as"])
+                    .unwrap();
+                assert_eq!(
+                    offered.parameters["properties"]["timeout_seconds"]["maximum"],
+                    expected
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn frozen_validation_describes_where_tests_can_write() {
+    for single in [true, false] {
+        let access = Access {
+            single,
+            ..editable()
+        };
+        let name = if single { "run" } else { "run_validation" };
+        let tool = access
+            .tools(&cursor())
+            .offered()
+            .into_iter()
+            .find(|tool| tool.name == name)
+            .unwrap();
+        assert!(tool.description.contains("read-only"));
+        assert!(tool.description.contains("ZEEK_VALIDATION_SCRATCH"));
+    }
+}
+
+#[test]
 fn no_ordinary_delegation_is_discoverable_in_single_mode() {
     let mut access = editable();
     access.delegate = true;

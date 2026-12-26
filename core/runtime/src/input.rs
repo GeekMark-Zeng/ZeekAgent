@@ -17,6 +17,7 @@ pub struct Access {
     pub validation: bool,
     pub python: bool,
     pub command: bool,
+    pub tool_timeout_seconds: Option<u64>,
     pub container: bool,
     pub browser: bool,
     pub artifact: bool,
@@ -137,6 +138,7 @@ impl Access {
         }
         .with_container(self.container)
         .with_python(self.python)
+        .with_tool_timeout(self.tool_timeout_seconds)
         .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))
         .with_extensions(&self.extension_tools, &cursor.loaded);
         let surface = if static_tools {
