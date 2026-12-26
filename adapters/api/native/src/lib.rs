@@ -4,6 +4,7 @@
 mod access;
 mod browser;
 mod catalog;
+mod event_io;
 mod files;
 mod inspection;
 pub use inspection::InspectionServer;
@@ -67,7 +68,7 @@ pub fn registered_surface() -> Result<Value> {
 pub struct Server {
     address: SocketAddr,
     app: Arc<App>,
-    listener: TcpListener,
+    listener: event_io::LocalListener,
     released: tokio::sync::oneshot::Receiver<()>,
 }
 
@@ -175,7 +176,7 @@ impl Server {
         Ok(Self {
             address,
             app,
-            listener,
+            listener: event_io::LocalListener::new(listener),
             released,
         })
     }
@@ -223,7 +224,7 @@ impl Server {
         let http = async move {
             let result = axum::serve(
                 self.listener,
-                router.into_make_service_with_connect_info::<SocketAddr>(),
+                router.into_make_service_with_connect_info::<event_io::Peer>(),
             )
             .with_graceful_shutdown(async move {
                 tokio::select! {

@@ -1,4 +1,3 @@
-use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::{
@@ -12,7 +11,7 @@ use serde_json::{Value, json};
 use zeekagent_domain::{Call, Reply, new_id, parse_version, strict_json};
 use zeekagent_storage::{Error, RequestKey, Result, artifacts::UPLOAD_LIMIT};
 
-use super::{App, access, files, stream};
+use super::{App, access, event_io::Peer, files, stream};
 
 pub fn fail(err: Error, id: &str) -> Response {
     let code = StatusCode::from_u16(err.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -45,13 +44,18 @@ pub fn response(reply: Reply) -> Result<Response> {
 
 pub async fn handle(
     State(app): State<Arc<App>>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    ConnectInfo(peer): ConnectInfo<Peer>,
     request: Request,
 ) -> Response {
     let id = new_id("req");
     let callback = request.method() == Method::GET
         && request.uri().path().starts_with("/api/v1/authorizations/");
-    let check = access::check(peer, app.address.port(), request.headers(), &app.origins);
+    let check = access::check(
+        peer.address,
+        app.address.port(),
+        request.headers(),
+        &app.origins,
+    );
     let origin = check
         .is_ok()
         .then(|| request.headers().get(header::ORIGIN).cloned())
@@ -61,6 +65,7 @@ pub async fn handle(
         Err(error) => Err(error),
     };
     let mut result = reply.unwrap_or_else(|err| fail(err, &id));
+    peer.responding(&result);
     access::decorate(result.headers_mut(), &id, origin);
     if callback {
         result

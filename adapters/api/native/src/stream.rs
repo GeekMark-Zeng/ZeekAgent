@@ -7,7 +7,10 @@ use axum::response::{
 };
 use zeekagent_storage::{Call, Result, events::Subscription};
 
-use super::App;
+use super::{App, event_io::EventResponse};
+
+#[cfg(test)]
+mod tests;
 
 pub async fn start(app: Arc<App>, call: Call, override_cursor: Option<String>) -> Result<Response> {
     let scope = Subscription::new(
@@ -56,6 +59,7 @@ pub async fn start(app: Arc<App>, call: Call, override_cursor: Option<String>) -
             .text("keep-alive"),
     );
     Ok((
+        axum::Extension(EventResponse),
         [
             (header::CACHE_CONTROL.as_str(), "no-cache, no-transform"),
             ("x-accel-buffering", "no"),
@@ -91,6 +95,7 @@ pub(super) async fn workspace(app: Arc<App>, call: Call) -> Result<Response> {
         }
     };
     Ok((
+        axum::Extension(EventResponse),
         [
             (header::CACHE_CONTROL.as_str(), "no-store, no-transform"),
             ("x-accel-buffering", "no"),
