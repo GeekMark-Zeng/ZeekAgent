@@ -227,6 +227,14 @@ impl TestIndex {
         }
     }
 
+    /// Include collisions explicitly: an ambiguous suffix in one source
+    /// must not resolve to a different file with the same short spelling.
+    pub(crate) fn spellings(&self) -> impl Iterator<Item = (&str, &str, bool)> {
+        self.names
+            .iter()
+            .map(|((path, name), test)| (path.as_str(), name.as_str(), test.is_some()))
+    }
+
     pub(crate) fn sources(&self) -> impl Iterator<Item = (&str, &str)> {
         self.names.iter().filter_map(|((path, name), item)| {
             item.as_ref()

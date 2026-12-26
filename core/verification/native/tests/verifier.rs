@@ -17,6 +17,8 @@ mod readiness;
 mod reads;
 #[path = "verifier/references.rs"]
 mod references;
+#[path = "verifier/review_submissions.rs"]
+mod review_submissions;
 #[path = "verifier/source_policy.rs"]
 mod source_policy;
 

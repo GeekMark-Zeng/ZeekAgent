@@ -674,7 +674,16 @@ pub fn assess(plan: &Plan, facts: &Facts, report: Value) -> Result<Assessment> {
             })
     });
     let report = if needs_index {
-        crate::AssertionCatalog::observe(plan, facts, true).expand(report)
+        let catalog = crate::AssertionCatalog::observe(plan, facts, true);
+        let report = if plan.isolated
+            && plan.requires_process
+            && plan.observer.independent_of(&plan.developer)
+        {
+            catalog.review_proposal(report)
+        } else {
+            report
+        };
+        catalog.expand(report)
     } else {
         report
     };

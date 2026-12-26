@@ -13,6 +13,7 @@ const MAX_OFFERS: usize = 1024;
 pub struct AssertionCatalog {
     aliases: BTreeMap<String, Option<Value>>,
     methods: BTreeMap<(String, String), Option<String>>,
+    commands: BTreeSet<String>,
     rows: Vec<Value>,
     steps: BTreeSet<(String, u64)>,
 }
@@ -58,6 +59,22 @@ impl AssertionCatalog {
             let mut aliases = BTreeSet::new();
             match &proof.proof {
                 Proof::Command(tests) => {
+                    if abbreviate {
+                        catalog.commands.insert(id.clone());
+                        for (path, name, unique) in tests.spellings() {
+                            let selected = (unique && proof.inputs.files.contains_key(path))
+                                .then(|| path.to_owned());
+                            catalog
+                                .methods
+                                .entry((id.clone(), name.to_owned()))
+                                .and_modify(|existing| {
+                                    if *existing != selected {
+                                        *existing = None;
+                                    }
+                                })
+                                .or_insert(selected);
+                        }
+                    }
                     for (path, name) in tests.sources() {
                         if !proof.inputs.files.contains_key(path) {
                             continue;
@@ -66,16 +83,6 @@ impl AssertionCatalog {
                         if !abbreviate {
                             continue;
                         }
-                        let key = (id.clone(), name.to_owned());
-                        catalog
-                            .methods
-                            .entry(key)
-                            .and_modify(|existing| {
-                                if existing.as_deref() != Some(path) {
-                                    *existing = None;
-                                }
-                            })
-                            .or_insert_with(|| Some(path.into()));
                         if catalog.aliases.len() < MAX_OFFERS {
                             aliases.insert(catalog.remember(
                                 &signature,
@@ -204,6 +211,91 @@ impl AssertionCatalog {
             }
         }
         found
+    }
+
+    /// The proposed format allows a process and test name without a path.
+    /// Only the actual receipt can supply that path. A successful diagnostic
+    /// command with no file-backed test is usable as context, never as a test.
+    pub(crate) fn review_proposal(&self, mut report: Value) -> Value {
+        use std::sync::LazyLock;
+        static PROPOSAL: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+            jsonschema::validator_for(&crate::submission_schema(false, true))
+                .expect("pinned verification proposal")
+        });
+        let Some(rows) = report["acceptance_items"]
+            .as_array()
+            .filter(|r| r.len() <= 64)
+        else {
+            return report;
+        };
+        let mut gaps = BTreeMap::<usize, Vec<usize>>::new();
+        let mut missing = 0;
+        for (index, row) in rows.iter().enumerate() {
+            if report["status"] == "passed" && row["status"] != "passed" {
+                return report;
+            }
+            let Some(refs) = row["scenario"]["assertions"]
+                .as_array()
+                .filter(|r| r.len() <= 32)
+            else {
+                continue;
+            };
+            for (slot, assertion) in refs.iter().enumerate() {
+                let Some(id) = assertion["process_id"].as_str() else {
+                    continue;
+                };
+                if assertion.get("test_path").is_some()
+                    || !assertion["test_name"].is_string()
+                    || self.expand_one(assertion, None).is_some()
+                {
+                    continue;
+                }
+                // Never normalize scope errors, a hidden process, or an
+                // explicitly empty receipt list into a recoverable gap.
+                if !self.commands.contains(id)
+                    || !row["process_ids"]
+                        .as_array()
+                        .is_some_and(|ids| ids.iter().any(|v| v == id))
+                    || ["given", "when", "then", "observed", "oracle"]
+                        .iter()
+                        .any(|&key| {
+                            row["scenario"][key]
+                                .as_str()
+                                .is_none_or(|s| s.trim().is_empty())
+                        })
+                {
+                    return report;
+                }
+                gaps.entry(index).or_default().push(slot);
+                missing += 1;
+            }
+        }
+        if missing == 0 || missing > 128 || !PROPOSAL.is_valid(&report) {
+            return report;
+        }
+        for (&index, slots) in &gaps {
+            let row = &mut report["acceptance_items"][index];
+            if row["status"] != "failed" {
+                row["status"] = json!("blocked");
+            }
+            let entries = row["scenario"]["assertions"].as_array_mut().unwrap();
+            for &slot in slots.iter().rev() {
+                entries.remove(slot);
+            }
+            if entries.is_empty() {
+                row.as_object_mut().unwrap().remove("scenario");
+            }
+        }
+        report.as_object_mut().unwrap().remove("user_answer");
+        if report["status"] != "failed" {
+            report["status"] = json!("blocked");
+            report["summary"] = json!(format!(
+                "Could not bind {missing} assertion reference(s) in {} observation(s) to executed test files. \
+                 Inline commands do not establish named tests.",
+                gaps.len()
+            ));
+        }
+        report
     }
 
     /// Fill only absent fields. Conflicting, ambiguous and malformed references
