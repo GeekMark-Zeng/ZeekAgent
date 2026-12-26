@@ -197,7 +197,11 @@ impl Cursor {
                     .filter(|id| !id.is_empty() && *id != actor)
                     .ok_or(Error::Identity)?;
                 let old = Self::resume(prior.clone(), previous, original, owner)?;
-                old.formal || old.edited || old.repair.is_some() || old.reviewed.is_some()
+                old.formal
+                    || old.edited
+                    || old.observed
+                    || old.repair.is_some()
+                    || old.reviewed.is_some()
             }
             Some("zeekagent.legacy.checkpoint.v1")
                 if source["source_digest"]

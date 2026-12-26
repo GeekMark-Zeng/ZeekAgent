@@ -80,7 +80,11 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                 return Err(invalid());
             }
             let invocation = id(&row.snapshot)?.to_owned();
-            let formal = mandatory(db, &owner)?;
+            let formal = mandatory(db, &owner)?
+                || cfg!(windows)
+                    && owner.workspace_id.is_some()
+                    && owner.working_copy_id.is_some()
+                    && verification::requested_at_open(db, &owner)?;
             let mut cursor = match saved {
                 Some(mut record) => Cursor::resume(
                     record["state"].take(),
@@ -93,6 +97,20 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                     if !row.created {
                         return Err(invalid());
                     }
+                    let current = if let Some(source) = execution::replay_source(db, &req, &owner)?
+                    {
+                        Cursor::replay(
+                            &source,
+                            &owner.run_id,
+                            owner.generation,
+                            &invocation,
+                            formal,
+                        )
+                        .map_err(|_| invalid())?
+                    } else {
+                        Cursor::start(&owner.run_id, owner.generation, &invocation, formal)
+                            .map_err(|_| invalid())?
+                    };
                     phase(
                         db,
                         &req,
@@ -107,7 +125,7 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                         &owner,
                         Phase::Intent,
                         PhaseState::Completed,
-                        json!({"verification_required":formal}),
+                        json!({"verification_required":current.formal}),
                     )?;
                     phase(
                         db,
@@ -117,19 +135,7 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                         PhaseState::Started,
                         json!({}),
                     )?;
-                    if let Some(source) = execution::replay_source(db, &req, &owner)? {
-                        Cursor::replay(
-                            &source,
-                            &owner.run_id,
-                            owner.generation,
-                            &invocation,
-                            formal,
-                        )
-                        .map_err(|_| invalid())?
-                    } else {
-                        Cursor::start(&owner.run_id, owner.generation, &invocation, formal)
-                            .map_err(|_| invalid())?
-                    }
+                    current
                 }
             };
             if formal {

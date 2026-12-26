@@ -99,13 +99,14 @@ impl Runs {
     ) -> Result<Option<Frame>> {
         let config = &frame.owner.configuration;
         let owner = frame.owner.clone();
-        if access.workspace
+        if !frame.cursor.formal
+            && access.workspace
             && view
                 .input
                 .iter()
                 .any(|s| zeekagent_verification::Requirements::requests_evidence(s))
         {
-            frame.cursor.formal = true;
+            frame.cursor.require_review();
         }
         let original = access.review
             && (frame.cursor.loaded.contains("submit_verification")

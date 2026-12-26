@@ -22,7 +22,9 @@ mod steps;
 pub use evidence::{bind_process, bind_read};
 pub(crate) use policy::goal_command;
 pub use policy::{current_policy, live_policy};
-pub use prepare::{FrozenReview, ReviewRequest, prepare, required_for_run, requirements};
+pub use prepare::{
+    FrozenReview, ReviewRequest, prepare, requested_at_open, required_for_run, requirements,
+};
 pub(crate) use record::passed_document;
 pub use record::{admit_repair, latest_decision, markdown, record, require_pass, review_admission};
 pub use resolve::{Evaluated, Materialized};

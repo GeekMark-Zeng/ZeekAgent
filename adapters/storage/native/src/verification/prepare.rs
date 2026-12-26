@@ -47,7 +47,7 @@ pub struct FrozenReview {
     pub(super) closed_manifest: Option<zeekagent_verification::Manifest>,
 }
 
-pub(super) fn original_messages(db: &Connection, lease: &Lease) -> Result<Vec<(String, String)>> {
+fn message_texts(db: &Connection, lease: &Lease) -> Result<Vec<(String, String)>> {
     let related = if lease.run["execution_limit"]["work_item_id"].is_string() {
         crate::hyper::earlier_instructions(db, &lease.run_id, &lease.session_id)?
     } else {
@@ -92,10 +92,23 @@ pub(super) fn original_messages(db: &Connection, lease: &Lease) -> Result<Vec<(S
             originals.push((id, text))
         }
     }
+    Ok(originals)
+}
+
+pub(super) fn original_messages(db: &Connection, lease: &Lease) -> Result<Vec<(String, String)>> {
+    let originals = message_texts(db, lease)?;
     if originals.is_empty() {
         return Err(conflict());
     }
     Ok(originals)
+}
+
+/// An attachment-only turn need not request a check. A selected formal
+/// review still requires non-empty source passages via original_messages.
+pub fn requested_at_open(db: &Connection, lease: &Lease) -> Result<bool> {
+    Ok(message_texts(db, lease)?
+        .iter()
+        .any(|(_, text)| Requirements::requests_evidence(text)))
 }
 
 /// Derive the immutable source passages from this turn, including applied

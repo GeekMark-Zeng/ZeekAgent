@@ -114,12 +114,23 @@ impl Requirements {
         static REVIEW: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(concat!(
             r"(?i)\b(?:verify|audit|inspect|validate|acceptance|review|check|test|implement|develop|create|edit|fix|rewrite)\b|",
-            r"\b(?:read|summarize|compare|explain)\b[^\n]+\.[a-z0-9]{1,12}\b|",
+            r"(?:\b(?:read|summarize|compare|explain)\b|\u9605\u8bfb|\u8bfb\u53d6|\u603b\u7ed3|",
+            r"\u6bd4\u8f83|\u5bf9\u6bd4|\u89e3\u91ca)[^\n]*(?:<path>|\.[a-z0-9]{1,12}\b)|",
             r"\u9a8c\u6536|\u9a8c\u8bc1|\u5ba1\u67e5|\u68c0\u67e5|\u6838\u5bf9|",
             r"\u4fee\u6539|\u5b9e\u73b0|\u5f00\u53d1|\u65b0\u5efa|\u4fee\u590d"
         )).unwrap()
         });
-        REVIEW.is_match(text) || Self::requests_execution(text)
+        static CHANGE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(concat!(
+                r"(?im)(?:^|[;,!?]|\.\s)\s*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?",
+                r"(?:change|replace|modify|update|delete|remove|rename|move|patch)\b|",
+                r"\b(?:write|add|save)\b[^\n]*<path>|",
+                r"<path>\s*[,]?\s*(?:please\s+)?(?:replace|change|update|modify|remove|delete)\b|",
+                r"\u521b\u5efa|\u66ff\u6362|\u6539\u4e3a|\u6539\u6210|\u65b0\u589e|\u5199\u5165|\u5220\u9664|\u91cd\u547d\u540d"
+            )).unwrap()
+        });
+        let words = instruction_text(text);
+        REVIEW.is_match(&words) || CHANGE.is_match(&words) || execution_requested(&words)
     }
 
     pub fn for_turn(
@@ -288,10 +299,35 @@ fn instruction_text(input: &str) -> std::borrow::Cow<'_, str> {
             r#"'(?:[A-Za-z]:|\.\.?)?[\\/][^'\r\n]*'|"#,
             r"\x60(?:[A-Za-z]:|\.\.?)?[\\/][^\x60\r\n]*\x60|",
             r"(?:[A-Za-z]:[\\/]|(?:^|[\s(\[{])(?:\.\.?)?[\\/]|\\\\)",
-            r#"[^\s\x60"'<>()\[\]{},;!?\u3002\uff0c\uff1b\uff01\uff1f]+"#,
+            r#"[^\s\x60"'<>()\[\]{},;!?\u3002\uff0c\uff1b\uff01\uff1f]+|"#,
+            // A bare filename or a relative file path. A slash alone can
+            // also join two directives, such as "Build/test both products".
+            r#"(?i:(?:\b(?:in|under|at|from|contains|directory|path|folder)\s+|["'\x60])"#,
+            r"(?:[\w.~-]+[\\/])+[\w.~-]+|",
+            r"(?:[a-z0-9_.~-]+[\\/])*[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.[a-z][a-z0-9]{0,11}\b)"
         ))
         .expect("valid path token grammar")
     });
+    // Definitions are questions about a term. Keep mixed instructions,
+    // project references and additional sentences outside this exemption.
+    static CONCEPT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)^(?:what (?:is|are) [a-z0-9 '-]+|what does [a-z0-9 '-]+ mean|",
+            r"how (?:does|do) [a-z0-9 '-]+ work|",
+            r"(?:\u4ec0\u4e48\u662f[\p{Han}a-z0-9 ]+|[\p{Han}a-z0-9 ]+\u662f\u4ec0\u4e48(?:\u610f\u601d)?))",
+            r"[?.\u3002\uff1f]?$"
+        )).unwrap()
+    });
+    static DIRECTIVE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)\b(?:please|and|then|also|this|my|our|your|current|last|latest|here)\b|",
+            r"\u8bf7|\u7136\u540e|\u5e76|\u5f53\u524d|\u9879\u76ee|\u8fd9|\u6267\u884c|\u68c0\u67e5|\u4fee\u6539"
+        )).unwrap()
+    });
+    let input = input.trim();
+    if input.len() <= 384 && CONCEPT.is_match(input) && !DIRECTIVE.is_match(input) {
+        return std::borrow::Cow::Borrowed("");
+    }
     PATHS.replace_all(input, " <path> ")
 }
 
@@ -310,26 +346,28 @@ static INSPECTION: LazyLock<Regex> = LazyLock::new(|| {
 )).unwrap()
 });
 
+fn execution_requested(text: &str) -> bool {
+    if !EXECUTION.is_match(text) {
+        return false;
+    }
+    if !INSPECTION.is_match(text) {
+        return true;
+    }
+    // Read-only execution can still be an explicit request.
+    static EXPLICIT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)\b(?:run|execute|replay) (?:a |the |all )?(?:tests?|checks?|benchmark|browser)\b|",
+            r"\u5b9e\u9645\u8fd0\u884c|\u771f\u5b9e\u6d4f\u89c8\u5668|\u5b9e\u6d4b"
+        )).unwrap()
+    });
+    EXPLICIT.is_match(text)
+}
+
 impl Requirements {
     /// A new execution is never authorized by this flag. Code edits and
     /// observed executions are separate, authoritative reasons for checking.
     pub fn requests_execution(text: &str) -> bool {
-        let words = instruction_text(text);
-        let text = words.as_ref();
-        if !EXECUTION.is_match(text) {
-            return false;
-        }
-        if !INSPECTION.is_match(text) {
-            return true;
-        }
-        // Read-only execution can still be an explicit request.
-        static EXPLICIT: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(concat!(
-            r"(?i)\b(?:run|execute|replay) (?:a |the |all )?(?:tests?|checks?|benchmark|browser)\b|",
-            r"\u5b9e\u9645\u8fd0\u884c|\u771f\u5b9e\u6d4f\u89c8\u5668|\u5b9e\u6d4b"
-        )).unwrap()
-        });
-        EXPLICIT.is_match(text)
+        execution_requested(&instruction_text(text))
     }
 
     pub fn select_entry(&mut self, changed: &BTreeSet<String>) {
