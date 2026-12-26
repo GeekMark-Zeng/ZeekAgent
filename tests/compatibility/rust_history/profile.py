@@ -131,10 +131,32 @@ def export_revisions(root: Path) -> None:
         publish_revision(directory, _copy(directory, revision))
 
 
+async def prune_events(profile: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from zeekagent.adapters.storage.internal.persistence.connections import Connections
+    from zeekagent.adapters.storage.internal.persistence.event_log import EventLog
+    from zeekagent.config import AppSettings
+
+    legacy = Connections(AppSettings(data_dir=profile))
+    await legacy.open()
+    try:
+        assert legacy.business is not None
+        deleted = await EventLog(legacy.business).prune(datetime.now(UTC) + timedelta(days=1))
+        assert deleted > 0
+    finally:
+        await legacy.close()
+
+
 if __name__ == "__main__":
-    if {"cutover", "cutover-intake", "cutover-catalog", "cutover-credential"}.intersection(
-        sys.argv[2:]
-    ):
+    if {
+        "cutover",
+        "cutover-intake",
+        "cutover-catalog",
+        "cutover-credential",
+        "cutover-pruned-events",
+        "cutover-inconsistent-events",
+    }.intersection(sys.argv[2:]):
         directory = Path(sys.argv[1])
         directory.mkdir()
         if "cutover-intake" in sys.argv[2:]:
@@ -153,6 +175,11 @@ if __name__ == "__main__":
         else:
             asyncio.run(capture(directory, finished=True))
         profile = directory / "profile"
+        if "cutover-pruned-events" in sys.argv[2:]:
+            asyncio.run(prune_events(profile))
+        if "cutover-inconsistent-events" in sys.argv[2:]:
+            with closing(sqlite3.connect(profile / "zeek.db")) as db, db:
+                db.execute("UPDATE sqlite_sequence SET seq=0 WHERE name='zeek_events'")
         backup = directory / "cold.db"
         shutil.copyfile(profile / "zeek.db", backup)
         assets = directory / "assets"

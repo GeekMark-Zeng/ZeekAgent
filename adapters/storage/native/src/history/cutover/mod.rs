@@ -6,6 +6,7 @@
 mod archive;
 #[cfg(windows)]
 pub use archive::{Archive, archive};
+mod events;
 mod files;
 mod monitor;
 mod repair;
@@ -80,7 +81,10 @@ struct Pair {
     source_revision: String,
     target_revision: i64,
     source_epoch: String,
+    // Retain the original projection field for exact v1 registration replay.
     source_event: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legacy_window: Option<events::Window>,
     target_epoch: String,
     review_sha256: String,
     manifest_sha256: String,
@@ -332,7 +336,9 @@ fn summary(db: &Connection) -> Result<Value> {
         "source_revision":pair.source_revision,"target_revision":pair.target_revision,
         "legacy_sha256":pair.previous.sha256,"server_sha256":pair.service.sha256,
         "manifest_sha256":pair.manifest_sha256,"review_sha256":pair.review_sha256,
-        "source_position":pair.source_event,"source_epoch_sha256":hash(&pair.source_epoch),
+        "source_position":pair.legacy_window.map(|w| w.head),
+        "source_retention_floor":pair.legacy_window.map(|w| w.floor),
+        "projection_position":pair.source_event,"source_epoch_sha256":hash(&pair.source_epoch),
         "target_epoch_sha256":hash(&pair.target_epoch),
         "first_write":state.write.as_deref().map(super::parse).transpose()?,
         "first_effect":state.effect.as_deref().map(super::parse).transpose()?,
@@ -410,6 +416,11 @@ fn check_empty(db: &Connection) -> Result<()> {
 }
 
 fn check_profile(db: &Connection, root: &Path, pair: &Pair, retiring: Option<&str>) -> Result<()> {
+    if let Some(expected) = pair.legacy_window
+        && events::capture(&pair.backup, &pair.source_epoch)? != expected
+    {
+        return Err(changed());
+    }
     if pair.target_epoch != epoch(db)?
         || metadata(db)? != (pair.source_epoch.clone(), pair.source_event)
     {
@@ -507,6 +518,11 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
             &mut guards.files,
         )?;
     }
+    // An exact retry cannot add evidence to a previously signed registration.
+    let legacy_window = match &prior {
+        Some(state) => state.pair.legacy_window,
+        None => Some(events::capture(&backup, &source_epoch)?),
+    };
     let pair = Pair {
         format: "zeekagent.cutover.v1".to_owned(),
         legacy,
@@ -519,6 +535,7 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
         target_revision: profile::REVISION,
         source_epoch,
         source_event,
+        legacy_window,
         target_epoch: epoch(&tx)?,
         review_sha256: request.review_sha256.into(),
         manifest_sha256,

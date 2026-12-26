@@ -131,6 +131,8 @@ $binding = Read-Host 'Saved binding_sha256'
 
 Compare the independently stored binding digest, programs, backup and directories. Confirm `prepared` before verification.
 
+New registrations record the last sequence allocated by the stopped legacy service in `source_position` and its event retention boundary in `source_retention_floor`. The tool checks both against the byte-identical cold copy, even when retention has removed every event. `projection_position` identifies the candidate's position after import and review, which may include events created during conversion. Earlier registrations recorded only the projection position. The current tool shows `null` for the two unrecorded legacy fields and preserves the original binding and rollback conditions. Use the migration tool and server from the same release when registering a new pair.
+
 If an earlier registration requires reimport, stop the switch. Check `cutover-status` and use the rollback rules below before preparing a replacement. A verified pair with an intact guard and no new writes or effects can still retire during observation. If registration stopped at `prepared` before the guard was installed, keep both services stopped. Confirm the binding and repeat the identical `cutover-prepare` before attempting rollback. Never create or edit the guard by hand.
 
 ~~~powershell

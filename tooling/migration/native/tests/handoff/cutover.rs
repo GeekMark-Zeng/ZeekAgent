@@ -3,6 +3,8 @@ use zeekagent_storage::{Call, history::cutover as service};
 #[cfg(windows)]
 #[path = "cutover/archive.rs"]
 mod archive;
+#[path = "cutover/events.rs"]
+mod events;
 #[path = "cutover/intake.rs"]
 mod intake;
 #[path = "cutover/ownership.rs"]

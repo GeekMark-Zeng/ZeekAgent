@@ -1,7 +1,7 @@
 //! Explicitly preserve a retired Studio candidate before a new offline import.
 //! There is no copy, delete, replacement or change of database ownership.
+use super::events::{immutable, unshared};
 use super::*;
-use rusqlite::OpenFlags;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 
@@ -11,32 +11,6 @@ pub struct Archive<'a> {
     pub backup_copy: &'a Path,
     pub package: &'a Path,
     pub manifest_sha256: &'a str,
-}
-
-fn unshared(file: &Path) -> Result<()> {
-    for suffix in ["-wal", "-shm", "-journal"] {
-        let mut name = file.as_os_str().to_owned();
-        name.push(suffix);
-        if profile::plain(Path::new(&name), false)? {
-            return Err(changed());
-        }
-    }
-    Ok(())
-}
-
-// A retained copy must not acquire a WAL or SHM file during verification.
-// Callers keep a deny-write handle alive and reject all SQLite side files.
-fn immutable(path: &Path) -> Result<Connection> {
-    unshared(path)?;
-    let mut uri = url::Url::from_file_path(path).map_err(|_| changed())?;
-    uri.set_query(Some("mode=ro&immutable=1"));
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-        | OpenFlags::SQLITE_OPEN_URI
-        | OpenFlags::SQLITE_OPEN_NOFOLLOW
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let db = Connection::open_with_flags(uri.as_str(), flags)?;
-    db.execute_batch("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;")?;
-    Ok(db)
 }
 
 fn retired(db: &Connection, directory: &Directory, slot: &Path, digest: &str) -> Result<State> {
@@ -149,14 +123,6 @@ fn pin_projects(
     Ok(())
 }
 
-fn legacy_position(db: &Connection) -> Result<u64> {
-    Ok(db.query_row(
-        "SELECT coalesce(max(sequence),0) FROM zeek_events",
-        [],
-        |r| r.get(0),
-    )?)
-}
-
 /// The old writer may have accepted work after rollback. It must still own
 /// this exact database, and its *current* bytes must match a separately
 /// approved, complete transfer. Never validate it against stale asset bytes.
@@ -189,16 +155,11 @@ fn renewed(
     }
     projection::require_disjoint_roots(db, &[&copy.path, &package.directory])?;
     let latest = immutable(&copy.path)?;
-    let epoch: String = latest.query_row(
-        "SELECT value_json FROM zeek_service_meta WHERE key='event_epoch'",
-        [],
-        |r| r.get(0),
-    )?;
     // A native projection can contain an additional import event. Only
     // compare the two authenticated legacy histories with one another.
-    let previous = immutable(&pair.backup.path)?;
-    if super::super::parse(&epoch)? != pair.source_epoch
-        || legacy_position(&latest)? < legacy_position(&previous)?
+    let previous = events::capture(&pair.backup, &pair.source_epoch)?;
+    if pair.legacy_window.is_some_and(|w| w != previous)
+        || events::window(&latest, &pair.source_epoch)?.head < previous.head
         || latest
             .prepare(
                 "SELECT 1 FROM zeek_service_meta
