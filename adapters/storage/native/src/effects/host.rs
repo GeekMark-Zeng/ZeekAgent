@@ -7,7 +7,7 @@ use crate::{
 };
 use rusqlite::Connection;
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use zeekagent_security::{Effect, FileScope, PermissionLevel, Targets};
 use zeekagent_tools::Request;
 
@@ -24,6 +24,29 @@ pub fn requested(args: &Value) -> bool {
         || args["cwd"]
             .as_str()
             .is_some_and(|path| Path::new(path).is_absolute())
+}
+
+#[cfg(windows)]
+fn absolute(raw: &str) -> Result<PathBuf> {
+    zeekagent_sandbox::ExternalTarget::local_path(raw).map_err(|_| denied())
+}
+
+#[cfg(not(windows))]
+fn absolute(_: &str) -> Result<PathBuf> {
+    Err(denied())
+}
+
+/// Only strip the exact bound working copy. The sandbox will pin every
+/// component from this root again during preparation and launch.
+fn bind_cwd(db: &Connection, lease: &Lease, args: &mut Value) -> Result<()> {
+    if let Some(raw) = args["cwd"].as_str().filter(|v| Path::new(v).is_absolute()) {
+        let path = absolute(raw)?;
+        if let Some(relative) = external::workspace_cwd(db, lease, &path)? {
+            let cwd = relative.to_str().ok_or_else(denied)?;
+            args["cwd"] = Value::from(if cwd.is_empty() { "." } else { cwd });
+        }
+    }
+    Ok(())
 }
 
 fn role(db: &Connection, lease: &Lease, actor: &str, args: &Value) -> Result<()> {
@@ -44,23 +67,13 @@ fn role(db: &Connection, lease: &Lease, actor: &str, args: &Value) -> Result<()>
         return Err(denied());
     }
     if let Some(cwd) = args["cwd"].as_str().filter(|v| Path::new(v).is_absolute()) {
-        #[cfg(windows)]
-        {
-            let path = zeekagent_sandbox::ExternalTarget::local_path(cwd).map_err(|_| denied())?;
-            external::permitted_path(db, &path)?;
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = cwd;
-            return Err(denied());
-        }
+        external::permitted_path(db, &absolute(cwd)?)?;
     }
     Ok(())
 }
 
-/// Read the complete replacement chain before resolving the command directory.
-/// An edit can move the request back inside the workspace, but it cannot
-/// suppress review of the replacement.
+/// Resolve the original immutable call and each user replacement against
+/// the same working copy. Only the original can be admitted without review.
 pub fn preflight(
     db: &Connection,
     req: &Call,
@@ -68,16 +81,25 @@ pub fn preflight(
     actor: &str,
     key: &str,
     request: &Request,
-) -> Result<ReviewedCall> {
+) -> Result<(Option<ReviewedCall>, Request)> {
     if request.name != "run_shell"
         || !requested(&request.arguments)
         || execution::effective_permission(db, req, lease)? < PermissionLevel::WorkspaceFull
     {
         return Err(denied());
     }
+    let mut bound = request.clone();
+    bind_cwd(db, lease, &mut bound.arguments)?;
+    if !requested(&bound.arguments) {
+        return Ok((None, bound));
+    }
     let review = ReviewedCall::load(db, lease, actor, key, request)?;
-    role(db, lease, actor, &review.request().arguments)?;
-    Ok(review)
+    if review.edited() {
+        bound = review.request().clone();
+        bind_cwd(db, lease, &mut bound.arguments)?;
+    }
+    role(db, lease, actor, &bound.arguments)?;
+    Ok((Some(review), bound))
 }
 
 pub(super) fn validate(
@@ -95,6 +117,17 @@ pub(super) fn validate(
     }
     let call = review.ok_or_else(denied)?;
     let mut expected = call.request().arguments.clone();
+    if expected["cwd"] != dispatch.arguments["cwd"] {
+        // The editable request retains the absolute name. The host approval
+        // must resolve to that exact pinned directory after normalization.
+        let original = absolute(expected["cwd"].as_str().ok_or_else(denied)?)?;
+        if dispatch.target["resolved_cwd"] != serde_json::json!(original)
+            || dispatch.target["cwd"] != dispatch.arguments["cwd"]
+        {
+            return Err(denied());
+        }
+        expected["cwd"] = dispatch.arguments["cwd"].clone();
+    }
     if expected.get("timeout_seconds").is_none() {
         expected["timeout_seconds"] = dispatch.arguments["timeout_seconds"].clone();
     }
@@ -130,12 +163,13 @@ pub(super) fn current(db: &Connection, lease: &Lease, op: &Value) -> Result<()> 
     {
         return Err(denied());
     }
-    if action["arguments"]["cwd"]
-        .as_str()
-        .is_some_and(|v| Path::new(v).is_absolute())
-    {
+    if let Some(cwd) = action["arguments"]["cwd"].as_str() {
         let resolved = action["resolved_cwd"].as_str().ok_or_else(denied)?;
-        external::permitted_path(db, Path::new(resolved))?;
+        if Path::new(cwd).is_absolute() {
+            external::permitted_path(db, Path::new(resolved))?;
+        } else if external::workspace_cwd(db, lease, Path::new(resolved))?.is_none() {
+            return Err(denied());
+        }
     }
     role(
         db,

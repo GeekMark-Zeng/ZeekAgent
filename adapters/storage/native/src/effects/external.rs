@@ -4,7 +4,7 @@ use super::{Dispatch, admission::session_subject};
 use crate::{
     Error, Result, configuration, delegations, execution, execution::Lease, history::cutover,
 };
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use zeekagent_security::{Effect, FileScope, Targets};
@@ -96,17 +96,47 @@ fn exclude(path: &Path, protected: &Path) -> Result<()> {
 /// Compare reserved names before any handle is opened. A directory search
 /// cannot contain a protected project, even one owned by this same user.
 pub(super) fn permitted_path(db: &Connection, path: &Path) -> Result<()> {
+    check_reserved(db, path, None)
+}
+
+/// An absolute command directory may name this exact working copy. The
+/// exception never applies to an external file or to another registered root.
+pub(super) fn workspace_cwd(
+    db: &Connection,
+    lease: &Lease,
+    path: &Path,
+) -> Result<Option<PathBuf>> {
+    let workspace = lease.workspace_id.as_deref().ok_or_else(denied)?;
+    let root: String = db.prepare_cached(
+        "SELECT w.canonical_root FROM zeek_workspaces w JOIN zeek_working_copies c ON c.workspace_id=w.id
+         WHERE w.id=? AND c.id=? AND c.session_id=? AND c.status='ready'
+           AND w.canonical_root=json_extract(c.snapshot_json,'$.root_path')"
+    )?.query_row(params![workspace,lease.working_copy_id,lease.session_id], |row| row.get(0))
+      .optional()?.ok_or_else(denied)?;
+    let Ok(relative) = path.strip_prefix(&root) else {
+        return Ok(None);
+    };
+    check_reserved(db, path, Some((workspace, &root)))?;
+    Ok(Some(relative.to_owned()))
+}
+
+fn check_reserved(db: &Connection, path: &Path, bound: Option<(&str, &str)>) -> Result<()> {
     cutover::check_registered_root(db, path)?;
     let path = key(path);
     let program = std::env::current_exe().map_err(|_| denied())?;
     exclude(&path, program.parent().ok_or_else(denied)?)?;
     let mut q = db.prepare_cached(
-        "SELECT canonical_root FROM zeek_workspaces
-         UNION ALL SELECT json_extract(snapshot_json,'$.root_path') FROM zeek_working_copies
+        "SELECT id,canonical_root FROM zeek_workspaces
+         UNION ALL SELECT workspace_id,json_extract(snapshot_json,'$.root_path') FROM zeek_working_copies
          WHERE json_type(snapshot_json,'$.root_path')='text'",
     )?;
-    for root in q.query_map([], |row| row.get::<_, String>(0))? {
-        exclude(&path, Path::new(&root?))?;
+    for item in q.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })? {
+        let (id, root) = item?;
+        if bound != Some((&id, &root)) {
+            exclude(&path, Path::new(&root))?;
+        }
     }
     Ok(())
 }

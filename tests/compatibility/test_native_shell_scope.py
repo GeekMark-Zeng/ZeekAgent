@@ -184,6 +184,80 @@ def test_another_workspace_cannot_be_used_as_a_host_working_directory(tmp_path):
         assert not (other / "marker").exists()
 
 
+@pytest.mark.parametrize("directory", ["relative", "absolute", "root"])
+def test_workspace_cwd_uses_the_same_sandbox_for_relative_and_absolute_paths(tmp_path, directory):
+    project = tmp_path / "project"
+    nested = project / "nested"
+    nested.mkdir(parents=True)
+    (nested / "probe.txt").write_text("nested")
+    (project / "probe.txt").write_text("project")
+    cwd = {"relative": "nested", "absolute": str(nested), "root": str(project)}[directory]
+    args = {
+        "program": "node",
+        "argv": ["-p", "require('node:fs').readFileSync('probe.txt','utf8')"],
+        "cwd": cwd,
+    }
+    with shell(tmp_path, args) as case:
+        run = resource(case.client, case.path, FINAL)
+        assert not run.get("pending_approval_ids")
+        result = _tool_messages(case.requests[-1])[-1]
+        assert result.get("exit_code") == 0, result
+        assert result["stdout"].strip() == ("project" if directory == "root" else "nested")
+        operations = resource(case.client, case.path + "/operations")["items"]
+        (command,) = [
+            op["normalized_action"]
+            for op in operations
+            if op["normalized_action"].get("adapter") == "run_shell"
+        ]
+        assert command.get("kind") != "host_command" and not command["high_risk"]
+        assert command["arguments"]["cwd"] == ("." if directory == "root" else "nested")
+
+
+def test_explicit_host_command_inside_workspace_still_requires_its_own_approval(tmp_path):
+    nested = tmp_path / "project" / "nested"
+    nested.mkdir(parents=True)
+    marker = tmp_path / "approved.txt"
+    args = {**marker_args(marker), "cwd": str(nested)}
+    with shell(tmp_path, args) as case:
+        item = pending(case)
+        assert item["editable_args"] == args
+        assert item["allowed_grant_scopes"] == ["none"]
+        assert item["normalized_action"]["resolved_cwd"] == str(nested.resolve())
+        assert not marker.exists()
+        decide(case, item)
+        resource(case.client, case.path, DONE)
+        assert marker.read_text() == "ok"
+
+
+def test_absolute_cwd_cannot_select_a_nested_registered_project(tmp_path):
+    nested = tmp_path / "project" / "another-project"
+    nested.mkdir(parents=True)
+    args = {"program": "node", "argv": ["-p", "42"], "cwd": str(nested)}
+    with shell(tmp_path, args, protected=nested) as case:
+        run = resource(case.client, case.path, FINAL)
+        assert not run.get("pending_approval_ids")
+        operations = resource(case.client, case.path + "/operations")["items"]
+        assert all(op["normalized_action"].get("adapter") != "run_shell" for op in operations)
+
+
+def test_editing_a_host_request_to_an_absolute_workspace_cwd_requires_a_new_decision(tmp_path):
+    project = tmp_path / "project"
+    marker = tmp_path / "original.txt"
+    replacement = {"program": "node", "argv": ["-p", "42"], "cwd": str(project)}
+    with shell(tmp_path, marker_args(marker)) as case:
+        first = pending(case)
+        decide(case, first, "edit", edited_args=replacement)
+        revised = pending(case)
+        assert revised["edited_from_approval_id"] == first["id"]
+        assert revised["editable_args"] == replacement
+        assert revised["normalized_action"]["arguments"]["cwd"] == "."
+        assert revised["normalized_action"].get("kind") != "host_command"
+        assert not marker.exists()
+        decide(case, revised, "reject")
+        resource(case.client, case.path, DONE)
+        assert not marker.exists()
+
+
 def test_workspace_shell_finds_the_registered_toolchain_without_inheriting_private_environment(
     tmp_path, monkeypatch
 ):

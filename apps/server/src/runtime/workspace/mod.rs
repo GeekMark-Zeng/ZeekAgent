@@ -338,10 +338,7 @@ impl Runs {
                 .read(move |db| effects::host::preflight(db, &req, &owner, &actor, &key, &request))
                 .await;
             match call {
-                Ok(review) => {
-                    let current = review.request().clone();
-                    (Some(review), current)
-                }
+                Ok(bound) => bound,
                 Err(e) if matches!(e.status, 400 | 403 | 404 | 409 | 412 | 422) => {
                     return Ok(Progress::Skip(Observation::error(&name, &e.message)));
                 }
