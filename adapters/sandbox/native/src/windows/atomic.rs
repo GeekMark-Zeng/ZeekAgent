@@ -45,27 +45,47 @@ pub(super) fn remove(file: &File) -> Result<()> {
 /// durably retired the candidate. Never unlink a path after verifying it
 /// through a different handle: a user's recovery plan could appear there.
 pub fn remove_cutover_guard(root: &Path, identity: WorkspaceIdentity, binding: &str) -> Result<()> {
-    use std::io::Read;
-    let mut parents = Pins::default();
-    let profile = parents.directory(root)?;
-    if profile.identity.directory_id() != identity
-        || binding.len() != 64
+    if binding.len() != 64
         || !binding
             .bytes()
             .all(|c| c.is_ascii_digit() || matches!(c, b'a'..=b'f'))
     {
         return Err(Error::FileConflict);
     }
-    let mut guard = OpenOptions::new()
-        .access_mode(GENERIC_READ | DELETE)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .share_mode(0)
-        .open(profile.path.join("restore.pending.json"))?;
-    unique_file(&guard)?;
     let expected = serde_json::to_vec(&serde_json::json!({
         "guard":"zeekagent.retired-writer.v1", "binding_sha256":binding
     }))
     .map_err(io::Error::other)?;
+    remove_guard(root, identity, "restore.pending.json", &expected)
+}
+
+/// Only a typed, fixed-name handoff reservation may be released here.
+pub fn remove_runtime_reservation(
+    parent: &Path,
+    identity: WorkspaceIdentity,
+    reservation: &crate::RuntimeReservation,
+) -> Result<()> {
+    remove_guard(parent, identity, reservation.name(), reservation.stamp())
+}
+
+fn remove_guard(
+    root: &Path,
+    identity: WorkspaceIdentity,
+    name: &str,
+    expected: &[u8],
+) -> Result<()> {
+    use std::io::Read;
+    let mut parents = Pins::default();
+    let directory = parents.directory(root)?;
+    if directory.identity.directory_id() != identity {
+        return Err(Error::FileConflict);
+    }
+    let mut guard = OpenOptions::new()
+        .access_mode(GENERIC_READ | DELETE)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .share_mode(0)
+        .open(directory.path.join(name))?;
+    unique_file(&guard)?;
     let mut actual = Vec::with_capacity(expected.len() + 1);
     (&mut guard)
         .take(expected.len() as u64 + 1)

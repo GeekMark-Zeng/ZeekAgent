@@ -145,7 +145,14 @@ impl PrivatePaths {
                     // Only a sealed inventory reserves its containing tree.
                     // Standalone tools do not own unrelated sibling projects.
                     let reserved = if program.bundle.is_some() {
-                        program.path.parent().ok_or_else(denied)?
+                        let folder = program.path.parent().ok_or_else(denied)?;
+                        let claim = zeekagent_sandbox::RuntimeReservation::new(
+                            folder,
+                            state.programs.owner(),
+                        )
+                        .map_err(|_| denied())?;
+                        roots.push(key(&folder.parent().ok_or_else(denied)?.join(claim.name())));
+                        folder
                     } else {
                         &program.path
                     };

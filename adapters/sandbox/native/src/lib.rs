@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use zeekagent_security::Denial;
 
+mod reservation;
 mod text;
+pub use reservation::RuntimeReservation;
 pub use text::{MAX_FILE_BYTES, TextEdit, TextPage};
 
 #[cfg(windows)]
@@ -24,7 +26,7 @@ pub use windows::{
     PreparedPreview, PreparedRead, PreparedRemoval, PreparedSearch, PreparedSnapshot,
     PreparedStdio, PreviewResult, PublishedFile, Sandbox, ScopedCommand, SearchQuery, SearchResult,
     SnapshotManifest, StdioSession, Workspace, WorkspaceIdentity, capture_git_package, git,
-    remove_cutover_guard,
+    remove_cutover_guard, remove_runtime_reservation,
 };
 
 /// Registered by the trusted host. An executable alone gives no read access to sibling files.

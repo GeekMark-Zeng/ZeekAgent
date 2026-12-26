@@ -5,6 +5,7 @@
 mod files;
 mod monitor;
 mod repair;
+mod reservations;
 mod runtime;
 mod studio;
 mod workspaces;
@@ -540,6 +541,8 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
         )?;
         record(&tx, &digest, "prepared", "offline_pair_verified")?;
     }
+    reservations::hold(&pair.previous, &digest)?;
+    reservations::hold(&pair.service, &digest)?;
     tx.commit()?;
     let marker = files::marker(&pair.legacy.path, &digest, true)?;
     let result = summary(&db);
@@ -631,6 +634,7 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
             tx.commit()?;
             files::release(pair, digest)?;
         }
+        reservations::release(&state)?;
         return summary(&db);
     }
     if state.closed || (state.phase == "held" && state.write.is_some()) {
@@ -678,6 +682,7 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
     }
     drop(guards.marker.take());
     files::release(pair, digest)?;
+    reservations::release(&state)?;
     summary(&db)
 }
 
@@ -714,8 +719,16 @@ pub fn resume(target: &Path, digest: &str) -> Result<Value> {
 /// retired writer's guard remains in place and rollback can never reopen it.
 pub fn complete(target: &Path, digest: &str) -> Result<Value> {
     let (_profile, mut db, state) = paired(target, digest)?;
-    if state.phase != "active" || state.closed {
+    if state.phase != "active" {
         return Err(changed());
+    }
+    if state.closed {
+        // Allow an identical retry solely to finish interrupted cleanup.
+        return if reservations::release(&state)? {
+            summary(&db)
+        } else {
+            Err(changed())
+        };
     }
     let _guards = files::check(&state.pair, state.programs.owner(), true)?;
     crate::providers::verify_history_credentials(&db)?;
@@ -733,6 +746,7 @@ pub fn complete(target: &Path, digest: &str) -> Result<Value> {
     }
     record(&tx, digest, "active", "observation_complete")?;
     tx.commit()?;
+    reservations::release(&state)?;
     summary(&db)
 }
 

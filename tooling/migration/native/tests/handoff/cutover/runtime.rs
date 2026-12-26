@@ -481,3 +481,83 @@ fn a_component_added_after_enumeration_cannot_escape_the_release_check() {
     }
     panic!("The inventory never acquired the first synthetic leaf.");
 }
+
+#[test]
+fn another_studio_home_cannot_refresh_an_observed_runtime() {
+    let (e, old, new) = install();
+    let other = tempfile::tempdir().unwrap();
+    let permits = |root: &Path| service::check_runtime_update(other.path(), root).is_ok();
+    assert!(permits(&new));
+    let token = e.prepare();
+    assert!(!permits(&old));
+    assert!(!permits(&new));
+    assert!(permits(&stage(
+        &e.case.source.parent().unwrap().join("independent"),
+        false
+    )));
+    service::verify(&e.case.target, &token).unwrap();
+    assert!(!permits(&new));
+    service::rollback(&e.case.target, &token).unwrap();
+    assert!(permits(&new));
+}
+
+#[test]
+fn another_studio_home_must_keep_every_repaired_build_until_completion() {
+    let (e, old, new) = install();
+    let owner = changed_profile(&e);
+    let other = tempfile::tempdir().unwrap();
+    let repaired = stage(
+        &e.case.source.parent().unwrap().join("replacement-bundle"),
+        false,
+    );
+    let program = repaired.join("zeekagent-server.exe");
+    fs::write(&program, b"corrected program").unwrap();
+    attest(&repaired, "zeekagent-server.exe");
+    let status = candidate(&e, &owner, &program).unwrap();
+    let token = status["binding_sha256"].as_str().unwrap();
+    let permits = |root: &Path| service::check_runtime_update(other.path(), root).is_ok();
+    assert!(!permits(&repaired));
+    service::resume(&e.case.target, token).unwrap();
+    for bundle in [&old, &new, &repaired] {
+        assert!(!permits(bundle));
+    }
+    service::complete(&e.case.target, token).unwrap();
+    for bundle in [&old, &new, &repaired] {
+        assert!(permits(bundle));
+    }
+}
+
+#[test]
+fn changing_a_runtime_reservation_cannot_delete_the_replacement_document() {
+    let (e, _, new) = install();
+    let token = e.prepare();
+    e.activate(&token);
+    let hold = fs::read_dir(new.parent().unwrap())
+        .unwrap()
+        .map(|item| item.unwrap().path())
+        .find(|item| item.extension().is_some_and(|ext| ext == "hold"))
+        .unwrap();
+    let saved = fs::read(&hold).unwrap();
+    fs::write(&hold, b"unrelated document").unwrap();
+    assert!(service::complete(&e.case.target, &token).is_err());
+    assert_eq!(fs::read(&hold).unwrap(), b"unrelated document");
+    fs::write(&hold, saved).unwrap();
+    service::complete(&e.case.target, &token).unwrap();
+    assert!(!hold.exists());
+    assert!(service::complete(&e.case.target, &token).is_err());
+}
+
+#[test]
+fn completing_one_owner_cannot_release_a_shared_runtime_for_another() {
+    let (first, _, new) = install();
+    let (mut second, _, _) = install();
+    second.program = first.program.clone();
+    let first_token = first.prepare();
+    let second_token = second.prepare();
+    first.activate(&first_token);
+    service::complete(&first.case.target, &first_token).unwrap();
+    assert!(service::check_runtime_update(&first.case.source, &new).is_err());
+    second.activate(&second_token);
+    service::complete(&second.case.target, &second_token).unwrap();
+    assert!(service::check_runtime_update(&first.case.source, &new).is_ok());
+}

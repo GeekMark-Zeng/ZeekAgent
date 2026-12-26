@@ -333,20 +333,24 @@ fn stamp(digest: &str) -> Result<Vec<u8>> {
 
 pub(in crate::history) fn marker(root: &Path, digest: &str, install: bool) -> Result<File> {
     let file = root.join(GUARD);
-    let body = stamp(digest)?;
-    if !profile::plain(&file, false)? {
+    guarded_file(&file, &stamp(digest)?, install)
+}
+
+pub(super) fn guarded_file(file: &Path, body: &[u8], install: bool) -> Result<File> {
+    if !profile::plain(file, false)? {
         if !install {
             return Err(changed());
         }
-        let mut temp = tempfile::NamedTempFile::new_in(root).map_err(|_| changed())?;
-        temp.write_all(&body).map_err(|_| changed())?;
+        let parent = file.parent().ok_or_else(changed)?;
+        let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|_| changed())?;
+        temp.write_all(body).map_err(|_| changed())?;
         temp.as_file().sync_all().map_err(|_| changed())?;
-        drop(temp.persist_noclobber(&file).map_err(|_| changed())?);
+        drop(temp.persist_noclobber(file).map_err(|_| changed())?);
     }
-    let mut handle = pinned(&file)?;
+    let mut handle = pinned(file)?;
     let mut verified = vec![];
     (&mut handle)
-        .take(1024)
+        .take(body.len() as u64 + 1)
         .read_to_end(&mut verified)
         .map_err(|_| changed())?;
     if verified != body {

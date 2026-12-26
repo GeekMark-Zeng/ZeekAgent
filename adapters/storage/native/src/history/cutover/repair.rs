@@ -237,6 +237,7 @@ pub fn rebind(request: Rebind<'_>) -> Result<Value> {
         return Err(changed());
     }
     let (mut replacement, _pin) = Resource::inspect(request.service_program)?;
+    studio::stable_program(&replacement.path)?;
     if replacement.sha256 != request.service_sha256 {
         return Err(changed());
     }
@@ -295,6 +296,7 @@ pub fn rebind(request: Rebind<'_>) -> Result<Value> {
     }
     // Read back and validate the full chain before making it durable.
     let status = summary(&tx)?;
+    reservations::hold(&pair.service, state.programs.owner())?;
     tx.commit()?;
     Ok(status)
 }

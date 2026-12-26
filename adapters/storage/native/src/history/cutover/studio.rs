@@ -175,6 +175,7 @@ pub fn check_runtime_update(home: &Path, runtime: &Path) -> Result<serde_json::V
     if home.starts_with(&runtime) || runtime.starts_with(&home) {
         return Err(incompatible());
     }
+    super::reservations::check(&runtime)?;
     if present {
         for name in ["core-dev", "core"] {
             inspect_replacement(&home.join(name), &runtime)?;
