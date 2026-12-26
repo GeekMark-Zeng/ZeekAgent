@@ -543,7 +543,22 @@ def test_explicit_retry_replaces_only_the_current_managed_receipt(tmp_path):
             assert current != previous
             for delivery, expected in ((previous, run["id"]), (current, new["id"])):
                 rows = resource(client, path + "/deliveries/" + delivery + "/outcomes")
-                assert rows["items"][0]["reply"]["run_id"] == expected
+                assert_design_schema("HyperDeliveryOutcomePage", rows)
+                (outcome,) = rows["items"]
+                assert outcome["reply"]["run_id"] == expected
+                if delivery == previous:
+                    assert outcome["state"] == "evidence_stale"
+                    assert set(outcome) == {"id", "requirement", "state", "required", "reply"}
+                else:
+                    assert outcome["state"] == "local_verified" and outcome["verification_summary"]
             assert post(client, retry_path, body, key="requested", status=202) == accepted
             post(client, retry_path, body, key="stale-attempt", status=409)
+            from tests.compatibility.test_native_handoffs import archive
+
+            archive(client, "/workspaces/" + task["workspace_id"])
+            for delivery in (previous, current):
+                (hidden,) = resource(client, path + "/deliveries/" + delivery + "/outcomes")[
+                    "items"
+                ]
+                assert hidden["state"] == "evidence_stale" and not hidden.get("reply")
             assert len(calls) == 9

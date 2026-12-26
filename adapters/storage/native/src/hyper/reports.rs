@@ -175,7 +175,7 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
             .optional()?
             .ok_or_else(Error::missing)?;
         let mut items: Vec<Value> = serde_json::from_str(&raw)?;
-        validity::current(db, path(req, "objective_id")?, &mut items)?;
+        validity::visible_outcomes(db, path(req, "objective_id")?, &mut items)?;
         return Ok(ok(page(db, req, items)?));
     }
     if let Some(wid) = workspace {

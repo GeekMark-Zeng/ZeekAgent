@@ -429,6 +429,94 @@ pub(super) fn current(db: &Connection, goal: &str, outcomes: &mut [Value]) -> Re
     Ok(valid)
 }
 
+/// A prior local reply is still navigable after an explicit retry of the
+/// same instruction. It must never supply evidence to a new run or survive
+/// retirement of its workspace, report, message, session or delegation.
+fn retry_reply(db: &Connection, goal: &str, item: &Value, link: &Value) -> Result<bool> {
+    let Some(id) = link["id"].as_str().filter(|_| link["kind"] == "delivery") else {
+        return Ok(false);
+    };
+    let source: Option<(String, String, String)> = db.prepare_cached(
+        "WITH RECURSIVE chain(id) AS (
+           SELECT run_id FROM zeek_hyper_work_items WHERE id=?1 AND objective_id=?2
+           UNION
+           SELECT json_extract(r.snapshot_json,'$.retry_of_run_id')
+           FROM chain x JOIN zeek_runs r ON r.id=x.id
+           WHERE r.session_id=?3 AND json_extract(r.snapshot_json,'$.execution_limit.work_item_id')=?1
+             AND json_type(r.snapshot_json,'$.retry_of_run_id')='text'
+         )
+         SELECT p.detail_json,m.content_json,m.content_digest
+         FROM zeek_hyper_workspace_reports p
+         JOIN zeek_hyper_work_items t ON t.id=p.work_item_id AND t.objective_id=p.objective_id
+           AND t.management_state='managed' AND t.intent<>'stopped' AND t.run_id<>p.run_id
+         JOIN zeek_hyper_requirements h ON h.objective_id=t.objective_id AND h.owner_task_id=t.id AND h.id=?4
+           AND json_extract(h.detail_json,'$.text')=?5
+         JOIN zeek_workspaces w ON w.id=t.workspace_id AND w.archived_at IS NULL AND w.deleted_at IS NULL
+           AND w.location_epoch=json_extract(t.detail_json,'$.location_epoch')
+         JOIN zeek_sessions s ON s.id=t.session_id AND s.workspace_id=w.id
+           AND s.archived_at IS NULL AND s.deleted_at IS NULL
+         JOIN zeek_runs r ON r.id=p.run_id AND r.generation=p.generation AND r.session_id=s.id
+           AND r.status='succeeded' AND r.id IN (SELECT id FROM chain)
+         JOIN zeek_turns b ON b.id=r.turn_id AND b.session_id=s.id AND b.effective_run_id=t.run_id
+         JOIN zeek_runs live ON live.id=t.run_id AND live.session_id=s.id AND live.turn_id=b.id
+         JOIN zeek_config_snapshots cfg ON cfg.id=r.config_snapshot_id
+           AND json_extract(cfg.snapshot_json,'$.mandate.task_id')=t.id
+           AND json_extract(cfg.snapshot_json,'$.mandate.objective_id')=t.objective_id
+           AND json_extract(cfg.snapshot_json,'$.development_id')=t.development_id
+         JOIN zeek_config_snapshots fresh ON fresh.id=live.config_snapshot_id
+           AND json_extract(fresh.snapshot_json,'$.mandate')=json_extract(cfg.snapshot_json,'$.mandate')
+         JOIN zeek_run_dispositions d ON d.run_id=r.id AND d.generation=r.generation AND d.decision='verified'
+           AND d.config_digest=json_extract(r.snapshot_json,'$.config_digest')
+         JOIN zeek_messages m ON m.id=json_extract(d.details_json,'$.final_message_id')
+           AND m.turn_id=b.id AND m.owner_session_id=s.id AND m.role='assistant' AND m.status='completed'
+         JOIN zeek_session_messages l ON l.message_id=m.id AND l.session_id=s.id
+           AND (l.frozen_version IS NULL OR l.frozen_version=m.version)
+         WHERE p.id=?6 AND p.objective_id=?2 AND p.work_item_id=?1 AND p.kind='delivery'
+           AND s.id=?3 AND w.id=?7 AND p.run_id=?8 AND p.generation=?9",
+    )?.query_row(params![link["task_id"].as_str(), goal, link["session_id"].as_str(),
+        item["id"].as_str(), item["requirement"].as_str(), id, link["workspace_id"].as_str(),
+        link["run_id"].as_str(),link["generation"].as_i64()],
+        |row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional()?;
+    let Some((raw, message, fingerprint)) = source else {
+        return Ok(false);
+    };
+    let report: Value = serde_json::from_str(&raw)?;
+    let text = tasks::text(&message)?;
+    Ok(reports::reference(&report) == *link
+        && report["summary"] == text.trim()
+        && crate::conversations::digest(&serde_json::from_str(&message)?)? == fingerprint
+        && crate::conversations::digest(&json!([
+            link["task_id"],
+            link["run_id"],
+            link["generation"],
+            "delivery",
+            text.trim(),
+            null
+        ]))? == link["digest"])
+}
+
+/// Only the historical display route can retain navigation to a superseded
+/// local answer. The validity projection and every decision use current().
+pub(super) fn visible_outcomes(db: &Connection, goal: &str, items: &mut [Value]) -> Result<()> {
+    let references = items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| {
+            item["state"] == "local_verified"
+                && item["peer_evidence"].as_array().is_none_or(Vec::is_empty)
+                && item["reply"].is_object()
+        })
+        .map(|(n, item)| (n, item["reply"].clone()))
+        .collect::<Vec<_>>();
+    current(db, goal, items)?;
+    for (n, link) in references {
+        if items[n]["state"] == "evidence_stale" && retry_reply(db, goal, &items[n], &link)? {
+            items[n]["reply"] = link;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn available(db: &Connection, goal: &str, id: &str) -> Result<bool> {
     let Some(raw) = db
         .prepare_cached(
