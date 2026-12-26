@@ -5,7 +5,7 @@ use zeekagent_storage::{Call, RequestKey, execution};
 async fn historical(case: &Case) -> (Store, Value, Value) {
     let meta = case.import();
     assert_eq!(meta["review"]["blockers"], json!([]));
-    history::activate(&case.target, meta["review_sha256"].as_str().unwrap()).unwrap();
+    case.activate_pair(meta["review_sha256"].as_str().unwrap());
     let app = Store::open(case.target.clone()).await.unwrap();
     let run = app
         .read(|db| {

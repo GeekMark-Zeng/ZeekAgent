@@ -187,7 +187,7 @@ enum Command {
         #[arg(long)]
         views: bool,
     },
-    /// Authorize startup on a fully reviewed candidate. Cannot switch or delete the old installation.
+    /// Activate a reviewed native backup. Legacy imports must use the paired cutover commands.
     Activate {
         /// Complete an individually reviewed native run transfer and fence its old owner.
         #[arg(long)]

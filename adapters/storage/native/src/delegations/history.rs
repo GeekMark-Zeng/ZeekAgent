@@ -242,22 +242,48 @@ pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
         }
         Ok(())
     })?;
+    if !restore_reservations(db, None)? {
+        blockers.insert("pending_write_reservation_requires_review".into());
+    }
+    Ok(blockers.into_iter().collect())
+}
+
+struct PreparedWrites<'a> {
+    run: &'a str,
+    completed: &'a BTreeSet<String>,
+}
+
+/// The original development remains active while its main agent waits.
+/// Only a verified, dormant handoff can account for that agent's receipts.
+pub(crate) fn restore_prepared_reservations(
+    db: &Connection,
+    run: &str,
+    completed: &BTreeSet<String>,
+) -> Result<bool> {
+    if db.is_autocommit() {
+        return Err(conflict());
+    }
+    restore_reservations(db, Some(&PreparedWrites { run, completed }))
+}
+
+fn restore_reservations(db: &Connection, prepared: Option<&PreparedWrites<'_>>) -> Result<bool> {
+    let mut complete = true;
     let mut writes = BTreeMap::new();
     retained(db, "zeek_development_file_reservations", |row| {
         let dev = field(&row, "development_id")?;
         if !writes.contains_key(dev) {
-            writes.insert(dev.to_owned(), Reservations::from_development(db, dev)?);
+            writes.insert(
+                dev.to_owned(),
+                Reservations::from_development(db, dev, prepared)?,
+            );
         }
-        let restored = match &writes[dev] {
-            Some(files) => files.restore(db, &row)?,
+        complete &= match &writes[dev] {
+            Some(files) => files.restore(db, &row, prepared.is_some())?,
             None => false,
         };
-        if !restored {
-            blockers.insert("pending_write_reservation_requires_review".into());
-        }
         Ok(())
     })?;
-    Ok(blockers.into_iter().collect())
+    Ok(complete)
 }
 
 /// A reservation blocks other developments; it does not grant write access.
@@ -271,6 +297,7 @@ struct Reservations {
 struct Reservation {
     original: String,
     operation: Option<String>,
+    prepared_main: bool,
     ambiguous: bool,
 }
 
@@ -283,7 +310,11 @@ fn path_key(value: &str) -> String {
 }
 
 impl Reservations {
-    fn from_development(db: &Connection, dev: &str) -> Result<Option<Self>> {
+    fn from_development(
+        db: &Connection,
+        dev: &str,
+        prepared: Option<&PreparedWrites<'_>>,
+    ) -> Result<Option<Self>> {
         let binding: Option<(String, String, String, String)> = db
             .prepare_cached(
                 "SELECT w.id,w.canonical_root,h.legacy_identity,c.id FROM zeek_workspaces w
@@ -323,8 +354,21 @@ impl Reservations {
                AND json_extract(o.snapshot_json,'$.status')=o.status
                AND json_extract(o.snapshot_json,'$.result.operation_id')=o.id
                AND o.status='succeeded' AND o.generation<=r.generation
-               AND r.session_id=d.session_id AND x.status='settled'
+               AND r.session_id=d.session_id
                AND json_extract(r.snapshot_json,'$.development_id')=x.development_id
+               AND (x.status='settled' OR (
+                 x.status='active' AND r.id=?5 AND o.generation=r.generation AND r.worker_owner IS NULL
+                 AND r.status IN ('paused','waiting_input','waiting_approval') AND d.status='active'
+                 AND json_extract(d.snapshot_json,'$.active_run_id')=r.id
+                 AND json_extract(d.snapshot_json,'$.execution_epoch')=x.epoch
+                 AND json_extract(o.snapshot_json,'$.result.status')='succeeded'
+                 AND EXISTS(SELECT 1 FROM zeek_history_handoffs h
+                   JOIN zeek_history_runs a ON a.run_id=h.run_id AND a.held=0 AND a.held_reason='transferred'
+                   JOIN zeek_invocations i ON i.id=h.invocation_id AND i.run_id=h.run_id
+                   WHERE h.run_id=r.id AND a.session_id=r.session_id AND i.parent_id IS NULL
+                     AND i.generation=r.generation AND json_extract(i.snapshot_json,'$.kind')='main_agent'
+                     AND json_extract(o.snapshot_json,'$.invocation_id')=i.id)
+               )), x.status='active'
              FROM zeek_development_executions x
                JOIN zeek_developments d ON x.development_id=d.id
                JOIN zeek_runs r ON r.id=x.run_id
@@ -334,7 +378,13 @@ impl Reservations {
                  ('write_file','edit_file','delete_file','delete_directory','run_shell')
              ORDER BY x.epoch,o.created_at,o.rowid",
         )?;
-        let mut rows = select.query(params![dev, root, copy, pending.workspace])?;
+        let mut rows = select.query(params![
+            dev,
+            root,
+            copy,
+            pending.workspace,
+            prepared.map(|v| v.run)
+        ])?;
         let mut settled = BTreeSet::new();
         while let Some(row) = rows.next()? {
             let Some(path) = row.get::<_, Option<String>>(1)? else {
@@ -346,6 +396,7 @@ impl Reservations {
                 .or_insert_with(|| Reservation {
                     original: path.clone(),
                     operation: None,
+                    prepared_main: false,
                     ambiguous: false,
                 });
             if candidate.original != path {
@@ -353,6 +404,11 @@ impl Reservations {
                 continue;
             }
             if candidate.operation.is_some() || !row.get::<_, Option<bool>>(3)?.unwrap_or(false) {
+                continue;
+            }
+            let id: String = row.get(0)?;
+            let active: bool = row.get(4)?;
+            if active && (path == "." || !prepared.is_some_and(|p| p.completed.contains(&id))) {
                 continue;
             }
             let run: String = row.get(2)?;
@@ -363,9 +419,9 @@ impl Reservations {
                     Err(e) => return Err(e),
                 }
             }
-            let id: String = row.get(0)?;
             if Self::witness(db, &pending.workspace, &id, &path)? {
                 candidate.operation = Some(id);
+                candidate.prepared_main = active;
             }
         }
         Ok(Some(pending))
@@ -407,7 +463,7 @@ impl Reservations {
         )?.exists(params![op,path,workspace])?)
     }
 
-    fn restore(&self, db: &Connection, row: &Value) -> Result<bool> {
+    fn restore(&self, db: &Connection, row: &Value, reviewing: bool) -> Result<bool> {
         let dev = field(row, "development_id")?;
         let path = field(row, "path_key")?;
         if field(row, "root_key")? != self.root_key {
@@ -416,10 +472,20 @@ impl Reservations {
         let Some(file) = self.paths.get(path).filter(|f| !f.ambiguous) else {
             return Ok(false);
         };
+        let key = if path == "." { "*" } else { path };
+        // The preceding sealed review may already protect this path for a
+        // different prepared run. Never replace its original reservation.
+        if reviewing && db.prepare_cached(
+            "SELECT 1 FROM zeek_write_owners WHERE workspace_id=? AND path_key=? AND development_id=?"
+        )?.exists(params![self.workspace, key, dev])? {
+            return Ok(true);
+        }
+        if file.prepared_main && row["executor"] != "main" {
+            return Ok(false);
+        }
         let Some(op) = file.operation.as_deref() else {
             return Ok(false);
         };
-        let key = if path == "." { "*" } else { path };
         db.execute(
             "INSERT INTO zeek_write_owners(workspace_id,path_key,development_id,operation_id)
                    VALUES(?,?,?,?)",

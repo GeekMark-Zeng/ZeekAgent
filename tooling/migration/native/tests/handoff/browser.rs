@@ -6,7 +6,7 @@ async fn active(case: &Case) -> (Store, Value) {
         serde_json::from_slice(&fs::read(case.source.join("browser.json")).unwrap()).unwrap();
     let report = case.import();
     let digest = report["review_sha256"].as_str().unwrap();
-    history::activate(&case.target, digest).unwrap();
+    case.activate_pair(digest);
     let app = Store::open(case.target.clone()).await.unwrap();
     (app, before)
 }

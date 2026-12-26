@@ -20,7 +20,7 @@ async def _offline(_request):
     raise AssertionError("Catalog fixtures cannot contact a model")
 
 
-async def _revoke(client: httpx.AsyncClient) -> str:
+async def _credential(client: httpx.AsyncClient, *, revoke: bool) -> str:
     response = await client.post(
         "/api/v1/credentials",
         headers={"Idempotency-Key": "synthetic"},
@@ -32,10 +32,11 @@ async def _revoke(client: httpx.AsyncClient) -> str:
         },
     )
     response.raise_for_status()
-    result = await client.delete(
-        response.headers["Location"], headers={"If-Match": response.headers["ETag"]}
-    )
-    assert result.status_code == 204
+    if revoke:
+        result = await client.delete(
+            response.headers["Location"], headers={"If-Match": response.headers["ETag"]}
+        )
+        assert result.status_code == 204
     return response.json()["id"]
 
 
@@ -103,8 +104,10 @@ async def catalog_case(directory: Path, state: str) -> Path:
                     path.write_bytes(stale)
             else:
                 user_model = definition()
-                if state == "catalog-revoked":
-                    user_model["credential_ref"] = await _revoke(client)
+                if state in {"catalog-revoked", "catalog-credential"}:
+                    user_model["credential_ref"] = await _credential(
+                        client, revoke=state == "catalog-revoked"
+                    )
                 user = {"enabled": True, "definition": user_model}
                 path.write_text(json.dumps({"providers": {"test": user}}), encoding="utf-8")
                 if state == "catalog-workspace":

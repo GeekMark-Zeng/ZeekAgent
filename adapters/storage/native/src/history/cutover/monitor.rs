@@ -51,6 +51,16 @@ pub(crate) fn attach(profile: &mut Profile) -> Result<Option<Admission>> {
         return Err(changed());
     }
     if active.closed {
+        // Updates may replace the binaries after observation. The original
+        // writer must remain fenced for Studio and standalone profiles alike.
+        let legacy = &active.pair.legacy;
+        legacy.verify()?;
+        if crate::profile::plain(&legacy.path.join("native.sqlite3"), false)? {
+            return Err(changed());
+        }
+        profile
+            .switch_pins
+            .push(files::marker(&legacy.path, &active.digest, false)?);
         return Ok(admitted);
     }
     let exe = std::env::current_exe()

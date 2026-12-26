@@ -31,7 +31,7 @@ async def coordinator_case(directory: Path, state: str) -> Path:
         assert settings["effective_model_ref"] == "first/test-model"
         (await choose(client, settings, "second/test-model", "pin")).raise_for_status()
     (profile / "blobs").mkdir(exist_ok=True)
-    source = stopped_copy(profile / "zeek.db")
+    source = profile / "zeek.db"
     key = "hyperagent.coordinator_model"
     with closing(sqlite3.connect(source)) as db, db:
         (encoded,) = db.execute(
@@ -68,7 +68,7 @@ async def coordinator_case(directory: Path, state: str) -> Path:
         elif state == "pin-not-object":
             encoded = "null"
         db.execute("UPDATE zeek_service_meta SET value_json=? WHERE key=?", (encoded, key))
-    return source
+    return stopped_copy(source)
 
 
 async def intake_policies(directory: Path) -> None:

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from tests.compatibility import native_service
+from tests.compatibility.rust_history.cutover import prepare_arguments
 from tests.compatibility.rust_history.legacy_owner import inspect as check_legacy_writer
 
 pytestmark = pytest.mark.skipif(
@@ -57,19 +58,7 @@ def exercise(directory: Path) -> dict[str, float | bool | int]:
     )
     assert before["stage"] == "review" and not before["review"]["blockers"]
     owned = run(
-        "cutover-prepare",
-        "--source",
-        source,
-        "--backup-copy",
-        backup,
-        "--legacy-program",
-        old,
-        "--service-program",
-        server,
-        "--operator",
-        "isolated-native-test",
-        "--review-sha256",
-        before["review_sha256"],
+        "cutover-prepare", *prepare_arguments(source, backup, server, before["review_sha256"])
     )
     assert owned["stage"] == "prepared"
     asyncio.run(check_legacy_writer(source, True))

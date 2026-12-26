@@ -11,7 +11,7 @@ async fn state(app: &Store) -> Value {
 
 async fn active(case: &Case) -> Store {
     let receipt = case.import();
-    history::activate(&case.target, receipt["review_sha256"].as_str().unwrap()).unwrap();
+    case.activate_pair(receipt["review_sha256"].as_str().unwrap());
     Store::open(case.target.clone()).await.unwrap()
 }
 

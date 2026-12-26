@@ -20,6 +20,8 @@ from tests.api.test_hyperagent_dispatch import (
 from tests.api.test_hyperagent_objectives import ROOT
 from tests.compatibility.native_service import BIN, SUFFIX, native_client, resource
 from tests.compatibility.rust_history.current26 import stopped_copy
+from tests.compatibility.rust_history.cutover import prepare_arguments
+from tests.compatibility.rust_history.legacy_owner import inspect as check_legacy_writer
 from tooling.migration.profile_export import export_profile
 
 pytestmark = pytest.mark.skipif(
@@ -57,9 +59,9 @@ async def capture(root):
     return stopped_copy(source / "zeek.db"), assets, prior, objective, text
 
 
-def migrate(root, command, *args):
+def migrate(target, command, *args):
     run = subprocess.run(
-        [BIN / f"zeekagent-migrate{SUFFIX}", command, *args],
+        [BIN / f"zeekagent-migrate{SUFFIX}", command, "--target", target, *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -75,22 +77,27 @@ def test_owned_instruction_is_readable_after_a_cold_conversion(tmp_path):
     digest = export_profile(db, assets, tmp_path / "package")
     target = tmp_path / "converted"
     imported = migrate(
-        tmp_path,
+        target,
         "import",
         "--package",
         tmp_path / "package",
         "--manifest-sha256",
         digest,
-        "--target",
-        target,
     )
     assert not imported["review"]["blockers"], imported["review"]["blockers"]
-    assert (
-        migrate(
-            tmp_path, "activate", "--target", target, "--review-sha256", imported["review_sha256"]
-        )["stage"]
-        == "activated"
+    source = tmp_path / "original"
+    prepared = migrate(
+        target,
+        "cutover-prepare",
+        *prepare_arguments(
+            source, db, BIN / f"zeekagent-server{SUFFIX}", imported["review_sha256"]
+        ),
     )
+    assert prepared["stage"] == "prepared"
+    binding = prepared["binding_sha256"]
+    asyncio.run(check_legacy_writer(source, True))
+    assert migrate(target, "cutover-verify", "--binding-sha256", binding)["stage"] == "verified"
+    assert migrate(target, "cutover-activate", "--binding-sha256", binding)["stage"] == "active"
     with native_client(target) as client:
         root = "/hyperagent"
         assert resource(client, root)["enabled"]

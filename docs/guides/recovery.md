@@ -80,6 +80,8 @@ At `stage=review`, inspect `review_sha256`, the report and `blockers`. Check `st
 
 | Finding | Offline action |
 | --- | --- |
+| `cutover_required` | A legacy import requires a paired cutover. At `review`, verify and register the original as described below. If an earlier build already marked a copy `activated` without a valid registration, keep both services stopped. Preserve both histories and reconcile new work and external effects before proceeding. Never overwrite the copy with a new import. |
+| `credentials` | Check the credential references, environment variables and keyring as the original OS user. Initial `cutover-prepare` checks credentials before fencing the legacy writer. If a registration already exists, keep both services stopped and check `cutover-status`. |
 | `workspace_intake_reimport_required` | An earlier candidate omitted or changed a workspace’s HyperAgent intake policy or revision. Keep both services stopped. For an unregistered candidate, preserve the old copy and import the verified package into a fresh target. Save the new review digest and verify again. |
 | `coordinator_selection_reimport_required` | An earlier candidate disagrees with the original HyperAgent settings. Follow the same reimport procedure and verify the saved model and provider. |
 | `provider_catalog_reimport_required` | An earlier review missed user providers declared in the archived `config.yaml` or disagreed with the retained catalog. Import into a fresh directory and check the user selection and workspace overrides separately. |
@@ -88,6 +90,7 @@ At `stage=review`, inspect `review_sha256`, the report and `blockers`. Check `st
 | Interrupted legacy provider availability test | Only after individual review, if `interrupted_provider_probes` lists an unreferenced job without other owners, run `archive-probe --target <candidate> --review-sha256 <current digest> --job-sha256 <one digest> --operator <operator>`. This archives that job without retrying. Result and usage stay unknown. |
 | Paused or waiting for input or approval | Use `prepare-resume` only for a verified checkpoint with a known origin, permission and prior effects. The run remains idle. After activation the user must explicitly resume, answer or decide the one pending approval. |
 | Received answer awaiting processing | Use `prepare-resume` directly. If you first reduce the saved answer with `apply-answer`, use the returned digest to run `prepare-resume` afterward. Avoid sending the answer twice. |
+| `pending_write_reservation_requires_review` | Run `prepare-resume` for each eligible run. A completed main-agent write can retain its reservation only when the owner, invocation, generation, path, successful receipt and file snapshot agree. The reservation prevents conflicting work and grants no write authority. Keep the candidate inactive and investigate any remaining reservations in the original service. |
 | Other unfinished jobs, active delegates, workflows, unresolved writes or processes | Keep the candidate inactive. Before registering a switch, reconcile each result in the original service, stop it and repeat the cold backup and import. Keep unresolved items blocked. |
 | Unverified origin, permission, credential or external effect | Retain the originals and report for investigation. Leave the block in place and avoid resubmitting requests. |
 
@@ -124,7 +127,7 @@ $binding = Read-Host 'Saved binding_sha256'
 
 Compare the independently stored binding digest, programs, backup and directories. Confirm `prepared` before verification.
 
-If an earlier registration requires reimport, stop the switch. Check `cutover-status` and use the rollback rules below before preparing a replacement. A verified pair with an intact guard and no new writes or effects can still retire during observation. If registration stopped before the guard was installed, keep both directories for investigation. Never create or edit the guard by hand.
+If an earlier registration requires reimport, stop the switch. Check `cutover-status` and use the rollback rules below before preparing a replacement. A verified pair with an intact guard and no new writes or effects can still retire during observation. If registration stopped at `prepared` before the guard was installed, keep both services stopped. Confirm the binding and repeat the identical `cutover-prepare` before attempting rollback. Never create or edit the guard by hand.
 
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)
@@ -143,9 +146,10 @@ Once active, open an old task with a retained browser report to check its screen
 
 | Decision with both services stopped | Command and requirements |
 | --- | --- |
-| Return to the legacy service | `& $migrate cutover-rollback @pair`. Requires an intact binding, proof of no new writes or effects and open observation. If the stage is `retired` but the guard remains, run the same command to finish releasing it. Start the original service only after confirming `retired` and successful guard removal. |
-| Rollback blocked | If a new write or effect caused `held`, review it before running `& $migrate cutover-resume @pair` on the same native profile. Keep both services stopped while investigating any other gap in evidence. |
-| Complete observation | `& $migrate cutover-complete @pair` permanently closes automatic rollback. The old writer remains fenced. Program updates can resume. Keep the original entry and marker. |
+| Return to the legacy service | `& $migrate cutover-rollback @pair`. Requires an intact binding, proof of no new writes or effects and open observation. If the stage is `retired` but the guard remains, keep both services stopped and repeat the same command. It rechecks both programs, credentials, backup, configuration and history. Start the original service only after confirming `retired` and successful guard removal. |
+| `held` after a missing credential or other failed check | Keep both services stopped and inspect the log. Retry `& $migrate cutover-rollback @pair` only if `first_write` and `first_effect` are both null and the original credentials and binding can be restored. The command rechecks the evidence. A replacement backup fails even with identical bytes. |
+| `held` after a write or external effect | Preserve both histories and reconcile the new work. After review, run `& $migrate cutover-resume @pair` on the same native profile. Keep both services stopped while evidence is missing. |
+| Complete observation | `& $migrate cutover-complete @pair` permanently closes automatic rollback. The old writer remains fenced and program updates can resume. Both Studio and standalone services still verify the original directory identity and guard at restart. Keep both intact. |
 
 `npm run prepare:sidecar` checks the default and currently selected isolated profiles before replacing binaries. After an interruption, keep `core-runtime.swap` and rerun the command with Studio closed. Preserve user backups and unrecognized copies. Remove only known obsolete staging copies once verification is complete and recovery no longer depends on them.
 

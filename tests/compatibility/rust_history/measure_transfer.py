@@ -20,7 +20,8 @@ if __name__ == "__main__":
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from tests.compatibility.rust_history.current26 import capture
+from tests.compatibility.rust_history.current26 import capture, stopped_copy
+from tests.compatibility.rust_history.cutover import prepare_arguments
 from tooling.migration.profile_export import export_profile
 
 
@@ -43,8 +44,8 @@ def run(executable: Path, checkpoints: int) -> dict:
         raise ValueError("Expected a built offline CLI and 1 to 4096 synthetic checkpoints")
     with tempfile.TemporaryDirectory(prefix="zeek-history-scale-") as scratch:
         parent = Path(scratch)
-        copy = asyncio.run(capture(parent, finished=True))
-        with closing(sqlite3.connect(copy)) as db:
+        database = asyncio.run(capture(parent, finished=True))
+        with closing(sqlite3.connect(database)) as db:
             saver = SqliteSaver(db)
             config = {
                 "configurable": {"thread_id": "independent-local-history", "checkpoint_ns": ""}
@@ -58,6 +59,7 @@ def run(executable: Path, checkpoints: int) -> dict:
                 saver.put_writes(config, [("note", number)], f"task-{number}")
             db.commit()
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        copy = stopped_copy(database)
         assets = parent / "assets"
         assets.mkdir()
         shutil.copytree(parent / "profile" / "blobs", assets / "blobs")
@@ -86,10 +88,22 @@ def run(executable: Path, checkpoints: int) -> dict:
         )
         if check["integrity"] != "verified":
             raise RuntimeError("Review failed")
-        live, activate = _measure(
-            executable, "activate", "--target", target, "--review-sha256", anchor
+        server = executable.with_name(f"zeekagent-server{executable.suffix}")
+        prepared, prepare = _measure(
+            executable,
+            "cutover-prepare",
+            "--target",
+            target,
+            *prepare_arguments(database.parent, copy, server, anchor),
         )
-        if live["stage"] != "activated":
+        if prepared["stage"] != "prepared":
+            raise RuntimeError("Cutover preparation failed")
+        pair = ("--target", target, "--binding-sha256", prepared["binding_sha256"])
+        reviewed, confirm = _measure(executable, "cutover-verify", *pair)
+        if reviewed["stage"] != "verified":
+            raise RuntimeError("The paired review failed")
+        live, activate = _measure(executable, "cutover-activate", *pair)
+        if live["stage"] != "active":
             raise RuntimeError("Activation was refused")
         return {
             "synthetic_checkpoints": checkpoints,
@@ -101,6 +115,8 @@ def run(executable: Path, checkpoints: int) -> dict:
             "export_seconds": elapsed,
             "import": project,
             "verify": verify,
+            "cutover_prepare": prepare,
+            "cutover_verify": confirm,
             "activate": activate,
         }
 

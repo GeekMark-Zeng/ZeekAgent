@@ -217,15 +217,24 @@ pub fn prepare_resume(
     request.epoch = tx.query_row("SELECT epoch FROM native_profile WHERE id=1", [], |r| {
         r.get(0)
     })?;
+    let completed = suspended
+        .completed
+        .iter()
+        .map(|op| op.operation_id.clone())
+        .collect();
     let result = crate::execution::legacy::prepare(&tx, &request, suspended)?;
+    let blockers = report["blockers"].as_array_mut().ok_or_else(invalid)?;
+    const RESERVATIONS: &str = "pending_write_reservation_requires_review";
+    if blockers.iter().any(|v| v == RESERVATIONS)
+        && crate::delegations::restore_prepared_reservations(&tx, run, &completed)?
+    {
+        blockers.retain(|v| v != RESERVATIONS);
+    }
     if !tx
         .prepare_cached("SELECT 1 FROM zeek_history_runs WHERE held=1")?
         .exists([])?
     {
-        report["blockers"]
-            .as_array_mut()
-            .ok_or_else(invalid)?
-            .retain(|v| v != "legacy_execution_requires_review");
+        blockers.retain(|v| v != "legacy_execution_requires_review");
     }
     if !tx
         .prepare_cached(
@@ -234,10 +243,7 @@ pub fn prepare_resume(
         )?
         .exists([])?
     {
-        report["blockers"]
-            .as_array_mut()
-            .ok_or_else(invalid)?
-            .retain(|v| v != "pending_approvals");
+        blockers.retain(|v| v != "pending_approvals");
     }
     if report.get("prepared").is_none() {
         report["prepared"] = json!([]);
@@ -331,6 +337,8 @@ pub fn status(target: &Path) -> Result<Value> {
     }
 }
 
+/// An independent activation is only for an authenticated native backup.
+/// A successful legacy review cannot establish ownership of the original.
 pub fn activate(target: &Path, expected: &str) -> Result<Value> {
     let target = location(target, false)?;
     if !crate::profile::plain(&target.join("native.sqlite3"), false)? {
@@ -338,12 +346,8 @@ pub fn activate(target: &Path, expected: &str) -> Result<Value> {
     }
     let profile = Profile::claim(target)?;
     let mut db = open(&profile)?;
-    let restored = super::backup::marker(&db)?;
+    let current = super::backup::marker(&db)?.ok_or_else(super::cutover_required)?;
     super::cutover::independent(&db)?;
-    let current = match &restored {
-        Some(v) => v.clone(),
-        None => summary(&db)?,
-    };
     if current["stage"] != "review"
         || current["review_sha256"] != expected
         || current["review"]["blockers"] != json!([])
@@ -352,27 +356,9 @@ pub fn activate(target: &Path, expected: &str) -> Result<Value> {
     }
     crate::providers::verify_history_credentials(&db).map_err(stage("credentials"))?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    if restored.is_some() {
-        let result = super::backup::activate(&tx, &profile.root, expected)?;
-        tx.commit()?;
-        return Ok(result);
-    }
-    let report = review::validate(&tx, &profile.root, expected).map_err(stage("verify_review"))?;
-    if report["blockers"] != json!([]) {
-        return Err(invalid().details(json!({"check":"unresolved_review"})));
-    }
-    projection::require_current_roots(&tx, &profile.root).map_err(stage("workspace_authority"))?;
-    if tx.execute(
-        "UPDATE zeek_history_transfer SET stage='activated',activated_at=?
-         WHERE id=1 AND stage='review' AND review_digest=?",
-        params![utc_now(), expected],
-    )? != 1
-    {
-        return Err(invalid());
-    }
-    super::ready(&tx)?;
+    let result = super::backup::activate(&tx, &profile.root, expected)?;
     tx.commit()?;
-    summary(&db)
+    Ok(result)
 }
 
 /// Reduce one answer from the fully authenticated graph in this inactive profile.

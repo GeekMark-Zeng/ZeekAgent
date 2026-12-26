@@ -39,6 +39,15 @@ fn invalid() -> Error {
     )
 }
 
+fn cutover_required() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "Legacy imports require a verified cutover and a retired original writer.",
+    )
+    .details(json!({"check":"cutover_required"}))
+}
+
 fn stage(name: &'static str) -> impl FnOnce(Error) -> Error {
     move |err| {
         if err.details["check"].is_string() {
@@ -55,6 +64,7 @@ pub fn diagnostic(error: &Error) -> Value {
     const ALLOWED: &[&str] = &[
         "available_space",
         "cutover_binding",
+        "cutover_required",
         "manual_recovery_required",
         "workspace_overlap",
         "legacy_graph",

@@ -30,8 +30,10 @@ fn before(case: &Case, state: &str, via_reducer: bool) -> Result<Value> {
     assert!(
         history::prepare_resume(&case.package, &case.target, reviewed, &session, &run).is_err()
     );
-    assert!(history::activate(&case.target, &digest).is_err());
-    history::activate(&case.target, reviewed).expect("verified activation");
+    assert!(case.prepare_cutover(&digest).is_err());
+    let blocked = history::activate(&case.target, reviewed).unwrap_err();
+    assert_eq!(history::diagnostic(&blocked)["check"], "cutover_required");
+    case.activate_pair(reviewed);
     Ok(new["review"]["prepared"][0].clone())
 }
 
@@ -71,6 +73,21 @@ async fn workflow(
     });
     let prepared = before(&case, state, via_reducer)?;
     let store = Store::open(case.target.clone()).await?;
+    if previous.is_some() {
+        let original = run.clone();
+        let protected = store
+            .read(move |db| {
+                Ok(db.prepare(
+                    "SELECT 1 FROM zeek_write_owners w
+                     JOIN zeek_operations o ON o.id=w.operation_id AND o.status='succeeded'
+                     JOIN zeek_development_executions x ON x.run_id=o.run_id AND x.development_id=w.development_id
+                     WHERE o.run_id=? AND w.path_key='note.txt'
+                       AND json_extract(o.snapshot_json,'$.target.workspace_id')=w.workspace_id",
+                )?.exists([original])?)
+            })
+            .await?;
+        assert!(protected, "The transferred run lost its write reservation.");
+    }
     assert!(claim(&store).await?.is_none());
     let snapshot = ask("getRunSnapshot", &run, "run_id");
     let view = store
@@ -216,6 +233,33 @@ async fn a_pending_question_can_be_answered_once_on_the_new_runtime() {
         .await
         .unwrap();
 }
+
+fn unresolved_reservation(state: &str) {
+    let case = Case::boundary(state);
+    let (session, run) = identity(&case);
+    let before = case.import();
+    let key = before["review_sha256"].as_str().unwrap();
+    let after = history::prepare_resume(&case.package, &case.target, key, &session, &run).unwrap();
+    assert_eq!(
+        after["review"]["blockers"],
+        json!(["pending_write_reservation_requires_review"])
+    );
+    assert!(
+        case.prepare_cutover(after["review_sha256"].as_str().unwrap())
+            .is_err()
+    );
+    assert!(!case.source.join("profile/restore.pending.json").exists());
+}
+
+#[test]
+fn a_main_agent_receipt_cannot_transfer_a_workflow_reservation() {
+    unresolved_reservation("foreign-reservation");
+}
+
+#[test]
+fn a_verified_write_does_not_settle_another_reserved_path() {
+    unresolved_reservation("unverified-reservation");
+}
 #[tokio::test]
 async fn interrupted_provider_waits_for_explicit_resume() {
     workflow("paused", "paused", false, None).await.unwrap();
@@ -256,7 +300,7 @@ fn an_unknown_result_cannot_enter_native_execution() {
     let key = before["review_sha256"].as_str().unwrap();
     assert!(history::prepare_resume(&case.package, &case.target, key, &session, &run).is_err());
     assert_eq!(before, history::status(&case.target).unwrap());
-    assert!(history::activate(&case.target, key).is_err());
+    assert!(case.prepare_cutover(key).is_err());
 }
 
 #[tokio::test]

@@ -85,6 +85,7 @@ struct State {
     write: Option<String>,
     effect: Option<String>,
     closed: bool,
+    transfer_stage: &'static str,
 }
 
 fn epoch(db: &Connection) -> Result<String> {
@@ -142,27 +143,31 @@ fn registered(db: &Connection) -> Result<Option<State>> {
     {
         return Err(changed());
     }
-    let state = State {
+    let mut state = State {
         pair,
         digest,
         phase: row.get(2)?,
         write: row.get(3)?,
         effect: row.get(4)?,
         closed: row.get(5)?,
+        transfer_stage: "review",
     };
-    validate_log(db, &state)?;
+    state.transfer_stage = validate_log(db, &state)?;
     Ok(Some(state))
 }
 
 /// A lost registration, a truncated log, or a stale active flag must not
 /// silently turn a paired transfer into an independently activatable copy.
-fn validate_log(db: &Connection, state: &State) -> Result<()> {
+/// A hold or retirement preserves the last admitted transfer stage. Derive it
+/// from the checked log so retries cannot choose the evidence to validate.
+fn validate_log(db: &Connection, state: &State) -> Result<&'static str> {
     let mut query = db.prepare_cached(
         "SELECT sequence,phase,binding_digest,reason FROM zeek_cutover_history ORDER BY sequence",
     )?;
     let mut rows = query.query([])?;
     let mut previous = String::new();
     let mut closed = false;
+    let mut transfer_stage = "review";
     let mut n = 0i64;
     while let Some(event) = rows.next()? {
         n += 1;
@@ -175,16 +180,17 @@ fn validate_log(db: &Connection, state: &State) -> Result<()> {
             ("active" | "restored", "restored", "independent_native_copy") => closed = true,
             _ if closed => return Err(changed()),
             ("", "prepared", "offline_pair_verified")
-            | ("prepared", "verified", "read_only_review_passed")
-            | ("verified", "active", "generation_admitted")
-            | ("held", "active", "operator_resumed_native_recovery")
+            | ("prepared", "verified", "read_only_review_passed") => {}
+            ("verified", "active", "generation_admitted") => transfer_stage = "activated",
+            ("held", "active", "operator_resumed_native_recovery")
             | ("active", "held", "new_write_or_effect")
-            | (
+                if state.write.is_some() => {}
+            (
                 "prepared" | "verified" | "active",
                 "held",
                 "candidate_changed" | "source_or_program_changed",
-            ) => {}
-            ("prepared" | "verified" | "active", "retired", "verified_no_new_work")
+            ) if state.write.is_none() => {}
+            ("prepared" | "verified" | "active" | "held", "retired", "verified_no_new_work")
             | ("active", "active", "observation_complete") => closed = true,
             _ => return Err(changed()),
         }
@@ -198,7 +204,7 @@ fn validate_log(db: &Connection, state: &State) -> Result<()> {
     {
         return Err(changed());
     }
-    Ok(())
+    Ok(transfer_stage)
 }
 
 pub(super) fn independent(db: &Connection) -> Result<()> {
@@ -223,6 +229,13 @@ pub(super) fn ready(db: &Connection) -> Result<()> {
                 .ok_or_else(changed)?;
             crate::configuration::verify_user_catalog(db, root)?;
         }
+    } else if db
+        .prepare_cached("SELECT 1 FROM zeek_history_transfer WHERE stage='activated'")?
+        .exists([])?
+    {
+        // Earlier candidates could activate a reviewed transfer without
+        // retiring the old owner. An activation flag is not a binding.
+        return Err(super::cutover_required());
     }
     Ok(())
 }
@@ -376,6 +389,8 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
         return Err(changed());
     }
     let mut db = transfer::open(&profile)?;
+    review::check_marker(&db, Some(request.review_sha256))?;
+    crate::providers::verify_history_credentials(&db).map_err(super::stage("credentials"))?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let (saved, manifest_sha256) = manifest(&tx, request.review_sha256)?;
     let (source_epoch, source_event) = metadata(&tx)?;
@@ -499,32 +514,44 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
         let _old = pair.original.verify()?;
         let _previous = pair.previous.verify()?;
         let _backup = pair.backup.verify()?;
-        files::release(pair, digest)?;
+        if files::guard_present(&pair.legacy.path)? {
+            // A crash can leave a committed retirement and a live guard.
+            // Never release it on the strength of the earlier check alone.
+            let _service = pair.service.verify()?;
+            crate::providers::verify_history_credentials(&db)
+                .map_err(super::stage("credentials"))?;
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            check_profile(&tx, &profile.root, pair, Some(state.transfer_stage))?;
+            tx.commit()?;
+            files::release(pair, digest)?;
+        }
         return summary(&db);
     }
-    if state.closed || state.phase == "held" {
+    if state.closed || (state.phase == "held" && state.write.is_some()) {
         return Err(busy());
     }
     if state.write.is_some() || state.effect.is_some() {
         hold(&mut db, digest, "new_write_or_effect")?;
         return Err(busy());
     }
+    // Preparation commits the candidate record before placing the legacy
+    // guard. A crash in that gap requires an identical prepare, not release.
+    if state.phase == "prepared" && !files::guard_present(&pair.legacy.path)? {
+        return Err(changed());
+    }
     let mut guards = match files::check(pair, digest, true) {
         Ok(pins) => pins,
         Err(_) => {
-            hold(&mut db, digest, "source_or_program_changed")?;
+            if state.phase != "held" {
+                hold(&mut db, digest, "source_or_program_changed")?;
+            }
             return Err(busy());
         }
     };
     let retire = |db: &mut Connection| -> Result<()> {
         crate::providers::verify_history_credentials(db)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let prior = if state.phase == "active" {
-            "activated"
-        } else {
-            "review"
-        };
-        check_profile(&tx, &profile.root, pair, Some(prior))?;
+        check_profile(&tx, &profile.root, pair, Some(state.transfer_stage))?;
         if tx.execute(
             "UPDATE zeek_cutover SET phase='retired',closed_at=?
             WHERE id=1 AND digest=? AND first_write IS NULL AND first_effect IS NULL AND phase=?",
@@ -538,7 +565,9 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
         Ok(())
     };
     if retire(&mut db).is_err() {
-        hold(&mut db, digest, "candidate_changed")?;
+        if state.phase != "held" {
+            hold(&mut db, digest, "candidate_changed")?;
+        }
         return Err(busy());
     }
     drop(guards.marker.take());

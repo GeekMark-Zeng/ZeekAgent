@@ -11,7 +11,7 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from tests.compatibility.rust_history.current26 import capture
+from tests.compatibility.rust_history.current26 import capture, stopped_copy
 from tooling.migration.profile_export import export_profile
 
 
@@ -31,7 +31,7 @@ def export_case(
                     "INSERT INTO zeek_service_meta(key, value_json, version) VALUES(?, ?, 2)",
                     (key, json.dumps({"enabled": True, "dispatch_enabled": True})),
                 )
-        return publish(directory, source, directory / "assets")
+        return publish_revision(directory, source)
     boundary = "pruned" if state in {"no-retention-proof", "wrong-retention-proof"} else state
     if state.startswith("catalog-"):
         from tests.compatibility.rust_history.providers import catalog_case
@@ -55,6 +55,21 @@ def export_case(
         source = asyncio.run(
             managed(directory, complete=state != "managed-open", explicit=state == "managed-pin")
         )
+    elif state in {"foreign-reservation", "unverified-reservation"}:
+        source = asyncio.run(capture(directory, answer=False, state="waiting_input"))
+        with closing(sqlite3.connect(source)) as db, db:
+            if state == "foreign-reservation":
+                changed = db.execute(
+                    "UPDATE zeek_development_file_reservations SET executor='workflow:another'"
+                )
+            else:
+                changed = db.execute(
+                    "INSERT INTO zeek_development_file_reservations"
+                    "(root_key, path_key, development_id, executor, version) "
+                    "SELECT root_key, 'other.txt', development_id, executor, version "
+                    "FROM zeek_development_file_reservations"
+                )
+            assert changed.rowcount == 1
     else:
         source = asyncio.run(capture(directory, answer=answer, finished=finished, state=boundary))
     if state in {"probe-workspace", "probe-pin"}:
@@ -82,6 +97,8 @@ def export_case(
                     "WHERE key LIKE 'checkpoint-retention:%'",
                     ("sha256:" + "0" * 64,),
                 )
+    if source == directory / "profile" / "zeek.db":
+        source = stopped_copy(source)
     assets = directory / "assets"
     assets.mkdir()
     shutil.copytree(directory / "profile" / "blobs", assets / "blobs")
@@ -98,29 +115,41 @@ def publish(directory: Path, source: Path, assets: Path) -> str:
     return digest
 
 
+def publish_revision(directory: Path, source: Path) -> str:
+    profile = directory / "profile"
+    profile.mkdir()
+    original = source.rename(profile / "zeek.db")
+    return publish(directory, stopped_copy(original), directory / "assets")
+
+
 def export_revisions(root: Path) -> None:
     from tests.compatibility.rust_history.test_profile import _copy
 
     for revision in range(10, 27):
         directory = root / str(revision)
         directory.mkdir()
-        source = _copy(directory, revision)
-        digest = export_profile(source, directory / "assets", directory / "package")
-        (directory / "transfer.sha256").write_text(digest, encoding="ascii")
+        publish_revision(directory, _copy(directory, revision))
 
 
 if __name__ == "__main__":
-    if {"cutover", "cutover-intake", "cutover-catalog"}.intersection(sys.argv[2:]):
+    if {"cutover", "cutover-intake", "cutover-catalog", "cutover-credential"}.intersection(
+        sys.argv[2:]
+    ):
         directory = Path(sys.argv[1])
         directory.mkdir()
         if "cutover-intake" in sys.argv[2:]:
             from tests.compatibility.rust_history.managed import intake_policies
 
             asyncio.run(intake_policies(directory))
-        elif "cutover-catalog" in sys.argv[2:]:
+        elif {"cutover-catalog", "cutover-credential"}.intersection(sys.argv[2:]):
             from tests.compatibility.rust_history.providers import catalog_case
 
-            asyncio.run(catalog_case(directory, "catalog-workspace"))
+            state = (
+                "catalog-credential"
+                if "cutover-credential" in sys.argv[2:]
+                else "catalog-workspace"
+            )
+            asyncio.run(catalog_case(directory, state))
         else:
             asyncio.run(capture(directory, finished=True))
         profile = directory / "profile"
@@ -151,6 +180,8 @@ if __name__ == "__main__":
                 in {
                     "paused",
                     "waiting_input",
+                    "foreign-reservation",
+                    "unverified-reservation",
                     "managed",
                     "managed-open",
                     "managed-pin",

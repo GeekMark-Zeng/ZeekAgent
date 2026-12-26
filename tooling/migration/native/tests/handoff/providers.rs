@@ -77,7 +77,7 @@ fn a_retained_user_tombstone_cannot_be_reconstituted_from_old_yaml() {
         serde_json::json!(["provider_source_conflict"])
     );
     history::Inspection::open(&case.target, digest).unwrap();
-    assert!(history::activate(&case.target, digest).is_err());
+    assert!(case.prepare_cutover(digest).is_err());
 }
 
 #[test]
@@ -97,7 +97,10 @@ fn a_stale_user_file_cannot_reenable_a_disabled_endpoint_at_startup() {
         report["review"]["blockers"],
         serde_json::json!(["provider_source_conflict"])
     );
-    assert!(history::activate(&case.target, report["review_sha256"].as_str().unwrap()).is_err());
+    assert!(
+        case.prepare_cutover(report["review_sha256"].as_str().unwrap())
+            .is_err()
+    );
 }
 
 #[test]
@@ -127,7 +130,7 @@ fn an_explicit_replacement_keeps_its_new_identity_without_reviving_the_tombstone
     assert_ne!(retired, selected.source().id);
     assert!(load_binding(&db, None, &format!("{retired}/test-model")).is_err());
     drop(db);
-    history::activate(&case.target, report["review_sha256"].as_str().unwrap()).unwrap();
+    case.activate_pair(report["review_sha256"].as_str().unwrap());
 }
 
 #[test]
@@ -140,5 +143,8 @@ fn a_revoked_credential_on_an_uncached_user_model_blocks_activation() {
             .unwrap()
             .contains(&serde_json::json!("unresolved_credentials"))
     );
-    assert!(history::activate(&case.target, report["review_sha256"].as_str().unwrap()).is_err());
+    assert!(
+        case.prepare_cutover(report["review_sha256"].as_str().unwrap())
+            .is_err()
+    );
 }

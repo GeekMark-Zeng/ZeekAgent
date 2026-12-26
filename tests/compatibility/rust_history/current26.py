@@ -3,10 +3,10 @@
 import asyncio
 import json
 import os
-import sqlite3
+import shutil
 import sys
 import tempfile
-from contextlib import closing, nullcontext
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -256,17 +256,17 @@ async def capture(
                     },
                 )
                 assert accepted.status_code == 202
-    return await asyncio.to_thread(stopped_copy, profile / "zeek.db")
+    return profile / "zeek.db"
 
 
 def stopped_copy(source: Path) -> Path:
-    assert not Path(str(source) + "-wal").exists()
+    # The eventual owner and its independent backup must agree byte for byte.
+    # SQLite's online backup operation can rewrite the file header.
+    for suffix in ("-wal", "-shm", "-journal"):
+        assert not Path(str(source) + suffix).exists()
     copy = source.parent.parent / "stopped.db"
-    with (
-        closing(sqlite3.connect(source.as_uri() + "?mode=ro&immutable=1", uri=True)) as reader,
-        closing(sqlite3.connect(copy)) as writer,
-    ):
-        reader.backup(writer)
+    with source.open("rb") as reader, copy.open("xb") as writer:
+        shutil.copyfileobj(reader, writer)
     return copy
 
 
@@ -274,7 +274,7 @@ def export_case(directory: Path) -> None:
     from tooling.migration.checkpoint_archive import export_checkpoints
 
     directory.mkdir()
-    db_path = asyncio.run(capture(directory))
+    db_path = stopped_copy(asyncio.run(capture(directory)))
     with (directory / "records.ndjson").open("xb") as output:
         manifest = export_checkpoints(db_path, output)
     (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")

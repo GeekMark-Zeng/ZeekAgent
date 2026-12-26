@@ -198,7 +198,7 @@ fn current(db: &Connection, task: &Value, revision: u64, generation: u64) -> Res
 
 mod authority;
 mod history;
-pub(crate) use history::import_history;
+pub(crate) use history::{import_history, restore_prepared_reservations};
 mod candidates;
 mod controls;
 pub use candidates::{PrivateTree, candidate_task_id, private_tree};

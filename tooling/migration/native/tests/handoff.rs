@@ -41,6 +41,9 @@ impl Case {
             .status()
             .unwrap();
         assert!(status.success());
+        Self::fixture(dir, source)
+    }
+    fn fixture(dir: tempfile::TempDir, source: PathBuf) -> Self {
         Self {
             package: source.join("package"),
             digest: fs::read_to_string(source.join("transfer.sha256")).unwrap(),
@@ -51,6 +54,42 @@ impl Case {
     }
     fn import(&self) -> Value {
         history::import(&self.package, &self.target, &self.digest).unwrap()
+    }
+
+    /// Bind the old writer's actual profile, never the export staging area.
+    fn prepare_cutover(&self, review: &str) -> zeekagent_storage::Result<Value> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(3)
+            .unwrap();
+        let original = self.source.join("profile");
+        let backup = self.source.join("stopped.db");
+        let previous = if cfg!(windows) {
+            root.join(".venv/Scripts/python.exe")
+        } else {
+            root.join(".venv/bin/python").canonicalize().unwrap()
+        };
+        history::cutover::prepare(history::cutover::Request {
+            source: &original,
+            target: &self.target,
+            backup_copy: &backup,
+            legacy_program: &previous,
+            service_program: &std::env::current_exe().unwrap(),
+            review_sha256: review,
+            operator: "fixture_owner",
+        })
+    }
+
+    fn activate_pair(&self, review: &str) {
+        let prepared = self.prepare_cutover(review).unwrap();
+        let digest = prepared["binding_sha256"].as_str().unwrap();
+        let guard = self.source.join("profile/restore.pending.json");
+        let marker: Value = serde_json::from_slice(&fs::read(&guard).unwrap()).unwrap();
+        assert_eq!(marker["binding_sha256"], digest);
+        assert_eq!(marker["guard"], "zeekagent.retired-writer.v1");
+        history::cutover::verify(&self.target, digest).unwrap();
+        let state = history::cutover::activate(&self.target, digest).unwrap();
+        assert_eq!(state["stage"], "active");
     }
 }
 
@@ -66,7 +105,7 @@ async fn review_is_repeatable_and_never_activates_pending_work() {
     assert_eq!(report, case.import());
     assert_eq!(report, history::status(&case.target).unwrap());
     let digest = report["review_sha256"].as_str().unwrap();
-    assert!(history::activate(&case.target, digest).is_err());
+    assert!(case.prepare_cutover(digest).is_err());
     let candidate = case.target.join("native.sqlite3");
     let reviewed = fs::read(&candidate).unwrap();
     assert!(Store::open(case.target.clone()).await.is_err());
@@ -187,11 +226,8 @@ async fn a_finished_profile_starts_only_after_the_matching_review() {
     let report = case.import();
     let current = report["review_sha256"].as_str().unwrap();
     assert_eq!(report["review"]["blockers"], serde_json::json!([]));
-    assert!(history::activate(&case.target, &case.digest).is_err());
-    assert_eq!(
-        history::activate(&case.target, current).unwrap()["stage"],
-        "activated"
-    );
+    assert!(case.prepare_cutover(&case.digest).is_err());
+    case.activate_pair(current);
     let store = Store::open(case.target.clone()).await.unwrap();
     let runs = store
         .read(|db| {
@@ -208,8 +244,8 @@ async fn a_finished_profile_starts_only_after_the_matching_review() {
     assert!(history::import(&case.package, &case.target, &case.digest).is_err());
 }
 
-#[test]
-fn every_supported_revision_imports_with_its_original_memory_and_graph() {
+#[tokio::test]
+async fn every_supported_revision_imports_with_its_original_memory_and_graph() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(3)
@@ -230,27 +266,27 @@ fn every_supported_revision_imports_with_its_original_memory_and_graph() {
     assert!(ok.success());
     for rev in 10..=26 {
         let root = dir.path().join(rev.to_string());
-        let target = root.join("native");
-        let digest = fs::read_to_string(root.join("transfer.sha256")).unwrap();
-        let summary = history::import(&root.join("package"), &target, &digest)
+        let case = Case::fixture(tempfile::tempdir_in(&root).unwrap(), root);
+        let summary = history::import(&case.package, &case.target, &case.digest)
             .unwrap_or_else(|e| panic!("current-{rev}: {e:?}"));
         let report = &summary["review"];
         assert_eq!(report["source_revision"], format!("current-{rev}"));
         assert_eq!(report["graph"]["checkpoint"], 1);
         assert_eq!(report["records"]["store"], 1);
-        let db = rusqlite::Connection::open_with_flags(
-            target.join("native.sqlite3"),
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )
-        .unwrap();
-        let memory: String = db
-            .query_row(
-                "SELECT entity_json FROM zeek_history_rows WHERE table_name='store'",
-                [],
-                |row| row.get(0),
-            )
+        case.activate_pair(summary["review_sha256"].as_str().unwrap());
+        let app = Store::open(case.target.clone()).await.unwrap();
+        let memory: String = app
+            .read(|db| {
+                Ok(db.query_row(
+                    "SELECT entity_json FROM zeek_history_rows WHERE table_name='store'",
+                    [],
+                    |row| row.get(0),
+                )?)
+            })
+            .await
             .unwrap();
         assert!(memory.contains("memory"));
+        app.shutdown().await.unwrap();
     }
 }
 
@@ -261,7 +297,10 @@ fn replacing_the_workspace_after_review_prevents_activation() {
     let root = case.source.join("project");
     fs::rename(&root, case.source.join("prior-workspace")).unwrap();
     fs::create_dir(&root).unwrap();
-    assert!(history::activate(&case.target, report["review_sha256"].as_str().unwrap()).is_err());
+    assert!(
+        case.prepare_cutover(report["review_sha256"].as_str().unwrap())
+            .is_err()
+    );
     assert_eq!(history::status(&case.target).unwrap()["stage"], "review");
 }
 
@@ -270,7 +309,10 @@ fn a_config_resource_added_after_review_cannot_enable_new_authority() {
     let case = Case::build(true);
     let report = case.import();
     fs::write(case.target.join("mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
-    assert!(history::activate(&case.target, report["review_sha256"].as_str().unwrap()).is_err());
+    assert!(
+        case.prepare_cutover(report["review_sha256"].as_str().unwrap())
+            .is_err()
+    );
 }
 
 #[test]
@@ -360,7 +402,7 @@ async fn held(state: &str) -> Result<(), String> {
     let run = record["snapshot"]["id"].as_str().unwrap();
     let session = record["snapshot"]["session_id"].as_str().unwrap();
     assert!(history::apply_answer(&case.package, &case.target, review, session, run).is_err());
-    assert!(history::activate(&case.target, review).is_err());
+    assert!(case.prepare_cutover(review).is_err());
     let view = history::Inspection::open(&case.target, review).map_err(|e| e.to_string())?;
     let saved = read(&view, ask("getRunSnapshot", run, "run_id")).await;
     assert_eq!(saved["run"]["status"], state);
@@ -429,14 +471,14 @@ fn the_review_verifies_the_shared_blocks_and_keeps_them_shared() {
         .as_u64()
         .unwrap()
         / 5;
+    let review = result["review_sha256"].as_str().unwrap();
+    history::Inspection::open(&case.target, review).unwrap();
     let db = rusqlite::Connection::open(case.target.join("native.sqlite3")).unwrap();
     let stored:u64=db.query_row(
         "SELECT (SELECT sum(length(source)) FROM zeek_history_graph)+(SELECT sum(length(stored)) FROM zeek_history_chunks)",
         [],|r|r.get(0)
     ).unwrap();
     assert!(stored < limit, "{stored} >= {limit}");
-    let review = result["review_sha256"].as_str().unwrap();
-    history::Inspection::open(&case.target, review).unwrap();
     db.execute(
         "UPDATE zeek_history_chunks SET stored=zeroblob(length(stored)) WHERE ordinal=1",
         [],
@@ -444,7 +486,7 @@ fn the_review_verifies_the_shared_blocks_and_keeps_them_shared() {
     .unwrap();
     drop(db);
     assert!(history::Inspection::open(&case.target, review).is_err());
-    assert!(history::activate(&case.target, review).is_err());
+    assert!(case.prepare_cutover(review).is_err());
 }
 
 #[test]
@@ -467,7 +509,7 @@ fn a_damaged_block_does_not_authorize_the_profile_or_prevent_verified_repair() {
 fn a_restored_native_backup_still_authenticates_retained_legacy_blocks() {
     let case = Case::boundary("repeated");
     let report = case.import();
-    history::activate(&case.target, report["review_sha256"].as_str().unwrap()).unwrap();
+    case.activate_pair(report["review_sha256"].as_str().unwrap());
     let root = case._directory.path();
     let backup = root.join("backup");
     let candidate = root.join("restored");
@@ -529,7 +571,7 @@ async fn deleting_the_final_owner_of_a_migrated_transcript_releases_its_private_
     use zeekagent_storage::{Call, RequestKey, conversations, execution};
     let case = Case::build(true);
     let expected = case.import()["review_sha256"].as_str().unwrap().to_string();
-    history::activate(&case.target, &expected).unwrap();
+    case.activate_pair(&expected);
     let app = Store::open(case.target.clone()).await.unwrap();
     let (id, version, count): (String, i64, i64) = app
         .read(|db| {

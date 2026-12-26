@@ -15,7 +15,7 @@ fn unavailable(state: &str) {
     let digest = before["review_sha256"].as_str().unwrap();
     assert!(history::archive_probe(&case.target, digest, job(&before), "reviewer").is_err());
     assert_eq!(history::status(&case.target).unwrap(), before);
-    assert!(history::activate(&case.target, digest).is_err());
+    assert!(case.prepare_cutover(digest).is_err());
 }
 
 #[test]
@@ -75,8 +75,8 @@ async fn retiring_a_probe_preserves_the_unknown_outcome_and_never_requeues_the_r
     assert!(after.get("interrupted_provider_probes").is_none());
     let current = after["review_sha256"].as_str().unwrap();
     assert!(history::archive_probe(&case.target, current, selected, "reviewer").is_err());
-    assert!(history::activate(&case.target, digest).is_err());
-    history::activate(&case.target, current).unwrap();
+    assert!(case.prepare_cutover(digest).is_err());
+    case.activate_pair(current);
     let db = Store::open(case.target.clone()).await.unwrap();
     let id=db.read(|db|{
         let (id,state,raw,held):(String,String,String,bool)=db.query_row(

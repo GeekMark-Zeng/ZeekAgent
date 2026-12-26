@@ -2,6 +2,8 @@ use super::*;
 use zeekagent_storage::{Call, history::cutover as service};
 #[path = "cutover/intake.rs"]
 mod intake;
+#[path = "cutover/ownership.rs"]
+mod ownership;
 #[path = "cutover/previous.rs"]
 mod previous;
 #[cfg(windows)]
@@ -145,7 +147,7 @@ async fn the_old_writer_is_fenced_until_a_verified_rollback_without_new_work() {
 fn a_review_that_omitted_the_user_provider_catalog_must_be_imported_again() {
     let mut e = Exercise::with_source("catalog-workspace", None);
     previous::omit_user_catalog(&mut e, None);
-    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    let error = e.case.prepare_cutover(&e.review).unwrap_err();
     assert_eq!(
         history::diagnostic(&error)["check"],
         "provider_catalog_reimport_required"
@@ -175,7 +177,7 @@ async fn an_earlier_user_catalog_omission_cannot_start_but_retains_safe_rollback
 fn a_lost_coordinator_pin_in_an_earlier_review_requires_reimport() {
     let mut e = Exercise::with_source("pin-intact", None);
     previous::lose_choice(&mut e);
-    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    let error = e.case.prepare_cutover(&e.review).unwrap_err();
     assert_eq!(
         history::diagnostic(&error)["check"],
         "coordinator_selection_reimport_required"
@@ -187,7 +189,7 @@ fn a_lost_coordinator_pin_in_an_earlier_review_requires_reimport() {
 fn an_earlier_review_cannot_replace_the_coordinator_provider() {
     let mut e = Exercise::with_source("pin-intact", None);
     previous::replace_owner(&mut e);
-    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    let error = e.case.prepare_cutover(&e.review).unwrap_err();
     assert_eq!(
         history::diagnostic(&error)["check"],
         "coordinator_selection_reimport_required"
@@ -209,7 +211,7 @@ async fn an_earlier_plain_model_reference_is_visible_but_not_active_during_revie
     assert!(view.read(Call::new("updateHyperAgent")).await.is_err());
     drop(view);
     assert!(sealed == fs::read(file).unwrap());
-    history::activate(&e.case.target, &e.review).unwrap();
+    e.case.activate_pair(&e.review);
 }
 
 #[tokio::test]

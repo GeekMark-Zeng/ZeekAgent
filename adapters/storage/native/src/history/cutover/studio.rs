@@ -73,7 +73,7 @@ pub(crate) fn claim_service(source: PathBuf) -> Result<Profile> {
     Profile::claim_for(selected.path, Some(legacy.path))
 }
 
-pub(super) fn check_binding(profile: &mut Profile, state: Option<&State>) -> Result<()> {
+pub(super) fn check_binding(profile: &Profile, state: Option<&State>) -> Result<()> {
     // An operator can also select an activated sibling by physical name.
     // Derive its fixed neighbor locally before consulting any saved path.
     let direct = state
@@ -87,18 +87,6 @@ pub(super) fn check_binding(profile: &mut Profile, state: Option<&State>) -> Res
         .ok_or_else(incompatible)?;
     if active.pair.legacy.path != *source || active.pair.native.path != profile.root {
         return Err(incompatible());
-    }
-    // During observation the normal attach path pins both programs, the
-    // source and its guard. Completion releases the programs for updates,
-    // but the source guard still identifies the exact retired writer.
-    if active.closed {
-        active.pair.legacy.verify()?;
-        if plain(&source.join("native.sqlite3"), false)? {
-            return Err(incompatible());
-        }
-        profile
-            .switch_pins
-            .push(files::marker(source, &active.digest, false)?);
     }
     Ok(())
 }

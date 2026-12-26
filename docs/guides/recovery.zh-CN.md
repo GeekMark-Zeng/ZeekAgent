@@ -80,6 +80,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 
 | 情况 | 离线处置 |
 | --- | --- |
+| `cutover_required` | 旧服务导入库必须完成配对切换。仍在 `review` 阶段时，按下文核实原库并登记。若早期构建已将副本标为 `activated`，却没有有效登记，保持两端停服，保留两代数据，先核对新增工作及外部效果。不要用重新导入覆盖副本。 |
+| `credentials` | 在原系统用户下核对凭据引用、环境变量和密钥环。首次 `cutover-prepare` 在停用旧写入者前检查凭据。若先前已有登记，保持两端停服并查 `cutover-status`。 |
 | `workspace_intake_reimport_required` | 早期候选库遗漏或改动了工作区的 HyperAgent 接单策略或版本。保持两端停服。尚未登记切换时，保留旧副本，用已核实的迁移包导入全新目录，另存新的复核摘要并重新验证。 |
 | `coordinator_selection_reimport_required` | 早期候选库与原来的 HyperAgent 设置不一致。按上一步重新导入，核对保存的模型和服务商。 |
 | `provider_catalog_reimport_required` | 早期候选库遗漏了归档 `config.yaml` 中的用户服务商，或与原服务商目录不一致。重新导入全新目录，分别核对用户选择和工作区覆盖。 |
@@ -88,6 +90,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 | 遗留的服务商可用性测试中断 | 仅当 `interrupted_provider_probes` 明确列出、无其他归属和引用且人工查明后，执行 `archive-probe --target <候选库> --review-sha256 <当前摘要> --job-sha256 <单项摘要> --operator <操作人>`。只封存这一项，执行结果和用量仍未知。 |
 | 已暂停、待输入或待审批 | 对能核实检查点、来源、权限和全部先前效果的任务执行 `prepare-resume`。任务保持等待。激活后分别由用户明确继续、回答或重新决定这一次审批。 |
 | 已收到回答，尚未处理 | 可直接执行 `prepare-resume`。若先用 `apply-answer` 单独处理既有回答，仍须用返回的新摘要执行 `prepare-resume`。不要再次发送回答。 |
+| `pending_write_reservation_requires_review` | 对可恢复的运行逐一执行 `prepare-resume`。只有主任务、调用者、代次、路径、成功回执和文件快照都匹配，才能保留这次已完成写入的路径预留。预留用于防止其他任务冲突，不授予写权限。仍有未核实的路径或其他任务的预留时，保持停用，回原服务核查。 |
 | 其他未结作业、活动子任务、工作流、未确认的写入或进程 | 保持候选停用。切换登记前，回到原服务逐项核实结果并结清，再停服、重新冷备和导入。无法核实时保留阻碍。 |
 | 来源、权限、凭据或外部效果无法证实 | 保留原件和报告，继续调查。不要绕过阻碍或重发请求。 |
 
@@ -124,7 +127,7 @@ $binding = Read-Host 'Saved binding_sha256'
 
 对照独立保存的绑定摘要、程序、备份和目录，确认 `prepared` 后再验证。
 
-若已登记的旧候选库提示需要重新导入，停止切换，查看 `cutover-status` 并按下表核对回退条件，再准备新候选库。观察期内仍可在绑定和标记完整、确认没有新写入或外部效果时退役旧候选库。若登记中断时尚未安装标记，保留两端目录进行核查。不要手动创建或更改标记。
+若已登记的旧候选库提示需要重新导入，停止切换，查看 `cutover-status` 并按下表核对回退条件，再准备新候选库。观察期内仍可在绑定和标记完整、确认没有新写入或外部效果时退役旧候选库。若登记中断在 `prepared` 且尚未安装标记，保持两端停服，核实后原样重跑 `cutover-prepare`，再决定是否回退。不要手动创建或更改标记。
 
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)
@@ -143,9 +146,10 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 
 | 停服后的决定 | 命令与限制 |
 | --- | --- |
-| 回到旧服务 | `& $migrate cutover-rollback @pair`。须能证明没有新写入和外部效果、绑定完整且观察未结束。若已到 `retired` 但旧标记仍在，用相同命令完成释放。确认 `retired` 且标记已正常移除后再启动原服务。 |
-| 回退被阻止 | 若因新写入或效果进入 `held`，核验后用 `& $migrate cutover-resume @pair` 继续同一原生库。其他证据缺口先调查，保持两端停服。 |
-| 正式结束观察 | `& $migrate cutover-complete @pair` 永久关闭自动回退，旧写入者继续停用。此后可以更新程序，仍须保留原入口和标记。 |
+| 回到旧服务 | `& $migrate cutover-rollback @pair`。须能证明没有新写入和外部效果、绑定完整且观察未结束。若已到 `retired` 但旧标记仍在，保持两端停服，重跑同一命令。工具会再次核对原程序与新程序、凭据、备份、配置和历史数据。确认 `retired` 且标记已正常移除后再启动原服务。 |
+| 因凭据暂时不可用等原因进入 `held` | 保持两端停服，核查日志。仅当 `first_write` 和 `first_effect` 均为空，且能恢复原凭据和完整绑定时，才可重试 `& $migrate cutover-rollback @pair`。工具会重新核验。即使字节相同，更换过的备份也不能代替原件。 |
+| 因新写入或外部效果进入 `held` | 保留两代数据并逐项核对新增工作。核验后用 `& $migrate cutover-resume @pair` 继续同一原生库。无法确认时保持两端停服。 |
+| 正式结束观察 | `& $migrate cutover-complete @pair` 永久关闭自动回退，旧写入者继续停用。此后可以更新程序。Studio 和独立外部服务重启时仍会核对原目录身份和停用标记，必须保留两者。 |
 
 `npm run prepare:sidecar` 会在替换前检查默认目录和当前指定的隔离目录。替换中断时保留 `core-runtime.swap`，停服后重跑装配命令。保留用户备份和不明副本，只有全部核验通过且不再依赖回退时才清理明确废弃的临时副本。
 

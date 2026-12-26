@@ -4,10 +4,10 @@ import asyncio
 import hashlib
 import io
 import json
-import shutil
 
 from langgraph.checkpoint.base import empty_checkpoint
 
+from tests.compatibility.rust_history.current26 import stopped_copy
 from tooling.migration.checkpoint_archive import export_checkpoints
 from tooling.migration.profile_export import export_profile
 from zeekagent.adapters.storage.internal.persistence.connections import Connections
@@ -32,10 +32,9 @@ async def seed(path):
 
 
 def repeated(tmp_path):
-    profile = tmp_path / "source"
+    profile = tmp_path / "profile"
     asyncio.run(seed(profile))
-    source = tmp_path / "cold.db"
-    shutil.copyfile(profile / "zeek.db", source)
+    source = stopped_copy(profile / "zeek.db")
     assets = tmp_path / "assets"
     assets.mkdir()
     return source, assets

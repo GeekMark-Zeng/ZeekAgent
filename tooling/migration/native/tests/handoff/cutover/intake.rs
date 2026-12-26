@@ -136,7 +136,7 @@ async fn an_earlier_activation_without_writes_can_roll_back_without_reopening() 
 fn even_an_inherited_policy_must_retain_its_own_revision() {
     let mut e = Exercise::with_source("cutover-intake", None);
     previous::lose_revision(&mut e);
-    let error = history::activate(&e.case.target, &e.review).unwrap_err();
+    let error = service::prepare(e.request()).unwrap_err();
     assert_eq!(
         history::diagnostic(&error)["check"],
         "workspace_intake_reimport_required"
