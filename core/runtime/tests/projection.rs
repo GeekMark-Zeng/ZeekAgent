@@ -175,6 +175,53 @@ fn load_appears_only_after_the_next_boundary() {
 }
 
 #[test]
+fn disabling_discovery_cannot_preload_unbound_file_tools() {
+    let mut access = Access {
+        external_reads: true,
+        disabled: ["dynamic_tools".to_owned()].into(),
+        ..Default::default()
+    };
+    for single in [false, true] {
+        access.single = single;
+        access.disabled.insert("simplified_execution".to_owned());
+        let names = tools(&access, &cursor());
+        assert!(names.contains(&"ask_user".to_owned()));
+        assert!(names.iter().all(|name| !matches!(
+            name.as_str(),
+            "read_file" | "list_directory" | "search_files" | "search_content" | "search_tools"
+        )));
+    }
+}
+
+#[test]
+fn restored_external_read_selection_obeys_current_authorization() {
+    let mut state = cursor();
+    let mut access = Access {
+        external_reads: true,
+        ..Default::default()
+    };
+    let (_, name) = access
+        .tools(&state)
+        .search(&json!({"query":"list_directory","load":true}))
+        .unwrap();
+    state.loaded.insert(name.unwrap());
+    let restored = Cursor::resume(state.checkpoint().unwrap(), "run", 1, "actor").unwrap();
+    let request = call("list_directory", json!({"path":"C:/approved"}));
+    assert!(access.tools(&restored).resolve(&request).is_ok());
+    access.external_reads = false;
+    assert!(matches!(
+        access.tools(&restored).resolve(&request),
+        Err(Invalid::Unavailable)
+    ));
+    assert!(
+        access
+            .tools(&restored)
+            .search(&json!({"query":"list_directory","load":true}))
+            .is_err()
+    );
+}
+
+#[test]
 fn standard_harness_keeps_concrete_names() {
     let standard = Access {
         single: false,

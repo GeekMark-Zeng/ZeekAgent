@@ -72,6 +72,36 @@ static CATALOG: LazyLock<BTreeMap<String, Entry>> = LazyLock::new(|| {
         .collect()
 });
 
+pub const FILE_READS: &[&str] = &[
+    "read_file",
+    "list_directory",
+    "search_files",
+    "search_content",
+];
+
+// Keep the ordinary validators and approval contracts. There is no relative
+// root in an unbound session, including when discovery returns full help.
+static EXTERNAL_READS: LazyLock<BTreeMap<&str, Entry>> = LazyLock::new(|| {
+    FILE_READS
+        .iter()
+        .map(|&name| {
+            let original = &CATALOG[name];
+            let mut schema = original.parameters.clone();
+            let scope = "Use an absolute local path. Access may require separate approval.";
+            schema["properties"]["path"]["description"] = json!(scope);
+            let description = if name == "list_directory" {
+                "List direct directory entries."
+            } else {
+                &original.description
+            };
+            (
+                name,
+                Entry::from_schema(name, &format!("{description} {scope}"), schema),
+            )
+        })
+        .collect()
+});
+
 /// Public definitions in this build. Availability for a particular turn
 /// still depends on the installed executor, owner and current authority.
 pub fn registered(name: &str) -> bool {
@@ -133,6 +163,7 @@ static ISOLATED_COMMAND: LazyLock<Entry> = LazyLock::new(|| {
 #[derive(Clone)]
 pub struct Surface {
     mode: Mode,
+    external_reads_only: bool,
     abbreviate: bool,
     python: bool,
     container: bool,
@@ -286,6 +317,11 @@ impl Surface {
     }
 
     fn entry(&self, name: &str) -> &Entry {
+        if self.external_reads_only
+            && let Some(entry) = EXTERNAL_READS.get(name)
+        {
+            return entry;
+        }
         if name == "run_shell" && self.container {
             return &ISOLATED_COMMAND;
         }
@@ -313,6 +349,7 @@ impl Surface {
         let selected = available.intersection(&selected).cloned().collect();
         Self {
             mode,
+            external_reads_only: false,
             abbreviate: true,
             python: false,
             container: false,
@@ -333,6 +370,18 @@ impl Surface {
     pub fn all_authorized(mut self) -> Self {
         self.available.remove("search_tools");
         self.selected.clone_from(&self.available);
+        self
+    }
+
+    /// A registered absolute-path reader is not a default workspace tool.
+    /// Retain only explicit discoveries or the compact harness's read selectors.
+    pub fn external_reads_only(mut self, loaded: &BTreeSet<String>) -> Self {
+        self.external_reads_only = true;
+        self.selected.retain(|name| {
+            !FILE_READS.contains(&name.as_str())
+                || loaded.contains(name)
+                || self.mode == Mode::Single && alias(name) == "read"
+        });
         self
     }
 

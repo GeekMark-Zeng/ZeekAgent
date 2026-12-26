@@ -45,14 +45,10 @@ impl Access {
         }
         if self.workspace || self.external_reads {
             available.extend(
-                [
-                    "list_directory",
-                    "read_file",
-                    "search_content",
-                    "search_files",
-                ]
-                .into_iter()
-                .map(String::from),
+                zeekagent_tools::FILE_READS
+                    .iter()
+                    .copied()
+                    .map(String::from),
             );
         }
         if self.workspace {
@@ -143,8 +139,13 @@ impl Access {
         .with_python(self.python)
         .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))
         .with_extensions(&self.extension_tools, &cursor.loaded);
-        if static_tools {
+        let surface = if static_tools {
             surface.all_authorized()
+        } else {
+            surface
+        };
+        if !self.workspace && self.external_reads {
+            surface.external_reads_only(&cursor.loaded)
         } else {
             surface
         }
