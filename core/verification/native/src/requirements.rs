@@ -7,6 +7,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
+mod observed;
 mod retries;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -396,80 +397,98 @@ impl Requirements {
         if !self.requires_process || self.cli_entry.is_some() {
             return;
         }
-        static CLI: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(
-                r"(?i)\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165",
-            )
-            .unwrap()
-        });
-        static PYTHON: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"(?i)\.py(?:$|[^a-z0-9_])").unwrap());
-        // A specified entry may predate the current edits. Its presence in
-        // the authorized snapshot and launch records is checked separately.
-        let Some(entries) = self
-            .original
-            .values()
-            .flat_map(|s| named_entries(s))
-            .collect::<Option<BTreeSet<_>>>()
-        else {
-            return;
-        };
-        let named = entries.first().copied();
-        if entries.len() > 1
-            || self.original.values().any(|text| requests_ui(text, named))
-            || changed.iter().any(|path| {
-                path.rsplit_once('.').is_some_and(|(_, ext)| {
-                    matches!(
-                        ext.to_ascii_lowercase().as_str(),
-                        "html" | "htm" | "jsx" | "tsx" | "vue" | "svelte"
-                    )
-                })
-            })
-        {
-            return;
-        }
-        if let Some(name) = named {
-            // A bare name does not choose between two packages. Preserve the
-            // actual relative path when the frozen changes identify one file.
-            let mut matching = changed
-                .iter()
-                .filter(|path| path.rsplit('/').next() == Some(name));
-            let entry = matching.next().map_or(name, String::as_str);
-            if matching.next().is_none() && product_source(entry) && name != "__init__.py" {
-                self.cli_entry = Some(entry.to_owned());
-            }
-            return;
-        }
-        if !self.original.values().any(|text| CLI.is_match(text))
-            || self.original.values().any(|text| PYTHON.is_match(text))
-        {
-            return;
-        }
-        let candidates = changed
-            .iter()
-            .map(String::as_str)
-            .filter(|path| product_source(path))
-            .collect::<Vec<_>>();
-        // An initializer identifies a package boundary but is not an entry point.
-        if let [entry] = candidates.as_slice()
-            && entry.rsplit('/').next() != Some("__init__.py")
-        {
-            self.cli_entry = Some((*entry).to_owned());
-            return;
-        }
-        // A trailing separator matters here: pkg-old/ is not part of pkg/.
-        let mut mains = candidates
-            .iter()
-            .copied()
-            .filter(|path| path.rsplit('/').next() == Some("__main__.py"));
-        if let Some(main) = mains.next()
-            && mains.next().is_none()
-            && let Some(root) = main.strip_suffix("__main__.py")
-            && candidates.iter().all(|path| path.starts_with(root))
-        {
-            self.cli_entry = Some(main.to_owned());
+        if let Entry::Assigned(path) = entry(&self.original, changed) {
+            self.cli_entry = Some(path.to_owned());
         }
     }
+}
+
+enum Entry<'a> {
+    Assigned(&'a str),
+    Multiple,
+    Excluded,
+}
+
+fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<String>) -> Entry<'a> {
+    static CLI: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165")
+            .unwrap()
+    });
+    static PYTHON: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)\.py(?:$|[^a-z0-9_])").unwrap());
+    // A specified entry may predate the current edits. Its presence in
+    // the authorized snapshot and launch records is checked separately.
+    let Some(entries) = original
+        .values()
+        .flat_map(|s| named_entries(s))
+        .collect::<Option<BTreeSet<_>>>()
+    else {
+        return Entry::Excluded;
+    };
+    let named = entries.first().copied();
+    if entries.len() > 1
+        || original.values().any(|text| requests_ui(text, named))
+        || changed.iter().any(|path| web_source(path))
+    {
+        return Entry::Excluded;
+    }
+    if let Some(name) = named {
+        // A bare name does not choose between two packages. Preserve the
+        // actual relative path when the frozen changes identify one file.
+        let mut matching = changed
+            .iter()
+            .filter(|path| path.rsplit('/').next() == Some(name));
+        let entry = matching.next().map_or(name, String::as_str);
+        if matching.next().is_none() && product_source(entry) && name != "__init__.py" {
+            return Entry::Assigned(entry);
+        }
+        return Entry::Excluded;
+    }
+    if !original.values().any(|text| CLI.is_match(text))
+        || original.values().any(|text| PYTHON.is_match(text))
+    {
+        return Entry::Excluded;
+    }
+    let candidates = changed
+        .iter()
+        .map(String::as_str)
+        .filter(|path| product_source(path))
+        .collect::<Vec<_>>();
+    // An initializer identifies a package boundary but is not an entry point.
+    if let [entry] = candidates.as_slice()
+        && entry.rsplit('/').next() != Some("__init__.py")
+    {
+        return Entry::Assigned(entry);
+    }
+    // A trailing separator matters here: pkg-old/ is not part of pkg/.
+    let mut mains = candidates
+        .iter()
+        .copied()
+        .filter(|path| path.rsplit('/').next() == Some("__main__.py"));
+    let Some(main) = mains.next() else {
+        return if candidates.len() > 1 {
+            Entry::Multiple
+        } else {
+            Entry::Excluded
+        };
+    };
+    if mains.next().is_none()
+        && let Some(root) = main.strip_suffix("__main__.py")
+        && candidates.iter().all(|path| path.starts_with(root))
+    {
+        Entry::Assigned(main)
+    } else {
+        Entry::Excluded
+    }
+}
+
+fn web_source(path: &str) -> bool {
+    path.rsplit_once('.').is_some_and(|(_, ext)| {
+        matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "html" | "htm" | "jsx" | "tsx" | "vue" | "svelte"
+        )
+    })
 }
 
 fn product_source(path: &str) -> bool {
@@ -484,6 +503,19 @@ fn requests_ui(text: &str, named: Option<&str>) -> bool {
         ))
         .unwrap()
     });
+    static PAGE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?i)[\x60'"]?[a-z0-9_./\\~-]+\.(?:html?|jsx|tsx|vue|svelte)\b"#).unwrap()
+    });
+    // Keep page deliverables visible before masking file names. The entry
+    // may contain non-ASCII words outside the general path token grammar.
+    if requested(text, &PAGE) {
+        return true;
+    }
+    let masked = named.map(|name| text.replace(name, " <path> "));
+    requested(&instruction_text(masked.as_deref().unwrap_or(text)), &UI)
+}
+
+fn requested(source: &str, pattern: &Regex) -> bool {
     static EXCLUDED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?i)(?:\b(?:no|without|no need for|(?:do not|don't|never|must not) ",
@@ -496,23 +528,11 @@ fn requests_ui(text: &str, named: Option<&str>) -> bool {
     static NOT_REQUIRED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)^\s+(?:is|are) not (?:needed|required|requested)\b").unwrap()
     });
-    static PAGE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r#"(?i)[\x60'"]?[a-z0-9_./\\~-]+\.(?:html?|jsx|tsx|vue|svelte)\b"#).unwrap()
-    });
     // Negation applies to that mention alone, never a later one.
-    let requested = |source: &str, pattern: &Regex| {
-        pattern.find_iter(source).any(|mention| {
-            !EXCLUDED.is_match(&source[..mention.start()])
-                && !NOT_REQUIRED.is_match(&source[mention.end()..])
-        })
-    };
-    // Keep page deliverables visible before masking file names. The entry
-    // may contain non-ASCII words outside the general path token grammar.
-    if requested(text, &PAGE) {
-        return true;
-    }
-    let masked = named.map(|name| text.replace(name, " <path> "));
-    requested(&instruction_text(masked.as_deref().unwrap_or(text)), &UI)
+    pattern.find_iter(source).any(|mention| {
+        !EXCLUDED.is_match(&source[..mention.start()])
+            && !NOT_REQUIRED.is_match(&source[mention.end()..])
+    })
 }
 
 // A malformed named entry must not fall back to the only edited script.

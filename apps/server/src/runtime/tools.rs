@@ -413,20 +413,19 @@ impl Runs {
                         self,
                         &self.store,
                         frame.owner.clone(),
-                        &frame.invocation,
+                        &frame.cursor,
                         stop,
                         Some(arguments),
-                        frame.cursor.readiness_available(),
                     )
                     .await
                     {
                         Ok(crate::review::Review::NotSelected) => {
                             Observation::success(&name, json!({"action":"not_required"}))
                         }
-                        Ok(crate::review::Review::EntryIncomplete(gap)) => {
+                        Ok(crate::review::Review::EntryIncomplete(gap, entry)) => {
                             let note = frame
                                 .cursor
-                                .note_readiness_gap(gap, Some(&proposal))
+                                .return_for_checks(gap, Some(&proposal), entry)
                                 .map_err(|_| invalid())?;
                             Observation::success(
                                 &name,

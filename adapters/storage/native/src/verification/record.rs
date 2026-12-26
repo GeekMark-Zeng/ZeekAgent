@@ -127,7 +127,16 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     {
         return Ok(serde_json::from_value(doc["decision"].clone())?);
     }
-    let requirements = digest(&json!(review.request.requirements));
+    // Recheck the original admission above, then persist the resolved plan's
+    // one additional constraint as part of the immutable assignment. The
+    // caller cannot nominate a file via a proposed report or refresh its id.
+    let mut assignment = review.request.requirements.clone();
+    if frozen.infer_entry {
+        assignment.cli_entry.clone_from(&plan.cli_entry);
+    } else if assignment.cli_entry != plan.cli_entry {
+        return Err(conflict());
+    }
+    let requirements = digest(&json!(assignment));
     let source = json!({
         "parent":plan.developer,"requirement_key":requirements,
         "environment_digest":plan.snapshot.environment_digest,"project_policy":frozen.project.fingerprint,
@@ -242,7 +251,7 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         "project_checks":frozen.project.selected,
         "requirement_key":requirements,
         "regression_obligations":plan.regression_obligations(),
-        "requirements":review.request.requirements,
+        "requirements":assignment,
         "attempt":attempt,"observed_by":actor,"parent":plan.developer,
         "snapshot_id":snap.snapshot_id,"snapshot_digest":attempt.snapshot_digest,
         "environment_digest":snap.environment_digest,

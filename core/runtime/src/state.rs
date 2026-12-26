@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use zeekagent_context::State;
 use zeekagent_model_api::{Completion, ModelResponse, ToolCall};
-use zeekagent_verification::ReadinessGap;
+use zeekagent_verification::{ReadinessEntry, ReadinessGap};
 
 pub const FORMAT: &str = "zeekagent.runtime.v1";
 
@@ -37,6 +37,7 @@ const TRANSITION_HINT: &str = concat!(
 const CLI_RETRY_HINT: &str = concat!(
     "Current receipts lack two distinct named Python unittest methods that each launch the real CLI at least twice. ",
     "Check same-key retries after success and after a completed business refusal, using matching and conflicting inputs. ",
+    "For verifiable launches, use sys.executable and the script's absolute path resolved from __file__ in verbose tests. ",
     "Verify the decision and absence of new effects. Reuse current evidence. Within scope, run only missing checks. ",
     "Do not rerun benchmarks or passing tests."
 );
@@ -79,6 +80,8 @@ pub struct Cursor {
     pub reviewed: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     readiness: Option<Readiness>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    readiness_entry: Option<ReadinessEntry>,
     // A repeated failure cannot silently be reinterpreted as success.
     last_failure: Option<String>,
     repeated: u8,
@@ -134,6 +137,7 @@ impl Cursor {
             repair: None,
             reviewed: None,
             readiness: None,
+            readiness_entry: None,
             last_failure: None,
             repeated: 0,
         })
@@ -148,6 +152,10 @@ impl Cursor {
             return Err(Error::Identity);
         }
         if !data.valid_bindings()
+            || data
+                .readiness_entry
+                .as_ref()
+                .is_some_and(|entry| !entry.valid() || !data.formal || data.readiness.is_none())
             || data.transition_hint().is_some() && (data.step != Step::Model || !data.formal)
             || data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
             || (matches!(data.step, Step::Complete | Step::Review) != data.delivery.is_some())
@@ -244,6 +252,10 @@ impl Cursor {
         self.readiness.is_none() && self.reviewed.is_none() && self.repair.is_none()
     }
 
+    pub fn readiness_entry(&self) -> Option<&ReadinessEntry> {
+        self.readiness_entry.as_ref()
+    }
+
     pub fn note_transition_gap(
         &mut self,
         proposal: Option<&ToolCall>,
@@ -259,7 +271,16 @@ impl Cursor {
         gap: ReadinessGap,
         proposal: Option<&ToolCall>,
     ) -> Result<&'static str, Error> {
-        if !self.readiness_available() {
+        self.return_for_checks(gap, proposal, None)
+    }
+
+    pub fn return_for_checks(
+        &mut self,
+        gap: ReadinessGap,
+        proposal: Option<&ToolCall>,
+        entry: Option<ReadinessEntry>,
+    ) -> Result<&'static str, Error> {
+        if !self.readiness_available() || entry.as_ref().is_some_and(|e| !e.valid()) {
             return Err(Error::Invalid);
         }
         let pending = match gap {
@@ -284,6 +305,7 @@ impl Cursor {
             self.readiness = Some(pending);
             self.step = Step::Model;
         }
+        self.readiness_entry = entry;
         self.require_review();
         pending.hint().ok_or(Error::Invalid)
     }
@@ -441,6 +463,7 @@ impl Cursor {
             return Err(Error::Invalid);
         }
         self.delivery = None;
+        self.readiness_entry = None;
         self.consume_hint();
         self.reviewed = None;
         self.repair = None;

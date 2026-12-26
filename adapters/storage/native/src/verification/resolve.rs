@@ -419,7 +419,12 @@ impl FrozenReview {
             }
             changed_paths.insert(key.into());
         }
-        let plan = Plan {
+        if self.infer_entry {
+            // The repair may have introduced the first product file or the
+            // package main. A declared or conventional entry takes priority.
+            requirements.select_entry(&changed_paths);
+        }
+        let mut plan = Plan {
             scope: self.scope,
             developer: self.developer,
             observer: self.observer,
@@ -553,6 +558,12 @@ impl FrozenReview {
             {
                 facts.sources.insert(path, source);
             }
+        }
+        if self.infer_entry
+            && let Some(entry) = plan.observed_cli_entry(&facts)
+        {
+            plan.cli_entry = Some(entry);
+            plan.validate().map_err(|_| conflict())?;
         }
         Ok(Materialized {
             project: self.project,

@@ -31,6 +31,7 @@ pub struct ReviewRequest {
 pub struct FrozenReview {
     pub(super) project: super::configured::Checks,
     pub(super) abbreviate: bool,
+    pub(super) infer_entry: bool,
     pub(super) epoch: String,
     pub(super) key: String,
     pub(super) input_revision: u64,
@@ -397,6 +398,17 @@ pub(super) fn freeze(
         key
     };
     let mut review = FrozenReview {
+        // An authorized repair may provide the first launch. It cannot
+        // replace an entry, reassign an earlier reviewer or reopen a pass.
+        infer_entry: workflow.is_none()
+            && observer == developer
+            && request.requirements.cli_entry.is_none()
+            && project.fingerprint.is_none()
+            && prior.as_ref().is_none_or(|doc| {
+                doc["status"] != "passed"
+                    && doc["parent"] == json!(developer)
+                    && doc["attempt"]["scope"] == json!(scope)
+            }),
         project,
         abbreviate: super::abbreviations(lease),
         epoch: req.epoch.clone(),

@@ -55,14 +55,14 @@ async fn trial(
 }
 
 async fn inspect(engine: &Runs, owner: Arc<Lease>, actor: &str) -> Result<Next> {
+    let cursor = Cursor::start(&owner.run_id, owner.generation, actor, true).unwrap();
     let result = review(
         engine,
         &engine.store,
         owner,
-        actor,
+        &cursor,
         &Cancellation::new(),
         None,
-        true,
     )
     .await?;
     let Review::Decided(result) = result else {
@@ -146,14 +146,14 @@ async fn no_match_is_distinct_from_a_successful_check() {
     let mut settings = policy();
     settings["checks"][0]["paths"] = json!(["docs/*.txt", "/src/**"]);
     trial("{}", "standard", settings, async |engine, owner, actor| {
+        let cursor = Cursor::start(&owner.run_id, owner.generation, actor, true).unwrap();
         let result = review(
             engine,
             &engine.store,
             owner.clone(),
-            actor,
+            &cursor,
             &Cancellation::new(),
             None,
-            true,
         )
         .await?;
         assert!(matches!(result, Review::NotSelected));

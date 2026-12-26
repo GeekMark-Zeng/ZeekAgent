@@ -319,6 +319,7 @@ struct Evidence<'a, 'b> {
     plan: &'a Plan,
     index: &'a Index<'b>,
     keyed_retries: BTreeSet<String>,
+    cli_required: bool,
     pages: Option<&'a Pages<'b>>,
 }
 
@@ -457,10 +458,10 @@ impl Evidence<'_, '_> {
             .is_some_and(|entry| row.dependency_paths.contains(entry));
         let minimum = if c.persistent || repeated { 2 } else { 1 };
         let launched = launches.values().filter(|&&count| count >= minimum).count();
-        if repeated && plan.cli_entry.is_some() && (!cli || launched < 2) {
+        if repeated && self.cli_required && (!cli || launched < 2) {
             row.issue(Issue::Launch);
         }
-        if restart(c) && plan.cli_entry.is_some() {
+        if restart(c) && self.cli_required {
             if !cli || launched == 0 {
                 row.issue(Issue::Launch);
             }
@@ -566,6 +567,7 @@ fn evaluate(
     let index = Index::build(plan, facts, &ids);
     let gate = Evidence {
         keyed_retries: plan.keyed_retries(),
+        cli_required: plan.requires_cli_launch(),
         plan,
         index: &index,
         pages,

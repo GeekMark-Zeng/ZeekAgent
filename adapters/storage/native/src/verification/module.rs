@@ -174,6 +174,7 @@ pub(crate) fn prepare(
         receipts
     ]));
     let review = FrozenReview {
+        infer_entry: false,
         project: Default::default(),
         abbreviate: super::abbreviations(lease),
         epoch: req.epoch.clone(),

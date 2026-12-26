@@ -1,5 +1,71 @@
 use super::*;
 
+fn restart_using_library(requirement: &str, other: &str) -> Item {
+    let (mut plan, mut facts, mut report) = execution();
+    plan.cli_entry = None;
+    plan.original.insert("message".into(), requirement.into());
+    plan.passages[0].text = requirement.into();
+    plan.passages[0].end = requirement.len();
+    let id = plan.passages[0].criterion_id();
+    plan.criteria[0].id = id.clone();
+    plan.criteria[0].requirement = requirement.into();
+    plan.criteria[0].persistent = true;
+    plan.changed_paths = [ENTRY.to_owned(), other.to_owned()].into();
+    plan.readable.insert(other.into());
+    if let Some((dir, _)) = other.rsplit_once('/') {
+        plan.snapshot.manifest.directories.insert(dir.into());
+    }
+    plan.snapshot
+        .manifest
+        .files
+        .insert(other.into(), FileVersion::new(b"value = 1", false));
+    facts.sources.insert(other.into(), "value = 1".into());
+    let item = &mut report["acceptance_items"][0];
+    item["criterion_id"] = json!(id);
+    item["requirement"] = json!(requirement);
+    assess(&plan, &facts, report).unwrap().items.remove(0)
+}
+
+const CLI_RESTART: &str = "Build a CLI that preserves the saved order after a restart.";
+
+#[test]
+fn a_library_check_cannot_prove_restart_when_cli_modules_have_not_been_disambiguated() {
+    assert!(
+        restart_using_library(CLI_RESTART, "library.py")
+            .issues
+            .contains(&Issue::Launch)
+    );
+}
+
+#[test]
+fn a_package_main_next_to_an_unrelated_script_cannot_hide_a_restart_requirement() {
+    assert!(
+        restart_using_library(CLI_RESTART, "pkg/__main__.py")
+            .issues
+            .contains(&Issue::Launch)
+    );
+}
+
+#[test]
+fn an_explicit_python_module_still_requires_a_real_restart() {
+    let text = "Use a CLI invoked by py -m store that keeps the saved order after a restart.";
+    assert!(
+        restart_using_library(text, "library.py")
+            .issues
+            .contains(&Issue::Launch)
+    );
+}
+
+#[test]
+fn a_library_only_assignment_does_not_require_a_cli_launch() {
+    let text = "Build a Python library that preserves the saved order after a restart.";
+    assert!(
+        !restart_using_library(text, "library.py")
+            .issues
+            .contains(&Issue::Launch)
+    );
+}
+
 fn review_one_retry(source: &str) -> Item {
     let (mut plan, facts, mut report) = execution();
     let mut policy = Requirements::for_turn("m", source, "project", true).unwrap();

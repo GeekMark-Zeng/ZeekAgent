@@ -210,6 +210,46 @@ fn retry_plan() -> (Plan, Facts) {
     (plan, facts)
 }
 
+fn multi_module_retries() -> (Plan, Facts) {
+    let (mut plan, mut facts) = retry_plan();
+    let text = "Build a CLI with idempotent retries using the same key.";
+    plan.cli_entry = None;
+    plan.original.insert("message".into(), text.into());
+    plan.passages[0].text = text.into();
+    plan.passages[0].end = text.len();
+    plan.criteria[0].id = plan.passages[0].criterion_id();
+    plan.criteria[0].requirement = text.into();
+    let file = "library.py";
+    plan.changed_paths
+        .extend([ENTRY.to_owned(), file.to_owned()]);
+    plan.readable.insert(file.to_owned());
+    plan.snapshot
+        .manifest
+        .files
+        .insert(file.to_owned(), FileVersion::new(b"value = 3", false));
+    facts
+        .sources
+        .insert(file.to_owned(), "value = 3".to_owned());
+    (plan, facts)
+}
+
+#[test]
+fn an_explicit_multi_module_cli_missing_all_launches_gets_a_reminder_without_naming_an_entry() {
+    let (plan, facts) = multi_module_retries();
+    assert_eq!(
+        missing_evidence(&plan, &facts).gap(),
+        Some(ReadinessGap::CliRetries)
+    );
+    assert!(plan.readiness_entry().is_none());
+}
+
+#[test]
+fn a_hidden_candidate_does_not_trigger_a_discovery_reminder() {
+    let (mut plan, facts) = multi_module_retries();
+    plan.readable.remove("library.py");
+    assert_eq!(missing_evidence(&plan, &facts).gap(), None);
+}
+
 #[test]
 fn retry_and_recovery_gaps_share_one_notice() {
     let (mut plan, facts) = retry_plan();

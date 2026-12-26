@@ -1,5 +1,9 @@
 """Bind retry coverage to the native Windows observations of a packaged Python CLI."""
 
+import hashlib
+
+import pytest
+
 from tests.compatibility.native_service import begin, local_model, native_client, provider, resource
 from tests.compatibility.test_native_acceptance import assignment, report, reviewer
 from tests.compatibility.test_native_files import _scope_request, _tool_messages
@@ -97,7 +101,7 @@ class Counter(unittest.TestCase):
 """
 
 
-def submit(review, process):
+def submit(review, process, *, files=FILES):
     item = review["assigned"][0]
     result = "The saved decision survived the counter change and a conflicting key failed."
 
@@ -108,7 +112,7 @@ def submit(review, process):
             evidence=result,
             status="passed",
             evidence_kind="execution",
-            dependency_paths=FILES,
+            dependency_paths=files,
             process_ids=[process],
             scenario=dict(
                 given="A counter with a persisted decision log.",
@@ -148,8 +152,8 @@ def submit(review, process):
         status="passed",
         summary=result,
         findings=[],
-        dependency_paths=FILES,
-        affected_paths=[ENTRY, LIBRARY],
+        dependency_paths=files,
+        affected_paths=[path for path in files if path != TEST],
         process_ids=[process],
         acceptance_items=claims,
     )
@@ -203,3 +207,105 @@ def test_review_uses_the_same_keyed_launch_requirements_as_the_final_verdict(tmp
     assert verdict["status"] == "passed", verdict
     assert verdict["repair_count"] == 0
     assert (project / TEST).read_bytes() == SUITE.encode()
+
+
+@pytest.mark.parametrize("stage", ["first_handoff", "after_repair", "new_package"])
+def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
+    delayed = stage != "first_handoff"
+    script = "counter/launch.py"
+    entry = ENTRY if stage == "new_package" else script
+    suite = SUITE.replace("__main__.py", entry.split("/")[-1])
+    project = tmp_path / "project"
+    (project / TEST).parent.mkdir(parents=True)
+    (project / TEST).write_bytes(suite.encode())
+    incomplete = "raise SystemExit(1)\n"
+    sources = {script: incomplete if delayed else SOURCES[ENTRY], LIBRARY: SOURCES[LIBRARY]}
+    repaired = []
+    observed = []
+    reviews = []
+    files = [script, LIBRARY, TEST]
+
+    def exchange(data):
+        if scope := _scope_request(data):
+            return scope
+        if reviewer(data):
+            review = assignment(data)
+            if delayed and not repaired:
+                if not (records := _tool_messages(data)):
+                    return response(tool="read_file", name="inspect", path=script)
+                assert records[-1]["text"] == incomplete
+                reviews.append(review)
+                row = review["assigned"][0]
+                finding = "The program exits before reading any request."
+                return response(
+                    tool="submit_verification",
+                    name="defect",
+                    status="failed",
+                    summary=finding,
+                    findings=[finding],
+                    dependency_paths=[script],
+                    affected_paths=[script],
+                    process_ids=[],
+                    acceptance_items=[
+                        dict(
+                            criterion_id=row["criterion_id"],
+                            source_passage_ids=[row["label"]],
+                            requirement=row["requirement"],
+                            status="failed",
+                            failure_origin="product",
+                            evidence_kind="inspection",
+                            evidence=finding,
+                            dependency_paths=[script],
+                        )
+                    ],
+                )
+            reviews.append(review)
+            if review.get("entry") != entry or not review.get("keyed_retries"):
+                return response(tool="report_missing_evidence", reason="Missing CLI assignment.")
+            return submit(review, observed[0]["process_id"], files=files)
+        if sources:
+            path, content = sources.popitem()
+            return response(
+                tool="write",
+                name="publish" if repaired else "save" + str(len(sources)),
+                path=path,
+                content=content,
+            )
+        if delayed and not repaired:
+            if not reviews:
+                return response("The first draft is ready.")
+            repaired.append(True)
+            if stage == "new_package":
+                sources[entry] = "import launch\n"
+                files.insert(0, entry)
+            return response(
+                tool="edit",
+                name="repair",
+                path=script,
+                expected_digest="sha256:" + hashlib.sha256(incomplete.encode()).hexdigest(),
+                edits=[{"old_text": incomplete, "new_text": SOURCES[ENTRY]}],
+            )
+        if not observed:
+            if not (steps := [r for r in _tool_messages(data) if "exit_code" in r]):
+                return response(
+                    tool="run",
+                    name="check",
+                    program="python",
+                    argv=["-B", "-m", "unittest", "discover", "-s", "counter/tests", "-v"],
+                    input_paths=files,
+                )
+            observed.extend(steps)
+        return response("The counter is ready for review.")
+
+    with local_model(route(exchange)) as (url, _), native_client(tmp_path / "profile") as client:
+        provider(client, url, tools=True)
+        session = begin(client, REQUEST, project, permission_level="workspace_full")
+        run = resource(client, run_path(session), FINAL, seconds=24)
+    assert len(observed) == 1 and observed[0]["exit_code"] == 0
+    if delayed:
+        assert reviews[0].get("entry") is None
+    assert reviews and reviews[-1].get("entry") == entry
+    assert all(r["keyed_retries"]["minimum_cli_launches_per_method"] == 2 for r in reviews)
+    assert report(run)["status"] == "passed", report(run)
+    assert report(run)["repair_count"] == int(delayed)
+    assert len(reviews) == 1 + int(delayed)

@@ -70,8 +70,11 @@ pub(super) fn request(
                 "new effects. A rolled-back storage fault is not a business refusal."
             )
         });
-        if plan.cli_entry.is_some() {
+        if plan.requires_cli_launch() {
             rule["minimum_cli_launches_per_method"] = json!(2);
+            if plan.cli_entry.is_none() {
+                rule["unresolved_entry"] = json!(true);
+            }
         }
         description["keyed_retries"] = rule;
     }

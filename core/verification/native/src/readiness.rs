@@ -19,6 +19,75 @@ pub enum ReadinessGap {
     Both,
 }
 
+/// A readiness round can change test files. Carry the original required
+/// Python entry through the developer checkpoint without carrying any grant,
+/// launch count, test result or assertion. Fresh receipts are always checked.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReadinessEntry {
+    path: String,
+    assignment: String,
+}
+
+impl ReadinessEntry {
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn valid(&self) -> bool {
+        crate::path(&self.path)
+            && self.path.ends_with(".py")
+            && crate::hex_id(&self.assignment, "sha256:")
+    }
+}
+
+impl Plan {
+    /// If the launcher is not yet identified, ask for missing checks only
+    /// when every changed Python file is visible to the same developer.
+    pub fn cli_check_readable(&self, allowed: impl Fn(&str) -> bool) -> bool {
+        let current = |path: &str| {
+            self.readable.contains(path)
+                && self.snapshot.manifest.files.contains_key(path)
+                && allowed(path)
+        };
+        match self.cli_entry.as_deref() {
+            Some(path) => current(path),
+            None => {
+                self.permits_cli_inference()
+                    && self
+                        .changed_paths
+                        .iter()
+                        .filter(|p| p.ends_with(".py"))
+                        .all(|p| current(p))
+            }
+        }
+    }
+
+    pub fn readiness_entry(&self) -> Option<ReadinessEntry> {
+        let path = self.cli_entry.as_ref()?;
+        if !self.readable.contains(path) || !self.snapshot.manifest.files.contains_key(path) {
+            return None;
+        }
+        let scope = &self.scope;
+        let assignment = crate::digest(&serde_json::json!([
+            "readiness-entry/1",
+            scope.workspace_id,
+            scope.session_id,
+            scope.working_copy_id,
+            scope.development_id,
+            scope.run_id,
+            scope.generation,
+            self.developer,
+            self.original,
+            path
+        ]));
+        Some(ReadinessEntry {
+            path: path.clone(),
+            assignment,
+        })
+    }
+}
+
 #[derive(Default)]
 pub struct MissingEvidence {
     pub transition: BTreeSet<String>,
@@ -255,10 +324,8 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     }
     let transition = recovery(plan);
     let retries = plan.requires_independent
-        && plan.cli_entry.as_ref().is_some_and(|entry| {
-            plan.readable.contains(entry) && plan.snapshot.manifest.files.contains_key(entry)
-        })
-        && !plan.keyed_retries().is_empty();
+        && !plan.keyed_retries().is_empty()
+        && plan.cli_check_readable(|_| true);
     if !transition && !retries {
         return missing;
     }

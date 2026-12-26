@@ -299,16 +299,8 @@ pub(crate) async fn workspace_policy(
 async fn a_confirmed_goal_is_recovered_without_a_second_call_or_read() {
     fixture(false, async |host, lease, parent| {
         let cancel = Cancellation::new();
-        let first = review(
-            host,
-            &host.store,
-            lease.clone(),
-            parent,
-            &cancel,
-            None,
-            true,
-        )
-        .await?;
+        let cursor = Cursor::start(&lease.run_id, lease.generation, parent, true).unwrap();
+        let first = review(host, &host.store, lease.clone(), &cursor, &cancel, None).await?;
         assert!(matches!(
             first,
             Review::Decided(Decision {
@@ -316,7 +308,7 @@ async fn a_confirmed_goal_is_recovered_without_a_second_call_or_read() {
                 ..
             })
         ));
-        let repeated = review(host, &host.store, lease, parent, &cancel, None, true).await?;
+        let repeated = review(host, &host.store, lease, &cursor, &cancel, None).await?;
         assert_eq!(repeated, first);
         assert_eq!(host.tools.load(Ordering::SeqCst), 1);
         assert_eq!(host.requests.load(Ordering::SeqCst), 2);
@@ -328,14 +320,14 @@ async fn a_confirmed_goal_is_recovered_without_a_second_call_or_read() {
 #[tokio::test]
 async fn repeated_prohibited_writes_do_not_reach_the_host() {
     fixture(true, async |host, lease, parent| {
+        let cursor = Cursor::start(&lease.run_id, lease.generation, parent, true).unwrap();
         let decision = review(
             host,
             &host.store,
             lease,
-            parent,
+            &cursor,
             &Cancellation::new(),
             None,
-            true,
         )
         .await?;
         assert!(matches!(

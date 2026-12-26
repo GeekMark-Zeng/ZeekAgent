@@ -21,6 +21,27 @@ fn pending() -> Cursor {
     cursor
 }
 
+#[test]
+fn applying_new_user_input_drops_the_previous_entry_constraint() {
+    let mut state = pending().checkpoint().unwrap();
+    state["readiness_entry"] = json!({
+        "path": "tools/main.py", "assignment": format!("sha256:{}", "1".repeat(64))
+    });
+    let mut cursor = Cursor::resume(state, "run", 1, "developer").unwrap();
+    assert_eq!(cursor.readiness_entry().unwrap().path(), "tools/main.py");
+    cursor.input_changed().unwrap();
+    assert!(restore(&cursor).readiness_entry().is_none());
+}
+
+#[test]
+fn a_checkpoint_cannot_nominate_an_entry_outside_the_workspace() {
+    let mut state = pending().checkpoint().unwrap();
+    state["readiness_entry"] = json!({
+        "path": "../main.py", "assignment": format!("sha256:{}", "1".repeat(64))
+    });
+    assert!(Cursor::resume(state, "run", 1, "developer").is_err());
+}
+
 fn restore(cursor: &Cursor) -> Cursor {
     Cursor::resume(cursor.checkpoint().unwrap(), "run", 1, "developer").unwrap()
 }

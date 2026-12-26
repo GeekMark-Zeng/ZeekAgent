@@ -296,10 +296,9 @@ pub async fn deliver(
             engine,
             store,
             frame.owner.clone(),
-            &frame.invocation,
+            &frame.cursor,
             stop,
             None,
-            frame.cursor.readiness_available(),
         )
         .await
         .map(Some)
@@ -334,10 +333,10 @@ pub async fn deliver(
             let checked = checked?;
             let not_selected = matches!(checked, Some(crate::review::Review::NotSelected));
             let decision = match checked {
-                Some(crate::review::Review::EntryIncomplete(gap)) => {
+                Some(crate::review::Review::EntryIncomplete(gap, entry)) => {
                     frame
                         .cursor
-                        .note_readiness_gap(gap, None)
+                        .return_for_checks(gap, None, entry)
                         .map_err(|_| invalid())?;
                     save(db, &req, &frame)?;
                     return Ok(Some(frame));

@@ -7,13 +7,14 @@ use verification::{Materialized, ReviewRequest};
 use zeekagent_model_api::{Completion, Content, Message, Parameter, ToolDefinition};
 use zeekagent_model_api::{ModelRequest, ModelResponse, ToolCall};
 use zeekagent_models::client::Cancellation;
+use zeekagent_runtime::Cursor;
 use zeekagent_storage::{
     Error, Result, Store,
     execution::{self, Lease},
     verification::{self, Decision, Next},
 };
 use zeekagent_tools::{Mode, Surface};
-use zeekagent_verification::{digest, parse_submission, submission_schema};
+use zeekagent_verification::{ReadinessEntry, digest, parse_submission, submission_schema};
 mod configured;
 mod journal;
 mod offers;
@@ -79,13 +80,21 @@ async fn resolve(
     store: &Store,
     lease: Arc<Lease>,
     actor: &str,
+    entry: Option<&ReadinessEntry>,
 ) -> Result<Materialized> {
     let scope = host.snapshot(lease.clone()).await?;
     let req = call(store, "prepareReview");
     let actor = actor.to_owned();
+    let bound_path = entry.map(|pin| pin.path().to_owned());
     let selected = store
         .write(move |db| {
-            let requirements = verification::required_for_run(db, &req, &lease)?;
+            let mut requirements = verification::required_for_run(db, &req, &lease)?;
+            if let Some(path) = bound_path {
+                if !scope.readable.contains(&path) {
+                    return Err(invalid());
+                }
+                requirements.cli_entry = Some(path);
+            }
             verification::prepare(
                 db,
                 &req,
@@ -102,7 +111,11 @@ async fn resolve(
             )
         })
         .await?;
-    selected.inspect(store).await
+    let view = selected.inspect(store).await?;
+    if entry.is_some() && view.plan().readiness_entry().as_ref() != entry {
+        return Err(invalid());
+    }
+    Ok(view)
 }
 
 fn context(view: &Materialized) -> String {
@@ -280,7 +293,7 @@ async fn independent(
     if admission.snapshot["status"] != "running" {
         return Err(invalid());
     }
-    let review = resolve(host, store, lease.clone(), actor).await?;
+    let review = resolve(host, store, lease.clone(), actor, None).await?;
     let expected = context(&review);
     let submitted = ask(host, store, lease.clone(), &review, cancel).await?;
     drop(review);
@@ -289,13 +302,13 @@ async fn independent(
     }
     // A second real snapshot also fences path, generation, authority, inputs,
     // model policy and execution environment changed during the review.
-    let current = resolve(host, store, lease.clone(), actor).await?;
+    let current = resolve(host, store, lease.clone(), actor, None).await?;
     if context(&current) != expected {
         return Err(invalid());
     }
     match conclude(store, lease.clone(), current, submitted, true).await {
         Err(e) if e.status == 422 => {
-            let fresh = resolve(host, store, lease.clone(), actor).await?;
+            let fresh = resolve(host, store, lease.clone(), actor, None).await?;
             if context(&fresh) != expected {
                 return Err(invalid());
             }
@@ -308,7 +321,7 @@ async fn independent(
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Review {
     NotSelected,
-    EntryIncomplete(zeekagent_verification::ReadinessGap),
+    EntryIncomplete(zeekagent_verification::ReadinessGap, Option<ReadinessEntry>),
     Decided(Decision),
 }
 
@@ -316,15 +329,15 @@ pub(crate) async fn review(
     host: &impl ReviewHost,
     store: &Store,
     lease: Arc<Lease>,
-    parent: &str,
+    cursor: &Cursor,
     cancel: &Cancellation,
     report: Option<Value>,
-    readiness: bool,
 ) -> Result<Review> {
     if cancel.cancelled() {
         return Err(invalid());
     }
-    let initial = resolve(host, store, lease.clone(), parent).await?;
+    let parent = cursor.actor();
+    let initial = resolve(host, store, lease.clone(), parent, cursor.readiness_entry()).await?;
     if initial.plan().report_limit().is_some() {
         let blocked = prompt::block(
             "The report format cannot represent every required observation or path. All changes were preserved.",
@@ -339,7 +352,7 @@ pub(crate) async fn review(
     if initial.skip_project_review() {
         return Ok(Review::NotSelected);
     }
-    let initial = if readiness
+    let initial = if cursor.readiness_available()
         && host.python_validation()
         && report.as_ref().is_none_or(|v| v["status"] == "passed")
     {
@@ -350,7 +363,7 @@ pub(crate) async fn review(
             return Err(invalid());
         }
         if let Some(gap) = missing {
-            return Ok(Review::EntryIncomplete(gap));
+            return Ok(Review::EntryIncomplete(gap, view.plan().readiness_entry()));
         }
         view
     } else {

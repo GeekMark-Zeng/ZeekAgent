@@ -73,12 +73,7 @@ impl Materialized {
                     .any(|scope| scope.writable(path, FileEffect::Write, false))
         };
         paths.transition.retain(permitted);
-        if self
-            .plan()
-            .cli_entry
-            .as_ref()
-            .is_some_and(|entry| read.readable(entry))
-        {
+        if self.plan().cli_check_readable(|path| read.readable(path)) {
             paths.cli_retries.retain(permitted);
         } else {
             paths.cli_retries.clear();

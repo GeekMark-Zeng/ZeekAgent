@@ -161,6 +161,107 @@ async fn keyed_retries_without_cli_launches_return_once_even_when_recovery_is_co
     .await
 }
 
+#[tokio::test]
+async fn a_relative_launch_cannot_supply_a_path_for_the_formal_obligation() {
+    let relative = SCRIPT_CHECK.replace("str(ROOT / 'order.py')", "'order.py'");
+    assignment(
+        "Build a CLI. Make retries idempotent and reject changed payloads under the same key.",
+        &[
+            ("order.py", "print('saved')\n"),
+            ("other.py", "print('saved')\n"),
+            ("test_change.py", &relative),
+        ],
+        async |engine, frame| {
+            let next = journal::deliver(engine, frame, &Cancellation::new())
+                .await?
+                .unwrap();
+            assert!(next.cursor.readiness_entry().is_none());
+            let state = next.cursor.checkpoint().unwrap();
+            assert!(matches!(
+                state["readiness"].as_str(),
+                Some("pending_cli_retries" | "pending_both")
+            ));
+            Ok(())
+        },
+    )
+    .await;
+}
+
+const SCRIPT_CHECK: &str = r#"import subprocess, sys, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent
+class Checks(unittest.TestCase):
+    def test_rejected(self):
+        cmd = [sys.executable, '-B', str(ROOT / 'order.py')]
+        result = subprocess.run(cmd, capture_output=True)
+        self.assertEqual(result.stdout.strip(), b'saved')
+"#;
+
+async fn revised_delivery(replacement: &str, selector: &str) {
+    assignment(
+        "Build a CLI. Make retries idempotent and reject changed payloads under the same key.",
+        &[
+            ("order.py", "print('saved')\n"),
+            ("other.py", "print('saved')\n"),
+            ("test_change.py", SCRIPT_CHECK),
+        ],
+        async |engine, frame| {
+            let cancel = Cancellation::new();
+            let mut next = journal::deliver(engine, frame, &cancel)
+                .await?
+                .expect("the command needs a retry check");
+            let owner = next.owner.clone();
+            let state = engine.store.read(move |db| {
+                Ok(execution::checkpoint(db, &owner)?.unwrap()["state"].clone())
+            }).await?;
+            assert_eq!(state["readiness_entry"]["path"], "order.py", "gap: {}", state["readiness"]);
+            next.cursor = Cursor::resume(state, &next.owner.run_id, next.owner.generation, &next.invocation).unwrap();
+            let adjusted = SCRIPT_CHECK.replace("order.py", replacement) + "\n";
+            for (key, name, args) in [
+                ("update", "write_file", json!({"path":"test_change.py", "content":adjusted,
+                    "expected_digest":zeekagent_verification::bytes_digest(SCRIPT_CHECK.as_bytes())})),
+                ("rerun", "run_validation", json!({"program":"python",
+                    "argv":["-B","-m","unittest","-v",selector],
+                    "input_paths":["order.py","other.py","test_change.py"]})),
+            ] {
+                let action = ToolCall {
+                    call_id: key.into(),
+                    name: name.into(),
+                    arguments: args.as_object().unwrap().clone(),
+                };
+                let result = TaskHost::inspect(
+                    engine, next.owner.clone(), &next.invocation, &action, key, &cancel
+                ).await?;
+                assert!(result["error"].is_null(), "{name}: {result}");
+                if name == "run_validation" {
+                    assert_eq!(result["exit_code"],0,"{result}");
+                }
+            }
+            draft(&mut next.cursor);
+            reaches_review(engine, next).await?;
+            engine.store.read(move |db| {
+                let entry: Option<String> = db.query_row(
+                    "SELECT json_extract(document_json,'$.requirements.cli_entry')
+                     FROM zeek_verification_reviews ORDER BY ordinal LIMIT 1",
+                    [], |row| row.get(0)
+                )?;
+                assert_eq!(entry.as_deref(), Some("order.py"));
+                Ok(())
+            }).await
+        },
+    ).await;
+}
+
+#[tokio::test]
+async fn a_selective_rerun_after_resume_does_not_drop_the_required_entry() {
+    revised_delivery("order.py", "test_change.Checks.test_rejected").await
+}
+
+#[tokio::test]
+async fn a_rewritten_suite_cannot_redirect_the_preflight_entry_after_resume() {
+    revised_delivery("other.py", "test_change").await
+}
+
 async fn revisit_once(engine: &Runs, frame: Frame) -> Result<()> {
     let owner = frame.owner.clone();
     let mut next = journal::deliver(engine, frame, &Cancellation::new())
