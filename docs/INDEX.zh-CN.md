@@ -37,6 +37,7 @@ reviewed: 2026-12-26
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 6b386c57ed9c |
+| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 77153f584397 |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f1a9b18e846b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 0ded4dc4e4f5 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
@@ -91,5 +92,5 @@ reviewed: 2026-12-26
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-22 | 83c504280e6a |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 57a1d6d43f6a |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | bce852a67c84 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |
