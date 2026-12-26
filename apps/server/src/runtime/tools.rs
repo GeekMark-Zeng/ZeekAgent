@@ -93,7 +93,9 @@ impl Runs {
                     review: workspace,
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: local && command,
-                    command,python,
+                    command: if local {command} else {cfg!(windows) && workspace && owner.run["execution_limit"].is_null()},
+                    container:owner.configuration["execution_mode"]=="isolated",
+                    python:local && python,
                     single: owner.configuration["harness"]["mode"] == "sim",
                     workspace,
                     external_reads: effects::external::eligible(&owner)

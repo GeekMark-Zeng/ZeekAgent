@@ -50,6 +50,53 @@ fn captured(db: &Connection, operation: &str, settled: bool) -> Result<bool> {
     })
 }
 
+/// A denied file proposal is retained for audit. It has no active write
+/// only when this exact tool call has already published an unbound failure
+/// and no part of the original effect was admitted or scheduled.
+fn declined_before_dispatch(db: &Connection, run: &Run, op: &Value) -> Result<bool> {
+    let action = &op["normalized_action"];
+    if op["status"] != "not_started"
+        || run.snapshot["graph_version"] != "zeek-native-v1"
+        || !run.config["historical_boundary"].is_null()
+        || action["adapter"] != action["tool"]
+        || !matches!(
+            action["tool"].as_str(),
+            Some("write_file" | "edit_file" | "delete_file")
+        )
+        || !action["request_digest"].is_string()
+        || !action["scope_digest"].is_string()
+    {
+        return Ok(false);
+    }
+    Ok(db.prepare_cached(
+        "SELECT 1 FROM zeek_operations o JOIN zeek_attempts t
+             ON t.run_id=o.run_id AND t.execution_key=o.logical_key
+            AND t.invocation_id=json_extract(o.snapshot_json,'$.invocation_id')
+         JOIN zeek_messages m ON m.attempt_id=t.id AND m.invocation_id=t.invocation_id
+         WHERE o.id=? AND o.run_id=? AND o.generation=? AND o.status='not_started'
+           AND o.claim_token IS NULL AND json_type(o.snapshot_json,'$.result')='null'
+           AND t.kind='tool' AND t.status='failed' AND json_extract(t.snapshot_json,'$.error.code')='tool_failed'
+           AND json_type(t.snapshot_json,'$.tool_execution.operation_id')='null'
+           AND m.role='tool' AND m.status='completed' AND m.owner_session_id=? AND m.turn_id=?
+           AND json_array_length(m.content_json)=1 AND json_extract(m.content_json,'$[0].type')='tool_result'
+           AND json_extract(m.content_json,'$[0].tool_call_id')=
+               json_extract(t.snapshot_json,'$.tool_execution.tool_call_id')
+           AND json_extract(m.content_json,'$[0].tool_name')=json_extract(t.snapshot_json,'$.tool_execution.tool_name')
+           AND json_type(m.content_json,'$[0].data.failed')='true'
+           AND json_extract(m.content_json,'$[0].data.status')='error'
+           AND json_extract(m.content_json,'$[0].data.tool')=json_extract(o.snapshot_json,'$.normalized_action.tool')
+           AND json_type(m.content_json,'$[0].data.operation_id')='null'
+           AND NOT EXISTS(SELECT 1 FROM zeek_history_runs WHERE run_id=o.run_id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_effect_permits WHERE operation_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_approvals WHERE operation_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_file_intents WHERE operation_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_capture_links WHERE operation_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_processes WHERE operation_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_write_owners WHERE operation_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM zeek_operation_resolutions WHERE operation_id=o.id)"
+    )?.exists(params![field(op,"id")?,run.id,run.generation,run.session,run.turn])?)
+}
+
 /// Wake the change inspector only for the current session's authoritative
 /// workspace. On replay, the transactional notification key suppresses duplicates.
 pub fn notify_changes(db: &Connection, req: &Call, operation: &Value) -> Result<()> {
@@ -58,6 +105,9 @@ pub fn notify_changes(db: &Connection, req: &Call, operation: &Value) -> Result<
     };
     let id = field(operation, "id")?;
     let status = field(operation, "status")?;
+    if operation["normalized_action"]["kind"] == "container_command" && status != "unknown" {
+        return Ok(());
+    }
     if !matches!(status, "succeeded" | "failed" | "unknown")
         || (!direct(operation) && !captured(db, id, status != "unknown")?)
     {
@@ -349,6 +399,7 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
         for row in q.query_map([&run.id, copy], |r| r.get::<_, String>(0))? {
             let op = effects::get(db, &row?)?;
             if !eligible(db, &op, copy)?
+                || declined_before_dispatch(db, run, &op)?
                 || op["target"]
                     .get("workspace_id")
                     .is_some_and(|v| v.as_str() != run.workspace.as_deref())
@@ -365,6 +416,16 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
         }
         for op in effects {
             let id = field(&op, "id")?;
+            // Isolated command snapshots record the enclosing project
+            // boundary. Only the journaled publications are its edits.
+            if op["normalized_action"]["kind"] == "container_command" {
+                match field(&op, "status")? {
+                    "unknown" => unknown += 1,
+                    "not_started" | "running" => active += 1,
+                    _ => (),
+                }
+                continue;
+            }
             if published.contains(id) {
                 continue;
             }

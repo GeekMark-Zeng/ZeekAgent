@@ -98,11 +98,44 @@ pub enum Mode {
 
 static EXPLICIT_VERIFICATION: LazyLock<Entry> = LazyLock::new(|| definitions::verification(false));
 
+static ISOLATED_COMMAND: LazyLock<Entry> = LazyLock::new(|| {
+    let mut parameters = CATALOG["run_shell"].parameters.clone();
+    let props = parameters["properties"].as_object_mut().unwrap();
+    for key in [
+        "write_paths",
+        "input_paths",
+        "justification",
+        "sandbox_permissions",
+    ] {
+        props.remove(key);
+    }
+    props.insert(
+        "shell".into(),
+        json!({"type":"string","enum":["default","sh","bash"]}),
+    );
+    props.insert("network_targets".into(),json!({"type":"array","maxItems":64,
+        "description":"Optional exact destinations. Each needs approval. Egress is denied otherwise.",
+        "items":{"type":"object","required":["host","port"],"additionalProperties":false,"properties":{
+            "host":{"type":"string","minLength":1,"maxLength":253},
+            "port":{"type":"integer","minimum":1,"maximum":65535},
+            "allow_private":{"type":"boolean"}
+        }}
+    }));
+    parameters.as_object_mut().unwrap().remove("if");
+    parameters.as_object_mut().unwrap().remove("then");
+    Entry::from_schema(
+        "run_shell",
+        "Run a program with argv or a literal sh command in the selected Linux image. Use a relative cwd.",
+        parameters,
+    )
+});
+
 #[derive(Clone)]
 pub struct Surface {
     mode: Mode,
     abbreviate: bool,
     python: bool,
+    container: bool,
     available: BTreeSet<String>,
     selected: BTreeSet<String>,
     extensions: Extensions,
@@ -241,7 +274,21 @@ impl Surface {
         self
     }
 
+    pub fn with_container(mut self, enabled: bool) -> Self {
+        self.container = enabled;
+        if enabled {
+            for name in ["run_validation", "run_browser"] {
+                self.available.remove(name);
+                self.selected.remove(name);
+            }
+        }
+        self
+    }
+
     fn entry(&self, name: &str) -> &Entry {
+        if name == "run_shell" && self.container {
+            return &ISOLATED_COMMAND;
+        }
         if name == "submit_verification" && !self.abbreviate {
             return &EXPLICIT_VERIFICATION;
         }
@@ -268,6 +315,7 @@ impl Surface {
             mode,
             abbreviate: true,
             python: false,
+            container: false,
             available,
             selected,
             extensions: Default::default(),
@@ -330,7 +378,11 @@ impl Surface {
                     .into_iter()
                     .filter_map(|(k, v)| self.selected.contains(k).then_some(v))
                     .collect();
-                tool.description="Choose validation for an offline frozen test with input_paths. Workspace commands require explicit target workspace.".into();
+                tool.description = if self.container {
+                    "Use target workspace and direct program arguments in the selected Linux image. Default network access is denied."
+                } else {
+                    "Choose validation for an offline frozen test with input_paths. Workspace commands require explicit target workspace."
+                }.into();
                 // The compact alias uses direct argv throughout. Literal shell
                 // syntax belongs to the standard tool, not to validation.
                 if name == "run_shell" {
@@ -342,11 +394,12 @@ impl Surface {
                     props.remove("shell");
                 }
                 tool.parameters["properties"]["target"] = json!({"type":"string","enum":modes});
-                tool.parameters["required"] = match modes.as_slice() {
+                let required = match modes.as_slice() {
                     ["workspace"] => json!(["program", "argv", "target"]),
                     ["validation"] if !self.python => json!(["program", "argv", "input_paths"]),
                     _ => json!(["program", "argv"]),
                 };
+                tool.parameters.insert("required".into(), required);
                 if self.python && self.selected.contains("run_validation") {
                     tool.description.push_str(" Verbose Python unittest can use an explicit relative cwd as its only input tree when input_paths is omitted.");
                 }

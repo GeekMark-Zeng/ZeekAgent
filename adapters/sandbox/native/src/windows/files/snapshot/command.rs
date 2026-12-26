@@ -12,7 +12,7 @@ pub(super) struct Target {
     binding: FileBinding,
 }
 
-fn entry<'a>(manifest: &'a SnapshotManifest, path: &str) -> Option<&'a ManifestEntry> {
+pub(super) fn entry<'a>(manifest: &'a SnapshotManifest, path: &str) -> Option<&'a ManifestEntry> {
     manifest
         .files
         .binary_search_by(|item| item.path.as_str().cmp(path))
@@ -196,13 +196,17 @@ pub struct CommandOutput {
 /// Only the exact bytes read back from an admitted command become a
 /// mutation. Publication still requires a fresh per-file authorization.
 pub struct PublishedFile {
-    path: String,
-    binding: FileBinding,
-    before: Option<String>,
-    after: Option<Vec<u8>>,
+    pub(super) path: String,
+    pub(super) binding: FileBinding,
+    pub(super) before: Option<String>,
+    pub(super) after: Option<Vec<u8>>,
+    pub(super) owner: Binding,
 }
 
 impl PublishedFile {
+    pub fn belongs_to(&self, owner: &Binding) -> bool {
+        self.owner == *owner
+    }
     pub fn path(&self) -> &str {
         &self.path
     }
@@ -349,6 +353,7 @@ impl CommandOutput {
             changed.push(PublishedFile {
                 path: path.into(),
                 binding: guard.binding,
+                owner: self.owner.clone(),
                 before: expected,
                 after: bytes,
             });

@@ -18,6 +18,8 @@ use super::{Files, Guard, OpenAs, Pins, Prepared, WorkspaceIdentity, tree};
 use crate::{Access, CommandRequest, Error, PreparedCommand, Result, Sandbox, StopToken, text};
 mod command;
 pub use command::{CommandOutput, PublishedFile, ScopedCommand};
+mod container;
+pub use container::{ContainerOutput, ContainerSeal};
 
 const CACHE_DIRECTORIES: &[&str] = &[
     "/.zeek/.config-*.tmp",
@@ -274,6 +276,14 @@ impl Files {
     }
 }
 
+fn executable(path: &str) -> bool {
+    path.rsplit_once('.').is_some_and(|(_, suffix)| {
+        ["exe", "bat", "cmd", "com"]
+            .iter()
+            .any(|extension| suffix.eq_ignore_ascii_case(extension))
+    })
+}
+
 fn project(
     files: &Files,
     plan: &CaptureSettings,
@@ -340,11 +350,7 @@ fn project(
                 .open(root.join(&entry.path))?;
             file.write_all(&bytes)?;
         }
-        let executable = entry.path.rsplit_once('.').is_some_and(|(_, suffix)| {
-            ["exe", "bat", "cmd", "com"]
-                .iter()
-                .any(|extension| suffix.eq_ignore_ascii_case(extension))
-        });
+        let executable = executable(&entry.path);
         result.files.push(ManifestEntry {
             byte_length: entry.size,
             digest: text::digest(&bytes),
@@ -502,6 +508,20 @@ impl FrozenInputs {
             .binary_search_by(|file| file.path.as_str().cmp(path))
             .map_err(|_| Error::FileScope)?;
         self.read_manifest_file(&files[index], 16 * 1024 * 1024)
+    }
+
+    /// Return a single captured file to the container input channel.
+    /// Membership and owner checks precede each read. Recheck the bytes too.
+    pub fn container_resource(&self, owner: &Binding, path: &str) -> Result<Vec<u8>> {
+        self.check_owner(owner, "run_validation")?;
+        let entries = &self.0.manifest.files;
+        let index = entries
+            .binary_search_by(|f| f.path.as_str().cmp(path))
+            .map_err(|_| Error::FileScope)?;
+        self.read_manifest_file(
+            &entries[index],
+            self.0.settings.max_file_bytes.min(64 * 1024 * 1024),
+        )
     }
 
     fn read_manifest_file(&self, expected: &ManifestEntry, limit: usize) -> Result<Vec<u8>> {

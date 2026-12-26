@@ -1,5 +1,7 @@
 #![cfg(windows)]
 
+#[path = "files/container.rs"]
+mod container;
 #[path = "files/removal.rs"]
 mod removal;
 

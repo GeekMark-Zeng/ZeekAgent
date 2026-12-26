@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use zeekagent_security::{Effect, FileEffect, FileScope, PathTarget, PermissionLevel, Targets};
 use zeekagent_tools::Request;
+pub mod container;
 mod publication;
 pub use publication::Publication;
 #[cfg(windows)]
@@ -180,12 +181,7 @@ pub fn view(
             excluded.insert(path.to_lowercase());
         }
     }
-    let mut peers = db.prepare_cached(
-        "SELECT path_key FROM zeek_write_owners WHERE workspace_id=? AND development_id<>?
-         AND path_key NOT LIKE ':external:%'",
-    )?;
-    for item in peers.query_map(params![workspace, development], |r| r.get::<_, String>(0))? {
-        let path = item?;
+    for path in super::files::foreign_claims(db, lease)? {
         if path == "*" {
             return Err(denied());
         }

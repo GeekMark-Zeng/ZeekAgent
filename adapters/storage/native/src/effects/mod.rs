@@ -12,6 +12,7 @@ pub mod command_snapshot;
 pub mod external;
 mod files;
 pub mod host;
+pub mod isolation;
 pub(crate) mod job;
 mod ledger;
 pub(crate) mod mcp;

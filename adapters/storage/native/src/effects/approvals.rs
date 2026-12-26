@@ -300,17 +300,23 @@ pub(super) fn decide(db: &Connection, req: &Call) -> Result<Reply> {
     doc["version"] = json!(expected + 1);
     doc["updated_at"] = json!(req.now);
     doc["status"] = json!(state);
+    let grant_id = (scope != "none")
+        .then(|| grant(db, req, &op, scope))
+        .transpose()?;
+    let mut resolved = req.body.clone();
+    // A confirmed request must follow its own grant even when another grant
+    // for the same destination exists. Never trust a caller-provided id.
+    if op["normalized_action"]["kind"] == "container_network" {
+        resolved["issued_grant_id"] = json!(grant_id);
+    }
     if db.execute(
         "UPDATE zeek_approvals SET version=version+1,status=?,snapshot_json=?,decision_json=?
         WHERE id=? AND version=? AND status='pending' AND decision_json IS NULL",
-        params![state, doc.to_string(), req.body.to_string(), id, expected],
+        params![state, doc.to_string(), resolved.to_string(), id, expected],
     )? != 1
     {
         return Err(changed());
     }
-    let grant_id = (scope != "none")
-        .then(|| grant(db, req, &op, scope))
-        .transpose()?;
     event(db, req, &op, &doc, "approval.resolved")?;
     let resume = if let Some(run) = op["run_id"].as_str() {
         execution::resume_approved(db, req, run)?;

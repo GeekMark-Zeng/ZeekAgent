@@ -1,7 +1,11 @@
 //! Group exact output mutations beneath a confirmed process exit. A
 //! partially applied group remains uncertain until manually reconciled.
 use super::*;
-use crate::effects::{self, Admission, Admitted, Outcome, Plan};
+#[cfg(windows)]
+use crate::effects::Plan;
+use crate::effects::{self, Admission, Admitted, Outcome};
+#[cfg(windows)]
+use rusqlite::OptionalExtension;
 
 fn value<'a>(v: &'a Value, name: &str) -> Result<&'a str> {
     v[name].as_str().ok_or_else(changed)
@@ -9,6 +13,10 @@ fn value<'a>(v: &'a Value, name: &str) -> Result<&'a str> {
 
 fn source(db: &Connection, req: &Call, lease: &Lease, id: &str) -> Result<Value> {
     let op = effects::get(db, id)?;
+    if op["normalized_action"]["kind"] == "container_command" {
+        super::container::source(db, req, lease, &op)?;
+        return Ok(op);
+    }
     if op["normalized_action"]["execution_scope"] != "command_snapshot"
         || !op["target"]["command_publication_id"].is_null()
         || op["normalized_action"]["adapter"] != "run_shell"
@@ -53,6 +61,26 @@ pub fn begin(
     let parent = source(db, req, lease, operation)?;
     let actor = value(&parent, "invocation_id")?;
     let action = &parent["normalized_action"];
+    let owner = effects::authority(db, req, lease, operation)?.binding;
+    let isolated = action["kind"] == "container_command";
+    let (before, after) = if isolated {
+        let (before, expected) = super::container::source(db, req, lease, &parent)?;
+        if expected != output_digest {
+            return Err(changed());
+        }
+        let after:String=db.prepare_cached(
+            "SELECT p.target_id FROM zeek_retention_pins p JOIN zeek_snapshots s ON s.id=p.target_id
+             WHERE p.owner_kind='operation' AND p.owner_id=? AND p.target_kind='snapshot'
+               AND p.reason='Isolated command tree' AND json_extract(s.snapshot_json,'$.manifest.digest')=?
+             GROUP BY p.owner_id HAVING count(*)=1"
+        )?.query_row(params![operation,output_digest],|r|r.get(0)).optional()?.ok_or_else(changed)?;
+        (before, after)
+    } else {
+        (
+            value(action, "before_snapshot_id")?.to_owned(),
+            value(action, "after_snapshot_id")?.to_owned(),
+        )
+    };
     if !db.prepare_cached(
         "SELECT 1 FROM zeek_retention_pins p JOIN zeek_snapshots s ON s.id=p.target_id
          JOIN zeek_capture_links c ON c.snapshot_id=s.id
@@ -60,11 +88,11 @@ pub fn begin(
            AND s.workspace_id=? AND c.run_id=? AND c.generation=? AND c.stage='current'
            AND json_extract(s.snapshot_json,'$.manifest.digest')=?"
     )?.exists(params![
-        operation,action["after_snapshot_id"].as_str(),lease.workspace_id,lease.run_id,lease.generation,output_digest,
+        operation,after,lease.workspace_id,lease.run_id,lease.generation,output_digest,
     ])? {
         return Err(changed());
     }
-    let context = json!({"mode":"trusted_local","working_copy_id":lease.working_copy_id,
+    let context = json!({"mode":parent["execution_context"]["mode"],"working_copy_id":lease.working_copy_id,
         "candidate_task_id":parent["execution_context"]["candidate_task_id"]});
     let mut plan = Vec::new();
     for item in files {
@@ -76,9 +104,11 @@ pub fn begin(
         } else {
             "write_file"
         };
-        if !action["write_paths"]
-            .as_array()
-            .is_some_and(|a| a.contains(&json!(path)))
+        if !item.belongs_to(&owner)
+            || !isolated
+                && !action["write_paths"]
+                    .as_array()
+                    .is_some_and(|a| a.contains(&json!(path)))
         {
             return Err(denied());
         }
@@ -95,6 +125,11 @@ pub fn begin(
         plan.push(target);
     }
     let key = format!("command-publication/{operation}");
+    let declared = if isolated {
+        json!(plan.iter().map(|f| &f["path"]).collect::<Vec<_>>())
+    } else {
+        action["write_paths"].clone()
+    };
     let barrier = effects::register(
         db,
         req,
@@ -104,8 +139,8 @@ pub fn begin(
             invocation: Some(actor),
             action: json!({"kind":"command_publication","tool":"apply_command_changes",
             "source_operation_id":operation,"source_digest":parent["action_digest"],
-            "before_snapshot_id":action["before_snapshot_id"],"after_snapshot_id":action["after_snapshot_id"],
-            "output_digest":output_digest,"write_paths":action["write_paths"],"outputs":plan}),
+            "before_snapshot_id":before,"after_snapshot_id":after,
+            "output_digest":output_digest,"write_paths":declared,"outputs":plan}),
             target: json!({"workspace_id":lease.workspace_id}),
             context: context.clone(),
             permission_epoch: execution::permission_revision(db, &lease.session_id)?,

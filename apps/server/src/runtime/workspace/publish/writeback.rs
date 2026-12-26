@@ -5,9 +5,9 @@ use command_snapshot::Publication;
 use effects::Outcome as State;
 
 pub(super) struct Checked {
-    files: native::Files,
-    digest: String,
-    changes: Vec<native::PublishedFile>,
+    pub(super) files: native::Files,
+    pub(super) digest: String,
+    pub(super) changes: Vec<native::PublishedFile>,
 }
 
 pub(super) async fn inspect(
@@ -110,7 +110,7 @@ async fn apply(
                 if stopped.is_cancelled() {
                     return Err(io::ErrorKind::Interrupted.into());
                 }
-                live.authority()
+                live.publication_authority()
             },
             |change, before, after| live.changing(change, before, after),
         )

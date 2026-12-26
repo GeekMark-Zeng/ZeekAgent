@@ -5,6 +5,8 @@ mod engine;
 pub use command::{CommandExit, CommandLimits, ExitReason, WorkspaceOutput};
 #[cfg(test)]
 mod guard;
+#[cfg(any(test, feature = "test-engine"))]
+pub mod peer;
 mod proxy;
 mod settings;
 mod supervisor;
@@ -97,19 +99,33 @@ pub trait Access: Send + Sync {
 impl Engine {
     pub async fn probe(&self, plan: &Plan) -> Result<()> {
         plan.validate()?;
+        self.image(
+            &plan.settings,
+            plan.identity.command(),
+            !plan.targets.is_empty(),
+        )
+        .await
+    }
+
+    pub async fn command_image(&self, settings: &Settings, routed: bool) -> Result<()> {
+        self.image(settings, true, routed).await
+    }
+
+    async fn image(&self, settings: &Settings, command: bool, routed: bool) -> Result<()> {
+        let image_id = settings.image()?;
         let info = self.request("GET", "/info", None, 200).await?;
         if info["OSType"] != "linux" {
             return Err(Error::Unsupported);
         }
-        let path = format!("/images/{}/json", plan.identity.image);
+        let path = format!("/images/{image_id}/json");
         let image = self.request("GET", &path, None, 200).await?;
         let config = &image["Config"];
-        if image["Id"] != plan.identity.image
+        if image["Id"] != image_id
             || image["Os"] != "linux"
             || config["Labels"]["org.zeekagent.mcp.guard"] != "1"
-            || plan.identity.command() && config["Labels"]["org.zeekagent.command.guard"] != "1"
+            || command && config["Labels"]["org.zeekagent.command.guard"] != "1"
             || !config["Volumes"].is_null() && config["Volumes"] != json!({})
-            || !plan.targets.is_empty() && config["Labels"]["org.zeekagent.mcp.proxy"] != "1"
+            || routed && config["Labels"]["org.zeekagent.mcp.proxy"] != "1"
         {
             return Err(Error::Unsupported);
         }

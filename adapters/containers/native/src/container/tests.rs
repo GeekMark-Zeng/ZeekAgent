@@ -1,6 +1,7 @@
 use super::*;
 mod commands;
 mod egress;
+use super::peer::{CONTAINER, EXEC, Fake, TOOL};
 use std::{
     path::PathBuf,
     sync::{
@@ -8,12 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream, duplex};
-
-const TOOL: &str = "/usr/local/bin/sample";
-const CONTAINER: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const EXEC: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-
+use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
 fn plan() -> Plan {
     let image = format!("sha256:{CONTAINER}");
     Plan {
@@ -134,182 +130,6 @@ impl Access for Policy {
     }
     fn read<'a>(&'a self, _file: &'a File) -> Pending<'a, Vec<u8>> {
         Box::pin(async { Ok(b"sample".to_vec()) })
-    }
-}
-
-#[derive(Default)]
-struct Scenario {
-    requests: Vec<String>,
-    definition: Option<Value>,
-    owner_changed: bool,
-    control: Vec<String>,
-    tool: Vec<Value>,
-    proxy: bool,
-    idle: bool,
-    command: Option<commands::Scenario>,
-}
-#[derive(Default, Clone)]
-struct Fake(Arc<Mutex<Scenario>>);
-
-impl Connector for Fake {
-    fn open(&self) -> Pending<'_, Box<dyn Pipe>> {
-        let peer = self.clone();
-        Box::pin(async move {
-            let (client, server) = duplex(8192);
-            tokio::spawn(async move {
-                let _ = peer.reply(server).await;
-            });
-            Ok(Box::new(client) as Box<dyn Pipe>)
-        })
-    }
-}
-
-async fn frame(socket: &mut BufReader<DuplexStream>, message: &Value) -> std::io::Result<()> {
-    let bytes = format!("{message}\n");
-    let sink = socket.get_mut();
-    for block in bytes.as_bytes().chunks(7) {
-        sink.write_all(&[1, 0, 0, 0]).await?;
-        sink.write_u32(block.len() as u32).await?;
-        sink.write_all(block).await?;
-    }
-    Ok(())
-}
-
-impl Fake {
-    async fn reply(&self, raw: DuplexStream) -> std::io::Result<()> {
-        let mut io = BufReader::new(raw);
-        let mut request = String::new();
-        io.read_line(&mut request).await?;
-        let raw = request.split_whitespace().nth(1).unwrap();
-        let path = raw.strip_prefix("/v1.43").unwrap();
-        let mut size = 0;
-        loop {
-            let mut header = String::new();
-            io.read_line(&mut header).await?;
-            if header == "\r\n" {
-                break;
-            }
-            if let Some(length) = header.strip_prefix("Content-Length: ") {
-                size = length.trim().parse().unwrap();
-            }
-        }
-        let mut bytes = vec![0u8; size];
-        io.read_exact(&mut bytes).await?;
-        let body = if size == 0 {
-            Value::Null
-        } else {
-            serde_json::from_slice(&bytes).unwrap()
-        };
-        self.0.lock().unwrap().requests.push(path.into());
-        if path.contains("/attach?") || path.ends_with("/start") && path.starts_with("/exec/") {
-            io.get_mut().write_all(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n").await?;
-            let guard = path.contains("/attach?");
-            let command = self.0.lock().unwrap().command;
-            if guard {
-                frame(&mut io, &json!({"guard":1})).await?;
-            } else if let Some(event) = command {
-                return event.output(&mut io).await;
-            } else if self.0.lock().unwrap().idle {
-                let notice =
-                    b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n";
-                let output = io.get_mut();
-                output.write_all(&[1, 0, 0]).await?;
-                tokio::time::sleep(Duration::from_millis(20)).await;
-                output.write_u8(0).await?;
-                output.write_u32(notice.len() as u32).await?;
-                output.write_all(&notice[..8]).await?;
-                tokio::time::sleep(Duration::from_millis(20)).await;
-                output.write_all(&notice[8..]).await?;
-            }
-            loop {
-                let mut line = String::new();
-                if io.read_line(&mut line).await? == 0 {
-                    return Ok(());
-                }
-                if guard {
-                    self.0.lock().unwrap().control.push(line.trim().to_owned());
-                    if line.trim() == "EXPORT"
-                        && let Some(event) = command
-                    {
-                        return event.export(&mut io).await;
-                    }
-                    if line.trim() == "READY" {
-                        frame(&mut io, &json!({"ready":true})).await?;
-                    }
-                    if line.trim() == "PING" {
-                        frame(&mut io, &json!({"alive":true})).await?;
-                    }
-                } else {
-                    let message: Value = serde_json::from_str(&line).unwrap();
-                    self.0.lock().unwrap().tool.push(message.clone());
-                    frame(
-                        &mut io,
-                        &json!({"id":message["id"],"jsonrpc":"2.0","result":{"ok":true}}),
-                    )
-                    .await?;
-                }
-            }
-        }
-        let (code, data) = {
-            let mut state = self.0.lock().unwrap();
-            if path == "/info" {
-                (200, json!({"OSType":"linux"}))
-            } else if path.starts_with("/images/") {
-                let proxy = if state.proxy { "1" } else { "0" };
-                (
-                    200,
-                    json!({"Id":format!("sha256:{CONTAINER}"),"Os":"linux",
-                    "Config":{"Labels":{"org.zeekagent.mcp.guard":"1","org.zeekagent.mcp.proxy":proxy,
-                        "org.zeekagent.command.guard":if state.command.is_some() {"1"} else {"0"}}}}),
-                )
-            } else if path.starts_with("/containers/create?") {
-                assert!(!body.to_string().contains("only-for-the-child"));
-                state.definition = Some(body);
-                (201, json!({"Id":CONTAINER,"Warnings":[]}))
-            } else if path == format!("/exec/{EXEC}/json") {
-                (200, state.command.unwrap().exit())
-            } else if path.ends_with("/json") && state.definition.is_none() {
-                (404, json!({}))
-            } else if path.ends_with("/json") {
-                let mut config = state.definition.clone().unwrap();
-                let name = format!(
-                    "/{}",
-                    config["Labels"]["zeek.environment"].as_str().unwrap()
-                );
-                if state.owner_changed {
-                    config["Labels"]["zeek.operation"] = json!("different");
-                }
-                (
-                    200,
-                    json!({"Id":CONTAINER,"Name":name,"Image":config["Image"],"Config":config,
-                    "HostConfig":config["HostConfig"],"State":{"Running":false},"Mounts":[]}),
-                )
-            } else if path.ends_with("/exec") {
-                assert_eq!(body["Cmd"], json!([TOOL, "sample argument"]));
-                if state.command.is_some() {
-                    assert_eq!(body["Env"], json!([]));
-                    assert_eq!(body["AttachStdin"], false);
-                } else {
-                    assert_eq!(body["Env"], json!(["LABEL=only-for-the-child"]));
-                }
-                assert_eq!(body["Privileged"], false);
-                assert_eq!(body["User"], "1000:1000");
-                (201, json!({"Id":EXEC}))
-            } else {
-                assert!(path.ends_with("/start") || request.starts_with("DELETE "));
-                (204, Value::Null)
-            }
-        };
-        let data = if code == 204 {
-            String::new()
-        } else {
-            data.to_string()
-        };
-        let headers = format!(
-            "HTTP/1.1 {code} OK\r\nContent-Length: {}\r\n\r\n{data}",
-            data.len()
-        );
-        io.get_mut().write_all(headers.as_bytes()).await
     }
 }
 

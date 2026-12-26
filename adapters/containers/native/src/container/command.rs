@@ -13,7 +13,9 @@ pub struct CommandLimits {
 }
 
 impl CommandLimits {
-    fn check(&self, plan: &Plan) -> Result<()> {
+    pub fn validate(&self, plan: &Plan, inputs: &Inputs) -> Result<()> {
+        plan.validate()?;
+        inputs.validate(&plan.settings, &plan.cwd)?;
         if !plan.identity.command()
             || self.timeout.is_zero()
             || self.timeout > Duration::from_secs(3600)
@@ -220,9 +222,7 @@ impl Engine {
         access: Arc<dyn Access>,
         stop: impl Future<Output = ()>,
     ) -> Result<CommandExit> {
-        plan.validate()?;
-        inputs.validate(&plan.settings, &plan.cwd)?;
-        limits.check(&plan)?;
+        limits.validate(&plan, &inputs)?;
         access.check().await?;
         self.probe(&plan).await?;
         let mut cleanup = Cleanup::default();

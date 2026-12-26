@@ -548,6 +548,85 @@ async fn a_delivery_keeps_its_exact_message_and_files_across_later_writes() {
 }
 
 #[tokio::test]
+async fn only_a_complete_unbound_refusal_can_retire_a_proposed_file_change() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        svc.write(move |db, req| {
+            let owner = execution::begin_invocation(
+                db, req, &lease, &InvocationSpec::main("main", "fixture/model"),
+            )?;
+            let actor = owner.snapshot["id"].as_str().unwrap();
+            let op = effects::register(db, req, Owner::Run(&lease), effects::Plan {
+                key: "write",
+                invocation: Some(actor),
+                action: json!({"tool":"write_file","adapter":"write_file","arguments":{"path":"note.txt"},
+                    "scope_digest":effects::digest(&json!({}))?,"request_digest":effects::digest(&json!("test"))?}),
+                target: json!({"workspace_id":lease.workspace_id,"path":"note.txt"}),
+                context: json!({"working_copy_id":lease.working_copy_id,"mode":"trusted_local"}),
+                permission_epoch: 1,
+            })?;
+            let id = op["id"].as_str().unwrap();
+            let changes = || execution::recorded_changes(db, &lease.run_id);
+            let attempt = execution::begin_attempt(
+                db, req, &lease, &AttemptSpec::tool(actor, "write").for_call("request", "write"),
+            )?;
+            let attempt = attempt.snapshot["id"].as_str().unwrap();
+            execution::finish_attempt(db, req, &lease, attempt, "failed", None,
+                Some(json!({"code":"tool_failed"})))?;
+            assert_eq!(changes()?["active_operations"], 1);
+            execution::publish_message(db, req, &lease, attempt, "tool", vec![json!({
+                "type":"tool_result","tool_call_id":"request","tool_name":"write",
+                "data":{"tool":"write_file","failed":true,"status":"error","operation_id":null}
+            })])?;
+            assert_eq!(changes()?["active_operations"], 0);
+            // Restart evidence can outlive an otherwise identical failed tool call.
+            // Install each record independently in the fixture's writer transaction.
+            for (evidence, statement) in [
+                ("permit", "INSERT INTO zeek_effect_permits(operation_id,invocation_id,attempt_id,
+                     native_digest,permission_revision,read_only)
+                     SELECT ?1,invocation_id,id,'fixture',1,0 FROM zeek_attempts WHERE execution_key='write'"),
+                ("approval", "INSERT INTO zeek_approvals(id,version,operation_id,request_version,
+                     run_id,status,snapshot_json)
+                     SELECT 'pending',1,id,1,run_id,'pending','{}' FROM zeek_operations WHERE id=?1"),
+                ("intent", "INSERT INTO zeek_file_intents(operation_id,path,before_digest,
+                     before_artifact_id,recovery_json)
+                     SELECT ?1,'note.txt',json_extract(snapshot_json,'$.digest'),id,'{}' FROM zeek_artifacts LIMIT 1"),
+                ("snapshot", "INSERT INTO zeek_capture_links(snapshot_id,working_copy_id,run_id,generation,
+                     stage,operation_id,owner_digest,created_at)
+                     SELECT s.id,json_extract(o.snapshot_json,'$.execution_context.working_copy_id'),
+                     o.run_id,o.generation,'before',o.id,'fixture',o.created_at
+                     FROM zeek_operations o CROSS JOIN zeek_snapshots s WHERE o.id=?1 LIMIT 1"),
+                ("history", "INSERT INTO zeek_history_runs
+                     SELECT r.id,r.session_id,r.config_snapshot_id,'origin','config',1,'held'
+                     FROM zeek_runs r JOIN zeek_operations o ON o.run_id=r.id WHERE o.id=?1"),
+                ("dispatch", "INSERT INTO zeek_processes(id,version,created_at,updated_at,run_id,
+                     operation_id,status,snapshot_json) SELECT 'starting',1,created_at,updated_at,run_id,id,
+                     'starting','{}' FROM zeek_operations WHERE id=?1"),
+                ("resolution", "INSERT INTO zeek_operation_resolutions VALUES('resolution',?1,'{}')"),
+                ("bound message", "UPDATE zeek_messages SET content_json=json_set(content_json,
+                     '$[0].data.operation_id',?1) WHERE role='tool'"),
+                ("ambiguous receipt", "UPDATE zeek_messages SET content_json=json_remove(content_json,
+                     '$[0].data.operation_id') WHERE role='tool' AND ?1 IS NOT NULL"),
+                ("different result", "UPDATE zeek_messages SET content_json=json_set(content_json,
+                     '$[0].data.status','starting') WHERE role='tool' AND ?1 IS NOT NULL"),
+                ("another tool", "UPDATE zeek_messages SET content_json=json_set(content_json,'$[0].tool_name','edit')
+                     WHERE role='tool' AND attempt_id IN (SELECT t.id FROM zeek_attempts t JOIN zeek_operations o
+                     ON o.run_id=t.run_id AND o.logical_key=t.execution_key WHERE o.id=?1)"),
+            ] {
+                db.execute_batch("SAVEPOINT evidence")?;
+                assert_eq!(db.execute(statement, [id])?, 1, "{evidence}");
+                assert_eq!(changes()?["active_operations"], 1, "{evidence}");
+                db.execute_batch("ROLLBACK TO evidence; RELEASE evidence")?;
+            }
+            db.execute("UPDATE zeek_operations SET status='unknown',
+                snapshot_json=json_set(snapshot_json,'$.status','unknown') WHERE id=?1", [id])?;
+            assert_eq!(changes()?["unknown_operations"], 1);
+            Ok(())
+        }).await
+    }).await
+}
+
+#[tokio::test]
 async fn a_native_file_write_uses_only_the_bound_receipt_artifacts() {
     use zeekagent_storage::{artifacts, effects::Plan};
     setup(async|svc|{

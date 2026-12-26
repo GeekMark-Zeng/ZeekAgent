@@ -69,67 +69,7 @@ fn a_command_has_an_independent_label_namespace() {
     );
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Scenario {
-    Completed,
-    Truncated,
-    InvalidFrame,
-    Oversized,
-    Alias,
-    WrongOwner,
-    Slow,
-    ShortFile,
-}
-
-impl Scenario {
-    pub(super) async fn output(self, io: &mut BufReader<DuplexStream>) -> std::io::Result<()> {
-        let sink = io.get_mut();
-        if matches!(self, Self::Slow) {
-            sink.read_to_end(&mut Vec::new()).await?;
-            return Ok(());
-        }
-        for (channel, data) in [(1u8, &b"{\"complete\":true}\n"[..]), (2, &[255, 0, 27][..])] {
-            sink.write_all(&[channel, 0]).await?;
-            sink.write_all(&[0, 0]).await?;
-            let extra = u32::from(
-                matches!(self, Self::InvalidFrame)
-                    || channel == 2 && matches!(self, Self::Truncated),
-            );
-            sink.write_u32(data.len() as u32 + extra).await?;
-            sink.write_all(data).await?;
-        }
-        Ok(())
-    }
-
-    pub(super) fn exit(self) -> Value {
-        let owner = if matches!(self, Self::WrongOwner) {
-            EXEC
-        } else {
-            CONTAINER
-        };
-        json!({"ExitCode":3,"Running":false,"ID":EXEC,"ContainerID":owner})
-    }
-
-    pub(super) async fn export(self, socket: &mut BufReader<DuplexStream>) -> std::io::Result<()> {
-        let mut replies = vec![
-            json!({"directory":hex::encode("notes")}),
-            json!({"file":hex::encode("notes/data"),"size":if matches!(self,Self::Oversized){600}else{3}}),
-            json!({"bytes":if matches!(self, Self::ShortFile){"01"}else{"0aff00"}}),
-        ];
-        if matches!(self, Self::Alias) {
-            replies.push(json!({"file":hex::encode("Notes/Data"),"size":0}));
-        }
-        for event in replies {
-            frame(socket, &event).await?;
-            let mut next = String::new();
-            if socket.read_line(&mut next).await? == 0 {
-                return Ok(());
-            }
-            assert_eq!(next, "NEXT\n");
-        }
-        frame(socket, &json!({"complete":true})).await
-    }
-}
+use super::peer::CommandCase as Scenario;
 
 fn sample() -> (Plan, Inputs, CommandLimits) {
     let mut request = plan();

@@ -3828,6 +3828,7 @@ dependencies = [
  "tokio",
  "zeekagent-api",
  "zeekagent-browser",
+ "zeekagent-containers",
  "zeekagent-context",
  "zeekagent-delegation",
  "zeekagent-diagnostics",

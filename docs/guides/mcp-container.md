@@ -75,6 +75,19 @@ The container uses `NetworkMode=none`. With the proxy label and explicit `networ
 
 The default `settings.sandbox.network_limits` allow 10 simultaneous connections, 64 MiB total across both directions and a 30-second idle timeout. A missing proxy capability, unavailable engine or missing image blocks startup. Review the job diagnostics before changing the profile.
 
+### Workspace commands
+
+The same approved base image can provide Linux commands on the Windows host. Install the programs in the image and add `LABEL org.zeekagent.command.guard="1"` alongside the MCP guard label. Each command gets a new, unprivileged copy. The workspace tool accepts a program and arguments or a literal `sh` or `bash` command. The minimal harness accepts only direct arguments and requires `target: "workspace"`. An isolated session has no automatic fallback to the host, a local validation process or an embedded browser.
+
+| Point in time | What CoreService checks |
+| --- | --- |
+| Before launch | The main agent, effective write permission, workspace ownership, immutable image and input manifest must agree. Pending approvals cannot follow changed files. |
+| During execution | The guard needs a live lease. Network destinations are checked separately, including the exact issued grant. A private target requires a one-time decision. |
+| After exit | Only the guard can return a file snapshot. Up to 256 changed files of at most 4 MiB each can be published after rechecking the original input and authority. A nonzero exit remains a failed command even if files changed. |
+| After interruption | A timeout, cancellation or output limit cannot publish files. Unconfirmed or partial effects stay pending reconciliation. Cleanup compares the database epoch, session, operation, image and environment labels. An operator note cannot stand in for removal or a successful exit. |
+
+The program can use `/workspace` and temporary storage inside the image. Empty-directory-only edits and unsupported file types cannot be published. Keep the source and working copy available until interrupted changes have been checked.
+
 ### Verification scope
 
 The implementation was tested with an in-memory Engine, synthetic workspaces, local loopback clients and a Linux-target Rust metadata check of the guard. The Linux binary was not linked or run, and the Dockerfile and real Engine behavior were not tested. Validate the complete path in a disposable profile on your target engine before using real data.

@@ -31,6 +31,8 @@ pub(crate) struct Runs {
     limits: Limits,
     changes: watch::Receiver<u64>,
     process_controls: watch::Sender<()>,
+    #[cfg(windows)]
+    pub(crate) container_cleanup: Arc<tokio::sync::Notify>,
     browser: BrowserHost,
     #[cfg(windows)]
     programs: tokio::sync::OnceCell<workspace::Programs>,
@@ -79,6 +81,8 @@ impl Runs {
             limits,
             changes,
             process_controls: watch::channel(()).0,
+            #[cfg(windows)]
+            container_cleanup: Default::default(),
             browser,
             #[cfg(windows)]
             programs: Default::default(),

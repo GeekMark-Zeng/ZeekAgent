@@ -32,8 +32,8 @@ mod snapshot;
 mod tree;
 pub use search::{ContentHit, PreparedSearch, SearchQuery, SearchResult};
 pub use snapshot::{
-    CaptureSettings, CommandOutput, FrozenInputs, ManifestEntry, PreparedSnapshot, PublishedFile,
-    ScopedCommand, SnapshotManifest,
+    CaptureSettings, CommandOutput, ContainerOutput, ContainerSeal, FrozenInputs, ManifestEntry,
+    PreparedSnapshot, PublishedFile, ScopedCommand, SnapshotManifest,
 };
 
 #[derive(Clone)]

@@ -5,7 +5,7 @@ use tokio::sync::{Notify, mpsc, oneshot};
 
 pub(super) struct Launch {
     pub live: Live,
-    pub item: native::Prepared,
+    pub item: Engine,
     pub permit: effects::Admitted,
 }
 
@@ -169,7 +169,18 @@ impl Command {
         live.notice = Some(notice.clone());
         let cancel = self.stop;
         let work = async {
-            let task = runs.native_task(live, item, permit, &cancel, "run_shell");
+            let task = async {
+                match item {
+                    Engine::Native(plan) => {
+                        runs.native_task(live, plan, permit, &cancel, "run_shell")
+                            .await
+                    }
+                    Engine::Container(plan) => {
+                        Box::pin(runs.container_task(live, *plan, permit, &cancel)).await
+                    }
+                    _ => Err(invalid()),
+                }
+            };
             tokio::pin!(task);
             let result = tokio::select! {
                 result = &mut task => result,

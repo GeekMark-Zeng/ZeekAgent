@@ -53,6 +53,8 @@ pub enum Effect {
     WorkspaceCommand {
         read_only: bool,
     },
+    /// A materialized Linux input tree. Any egress is approved per destination.
+    ContainerCommand,
     Git {
         read_only: bool,
         explicit_instruction: bool,
@@ -74,7 +76,11 @@ impl Effect {
     fn read_only(self) -> bool {
         match self {
             Self::FileRead => true,
-            Self::FileWrite | Self::FileDelete | Self::Configuration | Self::GitProposal => false,
+            Self::FileWrite
+            | Self::FileDelete
+            | Self::Configuration
+            | Self::GitProposal
+            | Self::ContainerCommand => false,
             Self::Network { read_only, .. }
             | Self::Shell { read_only }
             | Self::WorkspaceCommand { read_only }
@@ -241,8 +247,10 @@ impl Authority {
         {
             return Err(Denial::MissingTarget);
         }
-        if matches!(action.effect, Effect::WorkspaceCommand { .. })
-            && action.targets != Targets::AllInside
+        if matches!(
+            action.effect,
+            Effect::WorkspaceCommand { .. } | Effect::ContainerCommand
+        ) && action.targets != Targets::AllInside
         {
             return Err(Denial::MissingTarget);
         }
@@ -306,7 +314,7 @@ impl Authority {
                 true
             }
             _ if proposed.high_risk => false,
-            Effect::WorkspaceCommand { .. } => true,
+            Effect::WorkspaceCommand { .. } | Effect::ContainerCommand => true,
             Effect::Configuration | Effect::GitProposal => false,
             Effect::Network {
                 target_authorized, ..

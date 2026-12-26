@@ -161,8 +161,8 @@ fn issue(
 /// A successful admission cannot outlive a revocation or a lease handoff.
 /// Call inside a fresh read or write transaction immediately before each effect.
 pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) -> Result<Authority> {
-    let (revision,read_only,grant_id):(u64,bool,Option<String>)=db.prepare_cached(
-        "SELECT p.permission_revision,p.read_only,p.grant_id FROM zeek_effect_permits p
+    let (revision,read_only,grant_id,key):(u64,bool,Option<String>,String)=db.prepare_cached(
+        "SELECT p.permission_revision,p.read_only,p.grant_id,o.logical_key FROM zeek_effect_permits p
         JOIN zeek_operations o ON o.id=p.operation_id
         JOIN zeek_invocations i ON p.invocation_id=i.id
         JOIN zeek_attempts t ON t.id=p.attempt_id AND t.invocation_id=i.id
@@ -177,7 +177,8 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
                WHERE a.id=p.approval_id AND a.operation_id=o.id AND a.run_id=o.run_id
                AND a.status='approved' AND a.request_version=o.version-1
                AND json_extract(a.snapshot_json,'$.action_digest')=json_extract(o.snapshot_json,'$.action_digest')))"
-    )?.query_row(params![operation,lease.run_id,lease.generation,lease.token],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))
+    )?.query_row(params![operation,lease.run_id,lease.generation,lease.token],
+        |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))
         .map_err(|_|changed())?;
     if let Some(id) = grant_id
         && !approvals::active(db, req, &id)?
@@ -185,13 +186,14 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
         return Err(changed());
     }
     let op = super::get(db, operation)?;
+    if host::recorded(&op) || op["normalized_action"]["kind"] == "container_command" {
+        super::files::require_host_owner(db, lease)?;
+    }
     super::command_snapshot::validate_file(db, req, lease, &op)?;
     external::require_owner(db, lease, &op)?;
     super::mcp::require_parent(db, req, lease, &op)?;
     super::repository::current(db, lease, &op)?;
-    let key: String = db
-        .prepare_cached("SELECT logical_key FROM zeek_operations WHERE id=?")?
-        .query_row([operation], |row| row.get(0))?;
+    super::isolation::current(db, req, lease, &op, &key)?;
     let action = &op["normalized_action"];
     let check = if external::recorded(&op) {
         external::scope
@@ -244,8 +246,6 @@ pub(crate) fn admit_mcp_round(
     admit_inner(db, req, lease, dispatch, Some(round), None)
 }
 
-/// Recheck after preparation, in the transaction that can issue a permit.
-/// Receipt settlement deliberately uses its existing ownership checks.
 fn require_current_input(db: &Connection, req: &Call, lease: &Lease) -> Result<()> {
     let (_, steered) = execution::proposal_access(db, req, lease)?;
     if steered {
@@ -267,10 +267,18 @@ fn admit_inner(
     let p = dispatch.proposal;
     // A session label cannot turn a Windows workspace grant into a container
     // permit. Check the executor independently of the model's tool selection.
-    if matches!(
-        p.tool.as_str(),
-        "run_shell" | "run_validation" | "run_browser"
-    ) && lease.configuration["execution_mode"] != "trusted_local"
+    let container = p.effect == Effect::ContainerCommand;
+    if container
+        && (p.tool != "run_shell"
+            || lease.configuration["execution_mode"] != "isolated"
+            || review.is_some()
+            || round.is_some())
+        || !container
+            && matches!(
+                p.tool.as_str(),
+                "run_shell" | "run_validation" | "run_browser"
+            )
+            && lease.configuration["execution_mode"] != "trusted_local"
     {
         return Err(changed());
     }
@@ -334,6 +342,12 @@ fn admit_inner(
     let mut action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
         "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only,
         "scope_digest":super::digest(&json!(scope))?});
+    if container
+        && let Some(blocked) =
+            super::isolation::authorize(db, req, lease, &dispatch, &scope, &mut action)?
+    {
+        return Ok(blocked);
+    }
     if host {
         host::describe(&mut action, &dispatch.target)?;
     }
@@ -462,17 +476,14 @@ fn admit_inner(
         (op, grant, dispatch.key)
     };
     let op_id = op["id"].as_str().ok_or_else(changed)?;
-    let repository_write =
-        p.effect == Effect::GitProposal && op["target"]["phase"] != "read_remote_head";
+    let workspace_write = host
+        || container
+        || matches!(p.effect, Effect::WorkspaceCommand { read_only: false })
+        || p.effect == Effect::GitProposal && op["target"]["phase"] != "read_remote_head";
     if scoped {
         super::command_snapshot::reserve(db, lease, &op)?;
-    } else if repository_write
-        || matches!(
-            p.effect,
-            Effect::FileWrite | Effect::FileDelete | Effect::WorkspaceCommand { read_only: false }
-        )
-    {
-        let path = if repository_write || matches!(p.effect, Effect::WorkspaceCommand { .. }) {
+    } else if workspace_write || matches!(p.effect, Effect::FileWrite | Effect::FileDelete) {
+        let path = if workspace_write {
             "*"
         } else {
             op["target"]["path"].as_str().ok_or_else(changed)?

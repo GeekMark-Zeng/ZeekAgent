@@ -18,12 +18,13 @@ pub use text::{MAX_FILE_BYTES, TextEdit, TextPage};
 mod windows;
 #[cfg(windows)]
 pub use windows::{
-    AuthorizedService, BrowserService, CaptureSettings, Change, CommandOutput, ContentHit,
-    DirectoryEntry, DirectoryPin, ExternalTarget, FileRead, FileResult, Files, FrozenInputs,
-    ManifestEntry, Mutation, PreparedCommand, PreparedMutation, PreparedPreview, PreparedRead,
-    PreparedRemoval, PreparedSearch, PreparedSnapshot, PreparedStdio, PreviewResult, PublishedFile,
-    Sandbox, ScopedCommand, SearchQuery, SearchResult, SnapshotManifest, StdioSession, Workspace,
-    WorkspaceIdentity, capture_git_package, git, remove_cutover_guard,
+    AuthorizedService, BrowserService, CaptureSettings, Change, CommandOutput, ContainerOutput,
+    ContainerSeal, ContentHit, DirectoryEntry, DirectoryPin, ExternalTarget, FileRead, FileResult,
+    Files, FrozenInputs, ManifestEntry, Mutation, PreparedCommand, PreparedMutation,
+    PreparedPreview, PreparedRead, PreparedRemoval, PreparedSearch, PreparedSnapshot,
+    PreparedStdio, PreviewResult, PublishedFile, Sandbox, ScopedCommand, SearchQuery, SearchResult,
+    SnapshotManifest, StdioSession, Workspace, WorkspaceIdentity, capture_git_package, git,
+    remove_cutover_guard,
 };
 
 /// Registered by the trusted host. An executable alone gives no read access to sibling files.

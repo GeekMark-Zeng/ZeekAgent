@@ -483,6 +483,32 @@ impl Live {
         Ok(())
     }
 
+    pub(super) fn streams(
+        &self,
+        result: &mut Value,
+        complete: bool,
+        streams: [(&'static str, &[u8]); 2],
+    ) -> Result<Vec<PreparedStream>> {
+        let mut outputs = Vec::with_capacity(2);
+        for (which, bytes) in streams {
+            let part = PreparedStream::prepare(
+                &self.store,
+                &self.owner,
+                &self.operation,
+                which,
+                bytes,
+                STREAM as u64,
+            )?;
+            result[format!("{which}_artifact_id")] = json!(part.id());
+            result[format!("{which}_digest")] = json!(part.digest());
+            result[format!("{which}_truncated")] = json!(!complete);
+            let prefix = String::from_utf8_lossy(&bytes[..bytes.len().min(16 * 1024)]);
+            result[which] = json!(prefix);
+            result[format!("{which}_preview_truncated")] = json!(bytes.len() > 16 * 1024);
+            outputs.push(part);
+        }
+        Ok(outputs)
+    }
     pub(super) fn output(
         &self,
         op: &Value,
@@ -502,29 +528,15 @@ impl Live {
         }
         let mut receipt = serde_json::to_value(raw)?;
         let complete = raw.termination == Termination::Completed;
-        let streams = [("stdout", &executed.stdout), ("stderr", &executed.stderr)];
-        let mut outputs = Vec::new();
+        let streams = [
+            ("stdout", executed.stdout.as_slice()),
+            ("stderr", executed.stderr.as_slice()),
+        ];
         let mut result = json!({"process_id":self.process,"termination":receipt["termination"],"exit_code":raw.exit_code,
             "elapsed_ms":started.elapsed().as_millis().max(1) as u64,"new_process_started":true,
             "owned_processes":raw.owned_processes,"manifest_digest":launch.input_digest,
             "before_snapshot_id":context["snapshot_id"],"after_snapshot_id":context["snapshot_id"]});
-        for (which, bytes) in streams {
-            let part = PreparedStream::prepare(
-                &self.store,
-                &self.owner,
-                &self.operation,
-                which,
-                bytes,
-                STREAM as u64,
-            )?;
-            result[format!("{which}_artifact_id")] = json!(part.id());
-            result[format!("{which}_digest")] = json!(part.digest());
-            result[format!("{which}_truncated")] = json!(!complete);
-            let prefix = String::from_utf8_lossy(&bytes[..bytes.len().min(16 * 1024)]);
-            result[which] = json!(prefix);
-            result[format!("{which}_preview_truncated")] = json!(bytes.len() > 16 * 1024);
-            outputs.push(part);
-        }
+        let outputs = self.streams(&mut result, complete, streams)?;
         if complete {
             let binding = LaunchBinding {
                 run_id: &self.owner.run_id,

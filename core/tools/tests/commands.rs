@@ -56,3 +56,57 @@ fn requesting_host_access_cannot_change_a_frozen_validation_boundary() {
     assert!(!allowed(Mode::Standard, "run_validation", command.clone()));
     assert!(!allowed(Mode::Single, "run", command));
 }
+
+fn isolated(mode: Mode) -> Surface {
+    let tools: std::collections::BTreeSet<_> = ["run_shell", "run_validation", "run_browser"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    Surface::new(mode, tools.clone(), tools).with_container(true)
+}
+
+fn proposal(name: &str, args: Value) -> ToolCall {
+    ToolCall {
+        call_id: "container".into(),
+        name: name.into(),
+        arguments: args.as_object().unwrap().clone(),
+    }
+}
+
+#[test]
+fn the_isolated_shell_only_offers_linux_commands_and_explicit_destinations() {
+    let surface = isolated(Mode::Standard);
+    let offered = surface.offered();
+    assert_eq!(offered.len(), 1);
+    let args = json!({"command":"node build.js","shell":"sh","network_targets":[{"host":"sample.invalid","port":443}]});
+    assert!(surface.resolve(&proposal("run_shell", args)).is_ok());
+    for args in [
+        json!({"command":"dir","shell":"cmd"}),
+        json!({"program":"node","sandbox_permissions":"require_escalated","justification":"host"}),
+        json!({"program":"node","write_paths":["out"]}),
+        json!({"program":"node","network_targets":[{"host":"demo.invalid","port":0}]}),
+    ] {
+        assert!(surface.resolve(&proposal("run_shell", args)).is_err());
+    }
+}
+
+#[test]
+fn the_single_agent_container_alias_only_selects_direct_workspace_programs() {
+    let surface = isolated(Mode::Single);
+    let offered = surface.offered();
+    let definition = offered.iter().find(|t| t.name == "run").unwrap();
+    assert_eq!(
+        definition.parameters["properties"]["target"]["enum"],
+        json!(["workspace"])
+    );
+    let args = json!({"target":"workspace","program":"node","argv":[]});
+    assert_eq!(
+        surface.resolve(&proposal("run", args)).unwrap().name,
+        "run_shell"
+    );
+    assert!(
+        surface
+            .resolve(&proposal("run", json!({"program":"node","argv":[]})))
+            .is_err()
+    );
+}

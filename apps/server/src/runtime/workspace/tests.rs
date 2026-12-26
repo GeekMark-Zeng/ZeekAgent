@@ -4,6 +4,15 @@ use zeekagent_security::{Effect, ProposedAction, Targets};
 
 #[tokio::test]
 async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
+    withdrawn_permit(false).await;
+}
+
+#[tokio::test]
+async fn a_withdrawn_permit_never_resolves_an_ambiguous_publication() {
+    withdrawn_permit(true).await;
+}
+
+async fn withdrawn_permit(uncertain: bool) {
     crate::review::tests::workspace("workspace_full",false, async |host,owner,actor|{
         let req=call(&host.store,"exerciseCommand");
         let parent=actor.to_owned();
@@ -26,7 +35,8 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
                 attempt:permit.attempt_id,
                 operation:op.into(),
                 name:"run_shell".into(),
-                result:ResultKind::Recorded(effects::Outcome::Succeeded,json!({
+                result:ResultKind::Recorded(if uncertain {effects::Outcome::Unknown}
+                    else {effects::Outcome::Succeeded},json!({
                     "exit_code":0,"termination":"completed","process_id":"process",
                     "stdout":"private","stderr":"private","launch_refs":["private"],
                     "stdout_artifact_id":"private","stderr_artifact_id":"private",
@@ -39,7 +49,13 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
         host.store.write(move |db|{
             let operation=record.operation.clone();
             assert_eq!(db.execute("DELETE FROM zeek_effect_permits WHERE operation_id=?", [&operation])?,1);
-            let observation=record.settle(db,&req,&owner)?.ok_or_else(invalid)?;
+            let settled=record.settle(db,&req,&owner)?;
+            if uncertain {
+                assert!(settled.is_none());
+                assert_eq!(effects::get(db,&operation)?["status"],"unknown");
+                return Ok(());
+            }
+            let observation=settled.ok_or_else(invalid)?;
             assert!(observation.failed);
             assert!(!observation.value.to_string().contains("private"));
             assert_eq!(observation.value["exit_code"],0);
@@ -55,6 +71,8 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
 
 const PID: &str = "process_stoppable";
 mod configured;
+mod container_commands;
+mod container_outputs;
 mod external_files;
 mod fixture;
 mod network;

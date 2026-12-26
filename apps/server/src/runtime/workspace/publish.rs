@@ -3,6 +3,7 @@ use super::*;
 use effects::{Outcome as State, command_snapshot};
 use std::time::Instant;
 
+pub(super) mod container;
 mod plan;
 mod writeback;
 

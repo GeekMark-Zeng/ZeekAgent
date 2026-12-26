@@ -6,6 +6,7 @@ mod browser;
 mod external;
 mod files;
 mod inputs;
+mod isolated;
 mod mcp;
 mod process;
 mod publish;
@@ -65,6 +66,7 @@ struct Prepared {
 
 enum Engine {
     Native(native::Prepared),
+    Container(Box<isolated::Command>),
     Git(Box<repository::Plan>),
     Directory(Box<native::PreparedRemoval>),
     Browser(Box<zeekagent_browser::Prepared>),
@@ -75,6 +77,7 @@ impl Engine {
     fn action(&self) -> &native::ProposedAction {
         match self {
             Self::Native(plan) => plan.action(),
+            Self::Container(plan) => &plan.bound.proposal,
             Self::Git(plan) => plan.action(),
             Self::Directory(plan) => plan.action(),
             Self::Browser(item) => item.action(),
@@ -303,10 +306,13 @@ impl Runs {
             )));
         }
         if name == "run_shell" && job.owner.configuration["execution_mode"] != "trusted_local" {
-            return Ok(Progress::Skip(Observation::error(
-                &name,
-                "Isolated commands require an available, approved container. No local command was started.",
-            )));
+            return match self.prepare_isolated(&job, request, cancel).await {
+                Ok(plan) => self.execute_plan(job, plan, cancel, None).await,
+                Err(e) if matches!(e.status, 400 | 403 | 404 | 409 | 412 | 422) => {
+                    Ok(Progress::Skip(Observation::error(&name, &e.message)))
+                }
+                Err(e) => Err(e),
+            };
         }
         if name == "run_shell" && request.arguments.get("write_paths").is_some() {
             return self.publish_command(job, request, cancel).await;
@@ -496,12 +502,17 @@ impl Runs {
             Engine::Browser(active) => self.browser_task(live, *active, permit, cancel).await,
             Engine::Git(active) => self.git_task(live, *active, permit, cancel).await,
             Engine::Directory(active) => self.remove_directory(live, *active, permit, cancel).await,
-            Engine::Native(item) if background => {
+            item @ (Engine::Native(_) | Engine::Container(_)) if background => {
                 return Ok(Progress::Background(Box::new(background::Launch {
                     live,
                     item,
                     permit,
                 })));
+            }
+            // The guarded engine owns a protocol stream and a writeback plan.
+            // Its future must not inflate every ordinary tool and workflow frame.
+            Engine::Container(command) => {
+                Box::pin(self.container_task(live, *command, permit, cancel)).await
             }
             Engine::Native(item) => self.native_task(live, item, permit, cancel, &name).await,
         };
@@ -660,6 +671,9 @@ impl Receipt {
             ResultKind::Recorded(state, value, observed) if allowed => {
                 streams = observed;
                 (state, value)
+            }
+            ResultKind::Recorded(effects::Outcome::Unknown, _, _) => {
+                (effects::Outcome::Unknown, json!({"reconcile":true}))
             }
             ResultKind::Recorded(_, mut value, _) => {
                 process::withhold(&mut value)?;

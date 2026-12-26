@@ -17,6 +17,7 @@ pub struct Access {
     pub validation: bool,
     pub python: bool,
     pub command: bool,
+    pub container: bool,
     pub browser: bool,
     pub artifact: bool,
     pub web: bool,
@@ -138,6 +139,7 @@ impl Access {
         } else {
             zeekagent_standard::surface(available, selected)
         }
+        .with_container(self.container)
         .with_python(self.python)
         .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))
         .with_extensions(&self.extension_tools, &cursor.loaded);

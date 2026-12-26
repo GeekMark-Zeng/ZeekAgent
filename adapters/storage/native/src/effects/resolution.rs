@@ -137,6 +137,18 @@ fn settle_process(db: &Connection, req: &Call, op: &Value, status: &str) -> Resu
         return Err(changed());
     }
     if proc["status"] == "recovery_required" {
+        if op["normalized_action"]["kind"] == "container_command"
+            && !recorded.as_ref().is_some_and(|proof| {
+                proof["kind"] == "container_removed"
+                    && proof["operation_id"] == op["id"]
+                    && proof["process_id"] == proc["id"]
+                    && proof["environment"] == op["execution_context"]["environment_id"]
+            })
+        {
+            return Err(conflict(
+                "Confirm removal of the original container before closing this operation.",
+            ));
+        }
         if db
             .prepare_cached("SELECT 1 FROM zeek_runs WHERE id=? AND worker_owner IS NOT NULL")?
             .exists([op["run_id"].as_str()])?
@@ -167,6 +179,7 @@ fn result(db: &Connection, req: &Call, op: &Value, status: &str) -> Result<Value
     }
     if status != "failed"
         && (op["normalized_action"]["execution_scope"] == "command_snapshot"
+            || op["normalized_action"]["kind"] == "container_command"
             || op["normalized_action"]["kind"] == "command_publication"
             || op["target"]["command_publication_id"].is_string())
     {

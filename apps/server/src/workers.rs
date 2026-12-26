@@ -180,6 +180,31 @@ fn failed(fault: Fault<Error>) -> Error {
     }
 }
 
+#[cfg(windows)]
+async fn reclaim_commands(
+    store: Arc<Store>,
+    signal: Arc<tokio::sync::Notify>,
+    mut close: watch::Receiver<bool>,
+) -> std::result::Result<(), Fault<Error>> {
+    use std::time::Duration;
+    let client = zeekagent_containers::Engine::local();
+    let worker = async {
+        loop {
+            // Scan at startup and when an engine loses a live command. Retry
+            // only outstanding cleanup, without polling a healthy profile.
+            let retry = !matches!(effects::isolation::reclaim(&store, &client).await, Ok(0));
+            tokio::select! {
+                _=signal.notified()=>{},
+                _=tokio::time::sleep(Duration::from_secs(30)), if retry=>{},
+            }
+        }
+    };
+    tokio::select! {
+        _=close.wait_for(|v|*v)=>Ok(()),
+        _=worker=>Err(Fault::WorkerLost)
+    }
+}
+
 pub async fn open(
     resources: Resources,
 ) -> Result<impl Future<Output = Result<()>> + Send + 'static> {
@@ -265,6 +290,12 @@ pub async fn open(
     Ok(async move {
         let (stopping, _) = watch::channel(*shutdown.borrow());
         let mut services = tokio::task::JoinSet::new();
+        #[cfg(windows)]
+        services.spawn(reclaim_commands(
+            store.clone(),
+            runs.container_cleanup.clone(),
+            stopping.subscribe(),
+        ));
         let service = store.clone();
         let close = stopping.subscribe();
         services.spawn(async move {

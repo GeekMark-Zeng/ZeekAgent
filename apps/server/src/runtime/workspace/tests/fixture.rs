@@ -6,8 +6,27 @@ pub(super) async fn run(
     permission: &str,
     test: impl AsyncFnOnce(&Runs, Arc<Lease>, &str) -> Result<()>,
 ) {
+    run_mode(project, permission, "trusted_local", test).await
+}
+
+pub(super) async fn run_mode(
+    project: Option<&std::path::Path>,
+    permission: &str,
+    mode: &str,
+    test: impl AsyncFnOnce(&Runs, Arc<Lease>, &str) -> Result<()>,
+) {
     let tmp = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(tmp.path().join("profile")).await.unwrap());
+    if mode == "isolated" {
+        std::fs::write(
+            store.directory().join("config.yaml"),
+            json!({"settings":{"sandbox":{
+                "enabled":true,"image":format!("sha256:{}", zeekagent_containers::peer::CONTAINER)
+            }}})
+            .to_string(),
+        )
+        .unwrap();
+    }
     configuration::startup(&store).await.unwrap();
     let mut provider = call(&store, "createProvider");
     provider.body = json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{"name":"fixture",
@@ -38,7 +57,7 @@ pub(super) async fn run(
     };
     let mut req = call(&store, "createSessionFromMessage");
     req.body = json!({"workspace_id":workspace,"permission_level":permission,
-        "execution_mode":"trusted_local","model_ref":"fixture/model",
+        "execution_mode":mode,"model_ref":"fixture/model",
         "input":{"content_blocks":[{"type":"text","text":"Inspect the local fixture."}]}});
     let key = RequestKey::new("POST", "sessions", "message", &req).unwrap();
     let (req, key) = conversations::refresh_for_admission(&store, req, key)
