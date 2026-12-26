@@ -10,9 +10,9 @@ from contextlib import closing, contextmanager
 import pytest
 
 from tests.api.contracts import assert_design_schema
+from tests.compatibility import native_service
 from tests.compatibility.native_service import (
     API,
-    BIN,
     SUFFIX,
     local_model,
     native_client,
@@ -80,7 +80,10 @@ def restored(root, endpoint, *, constrained=False, state="waiting_approval"):
         target,
         "cutover-prepare",
         *prepare_arguments(
-            source, backup, BIN / f"zeekagent-server{SUFFIX}", resumed["review_sha256"]
+            source,
+            backup,
+            native_service.BIN / f"zeekagent-server{SUFFIX}",
+            resumed["review_sha256"],
         ),
     )
     identity = bound["binding_sha256"]

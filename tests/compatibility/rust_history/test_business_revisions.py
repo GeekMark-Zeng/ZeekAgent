@@ -11,9 +11,9 @@ from datetime import datetime
 
 import pytest
 
+from tests.compatibility import native_service
 from tests.compatibility.native_service import (
     API,
-    BIN,
     SUFFIX,
     local_model,
     native_client,
@@ -81,7 +81,10 @@ def transfer(root, old, revision):
         target,
         "cutover-prepare",
         *prepare_arguments(
-            old.profile, backup, BIN / f"zeekagent-server{SUFFIX}", result["review_sha256"]
+            old.profile,
+            backup,
+            native_service.BIN / f"zeekagent-server{SUFFIX}",
+            result["review_sha256"],
         ),
     )
     assert binding["stage"] == "prepared"

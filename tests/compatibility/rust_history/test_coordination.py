@@ -19,7 +19,8 @@ from tests.api.test_hyperagent_dispatch import (
     wait_status,
 )
 from tests.api.test_hyperagent_objectives import ROOT
-from tests.compatibility.native_service import BIN, SUFFIX, native_client, resource
+from tests.compatibility import native_service
+from tests.compatibility.native_service import SUFFIX, native_client, resource
 from tests.compatibility.rust_history.current26 import stopped_copy
 from tests.compatibility.rust_history.cutover import prepare_arguments
 from tests.compatibility.rust_history.legacy_owner import inspect as check_legacy_writer
@@ -66,7 +67,7 @@ async def capture(root, *, inquiries=None):
 
 def migrate(target, command, *args):
     run = subprocess.run(
-        [BIN / f"zeekagent-migrate{SUFFIX}", command, "--target", target, *args],
+        [native_service.BIN / f"zeekagent-migrate{SUFFIX}", command, "--target", target, *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -94,7 +95,7 @@ def activate(tmp_path, db, assets):
         target,
         "cutover-prepare",
         *prepare_arguments(
-            source, db, BIN / f"zeekagent-server{SUFFIX}", imported["review_sha256"]
+            source, db, native_service.BIN / f"zeekagent-server{SUFFIX}", imported["review_sha256"]
         ),
     )
     assert prepared["stage"] == "prepared"

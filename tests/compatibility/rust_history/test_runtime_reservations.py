@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.compatibility.native_service import BIN
+from tests.compatibility import native_service
 from tests.compatibility.rust_history.test_native_resume import Transfer
 from tests.compatibility.rust_history.test_native_resume import pytestmark as native_only
 from tests.compatibility.test_native_external_files import digest, finished, requested
@@ -74,7 +74,7 @@ def observed(root):
         "--legacy-program",
         runtime / "python.exe",
         "--service-program",
-        BIN / "zeekagent-server.exe",
+        native_service.BIN / "zeekagent-server.exe",
         "--review-sha256",
         review["review_sha256"],
         "--operator",

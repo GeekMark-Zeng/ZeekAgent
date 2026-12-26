@@ -12,8 +12,8 @@ from contextlib import closing, contextmanager
 
 import pytest
 
+from tests.compatibility import native_service
 from tests.compatibility.native_service import (
-    BIN,
     begin,
     local_model,
     native_client,
@@ -44,7 +44,7 @@ class Transfer:
 
     def command(self, name, *args, rejected=False):
         step = subprocess.run(
-            [BIN / "zeekagent-migrate.exe", name, *args],
+            [native_service.BIN / "zeekagent-migrate.exe", name, *args],
             env=self.env,
             capture_output=True,
             text=True,
@@ -420,7 +420,15 @@ def test_changing_a_backup_identity_and_rehashing_cannot_relabel_the_encrypted_d
 def _assert_start_rejected(directory):
     nonce = secrets.token_hex(16)
     process = subprocess.run(
-        [BIN / "zeekagent-server.exe", "--data-dir", directory, "--port", "0", "--nonce", nonce],
+        [
+            native_service.BIN / "zeekagent-server.exe",
+            "--data-dir",
+            directory,
+            "--port",
+            "0",
+            "--nonce",
+            nonce,
+        ],
         input=f"browser_pair {secrets.token_hex(32)}\nshutdown\n",
         capture_output=True,
         text=True,
