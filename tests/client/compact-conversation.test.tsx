@@ -181,6 +181,36 @@ it("attaches the receipt to its own original when a dispatch forwards two revisi
   expect(within(bubbles[1]).queryByRole("button", { name: "Assignment details" })).toBeNull();
 });
 
+it("links native assignments by their original message without attributing the user's own words", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext({ selectedSessionId: "session" });
+  const blocks = [{ type: "text", text: assignedText }];
+  const issued = message("ticket", blocks, {
+    role: "user", agent_name: "HyperAgent", invocation_id: null, attempt_id: null, version: 1,
+    content_digest: "original-digest", source_ids: ["source"],
+  });
+  bridge.request.mockResolvedValue(responseForSource("source"));
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <CompactConversationMessages messages={[
+      issued, { ...issued, id: "self", agent_name: null, source_ids: ["instruction_typed"] },
+      { ...issued, id: "steer", source_ids: ["source", "input_steer"] },
+    ]} activeTools={[]} />
+  </ClientTestContext></PreferencesProvider>);
+  const [assigned, personal, followup] = screen.getAllByRole("article");
+  expect(within(personal).getByText("You")).toBeTruthy();
+  expect(within(followup).getByText("You")).toBeTruthy();
+  const sender = within(assigned).getByRole("button", { name: /HyperAgent.*Open original coordination request/ });
+  expect(within(assigned).queryByRole("button", { name: "Assignment details" })).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(sender);
+  await waitFor(() => expect(client.navigate).toHaveBeenCalledWith("hyperagent", {
+    objectiveId: "stock", inputId: "source", revision: 2, databaseEpoch: "db",
+  }));
+  expect(bridge.request.mock.calls[0].slice(0, 2)).toEqual(["getHyperInstructionSource", {
+    path: { session_id: "session", message_id: "ticket" }, query: { message_version: 1, message_digest: "original-digest" },
+  }]);
+});
+
 it("links a forwarded excerpt on its own page and keeps a different turn's instruction separate", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const client = clientContext({ selectedSessionId: "session" });

@@ -38,7 +38,7 @@ Right-click a message to reply to it. Click the quote to return. A quote gives c
 
 ### Read progress
 
-A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. Optional progress excerpts have a separate preference. Required approvals stay in the source session.
+A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. In the workspace conversation, select the HyperAgent sender to jump to the original request. Your own follow-ups keep the You label. Optional progress excerpts have a separate preference. Required approvals stay in the source session.
 
 Open a work item in Activity to inspect its instructions and replies. Back returns to your place in the list. On a narrow window, use Open activity to bring up the same controls.
 

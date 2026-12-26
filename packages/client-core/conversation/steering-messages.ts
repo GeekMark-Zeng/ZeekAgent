@@ -10,7 +10,14 @@ export function isCoordinationExcerpt(message: RecordValue, block: RecordValue):
 export function forwardedInputId(message: RecordValue): string {
   if (message.role !== "user") return "";
   const block = records(message.content_blocks).find(part => isCoordinationExcerpt(message, part));
-  return text(record(block?.data).input_id);
+  if (block) return text(record(block.data).input_id);
+  // The native service attributes an unchanged user message only after
+  // joining its version and digest to the dispatch receipt. Never classify
+  // ordinary user input by its text or the prefix of an opaque source id.
+  const ids = message.source_ids;
+  return message.agent_name === "HyperAgent" && message.status === "completed" &&
+    !message.invocation_id && !message.attempt_id && Array.isArray(ids) && ids.length === 1
+    ? text(ids[0]) : "";
 }
 
 export function steeringReceipt(message: RecordValue): RecordValue | undefined {

@@ -366,6 +366,14 @@ def test_committed_instruction_cannot_change_owner_or_permission_on_reopen(tmp_p
             receipt = client.get(API + source, params=params).raise_for_status().json()
             assert_design_schema("HyperInstructionSource", receipt)
             assert receipt["objective_id"] == task["objective_id"]
+            page = resource(client, "/sessions/" + task["session_id"] + "/messages?role=user")
+            assert_design_schema("MessagePage", page)
+            (delivered,) = page["items"]
+            assert delivered["id"] == record["message_id"]
+            assert delivered["source_ids"] == [receipt["input_id"]]
+            assert delivered["agent_name"] == "HyperAgent"
+            assert delivered["content_digest"] == record["message_digest"]
+            assert resource(client, "/messages/" + delivered["id"]) == delivered
             params["message_version"] += 1
             assert client.get(API + source, params=params).status_code == 404
             assert len(resource(client, "/sessions")["items"]) == 1
