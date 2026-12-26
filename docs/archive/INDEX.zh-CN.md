@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # 验证记录
@@ -15,4 +15,4 @@ reviewed: 2026-12-22
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [桌面端集成核对](history/studio-client/implementation.zh-CN.md) | 记录 | 2026-12-22 | f3d700dc96fa |
+| [桌面端集成核对](history/studio-client/implementation.zh-CN.md) | 记录 | 2026-12-26 | dfdc52b54a58 |

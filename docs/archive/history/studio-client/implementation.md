@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # Studio integration checks
@@ -38,6 +38,7 @@ reviewed: 2026-12-22
 | 2026-12-22 · Startup during shutdown | Closing during connection cleanup, service startup or browser pairing could return a stale endpoint. Three IPC cases and five manager checks now reject late delivery and verify cleanup without starting another service. |
 | 2026-12-22 · Reopen during exit | Nine lifecycle tests and four windowless Windows Electron runs covered one reopening, two development launchers and failure paths. The paired-launcher fixture simulated exclusive port ownership. It did not open a user window or contact a running development server. |
 | 2026-12-22 · Desktop request types | Five regressions showed that string coercion accepted array values for method, mode, browser or window action and diagnostic source. All five are now rejected before dispatch. Named operations and both TypeScript projects passed. |
+| 2026-12-26 · Activity navigation | The inspector owns item selection so moving between task details and the list leaves the rest of the conversation mounted. A new destination supersedes local selection. Type checks and 100 activity, message and coordination cases passed. |
 | 2026-12-22 · Tool execution history | Native calls now show their recorded outcome, including older receipts with only a failure flag. A browser explanation requires a native receipt bound to that operation. Verified 70 client cases. |
 | 2026-12-22 · Azure CLI identity | Both Azure integrations distinguish protocol availability from identity support. Studio shows a saved CLI identity read-only, explains the disabled option and blocks submission. Isolated tests confirmed no other identity was selected and no credentials were written. No live CLI was used. |
 | 2026-12-22 · Coordinator provider identity | The model menu asks for a fresh choice if the saved provider was replaced. A name match cannot select the replacement. Three Studio checks covered normal reselection, a stale alias and an explicit patch with the current revision. |

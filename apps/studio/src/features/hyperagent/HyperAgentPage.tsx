@@ -1,5 +1,5 @@
 import { bindTabIndicator } from "../../../../../packages/design-system/tab-indicator";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -234,6 +234,55 @@ function ObjectiveStatus({
   );
 }
 
+type ActivityEntry = { initial: ActivitySelection | null };
+
+// Keep local inspection in the side pane. The transcript, composer and chat
+// list keep their mounted elements when a user moves through work items.
+function ConversationLayout({ entry, panel, compact, drawer, setDrawer, delivery, children }: {
+  entry: ActivityEntry;
+  panel: Omit<ComponentProps<typeof WorkspaceActivity>, "selected" | "select">;
+  compact: boolean | null;
+  drawer: boolean;
+  setDrawer: (visible: boolean) => void;
+  delivery: (receipt: string, revision: number) => void;
+  children: ReactNode;
+}) {
+  const [inspection, setInspection] = useState<{ entry: ActivityEntry; item: ActivitySelection | null }>();
+  // A new conversation or an explicit destination supersedes even a local
+  // selection made on an earlier visit to the same objective.
+  const selected = inspection?.entry === entry ? inspection.item : entry.initial;
+  function select(item: ActivitySelection | null) {
+    setInspection({ entry, item });
+  }
+  function open(item: AssignmentSelection) {
+    select({ kind: "task", id: item.id, goal: panel.objective, title: item.outcome });
+    if (compact) setDrawer(true);
+  }
+  const activity = <WorkspaceActivity {...panel} selected={selected} select={select} />;
+  return (
+    <AssignmentNavigation.Provider value={{ open, selected: selected?.id, delivery }}>
+      <div className="hyper-conversation-grid">
+        {children}
+        {compact === false && (
+          <ResizableInspector
+            storageKey="zeek-studio-hyper-activity-width"
+            minContentWidth={460}
+            label="Resize activity"
+            panelClassName="hyper-desktop-status"
+          >
+            {activity}
+          </ResizableInspector>
+        )}
+        {compact && drawer && (
+          <ObjectiveStatusDrawer close={() => setDrawer(false)}>
+            {activity}
+          </ObjectiveStatusDrawer>
+        )}
+      </div>
+    </AssignmentNavigation.Provider>
+  );
+}
+
 function Coordination({
   scope,
   epoch,
@@ -316,12 +365,8 @@ function Coordination({
   const chatTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!navigationLayout.compact) setChatDrawer(false); }, [navigationLayout.compact]);
   const [drawer, setDrawer] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<ActivitySelection | null>(null);
+  const [entry, setEntry] = useState<ActivityEntry>({ initial: null });
   const [resultContext, setResultContext] = useState<{ goal: string; source: RecordValue }>();
-  function inspectTask(item: AssignmentSelection) {
-    setSelectedTask({ kind: "task", id: item.id, goal: id, title: item.outcome });
-    if (compact) setDrawer(true);
-  }
   useEffect(() => {
     if (!compact || view !== "conversation") setDrawer(false);
   }, [compact, view]);
@@ -360,8 +405,8 @@ function Coordination({
     setWatchTurn("");
     setUnreadJump(undefined);
     setResultContext(undefined);
-    setSelectedTask(destination?.kind === "target"
-      ? { kind: "target", id: destination.id, goal: value, title: "" } : null);
+    setEntry({ initial: destination?.kind === "target"
+      ? { kind: "target", id: destination.id, goal: value, title: "" } : null });
     setFocus(destination);
     setId(value);
     setDraftSession(session);
@@ -420,14 +465,6 @@ function Coordination({
         continueFrom={source => setResultContext({ goal: id, source })}
       />
     ));
-  const status = <WorkspaceActivity
-    conversation={activeChat} objective={id} epoch={epoch} enabled={enabled}
-    selected={selectedTask} select={setSelectedTask} controls={controls || undefined}
-    continueFrom={(goal, source) => {
-      if (goal !== id) select(goal, undefined, "", activeChat);
-      else setDrawer(false);
-      setResultContext({ goal, source });
-    }} />;
   return (
     <Localized>
       <div className="hyper-session-shell" ref={navigationLayout.ref} data-narrow={navigationLayout.compact !== false}>
@@ -512,7 +549,7 @@ function Coordination({
                 onClick={(event) => {
                   event.currentTarget.focus({ preventScroll: true });
                   setHistory(false);
-                  setSelectedTask(null);
+                  setEntry({ initial: null });
                   setDrawer(true);
                 }}
               />
@@ -535,9 +572,21 @@ function Coordination({
         {view === "directory" ? (
           <HyperAgentDirectory startTask={session => select("", undefined, session, activeChat)} />
         ) : (
-          <AssignmentNavigation.Provider value={{ open: inspectTask, selected: selectedTask?.id,
-            delivery: (receipt, revision) => select(id, { kind: "delivery", id: receipt, revision }) }}>
-          <div className="hyper-conversation-grid">
+          <ConversationLayout
+            entry={entry}
+            compact={compact}
+            drawer={drawer}
+            setDrawer={setDrawer}
+            delivery={(receipt, revision) => select(id, { kind: "delivery", id: receipt, revision })}
+            panel={{
+              conversation: activeChat, objective: id, epoch, enabled, controls: controls || undefined,
+              continueFrom: (goal, source) => {
+                if (goal !== id) select(goal, undefined, "", activeChat);
+                else setDrawer(false);
+                setResultContext({ goal, source });
+              },
+            }}
+          >
             <ObjectiveConversation
               key={objectiveDraftSlot(scope, epoch, id, activeChat, draftSession)}
               id={id}
@@ -567,23 +616,7 @@ function Coordination({
               continueSource={resultContext?.goal === id ? resultContext?.source : undefined}
               clearContinueSource={() => setResultContext(undefined)}
             />
-            {compact === false && (
-              <ResizableInspector
-                storageKey="zeek-studio-hyper-activity-width"
-                minContentWidth={460}
-                label="Resize activity"
-                panelClassName="hyper-desktop-status"
-              >
-                {status}
-              </ResizableInspector>
-            )}
-            {compact && drawer && (
-              <ObjectiveStatusDrawer close={() => setDrawer(false)}>
-                {status}
-              </ObjectiveStatusDrawer>
-            )}
-          </div>
-          </AssignmentNavigation.Provider>
+          </ConversationLayout>
         )}
       </div>
       {navigationLayout.compact && chatDrawer && <ConversationDrawer {...navigation}

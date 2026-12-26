@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # 文档索引
@@ -36,7 +36,7 @@ reviewed: 2026-12-22
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 6b386c57ed9c |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f1a9b18e846b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 4d73d3b658a7 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |

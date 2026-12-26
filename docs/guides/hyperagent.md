@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-26
 ---
 
 # Coordinate several workspaces
@@ -39,6 +39,8 @@ Right-click a message to reply to it. Click the quote to return. A quote gives c
 ### Read progress
 
 A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. Optional progress excerpts have a separate preference. Required approvals stay in the source session.
+
+Open a work item in Activity to inspect its instructions and replies. Back returns to your place in the list. On a narrow window, use Open activity to bring up the same controls.
 
 Independent work may run concurrently within capacity and workspace limits. Dependent work waits for its input. An ordinary execution summary can contain unfinished work. Check [formal acceptance](../architecture/verification.md) for an explicit review, Goal or a handoff.
 
