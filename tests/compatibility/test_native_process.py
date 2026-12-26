@@ -116,10 +116,16 @@ print(json.dumps({"items": work, "duration": duration, "device": "fixture"}))
         return source, references, processes
 
 
-def test_script_measurement_is_only_a_reference_during_collection(tmp_path):
-    source, references, processes = script_reviews(
-        tmp_path, "Run the benchmark and verify the result."
-    )
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "Run the benchmark and verify the result.",
+        "\u4ea4\u4ed8\u53ef\u91cd\u590d\u7684\u81ea\u52a8\u5316\u6d4b\u8bd5\u5e76\u5b9e\u6d4b\u541e\u5410\u91cf\u3002",
+    ],
+    ids=["plain", "repeatable-delivery"],
+)
+def test_script_measurement_is_only_a_reference_during_collection(tmp_path, request_text):
+    source, references, processes = script_reviews(tmp_path, request_text)
     assert [row["id"] for row in processes] == [source["process_id"]]
     for observed in references:
         assert observed.get("reused_measurement") is True, observed

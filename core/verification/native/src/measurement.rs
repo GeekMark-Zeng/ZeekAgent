@@ -308,6 +308,7 @@ fn fresh_execution(plan: &Plan) -> bool {
             r"(?:\u9a8c\u8bc1|\u6838\u5bf9|\u590d\u6838|\u9a8c\u6536|",
             r"\u5ba1\u67e5).{0,12}(?:\u4eb2\u81ea|\u72ec\u81ea|\u5355\u72ec|\u72ec\u7acb|\u81ea\u5df1|\u81ea\u884c)",
             r".{0,5}(?:\u8dd1|\u6267\u884c|\u8fd0\u884c|\u6d4b)|",
+            r"(?:\u6d4b|\u8dd1)\s*(?:\u4e24|\u4e8c|\u4e09|\u591a|[2-9])\s*(?:\u6b21|\u8f6e|\u904d)|",
             r"(?:\u6027\u80fd\u6d4b\u8bd5|\u57fa\u51c6\u6d4b\u8bd5|\u8dd1\u5206|",
             r"\u6d4b\u91cf).{0,10}(?:\u4e24|\u4e8c|\u4e09|\u591a|\d+)(?:\u6b21|\u8f6e|\u904d)|",
             r"(?:\u4e0d\u8981|\u4e0d\u8bb8|\u4e0d\u53ef|\u4e0d\u5f97|\u7981\u6b62|",
@@ -316,7 +317,15 @@ fn fresh_execution(plan: &Plan) -> bool {
             r"\u57fa\u51c6|\u7ed3\u679c|\u811a\u672c|\u8dd1\u5206))"
         )).expect("valid explicit execution policy")
     });
-    plan.original.values().any(|source| FRESH.is_match(source))
+    // Reproducibility describes the requested artifact. Mask only the
+    // attributive modifier, then check the entire remaining instruction:
+    // a request for another measurement in the same clause still wins.
+    static REPEATABLE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\u53ef\u91cd\u590d(?:\u6267\u884c|\u8fd0\u884c)?\u7684").unwrap()
+    });
+    plan.original
+        .values()
+        .any(|source| FRESH.is_match(&REPEATABLE.replace_all(source, " ")))
 }
 
 pub fn reuse_measurement(

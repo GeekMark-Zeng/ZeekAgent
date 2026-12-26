@@ -119,8 +119,33 @@ fn explicit_remeasurement_of_a_script_never_substitutes_an_old_process() {
 }
 
 #[test]
+fn repeatable_deliverables_do_not_request_another_measurement() {
+    for text in [
+        "\u{63d0}\u{4f9b}\u{53ef}\u{91cd}\u{590d}\u{7684}\u{81ea}\u{52a8}\u{5316}\u{6d4b}\u{8bd5}\u{ff0c}\u{8bc4}\u{4f30}\u{541e}\u{5410}\u{91cf}\u{3002}",
+        "\u{7f16}\u{5199}\u{53ef}\u{91cd}\u{590d}\u{8fd0}\u{884c}\u{7684}\u{57fa}\u{51c6}\u{6d4b}\u{8bd5}\u{3002}",
+        "\u{63d0}\u{4f9b}\u{53ef}\u{91cd}\u{590d}\u{6267}\u{884c}\u{7684}\u{6d4b}\u{8bd5}\u{548c}\u{6587}\u{6863}\u{3002}",
+    ] {
+        let (mut plan, facts, request) = script_sample(SCRIPT, METRICS);
+        plan.original.insert("message".into(), text.into());
+        plan.passages[0].text = text.into();
+        plan.passages[0].end = text.chars().count();
+        plan.criteria[0].requirement = text.into();
+        plan.criteria[0].id = plan.passages[0].criterion_id();
+        plan.validate().unwrap();
+        let measurement = select(&plan, &facts, &request, None).expect("existing result");
+        assert!(measurement.reused_measurement && !measurement.new_process_started);
+    }
+}
+
+#[test]
 fn original_fresh_execution_instructions_override_a_matching_measurement() {
     for text in [
+        "\u{53ef}\u{91cd}\u{590d}\u{7684}\u{81ea}\u{52a8}\u{5316}\u{6d4b}\u{8bd5}\u{ff0c}\u{53e6}\u{5916}\u{8bf7}\u{91cd}\u{65b0}\u{6d4b}\u{91cf}\u{541e}\u{5410}\u{91cf}\u{3002}",
+        "\u{5148}\u{505a}\u{53ef}\u{91cd}\u{590d}\u{7684}\u{6d4b}\u{8bd5}\u{ff0c}\u{518d}\u{8fd0}\u{884c}\u{57fa}\u{51c6}\u{6d4b}\u{8bd5}\u{4e09}\u{6b21}\u{3002}",
+        "\u{8bf7}\u{91cd}\u{590d}\u{8fd0}\u{884c}\u{81ea}\u{52a8}\u{5316}\u{6d4b}\u{8bd5}\u{3002}",
+        "\u{4ea4}\u{4ed8}\u{53ef}\u{91cd}\u{590d}\u{7684}\u{81ea}\u{52a8}\u{5316}\u{6d4b}\u{8bd5}\u{ff0c}\u{7981}\u{6b62}\u{590d}\u{7528}\u{57fa}\u{51c6}\u{7ed3}\u{679c}\u{3002}",
+        "\u{53ef}\u{91cd}\u{590d}\u{8fd0}\u{884c}\u{7684}\u{6d4b}\u{8bd5}\u{9700}\u{8981}\u{72ec}\u{7acb}\u{590d}\u{6838}\u{8005}\u{81ea}\u{884c}\u{6267}\u{884c}\u{3002}",
+        "\u{63d0}\u{4f9b}\u{53ef}\u{91cd}\u{590d}\u{7684}\u{6d4b}\u{8bd5}\u{ff0c}\u{57fa}\u{51c6}\u{6d4b}\u{4e09}\u{6b21}\u{3002}",
         "Rerun this benchmark after measuring it.",
         "Repeat the performance tests.",
         "Each reviewer must run this script independently.",
