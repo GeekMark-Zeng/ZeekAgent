@@ -16,7 +16,7 @@ reviewed: 2026-12-26
 | Windows candidate | [Latest package](#current-candidate) · 243 operations match. [History and diffs](#windows-gate) opened in the desktop app. |
 | Service load | [Same-host pairs](#paired-gate) · 34.23 s to 4.76 s median. [Restart](#restart-gate) · 400/400 completed. The earlier failed legacy sample is recorded separately. |
 | Desktop latency | All 20 orders completed at 32 Hz. Expansion P95 was 62.2 ms, above the 60 ms limit. Details took 62.3 ms, within 100 ms. |
-| One paid task | [Meeting room](#live-handoff) · The earlier build delivered five files. Formal review stayed blocked. Later builds used offline checks only. |
+| Two live tasks | [Meeting room](#live-handoff) · Both objectives stayed open. The second reached 9/14. The next package was tested offline. |
 | External environments | A clean Windows installation, trusted Azure CLI identity, supported live provider paths, and a linked guard with a real Linux engine still need evidence. Apple Foundation and SpendGuard have separate platform requirements. |
 | Production data | No live activation. Keep the matching old runtime, the original profile, and recovery materials. Any future switch starts with a new consistent export, never this rehearsal copy. |
 
@@ -561,7 +561,7 @@ The `b02af7d` package has installer, manifest and server SHA-256 prefixes `b8e61
 
 ### Real workspace handoff and offline replay · 2026-12-26
 
-[Meeting-room comparison](results.md) covers the only paid task. Studio used the original request and OpenAI `gpt-6.1-terra` in a new isolated profile. The application reported five changed files and a blocked result. Those notices generated no inference. The objective remained open. No later build repeated the live request.
+The [meeting-room comparison](results.md) covers two separately authorized runs. Studio sent one original request per isolated conversation using OpenAI `gpt-6.1-terra`. The first delivery contained five files. The second used runtime manifest `67dd6b8d719c`, delivered four files and repaired a capacity overflow. The UI showed progress, evidence gaps and the blocked result without extra inference. Neither run received a follow-up or a manual retry.
 
 | Finding | Corrective check |
 | --- | --- |
@@ -586,7 +586,14 @@ Studio at `0f2d6d1` produced installer `9cfdd07f11b9`, runtime manifest `105f55f
 
 ### Current Windows candidate · 26 December
 
-The last production change is `5d5e0ba`. The 5/5 package checks ran with `19d1718`. The installer, runtime manifest and server SHA-256 prefixes are `11491fad8602`, `67dd6b8d719c` and `3675ccd3fc82`. The application archive retained `2459e746ab66`. No certificate was configured. The contract check had no missing, additional or changed operations. Two standalone starts completed 20 local calls across five sessions, covering the CLI, approval, refusal, dispatch, review, Markdown and recovery.
+The package with code from `37282af` and `4f3b2d9` was checked offline. SHA-256 prefixes are `cb8f1aa51cba` for the unsigned installer, `4f3f7ef6d521` for the manifest and `b3f0f296d22e` for the server. All five package checks passed. All 243 operations matched. Two isolated starts covered 20 local calls in five sessions, including approval, denial, dispatch, independent review, Markdown and recovery.
+
+- **Evidence.** The verification crate passed 288 default tests plus two explicitly selected archived cases. The five saved 1226b review stages were reconstructed in memory with the original plan digests. The three submissions reproduced 1, 9 and 9 passes out of 14, including the defect at the second submission. Reapplying each original passage mapping preserved the assessment version and Markdown. Database integrity and foreign keys were clean.
+- **Windows behavior.** The [process](../../tests/compatibility/test_native_process.py) and [retry](../../tests/compatibility/test_native_retry_bindings.py) cases were part of 69 passing packaged tests. A second collector could cite the previous sample without a new process. Both a complete submission and one using only assigned IDs for the requirement text passed with matching evidence. Required independent measurements still started new processes. The service did not change the live verdict.
+
+### Package used for the second live task
+
+This package included production change `5d5e0ba`. The 5/5 package checks ran with `19d1718`. The installer, runtime manifest and server SHA-256 prefixes are `11491fad8602`, `67dd6b8d719c` and `3675ccd3fc82`. The application archive retained `2459e746ab66`. No certificate was configured. The contract check had no missing, additional or changed operations. Two standalone starts completed 20 local calls across five sessions, covering the CLI, approval, refusal, dispatch, review, Markdown and recovery.
 
 **Existing programs.** A library assertion had been able to support a restart claim if the task only created tests. A change to one helper could also override an explicit module. The [entry tests](../../core/verification/native/tests/cli_entry.rs) and [observation tests](../../core/verification/native/tests/observed_cli_entry.rs) now cover 66 cases. Only an authenticated launch may identify an unchanged program. A recorded deletion can retire obsolete inputs after a later developer launch. It cannot establish a new result. The [Windows API cases](../../tests/compatibility/test_native_retry_bindings.py) passed 5/5, including the tests-only delivery with both existing source files unchanged. The original 1220c replay kept 17/17, 16/17 and 17/19. Both 1226a proposals still blocked at 6/14 and 5/14. Recalculating and rendering each proposal preserved its version.
 

@@ -26,7 +26,7 @@ reviewed: 2026-12-26
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-22 | 5fc67c38d8d9 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-22 | d2527e89694b |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-22 | f1b58ceb68cb |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | 84596b52ad1d |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | c51307c223ff |
 
 ## guides
 
@@ -83,7 +83,7 @@ reviewed: 2026-12-26
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-26 | d0a6fca91d88 |
+| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-26 | c5bc110db131 |
 | [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-19 | dbe56b8b07cd |
 
 ## verification
@@ -91,6 +91,6 @@ reviewed: 2026-12-26
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-26 | 39e99b5ee7b6 |
-| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-26 | c7919aa3d4bf |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 820213b52837 |
+| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-26 | 5bda27ea0cfc |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 2793e699c888 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

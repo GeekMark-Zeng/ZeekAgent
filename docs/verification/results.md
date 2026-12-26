@@ -7,9 +7,45 @@ reviewed: 2026-12-26
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md) · [Stability and evidence replay](stability.md)
 
-## Windows Rust candidate · 2026-12-26
+## Second Rust run · 26 December 2026
 
-**The generated program ran. The objective did not pass formal verification.** One message in a fresh isolated Studio profile created one objective and one workspace task. Both roles used OpenAI `gpt-6.1-terra`. The worker used minimal execution, workspace write permissions and standard verification. The [original request](../../evals/scenarios/meeting-room.json) changed only the empty subdirectory to `sundial-1226a`. Automatic dispatch was enabled. There was no follow-up message, manual retry or second paid run.
+**The objective stayed open at 9/14.** Studio sent the [same request](../../evals/scenarios/meeting-room.json) once in a new conversation. Only the empty directory name changed to `sundial-1226b`. Both runs used OpenAI `gpt-6.1-terra`, minimal workspace execution, workspace write access, standard verification and one automatically dispatched work order. Neither received hints or a manual retry. The live run used runtime manifest `67dd6b8d719c`. Subsequent fixes were checked offline.
+
+| Observation | 1226a | 1226b |
+| --- | ---: | ---: |
+| Send to terminal workspace state | 442.46 s | 690.24 s |
+| Dispatch / worker | 11.23 / 431.19 s | 9.81 / 680.38 s |
+| Files / passing bundled tests | 5 / 5 of 5 | 4 / 8 of 8 |
+| Formal verification | Two unparsed submissions | 1/14 → 9/14 with a defect → 9/14 blocked |
+| Automatic product repairs | 0 | 1 |
+| Successful tools | 32/34 (94.12%) | 45/48 (93.75%) |
+| Successful processes | 8/9 | 15/18 |
+| Repeated reads / reads, same path, digest and lines | 5/10 | 8/15 |
+| Benchmark runs / distinct closed inputs | 3 / 1 | 6 / 5 |
+| Process time for all benchmarks / repeated inputs | 67.58 / 44.44 s | 147.31 / 35.80 s |
+| Model requests, coordinator + workspace | 1 + 31 | 1 + 37 |
+| Workspace input / output tokens | 248,618 / 25,187 | 425,299 / 36,334 |
+| Cached workspace input | 206,061 (82.88%) | 341,302 (80.25%) |
+| Uncached workspace input | 42,557 | 83,997 |
+| Tokens including coordination | 275,331 | 463,233 |
+
+Elapsed time rose 56.0% and token use rose 68.2%. The later worker made more checks and repaired an overflow on room capacity above the signed 64-bit limit. Two diagnostic scripts assumed all rejected CLI inputs returned JSON. A third overwrote a path variable. All 38 model requests succeeded. Studio reported the four changed files, evidence gaps, a defect under repair and the blocked outcome without separate reporting calls. These two different implementations cannot isolate runtime performance.
+
+### What repeated
+
+The six seed-1226 samples measured 482.7, 470.9, 445.0, 282.6, 453.5 and 433.0 attempts/s. Each accepted 10,000 attempts. The first run used a different workload with 25 refusals. Code and tests changed before samples 2 and 5. README changes alone affected samples 3 and 6 because each capture included the entire project directory. The final review required fresh execution.
+
+Only samples 3 and 4 shared a full input digest. Two read-only collectors requested the same script with and without `-B`. The service required individual filenames and could only reference a developer measurement. The corrected Windows collector can cite sample 3, disclosing its original arguments and process ID. **35.80 s is the observed duplicate duration**, not a measured speedup on a new live run.
+
+### Delivery and formal evidence
+
+- On a temporary copy, separate CLI processes confirmed smallest-room allocation and ties, leap-day overnight queries, adjacency, rollback, retry after success or refusal with intervening changes, conflicting keys, cancellation and replay. Each of four concurrent pairs had one winner. Oversized integers, an invalid date and excessive fractional precision were rejected. For non-ASCII errors on a Windows pipe using CP1252, isolated Python needed `-X utf8` to preserve JSON. Malformed integer syntax produced the documented argument error on stderr.
+- The final eight named tests had six with no verified CLI launch, one with one and one with at least two. The retry and restart checks lacked the required launches. Three other observations reused assertions for separate obligations. Separate probes did not amend the signed task.
+- [Offline replay](rust-port.md#current-candidate) reproduced all three decisions and Markdown with the original bindings. The updated preflight spotted missing retries before review even though README was written after the suite. A reviewer can now cite the exact assigned ID and see launch counts per assertion. Submitted paraphrases, missing launches and duplicate assertions still fail. Automatic completion on the revised build remains untested with a live model.
+
+## First Rust run · 2026-12-26
+
+**The generated program ran. The objective did not pass formal verification.** One message in a fresh isolated Studio profile created one objective and one workspace task. Both roles used OpenAI `gpt-6.1-terra`. The worker used minimal execution, workspace write permissions and standard verification. The [original request](../../evals/scenarios/meeting-room.json) changed only the empty subdirectory to `sundial-1226a`. Automatic dispatch was enabled. There was no follow-up message or manual retry.
 
 | Observation | Earlier service · 1220c | Rust candidate · 1226a |
 | --- | ---: | ---: |
