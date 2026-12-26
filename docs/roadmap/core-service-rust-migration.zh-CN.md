@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # CoreService 2.0 Rust 迁移计划
@@ -8,6 +8,18 @@ reviewed: 2026-12-22
 [English](core-service-rust-migration.md) · [使用手册](../README.zh-CN.md) · [架构与设计决策 R01～R08](../architecture/core-service-rust.zh-CN.md)
 
 **恢复、隔离和行为兼容通过验证前，日常数据继续由原服务管理。** 开发构建已打包 Rust 候选服务。[验证记录](../verification/rust-port.zh-CN.md)区分已验证项和缺口。试用时使用[隔离配置目录](../guides/studio-development.zh-CN.md)，阶段 I 的正式切换仍需单独判断。沿用[已确认范围](decisions.zh-CN.md)和下列原始指标。
+
+## 2026 年 12 月 26 日放行核对
+
+Windows 候选包已可独立运行。下表列出实测范围，缺少环境证据的项目仍会阻止旧服务退役。
+
+| 阶段 | 已验证 | 待完成 |
+| --- | --- | --- |
+| A～B | [Windows 接口清单](../verification/rust-port.zh-CN.md#windows-gate)的 243 个操作全部匹配。负载测量覆盖写入、领取和进程树。 | 旧版 Python 负载有一次异常退出。保留失败记录和配对结果。 |
+| C～D | 86 种协议组合中，84 种有受控传输证据。Studio 使用同一份 OpenAI 配置完成模型发现和一次实模任务。Windows 隔离与浏览器工作进程已实测。 | 可信 Azure CLI、Apple Foundation、SpendGuard 及其他服务商环境仍需核验。Linux 守护程序仍须链接并连接真实引擎。 |
+| E～G | 一份真实任务和[离线交接测试](../verification/rust-port.zh-CN.md#current-candidate)覆盖派工、独立复核、证据复用和受阻汇报。 | [付费交付](../verification/results.zh-CN.md)未结案。后续回放只恢复了部分有效证据，缺失项继续受阻。未另跑付费任务。 |
+| H | 已核对 current-10 至 current-26 的兼容样本和停服后的真实历史副本。冷备、重启、激活与回退均使用隔离资料。 | 将来激活前必须重新停服导出，取得匹配的新备份。 |
+| I | 随包服务已在搜索路径只含 System32 的环境下独立运行。项目开发另用本机工具链。 | 还需干净 Windows 安装验证、发布审查及[双窗口达标](../verification/rust-port.zh-CN.md#current-candidate)。日常库仍由原服务管理。 |
 
 ## 阶段与依赖
 

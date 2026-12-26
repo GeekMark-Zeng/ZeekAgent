@@ -26,7 +26,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-22 | 3190e287d30c |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-22 | 6fa79c9e0535 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-22 | 5c047d4a0d19 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-26 | aa43d61d027d |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-26 | 32b095f324a9 |
 
 ## guides
 
@@ -83,14 +83,14 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-22 | b8bcf21ac76e |
+| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-26 | f105921982f4 |
 | [Scope decisions](roadmap/decisions.md) | current | 2026-12-19 | 3148c4d3067d |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-26 | 292ec337310d |
+| [Choose a verification path](verification/README.md) | current | 2026-12-26 | 5bbe47a158fd |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-26 | 9620db0d1e4f |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | 4498894d24d7 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | 8f68a4d58478 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

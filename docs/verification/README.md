@@ -33,6 +33,8 @@ Use the Windows x64 host with the MSVC Rust toolchain, Node, Electron and the lo
 
 Both use the same packaged browser worker, SDK and [workload](../../tests/benchmarks/test_hyperagent_saturation.py). Each run checks two groups of 14 work orders, 24 execution slots, ten model slots and 142 local requests. The workload has 120 seconds and the child process has 200 seconds. Alternate the starting order across at least three pairs. Retain failures and take the median of the individual P95 values.
 
+A cleanup marker alone cannot establish a clean shutdown. The two drivers keep a single browser waiter, require exit code zero and reject an exit after 12 seconds. The legacy child starts with `-X faulthandler`. When a process fails, record its exit code and any available diagnostic trace locally. Keep diagnostic reruns separate from the complete paired series. See the [Windows results](rust-port.md#paired-gate).
+
 Report the service peak separately from `service_and_browser_peak_mib`, sampled every 50 ms across the service and the browser job. Check `max_gap_ms` for sampling delays. The `event_loop` metric follows the Python driver in both runs. Only the previous service shares that loop. Process memory and CPU therefore have different measurement boundaries.
 
 | Comparison | Matching scope |

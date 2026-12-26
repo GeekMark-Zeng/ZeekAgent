@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # CoreService 2.0 migration plan for Rust
@@ -8,6 +8,18 @@ reviewed: 2026-12-22
 [简体中文](core-service-rust-migration.zh-CN.md) · [Handbook](../README.md) · [Architecture and decisions R01–R08](../architecture/core-service-rust.md)
 
 **Keep the existing service responsible for daily data until recovery, isolation and compatibility are demonstrated.** The development build now packages the Rust candidate. The [verification record](../verification/rust-port.md) distinguishes completed checks from outstanding work. Use an [isolated profile](../guides/studio-development.md) for trials. Phase I still requires a separate cutover decision. The [recorded scope](decisions.md) and targets below remain in force.
+
+## Release checks on 26 December 2026
+
+A working Windows candidate exists. The following checks describe its evidence. A missing environment still blocks retirement.
+
+| Phases | Verified | Open items |
+| --- | --- | --- |
+| A–B | The [Windows contract check](../verification/rust-port.md#windows-gate) matched all 243 operations. Local measurements cover the writer, claims and process tree. | The original Python workload exited unexpectedly once. Keep the failed run with the paired results. |
+| C–D | Controlled transports cover 84 of 86 protocol combinations. Studio used the same OpenAI binding for discovery and one production task. Windows isolation and the browser worker ran on the host. | Trusted Azure CLI, Apple Foundation, SpendGuard and additional provider environments need evidence. The Linux guard still needs a linked binary and a real engine. |
+| E–G | One real task and [offline handoff tests](../verification/rust-port.md#current-candidate) cover dispatch, independent review, evidence reuse and failure reporting. | The [paid delivery](../verification/results.md) stayed open. The later reader recovered part of each report and kept missing observations blocked. No second paid task ran. |
+| H | Compatibility cases for current-10 through current-26 and a stopped copy of user history were checked. Cold backup, restart, activation and rollback used isolated data. | A future activation needs a fresh stopped export and a matching backup. |
+| I | The packaged service ran with only System32 on its search path. The installed development toolchain was available separately for project work. | A clean Windows installation, deployment review and the [two-window limit](../verification/rust-port.md#current-candidate) remain open. The old service still owns daily data. |
 
 ## Phases and dependencies
 
