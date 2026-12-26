@@ -230,33 +230,54 @@ fn retry(db: &Connection, req: &Call, chat: &str) -> Result<Reply> {
     ))
 }
 
-pub(super) fn turns(db: &Connection, chat: &str, objective: Option<&str>) -> Result<Vec<Value>> {
-    selected_turns(db, chat, objective, 0, -1)
-}
-
+/// Model history is narrower than the public conversation transcript. A
+/// missing task selects only unscoped chat, never another task's messages.
 pub(super) fn recent_turns(
     db: &Connection,
-    chat: &str,
-    goal: Option<&str>,
+    job: &zeekagent_kernel::JobLease,
     first: i64,
 ) -> Result<Vec<Value>> {
-    selected_turns(db, chat, goal, first, 12)
+    let p = &job.payload;
+    let mut stmt = db.prepare_cached(
+        "SELECT json_extract(t.request_json,'$.text'),json_extract(t.response_json,'$.reply')
+         FROM zeek_hyper_turns t
+         JOIN zeek_jobs j ON t.job_id=j.id AND j.kind='hyper_conversation' AND j.status='succeeded'
+         WHERE t.conversation_id=?1 AND t.objective_id IS ?2 AND t.ordinal>=?3
+           AND t.status IN('reply','clarify') AND json_extract(t.request_json,'$.database_epoch')=?4
+           AND json_extract(j.payload_json,'$.turn_id')=t.id
+           AND json_extract(j.payload_json,'$.conversation_id')=?1
+           AND json_extract(j.payload_json,'$.objective_id') IS ?2
+           AND json_extract(j.payload_json,'$.context_epoch') IS ?5
+           AND json_extract(j.payload_json,'$.model_ref')=?6 AND json_extract(j.payload_json,'$.fingerprint')=?7
+         ORDER BY t.ordinal DESC LIMIT 12",
+    )?;
+    let mut rows = stmt.query(params![
+        field(p, "conversation_id")?,
+        p["objective_id"].as_str(),
+        first,
+        job.epoch,
+        p["context_epoch"].as_i64(),
+        field(p, "model_ref")?,
+        field(p, "fingerprint")?
+    ])?;
+    let mut history = Vec::new();
+    while let Some(row) = rows.next()? {
+        history.push(json!({
+            "user":compact(&row.get::<_,String>(0)?,2000),
+            "reply":compact(&row.get::<_,String>(1)?,3000)
+        }));
+    }
+    history.reverse();
+    Ok(history)
 }
 
-fn selected_turns(
-    db: &Connection,
-    chat: &str,
-    objective: Option<&str>,
-    first: i64,
-    limit: i64,
-) -> Result<Vec<Value>> {
+pub(super) fn turns(db: &Connection, chat: &str, objective: Option<&str>) -> Result<Vec<Value>> {
     let mut stmt=db.prepare_cached(
         "SELECT id,objective_id,requested_at,status,request_json,response_json,responded_at,
                 (SELECT status FROM zeek_jobs WHERE id=t.job_id)
          FROM zeek_hyper_turns t WHERE conversation_id=? AND (?2 IS NULL OR objective_id IS NULL OR objective_id=?2)
-         AND ordinal>=?3 AND (?4<0 OR t.status IN('reply','clarify'))
-         ORDER BY ordinal DESC LIMIT ?4")?;
-    let mut rows = stmt.query(params![chat, objective, first, limit])?;
+         ORDER BY ordinal DESC")?;
+    let mut rows = stmt.query(params![chat, objective])?;
     let mut results = vec![];
     while let Some(r) = rows.next()? {
         let input: Value = serde_json::from_str(&r.get::<_, String>(4)?)?;

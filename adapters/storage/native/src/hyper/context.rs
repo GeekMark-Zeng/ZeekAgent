@@ -171,8 +171,11 @@ fn clear(db: &Connection, req: &Call, goal: &str, doc: &Value) -> Result<Reply> 
         "UPDATE zeek_hyper_objectives SET context_epoch=context_epoch+1 WHERE id=?",
         [goal],
     )?;
+    // Local questions and directory messages advance the input log without
+    // advancing the active planning revision. Clear the entire visible log.
     db.execute("INSERT INTO zeek_hyper_context_resets(objective_id,first_input,first_turn)
-         SELECT id,input_revision+1,(SELECT coalesce(max(ordinal),0)+1 FROM zeek_hyper_turns
+         SELECT id,(SELECT coalesce(max(i.input_revision),g.input_revision)+1 FROM zeek_hyper_inputs i
+            WHERE i.objective_id=g.id),(SELECT coalesce(max(ordinal),0)+1 FROM zeek_hyper_turns
             WHERE conversation_id=g.conversation_id) FROM zeek_hyper_objectives g WHERE id=?
             ON CONFLICT(objective_id) DO UPDATE SET first_input=excluded.first_input,first_turn=excluded.first_turn",
             [goal])?;
@@ -200,22 +203,54 @@ fn clear(db: &Connection, req: &Call, goal: &str, doc: &Value) -> Result<Reply> 
     )
 }
 
+/// Only reuse the original user passage from a successful plan prepared
+/// for this route. Local messages and restored history remain readable in
+/// the UI without becoming instructions on a later request.
 pub(super) fn prior(
     db: &Connection,
+    job: &JobLease,
     goal: &str,
     first: i64,
     excluding: Option<&str>,
 ) -> Result<Vec<(String, i64, String)>> {
-    Ok(db
-        .prepare_cached(
-            "SELECT id,input_revision,text FROM zeek_hyper_inputs
-        WHERE objective_id=?1 AND input_revision>=?2 AND id IS NOT ?3
-        ORDER BY input_revision DESC LIMIT 8",
-        )?
-        .query_map(params![goal, first, excluding], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })?
-        .collect::<rusqlite::Result<_>>()?)
+    let p = &job.payload;
+    let mut stmt = db.prepare_cached(
+        "SELECT i.id,i.input_revision,i.text,json_extract(c.details_json,'$.sources[0]')
+         FROM zeek_hyper_inputs i
+         JOIN zeek_jobs j ON j.id=json_extract(i.planning_json,'$.job_id')
+           AND j.status='succeeded' AND j.kind IN ('hyper_coordination','hyper_conversation')
+         JOIN zeek_hyper_receipts c ON c.job_id=j.id AND c.objective_id=i.objective_id
+           AND c.input_revision=i.input_revision AND c.kind='planning'
+         WHERE i.objective_id=?1 AND i.input_revision>=?2 AND i.id IS NOT ?3 AND i.issuer_kind='user'
+           AND json_extract(i.request_json,'$.database_epoch')=?4 AND c.context_epoch=?5
+           AND json_extract(i.request_json,'$.text')=i.text
+           AND json_extract(j.payload_json,'$.model_ref')=?6 AND json_extract(j.payload_json,'$.fingerprint')=?7
+           AND json_extract(c.details_json,'$.decision.model_ref')=?6
+           AND json_extract(c.details_json,'$.decision.endpoint_ref')='sha256:'||?7
+           AND json_extract(c.details_json,'$.decision.decision_id')=i.id
+         ORDER BY i.input_revision DESC LIMIT 8",
+    )?;
+    let mut rows = stmt.query(params![
+        goal,
+        first,
+        excluding,
+        job.epoch,
+        p["context_epoch"].as_i64(),
+        field(p, "model_ref")?,
+        field(p, "fingerprint")?
+    ])?;
+    let mut prior = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let revision = row.get(1)?;
+        let text: String = row.get(2)?;
+        let source: Value = serde_json::from_str(&row.get::<_, String>(3)?)?;
+        if user_source(&id, revision, &text, usize::MAX)? != source {
+            return Err(conflict("coordination_context_changed"));
+        }
+        prior.push((id, revision, text));
+    }
+    Ok(prior)
 }
 
 pub(super) fn boundary(db: &Connection, id: &str) -> Result<(i64, i64)> {

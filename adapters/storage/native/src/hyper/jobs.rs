@@ -236,9 +236,19 @@ fn request(
         let current = objectives::get(db, goal)?;
         let (first, turn) = context::boundary(db, goal)?;
         first_turn = turn;
-        let prior = context::prior(db, goal, first, p["input_id"].as_str())?;
+        let prior = context::prior(db, job, goal, first, p["input_id"].as_str())?;
         if first == 1 {
-            context["selected_task"] = copy(&current, &["title", "intent", "closure"]);
+            let mut task = copy(&current, &["intent", "closure"]);
+            // A title can contain the entire first instruction, including
+            // text outside the passage recorded for a history excerpt.
+            if current["title"] == text {
+                task["title"] = json!(text);
+            } else if let Some((_, _, title)) =
+                prior.iter().find(|(_, _, s)| current["title"] == *s)
+            {
+                task["title"] = json!(title.chars().take(2048).collect::<String>());
+            }
+            context["selected_task"] = task;
         }
         context["recent_instructions"] = json!(
             prior
@@ -261,23 +271,7 @@ fn request(
         }
     }
     if chat {
-        let turns = conversations::recent_turns(
-            db,
-            field(p, "conversation_id")?,
-            p["objective_id"].as_str(),
-            first_turn,
-        )?;
-        let mut history: Vec<_> = turns
-            .iter()
-            .filter(|t| t["status"] == "reply" || t["status"] == "clarify")
-            .take(12)
-            .map(|t| {
-                json!({"user":compact(t["text"].as_str().unwrap_or(""),2000),
-                              "reply":compact(t["reply"].as_str().unwrap_or(""),3000)})
-            })
-            .collect();
-        history.reverse();
-        context["recent_chat"] = json!(history);
+        context["recent_chat"] = json!(conversations::recent_turns(db, job, first_turn)?);
     }
     let (contract, instruction) = if chat {
         (Contract::Conversation, format!("{CHAT}{PLANNING}"))
@@ -356,7 +350,8 @@ fn complete_chat(
             )?];
             if target.is_some() {
                 let (first, _) = context::boundary(db, &id)?;
-                for (key, rev, line) in context::prior(db, &id, first, input["input_id"].as_str())?
+                for (key, rev, line) in
+                    context::prior(db, job, &id, first, input["input_id"].as_str())?
                 {
                     sources.push(context::user_source(&key, rev, &line, 2048)?);
                 }

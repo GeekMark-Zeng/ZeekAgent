@@ -8,8 +8,26 @@ from threading import Event
 import pytest
 
 from tests.api.contracts import assert_design_schema
-from tests.compatibility.native_service import API, local_model, native_client, post, resource
-from tests.compatibility.test_native_coordination import install, objective, plan, wait_plan
+from tests.compatibility.native_service import (
+    API,
+    local_model,
+    native_client,
+    post,
+    provider,
+    resource,
+)
+from tests.compatibility.test_native_coordination import (
+    MODEL,
+    ROOT,
+    configure,
+    install,
+    objective,
+    plan,
+    wait_for,
+    wait_plan,
+)
+from tests.compatibility.test_native_handoffs import submit
+from tests.compatibility.test_native_provider_edit import patch
 from tests.compatibility.test_native_runtime import response, route
 
 pytestmark = pytest.mark.skipif(
@@ -84,6 +102,38 @@ def test_clear_rotates_context_and_rebuilds_one_live_planning_decision(tmp_path)
             assert resource(client, passages) == parts
 
 
+def test_clear_excludes_a_later_non_planning_question_from_the_next_request(tmp_path):
+    first = "Prepare the inventory plan."
+    question = "/review Check the private record from the earlier discussion."
+    later = "Review the updated inventory."
+
+    def decide(data):
+        message = json.loads(data["messages"][-1]["content"])["message"]
+        return response(json.dumps(plan(message, "Inventory")))
+
+    with local_model(route(decide)) as (url, calls), native_client(tmp_path / "profile") as client:
+        epoch = install(client, url)
+        path = objective(client, epoch, first)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        data = submit(client, path, epoch, question)
+        assert data["input_revision"] == 2 and resource(client, path)["input_revision"] == 1
+        current = client.get(API + path + "/context").raise_for_status()
+        post(
+            client,
+            path + "/context/clear",
+            {"database_epoch": epoch},
+            headers={"If-Match": current.headers["etag"]},
+            status=200,
+        )
+        submit(client, path, epoch, later)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        assert len(calls) == 2
+        assert question not in str(calls[-1][2]) and first not in str(calls[-1][2])
+        latest = resource(client, path + "/context")["items"][0]
+        assert latest["source_count"] == 1
+        assert resource(client, path + "/inputs")["items"][1]["text"] == question
+
+
 def test_old_context_is_not_attached_to_a_new_objective(tmp_path):
     first = "Inspect the first manifest."
     second = "Inspect the second manifest."
@@ -102,3 +152,121 @@ def test_old_context_is_not_attached_to_a_new_objective(tmp_path):
             wait_plan(client, other)
             receipt = resource(client, one + "/context")["items"][0]["id"]
             assert client.get(API + other + "/context/" + receipt + "/sources").status_code == 404
+
+
+def replace_route(client, model, endpoint):
+    definition = {**model["definition"], "base_url": endpoint}
+    patch(client, model, definition=definition).raise_for_status()
+    configure(client, coordinator_model_ref=MODEL)
+
+
+def test_prior_instructions_match_the_recorded_passages_and_ignore_local_questions(tmp_path):
+    first = "Inspect the first inventory. " + "Inventory " * 210 + "Private appendix."
+    question = "/review Compare the confidential ledger entries."
+    later = "Check the revised inventory."
+
+    def decide(data):
+        message = json.loads(data["messages"][-1]["content"])["message"]
+        return response(json.dumps(plan(message, "Inventory")))
+
+    with local_model(route(decide)) as (url, calls), native_client(tmp_path / "profile") as client:
+        epoch = install(client, url)
+        path = objective(client, epoch, first)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        submit(client, path, epoch, question)
+        submit(client, path, epoch, later)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        payload = calls[-1][2]
+        request = json.loads(payload["messages"][-1]["content"])
+        assert request["recent_instructions"] == [first[:2048]]
+        assert "Private appendix" not in str(payload)
+        receipt = resource(client, path + "/context")["items"][0]
+        assert receipt["source_count"] == 2
+        base = path + "/context/" + receipt["id"]
+        old = next(
+            row for row in resource(client, base + "/sources")["items"] if row["version"] == 1
+        )
+        parts = resource(client, base + "/inputs/" + old["input_id"] + "/passages")
+        assert [part["text"] for part in parts["items"]] == request["recent_instructions"]
+
+
+def test_an_updated_endpoint_cannot_read_prior_instructions_or_the_original_title(tmp_path):
+    first = "Analyze the private inventory figures for the East region."
+    later = "Check the totals in the updated report."
+
+    def decide(data):
+        message = json.loads(data["messages"][-1]["content"])["message"]
+        return response(json.dumps(plan(message, "Inventory")))
+
+    with (
+        local_model(route(decide)) as (old, _),
+        local_model(route(decide)) as (new, calls),
+        native_client(tmp_path / "profile") as client,
+    ):
+        model = provider(client, old, tools=True)
+        epoch = configure(client, enabled=True, coordinator_model_ref=MODEL)
+        path = objective(client, epoch, first)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        replace_route(client, model, new)
+        submit(client, path, epoch, later)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        ((_, _, payload),) = calls
+        assert first not in str(payload) and later in str(payload)
+        assert payload["tools"][0]["function"]["name"] == "CurrentPlan"
+        assert resource(client, path + "/context")["items"][0]["source_count"] == 1
+
+
+def chat(client, epoch, where, text):
+    data = {"database_epoch": epoch, "text": text, "interpretation": "conversation"}
+    sent = post(client, where, data, status=202)
+    path = ROOT + "/conversations/" + sent["conversation_id"] + "/turns"
+    turns = wait_for(
+        client, path, lambda page: all(row["status"] != "pending" for row in page["items"])
+    )
+    current = next(row for row in turns["items"] if row["id"] == sent["turn_id"])
+    assert current["status"] == "reply"
+    return sent["conversation_id"]
+
+
+def test_restarted_chat_shares_its_transcript_only_with_the_original_route(tmp_path):
+    first = "Remember our discussion of the original inventory figures."
+    reply = "Those figures were private."
+    profile = tmp_path / "profile"
+
+    def answer(_):
+        return response(json.dumps({"decision": {"kind": "reply", "text": reply}}))
+
+    with local_model(route(answer)) as (old, sent), local_model(route(answer)) as (new, received):
+        with native_client(profile) as client:
+            model = provider(client, old)
+            epoch = configure(client, enabled=True, coordinator_model_ref=MODEL)
+            cid = chat(client, epoch, ROOT + "/objectives?new_conversation=true", first)
+        with native_client(profile) as client:
+            target = ROOT + "/objectives?conversation_id=" + cid
+            chat(client, epoch, target, "What did we discuss?")
+            assert first in str(sent[1][2]) and reply in str(sent[1][2])
+            replace_route(client, model, new)
+            chat(client, epoch, target, "What can we do today?")
+            ((_, _, payload),) = received
+            assert first not in str(payload) and reply not in str(payload)
+            page = resource(client, ROOT + "/conversations/" + cid + "/turns")
+            assert len(page["items"]) == 3
+
+
+def test_chat_without_a_selected_objective_does_not_receive_its_private_discussion(tmp_path):
+    first = "Prepare the inventory plan."
+    detail = "Explain the discrepancy for the East region."
+    reply = "Some inventory was returned."
+
+    def answer(data):
+        if first == json.loads(data["messages"][-1]["content"])["message"]:
+            return response(json.dumps(plan(first, "Inventory")))
+        return response(json.dumps({"decision": {"kind": "reply", "text": reply}}))
+
+    with local_model(route(answer)) as (url, calls), native_client(tmp_path / "profile") as client:
+        epoch = install(client, url)
+        path = objective(client, epoch, first)
+        assert wait_plan(client, path)["planning"]["status"] == "proposed"
+        cid = chat(client, epoch, path + "/inputs", detail)
+        chat(client, epoch, ROOT + "/objectives?conversation_id=" + cid, "Any other ideas?")
+        assert detail not in str(calls[-1][2]) and reply not in str(calls[-1][2])

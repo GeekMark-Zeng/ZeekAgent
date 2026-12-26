@@ -9,6 +9,7 @@ import subprocess
 import pytest
 
 from tests.api.contracts import assert_design_schema
+from tests.api.test_hyperagent_directed_inputs import send, source_record
 from tests.api.test_hyperagent_dispatch import (
     accepted,
     allow_dispatch,
@@ -29,7 +30,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-async def capture(root):
+async def capture(root, *, inquiries=None):
     source = root / "original"
     source.mkdir()
     project = root / "ledger"
@@ -48,6 +49,10 @@ async def capture(root):
         await asyncio.wait_for(active.wait(), 10)
         (task,) = await task_rows(client, goal)
         prior = (await client.get(f"{ROOT}/tasks/{task['id']}")).raise_for_status().json()
+        if inquiries is not None:
+            for request in ("/status", "/review What is known so far?"):
+                asked = await send(client, goal, epoch, request, "ask-" + str(len(inquiries)))
+                inquiries.append((await source_record(client, goal, asked))["inquiry"])
         release.set()
         await wait_status(client, prior["run_id"], "succeeded")
         objective = (await client.get(f"{ROOT}/objectives/{goal}")).raise_for_status().json()
@@ -72,8 +77,7 @@ def migrate(target, command, *args):
     return json.loads(run.stdout)
 
 
-def test_owned_instruction_is_readable_after_a_cold_conversion(tmp_path):
-    db, assets, prior, objective, text = asyncio.run(capture(tmp_path))
+def activate(tmp_path, db, assets):
     digest = export_profile(db, assets, tmp_path / "package")
     target = tmp_path / "converted"
     imported = migrate(
@@ -98,6 +102,12 @@ def test_owned_instruction_is_readable_after_a_cold_conversion(tmp_path):
     asyncio.run(check_legacy_writer(source, True))
     assert migrate(target, "cutover-verify", "--binding-sha256", binding)["stage"] == "verified"
     assert migrate(target, "cutover-activate", "--binding-sha256", binding)["stage"] == "active"
+    return target
+
+
+def test_owned_instruction_is_readable_after_a_cold_conversion(tmp_path):
+    db, assets, prior, objective, text = asyncio.run(capture(tmp_path))
+    target = activate(tmp_path, db, assets)
     with native_client(target) as client:
         root = "/hyperagent"
         assert resource(client, root)["enabled"]
@@ -124,3 +134,27 @@ def test_owned_instruction_is_readable_after_a_cold_conversion(tmp_path):
         alerts = resource(client, root + "/notifications?include_execution_summaries=true")
         assert_design_schema("HyperNotificationPage", alerts)
         assert len(resource(client, "/sessions")["items"]) == 1
+
+
+def test_progress_and_review_receipts_do_not_break_imported_input_history(tmp_path):
+    retained = []
+    db, assets, prior, objective, text = asyncio.run(capture(tmp_path, inquiries=retained))
+    status, review = retained
+    assert status["status"] == "recorded" and status["snapshot"]["activities"] == {"running": 1}
+    assert review["status"] == "blocked"
+    target = activate(tmp_path, db, assets)
+    path = "/hyperagent/objectives/" + objective["id"]
+    with native_client(target) as client:
+        original = resource(client, path + "/inputs")
+        assert_design_schema("HyperInputPage", original)
+        blocked, progress, source = original["items"]
+        assert source["text"] == text and source["input_revision"] == 1
+        assert progress["inquiry"]["snapshot"] == status["snapshot"]
+        assert progress["inquiry"] == resource(client, path + "/reviews/" + status["id"])
+        assert blocked["inquiry"] == resource(client, path + "/reviews/" + review["id"])
+        assert blocked["inquiry"]["status"] == "blocked" and not blocked["inquiry"].get("analysis")
+        assert blocked["inquiry"]["snapshot"] == review["snapshot"]
+        assert resource(client, path)["input_revision"] == 1
+        assert resource(client, "/hyperagent/tasks/" + prior["id"])["run_id"] == prior["run_id"]
+    with native_client(target) as client:
+        assert resource(client, path + "/inputs") == original
