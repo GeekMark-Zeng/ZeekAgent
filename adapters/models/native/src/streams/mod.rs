@@ -6,7 +6,7 @@ mod chat;
 mod oci;
 mod other;
 mod output;
-pub(crate) use output::valid_id;
+pub(crate) use output::{checked_subcounts, valid_id};
 
 use std::collections::BTreeMap;
 
@@ -141,6 +141,15 @@ impl StreamDecoder {
         attempt_id: &str,
         limits: StreamLimits,
     ) -> Result<Self, DecodeError> {
+        Self::for_integration(protocol, None, attempt_id, limits)
+    }
+
+    pub(crate) fn for_integration(
+        protocol: Protocol,
+        integration: Option<&str>,
+        attempt_id: &str,
+        limits: StreamLimits,
+    ) -> Result<Self, DecodeError> {
         if attempt_id.trim().is_empty() {
             return Err(DecodeError::Identity);
         }
@@ -159,6 +168,9 @@ impl StreamDecoder {
                 }
                 Protocol::OpenaiResponses => {
                     Decoder::Responses(Box::new(ResponsesDecoder::new(limits)))
+                }
+                Protocol::OpenaiChat if integration == Some("chatmistralai") => {
+                    event_stream(Events::Chat(Chat::mistral()))
                 }
                 Protocol::OpenaiChat | Protocol::WatsonxChat | Protocol::OciDeployment => {
                     event_stream(Events::Chat(Chat::default()))

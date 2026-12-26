@@ -30,6 +30,27 @@ pub(crate) fn valid_id(value: &str) -> bool {
         && !value.chars().any(char::is_control)
 }
 
+// A bad optional breakdown must not make a valid answer or primary measurement
+// unusable. Read and write counts describe disjoint parts of the same input.
+pub(crate) fn checked_subcounts(mut usage: Usage) -> Usage {
+    let within = |part: Option<u64>, total: Option<u64>| {
+        part.filter(|n| total.is_some_and(|limit| *n <= limit))
+    };
+    usage.cache_read_tokens = within(usage.cache_read_tokens, usage.input_tokens);
+    usage.cache_write_tokens = within(usage.cache_write_tokens, usage.input_tokens);
+    if let (Some(read), Some(write), Some(total)) = (
+        usage.cache_read_tokens,
+        usage.cache_write_tokens,
+        usage.input_tokens,
+    ) && read > total - write
+    {
+        usage.cache_read_tokens = None;
+        usage.cache_write_tokens = None;
+    }
+    usage.reasoning_tokens = within(usage.reasoning_tokens, usage.output_tokens);
+    usage
+}
+
 pub(super) enum End {
     Text,
     Tools,
@@ -230,7 +251,7 @@ impl Output {
             response_id: self.id,
             text: self.text,
             reasoning_summary: self.summary,
-            usage: self.usage,
+            usage: checked_subcounts(self.usage),
             completion,
         })
     }

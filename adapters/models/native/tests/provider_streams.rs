@@ -44,6 +44,7 @@ fn native_text_matches_existing_sdk_contracts() {
         assert!(matches!(response.completion, Completion::Completed { .. }));
         assert_eq!(response.usage.input_tokens, Some(4));
         assert_eq!(response.usage.output_tokens, Some(1));
+        assert_eq!(response.usage.total_tokens, Some(5), "{protocol:?}");
         assert!(response.tool_calls().is_empty());
     }
 }
@@ -151,6 +152,30 @@ fn chat_duplicate_delta_must_not_silently_change_tool_identity() {
         stream(Protocol::OpenaiChat, "a", &frames.join("\n\n")).err(),
         Some(DecodeError::Identity)
     );
+}
+
+#[test]
+fn invalid_chat_subcounts_cannot_replace_or_discard_the_total() {
+    for (read, written, reasoning) in [(125, -1, 21), (100, 21, 30)] {
+        let data = event(
+            json!({"id":"reply","choices":[{"index":0,"finish_reason":"stop",
+            "delta":{"content":"Hello"}}],"usage":{
+                "prompt_tokens":120,"completion_tokens":20,"total_tokens":140,
+                "prompt_tokens_details":{"cached_tokens":read,"cache_write_tokens":written},
+                "completion_tokens_details":{"reasoning_tokens":reasoning}}}),
+        );
+        let result = stream(Protocol::OpenaiChat, "a", &data).unwrap();
+        assert_eq!(result.text, "Hello");
+        assert_eq!(
+            result.usage,
+            Usage {
+                input_tokens: Some(120),
+                output_tokens: Some(20),
+                total_tokens: Some(140),
+                ..Usage::default()
+            }
+        );
+    }
 }
 
 #[test]
@@ -417,4 +442,60 @@ fn ollama_accepts_a_final_line_without_a_newline_only_if_done_is_true() {
         stream(Protocol::OllamaChat, "a", data.trim()).unwrap().text,
         "Hello"
     );
+}
+
+#[test]
+fn ollama_totals_require_both_observed_counts_and_handle_explicit_zero() {
+    let mut frame: Value = serde_json::from_str(&fixture(Protocol::OllamaChat, "tool")).unwrap();
+    for (input, output, expected) in [
+        (Some(4), Some(1), Some(5)),
+        (Some(0), Some(0), Some(0)),
+        (None, Some(1), None),
+        (Some(4), None, None),
+    ] {
+        frame["prompt_eval_count"] = json!(input);
+        frame["eval_count"] = json!(output);
+        let reply = stream(Protocol::OllamaChat, "a", &frame.to_string()).unwrap();
+        assert_eq!(reply.usage.input_tokens, input);
+        assert_eq!(reply.usage.output_tokens, output);
+        assert_eq!(reply.usage.total_tokens, expected);
+        assert_eq!(reply.tool_calls().len(), 1);
+    }
+}
+
+#[test]
+fn ollama_overflowing_totals_cannot_complete_a_tool_request() {
+    let mut frame: Value = serde_json::from_str(&fixture(Protocol::OllamaChat, "tool")).unwrap();
+    frame["prompt_eval_count"] = json!(u64::MAX);
+    frame["eval_count"] = json!(1);
+    assert_eq!(
+        stream(Protocol::OllamaChat, "a", &frame.to_string()).err(),
+        Some(DecodeError::InvalidMessage)
+    );
+}
+
+#[test]
+fn malformed_ollama_finish_reason_is_not_an_implicit_tool_stop() {
+    let mut frame: Value = serde_json::from_str(&fixture(Protocol::OllamaChat, "tool")).unwrap();
+    for malformed in [
+        Value::Null,
+        json!(false),
+        json!(4),
+        json!({"status":"stop"}),
+    ] {
+        frame["done_reason"] = malformed;
+        assert_eq!(
+            stream(Protocol::OllamaChat, "a", &frame.to_string()).err(),
+            Some(DecodeError::InvalidMessage)
+        );
+    }
+}
+
+#[test]
+fn ollama_done_without_an_optional_reason_keeps_legacy_text_support() {
+    let mut frame: Value = serde_json::from_str(&fixture(Protocol::OllamaChat, "text")).unwrap();
+    frame.as_object_mut().unwrap().remove("done_reason");
+    let reply = stream(Protocol::OllamaChat, "a", &frame.to_string()).unwrap();
+    assert_eq!(reply.text, "Hello");
+    assert!(matches!(reply.completion, Completion::Completed { .. }));
 }

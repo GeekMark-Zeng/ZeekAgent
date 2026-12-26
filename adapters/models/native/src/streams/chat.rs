@@ -7,6 +7,8 @@ use crate::{DecodeError, ModelEvent, ModelResponse, Usage};
 pub(super) struct Chat {
     output: Output,
     refusal: bool,
+    mistral: bool,
+    awaiting_usage: bool,
 }
 
 fn usage(value: &Value) -> Result<Usage, DecodeError> {
@@ -17,19 +19,45 @@ fn usage(value: &Value) -> Result<Usage, DecodeError> {
         input_tokens: count(&value["prompt_tokens"])?,
         output_tokens: count(&value["completion_tokens"])?,
         total_tokens: count(&value["total_tokens"])?,
-        cache_read_tokens: count(&value["prompt_tokens_details"]["cached_tokens"])?
-            .or(count(&value["prompt_cache_hit_tokens"])?),
-        cache_write_tokens: count(&value["prompt_tokens_details"]["cache_write_tokens"])?,
-        reasoning_tokens: count(&value["completion_tokens_details"]["reasoning_tokens"])?,
+        cache_read_tokens: value["prompt_tokens_details"]["cached_tokens"]
+            .as_u64()
+            .or_else(|| value["prompt_cache_hit_tokens"].as_u64()),
+        cache_write_tokens: value["prompt_tokens_details"]["cache_write_tokens"].as_u64(),
+        reasoning_tokens: value["completion_tokens_details"]["reasoning_tokens"].as_u64(),
     })
 }
 
 impl Chat {
+    pub fn mistral() -> Self {
+        Self {
+            mistral: true,
+            ..Self::default()
+        }
+    }
+
+    // The Mistral adapter can repeat the empty stop choice on the final
+    // metering frame. It cannot add output or settle a tool or failed turn.
+    fn usage_trailer(&self, frame: &Value, choice: &Value) -> bool {
+        let counts = &self.output.usage;
+        let (Some(input), Some(output), Some(total)) = (
+            counts.input_tokens,
+            counts.output_tokens,
+            counts.total_tokens,
+        ) else {
+            return false;
+        };
+        frame["id"].is_string()
+            && frame["usage"].is_object()
+            && input.checked_add(output) == Some(total)
+            && choice == &serde_json::json!({"index":0,"delta":{},"finish_reason":"stop"})
+    }
+
     pub fn accept(
         &mut self,
         frame: &Value,
         events: &mut Vec<ModelEvent>,
     ) -> Result<(), DecodeError> {
+        let awaiting_usage = std::mem::take(&mut self.awaiting_usage);
         if !frame["id"].is_null() {
             self.output.identify(field(frame, "id")?, events)?;
         }
@@ -59,6 +87,9 @@ impl Chat {
             _ => return Err(DecodeError::Identity),
         };
         if self.output.status.is_some() {
+            if awaiting_usage && self.usage_trailer(frame, choice) {
+                return Ok(());
+            }
             return Err(DecodeError::Sequence);
         }
         let item = match (choice.get("message"), choice.get("delta")) {
@@ -127,7 +158,13 @@ impl Chat {
                 End::Incomplete("refusal".into())
             } else {
                 match reason {
-                    "stop" => End::Text,
+                    "stop" => {
+                        self.awaiting_usage = self.mistral
+                            && frame["id"].is_string()
+                            && raw_usage.is_null()
+                            && !self.output.has_calls();
+                        End::Text
+                    }
                     "tool_calls" => {
                         self.output.seal_batch(events)?;
                         End::Tools

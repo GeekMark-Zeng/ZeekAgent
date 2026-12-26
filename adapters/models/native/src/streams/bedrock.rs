@@ -49,7 +49,7 @@ fn confirmed(data: &Value) -> Option<Usage> {
         total_tokens: Some(total),
         cache_read_tokens: read,
         cache_write_tokens: write,
-        reasoning_tokens: known("reasoningTokens")?,
+        reasoning_tokens: data["reasoningTokens"].as_u64(),
     })
 }
 

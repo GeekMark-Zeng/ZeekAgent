@@ -141,6 +141,7 @@ async fn common_adapters_replay_each_registered_route_with_image_tool_authentica
         assert_eq!(outcome.response.text, "Hello", "{id}");
         assert_eq!(outcome.response.usage.input_tokens, Some(4), "{id}");
         assert_eq!(outcome.response.usage.output_tokens, Some(1), "{id}");
+        assert_eq!(outcome.response.usage.total_tokens, Some(5), "{id}");
         let wire = stub.done().await;
         let sent = &wire[0];
         let path = sent

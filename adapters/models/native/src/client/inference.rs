@@ -211,7 +211,8 @@ impl<A: Authority> Client<A> {
         cancel: &Cancellation,
     ) -> Result<Exchange> {
         invocation.validate(&self.binding)?;
-        let protocol = self.binding.definition().route().protocol;
+        let route = self.binding.definition().route();
+        let protocol = route.protocol;
         if crate::special::handles(protocol) {
             let mut exchange =
                 crate::special::generate(self, invocation, ordinal, request, observer, cancel)
@@ -222,8 +223,9 @@ impl<A: Authority> Client<A> {
         let payload = payload::encode(&self.binding, request, signatures)?;
         let mut decoder = if payload.streaming() {
             Some(
-                StreamDecoder::new(
+                StreamDecoder::for_integration(
                     protocol,
+                    route.id,
                     &format!(
                         "{}:{}:{}",
                         invocation.operation_id, invocation.generation, ordinal

@@ -227,39 +227,28 @@ impl Responses {
     }
 }
 
-#[derive(Deserialize, Default)]
-struct InputDetails {
-    cached_tokens: Option<u64>,
-    cache_write_tokens: Option<u64>,
-}
-
-#[derive(Deserialize, Default)]
-struct OutputDetails {
-    reasoning_tokens: Option<u64>,
-}
-
 #[derive(Deserialize)]
 struct ResponseUsage {
     input_tokens: Option<u64>,
     output_tokens: Option<u64>,
     total_tokens: Option<u64>,
-    input_tokens_details: Option<InputDetails>,
-    output_tokens_details: Option<OutputDetails>,
 }
 
 fn usage(value: &Value) -> Result<Usage, DecodeError> {
     if value.is_null() {
         return Ok(Usage::default());
     }
+    if !value.is_object() {
+        return Err(DecodeError::InvalidMessage);
+    }
     let usage = ResponseUsage::deserialize(value).map_err(|_| DecodeError::InvalidMessage)?;
-    let input = usage.input_tokens_details.unwrap_or_default();
-    let output = usage.output_tokens_details.unwrap_or_default();
-    Ok(Usage {
+    let input = &value["input_tokens_details"];
+    Ok(crate::streams::checked_subcounts(Usage {
         input_tokens: usage.input_tokens,
         output_tokens: usage.output_tokens,
         total_tokens: usage.total_tokens,
-        cache_read_tokens: input.cached_tokens,
-        cache_write_tokens: input.cache_write_tokens,
-        reasoning_tokens: output.reasoning_tokens,
-    })
+        cache_read_tokens: input["cached_tokens"].as_u64(),
+        cache_write_tokens: input["cache_write_tokens"].as_u64(),
+        reasoning_tokens: value["output_tokens_details"]["reasoning_tokens"].as_u64(),
+    }))
 }

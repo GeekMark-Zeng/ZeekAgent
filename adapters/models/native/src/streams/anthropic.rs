@@ -74,9 +74,7 @@ impl Anthropic {
             total_tokens: Some(total),
             cache_read_tokens: read,
             cache_write_tokens: created,
-            reasoning_tokens: value["output_tokens_details"]["thinking_tokens"]
-                .as_u64()
-                .filter(|n| *n <= output),
+            reasoning_tokens: value["output_tokens_details"]["thinking_tokens"].as_u64(),
         })
     }
 

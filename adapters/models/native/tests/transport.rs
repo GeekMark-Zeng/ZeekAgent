@@ -36,6 +36,88 @@ fn openai(url: &str) -> Value {
     raw
 }
 
+fn mistral_text() -> Vec<Value> {
+    vec![
+        json!({"id":"reply","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"},
+            "finish_reason":null}]}),
+        json!({"id":"reply","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}),
+        json!({"id":"reply","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":4,"completion_tokens":1,"total_tokens":5}}),
+    ]
+}
+
+async fn chat_stream_result(
+    integration: Option<&str>,
+    frames: Vec<Value>,
+) -> Result<zeekagent_models::ModelResponse, Failure> {
+    let stub = Stub::serve(vec![events(frames)]).await;
+    let mut raw = config(Protocol::OpenaiChat, integration, &stub.url);
+    raw["credential_ref"] = json!("credential_test");
+    let result = client(&raw, Gate::default())
+        .generate(
+            &invocation("stream"),
+            &chat(),
+            &[],
+            None,
+            &Cancellation::new(),
+        )
+        .await;
+    assert_eq!(stub.done().await.len(), 1);
+    result.map(|out| out.response).map_err(|err| err.reason)
+}
+
+#[tokio::test]
+async fn only_mistral_accepts_the_empty_stop_choice_on_the_usage_trailer() {
+    let reply = chat_stream_result(Some("chatmistralai"), mistral_text())
+        .await
+        .unwrap();
+    assert!(matches!(reply.completion, Completion::Completed { .. }));
+    assert_eq!(reply.text, "Hello");
+    assert_eq!(reply.usage.total_tokens, Some(5));
+    assert!(reply.tool_calls().is_empty());
+    assert!(matches!(
+        chat_stream_result(None, mistral_text()).await,
+        Err(Failure::Protocol(_))
+    ));
+}
+
+#[tokio::test]
+async fn mistral_usage_trailer_cannot_supply_new_output_or_change_termination() {
+    let mut malformed = vec![];
+    for (key, value) in [
+        ("id", json!("another")),
+        ("id", Value::Null),
+        ("usage", Value::Null),
+        (
+            "usage",
+            json!({"prompt_tokens":4,"completion_tokens":1,"total_tokens":7}),
+        ),
+    ] {
+        let mut frames = mistral_text();
+        frames[2][key] = value;
+        malformed.push(frames);
+    }
+    for delta in [json!({"content":"extra"}), json!({"tool_calls":[]})] {
+        let mut frames = mistral_text();
+        frames[2]["choices"][0]["delta"] = delta;
+        malformed.push(frames);
+    }
+    for reason in ["unknown", "length", "tool_calls"] {
+        let mut frames = mistral_text();
+        frames[1]["choices"][0]["finish_reason"] = json!(reason);
+        malformed.push(frames);
+    }
+    let mut twice = mistral_text();
+    twice.push(twice[2].clone());
+    malformed.push(twice);
+    for frames in malformed {
+        assert!(matches!(
+            chat_stream_result(Some("chatmistralai"), frames).await,
+            Err(Failure::Protocol(_))
+        ));
+    }
+}
+
 #[tokio::test]
 async fn thalam_preserves_its_adapter_header_without_sending_a_credential_in_the_body() {
     let stub = Stub::serve(vec![answer("OK")]).await;

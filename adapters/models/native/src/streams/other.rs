@@ -136,9 +136,7 @@ impl Gemini {
             input_tokens: Some(input),
             output_tokens: Some(output),
             total_tokens: Some(total),
-            cache_read_tokens: value["cachedContentTokenCount"]
-                .as_u64()
-                .filter(|n| *n <= input),
+            cache_read_tokens: value["cachedContentTokenCount"].as_u64(),
             cache_write_tokens: None,
             reasoning_tokens: thoughts,
         })
@@ -280,9 +278,23 @@ impl Ollama {
             }
         }
         if frame["done"].as_bool().ok_or(DecodeError::InvalidMessage)? {
-            self.output.usage.input_tokens = count(&frame["prompt_eval_count"])?;
-            self.output.usage.output_tokens = count(&frame["eval_count"])?;
-            self.output.status = Some(match frame["done_reason"].as_str() {
+            let input = count(&frame["prompt_eval_count"])?;
+            let output = count(&frame["eval_count"])?;
+            let total = match (input, output) {
+                (Some(a), Some(b)) => Some(a.checked_add(b).ok_or(DecodeError::InvalidMessage)?),
+                _ => None,
+            };
+            self.output.usage = Usage {
+                input_tokens: input,
+                output_tokens: output,
+                total_tokens: total,
+                ..Usage::default()
+            };
+            let reason = match frame.get("done_reason") {
+                None => None,
+                Some(value) => Some(value.as_str().ok_or(DecodeError::InvalidMessage)?),
+            };
+            self.output.status = Some(match reason {
                 Some("stop") | None if self.output.has_calls() => End::Tools,
                 Some("stop") | None => End::Text,
                 Some(reason) => End::Incomplete(reason.into()),

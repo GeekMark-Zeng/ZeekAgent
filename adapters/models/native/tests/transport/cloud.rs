@@ -158,6 +158,20 @@ fn bedrock_inconsistent_observed_counts_are_unknown_without_discarding_valid_tex
     }
 }
 
+#[test]
+fn bedrock_bad_optional_reasoning_detail_does_not_discard_confirmed_primary_counts() {
+    let mut stream = decoder();
+    stream
+        .push(&aws_frames(
+            json!({"inputTokens":4,"outputTokens":1,"totalTokens":5,
+        "reasoningTokens":-1}),
+        ))
+        .unwrap();
+    let response = stream.finish().unwrap();
+    assert_eq!(response.usage.total_tokens, Some(5));
+    assert_eq!(response.usage.reasoning_tokens, None);
+}
+
 #[tokio::test]
 async fn bedrock_binary_http_drives_native_signed_requests_with_schema_and_opaque_model_hint() {
     let bytes = aws_frames(json!({"inputTokens":1,"outputTokens":1,"totalTokens":2}));

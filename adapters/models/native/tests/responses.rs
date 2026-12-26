@@ -144,6 +144,41 @@ fn final_usage_distinguishes_reported_zero_from_unreported_counts() {
 }
 
 #[test]
+fn invalid_responses_usage_details_cannot_discard_a_valid_answer_or_totals() {
+    let mut data = terminal(json!([text("hello")]));
+    data["response"]["usage"]["input_tokens_details"] =
+        json!({"cached_tokens":25,"cache_write_tokens":-1});
+    data["response"]["usage"]["output_tokens_details"]["reasoning_tokens"] = json!(10);
+    let reply = decode(&event(&data)).unwrap();
+    assert_eq!(reply.text, "hello");
+    assert_eq!(
+        reply.usage,
+        Usage {
+            input_tokens: Some(20),
+            output_tokens: Some(9),
+            total_tokens: Some(29),
+            ..Usage::default()
+        }
+    );
+}
+
+#[test]
+fn malformed_responses_primary_usage_remains_an_error() {
+    let mut data = terminal(json!([text("hello")]));
+    for invalid in [
+        json!({"input_tokens":-1}),
+        json!([20, 9, 29]),
+        json!({"total_tokens":"29"}),
+    ] {
+        data["response"]["usage"] = invalid;
+        assert_eq!(
+            decode(&event(&data)).err(),
+            Some(DecodeError::InvalidMessage)
+        );
+    }
+}
+
+#[test]
 fn streams_only_the_public_reasoning_summary() {
     let raw = event(&json!({"type":"response.reasoning_text.delta","delta":"not-public"}))
         + &event(
