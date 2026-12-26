@@ -3741,6 +3741,7 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "html5ever",
+ "ipnet",
  "reqwest",
  "serde",
  "serde_json",

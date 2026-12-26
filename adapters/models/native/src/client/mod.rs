@@ -131,6 +131,7 @@ pub enum Denied {
     Duplicate,
     CredentialUnavailable,
     IdentityUnavailable,
+    ProxyUnavailable,
     Storage,
 }
 

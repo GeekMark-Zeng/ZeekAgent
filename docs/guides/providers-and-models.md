@@ -43,6 +43,8 @@ Run `zeekagent provider-runtime --integration azurechatopenai` or use `azureaich
 
 The native service uses the proxy settings in its startup environment for model discovery, inference and embeddings. If no proxy or bypass variables are set, it reads the [current user's manual proxy and exceptions](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpgetieproxyconfigforcurrentuser). Local model servers on loopback connect directly. The service does not run automatic configuration scripts or accept credentials in proxy URLs.
 
+`NO_PROXY` accepts host names, wildcard patterns and IPv4 or IPv6 networks in CIDR notation. Network rules only match literal IP addresses. They never trigger a DNS lookup. If a rule is invalid, correct the service's proxy settings before trying again. No direct connection is attempted as a fallback.
+
 ### Troubleshoot a connection
 
 | Symptom | First check |

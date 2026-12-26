@@ -118,6 +118,9 @@ pub(super) fn message(error: &RequestError) -> &'static str {
         _ if error.outcome == Outcome::Unknown => {
             "Model request outcome unknown. Reconcile it before retrying."
         }
+        Failure::Authority(zeekagent_models::client::Denied::ProxyUnavailable) => {
+            "Check the service proxy and bypass settings. No valid route is available."
+        }
         Failure::DiscoveryConnection => {
             "Could not connect to the model provider. Check the endpoint and network settings."
         }

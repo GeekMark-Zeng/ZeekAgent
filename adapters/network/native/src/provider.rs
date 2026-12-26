@@ -160,6 +160,17 @@ fn bypasses(target: &Url, list: &str, windows: bool) -> Result<bool, InvalidProx
         .filter(|p| !p.is_empty())
     {
         let rule = item.to_ascii_lowercase();
+        if !windows && rule.contains('/') {
+            // CIDR exceptions apply only to IP literals. A DNS lookup here
+            // would disclose a host before the route is approved.
+            let network = rule.parse::<ipnet::IpNet>().map_err(|_| InvalidProxy)?;
+            bypass |= match target.host() {
+                Some(Host::Ipv4(ip)) => network.contains(&IpAddr::V4(ip)),
+                Some(Host::Ipv6(ip)) => network.contains(&IpAddr::V6(ip)),
+                _ => false,
+            };
+            continue;
+        }
         if rule == "<local>" {
             bypass |= target.domain().is_some() && !host.contains('.');
             continue;
@@ -346,6 +357,43 @@ mod tests {
             ),
             Ok(None)
         );
+    }
+
+    #[test]
+    fn bypass_networks_match_only_numeric_hosts_in_their_address_family() {
+        let env = [
+            ("ALL_PROXY", "edge.invalid"),
+            ("NO_PROXY", "192.0.2.0/25,2001:db8::/33"),
+        ];
+        for target in [
+            "https://192.0.2.0",
+            "http://192.0.2.127:8443",
+            "https://[2001:db8:7fff:ffff::1]",
+        ] {
+            assert_eq!(environment(target, &env), Ok(None), "{target}");
+        }
+        for target in [
+            "https://192.0.2.128",
+            "http://[2001:db8:8000::]",
+            "https://192.0.2.1.other.invalid",
+        ] {
+            assert!(environment(target, &env).unwrap().is_some(), "{target}");
+        }
+    }
+
+    #[test]
+    fn invalid_network_exceptions_never_select_a_direct_route() {
+        for item in [
+            "192.0.2.0/33",
+            "2001:db8::/129",
+            "proxy.invalid/32",
+            "*/0",
+            "http://proxy.invalid",
+        ] {
+            let rules = format!("*,{item}");
+            let env = [("ALL_PROXY", "edge.invalid"), ("NO_PROXY", rules.as_str())];
+            assert_eq!(environment(PROVIDER, &env), Err(InvalidProxy));
+        }
     }
 
     #[test]

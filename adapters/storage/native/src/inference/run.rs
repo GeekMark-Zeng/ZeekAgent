@@ -226,6 +226,9 @@ fn error_detail(e: &RequestError) -> Value {
             "Verify the model permission and credential.",
         ),
         Failure::Http(429) => ("rate_limited", "The provider is rate limiting requests."),
+        Failure::Authority(zeekagent_models::client::Denied::ProxyUnavailable) => {
+            ("model_failed", super::jobs::message(e))
+        }
         Failure::Authority(_) => (
             "permission_denied",
             "The model binding or authorization changed.",

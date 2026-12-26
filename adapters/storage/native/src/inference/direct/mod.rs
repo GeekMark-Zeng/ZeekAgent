@@ -266,6 +266,7 @@ pub(crate) async fn exchange(
 }
 fn provider_failure(reason: Failure) -> Error {
     let (code, retryable) = match reason {
+        Failure::Authority(Denied::ProxyUnavailable) => ("invalid_system_proxy", false),
         Failure::Timeout => ("model_timeout", true),
         Failure::Network => ("model_connection_failed", true),
         Failure::Http(429) => ("model_rate_limited", true),

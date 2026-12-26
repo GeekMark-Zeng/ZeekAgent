@@ -35,7 +35,7 @@ pub(crate) fn provider_route(
     target: &url::Url,
 ) -> std::result::Result<Option<url::Url>, zeekagent_models::client::Denied> {
     zeekagent_network::provider::proxy_for(target)
-        .map_err(|_| zeekagent_models::client::Denied::Scope)
+        .map_err(|_| zeekagent_models::client::Denied::ProxyUnavailable)
 }
 
 pub const SCHEMA: &str = concat!(

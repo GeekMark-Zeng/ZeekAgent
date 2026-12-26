@@ -43,6 +43,8 @@ Azure OpenAI 和 Azure AI Chat Completions 的协议可用时，Azure CLI 身份
 
 原生服务发现模型、请求推理和向量时，优先采用服务启动环境中的代理与例外设置。未配置这些变量时，读取 [Windows 当前用户的手动代理和例外列表](https://learn.microsoft.com/zh-cn/windows/win32/api/winhttp/nf-winhttp-winhttpgetieproxyconfigforcurrentuser)。回环地址上的本地模型直接连接。服务不执行自动代理脚本，也不接受在代理地址中嵌入凭据。
 
+`NO_PROXY` 支持主机名、通配符和 CIDR 格式的 IPv4、IPv6 网段。网段只匹配直接填写的 IP 地址，不会触发 DNS 查询。规则无效时请先修正服务的代理设置。服务不会擅自改成直连。
+
 ### 排查连接问题
 
 | 现象 | 先检查 |
