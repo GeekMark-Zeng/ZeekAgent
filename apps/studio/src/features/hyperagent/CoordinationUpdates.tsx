@@ -58,10 +58,15 @@ export function completedDeliveries(rows: RecordValue[]) {
   return pairs;
 }
 
-function modelInterruption(row: RecordValue) {
+function interruptionReason(row: RecordValue) {
   const source = record(row.source);
-  return row.purpose === "blocked" && row.state === "pending" && source.kind === "run" &&
-    source.label === "The model request failed." && !!source.workspace_id && !!source.session_id;
+  if (row.purpose !== "blocked" || row.state !== "pending" || source.kind !== "run" ||
+      !source.workspace_id || !source.session_id) return;
+  switch (source.label) {
+    case "The model request failed.": return "model";
+    case "Verification did not establish all requirements.": return "blocked";
+    case "Verification found unresolved defects.": return "failed";
+  }
 }
 
 // A blocked notice tracks the run version. The execution notice tracks the input revision.
@@ -73,7 +78,7 @@ export function interruptedSummaries(rows: RecordValue[]) {
     JSON.stringify([goal, source.task_id, source.workspace_id, source.session_id]);
   for (const row of rows) {
     const source = record(row.source);
-    if (!row.id || !row.objective_id || !source.task_id || !modelInterruption(row)) continue;
+    if (!row.id || !row.objective_id || !source.task_id || !interruptionReason(row)) continue;
     const identity = key(row.objective_id, source);
     const group = candidates.get(identity) ?? [];
     group.push(row);
@@ -86,6 +91,10 @@ export function interruptedSummaries(rows: RecordValue[]) {
     if (results.length !== 1 || results[0].status !== "failed") continue;
     const group = candidates.get(key(row.objective_id, results[0]));
     if (group?.length !== 1) continue;
+    const reason = interruptionReason(group[0]);
+    const result = results[0];
+    if (reason === "model" ? !!result.verification_issue :
+      result.verification_status !== "incomplete" || result.verification_issue !== reason) continue;
     const gap = Date.parse(text(row.published_at)) - Date.parse(text(group[0].published_at));
     if (gap >= 0 && gap <= 2000) aliases.set(text(row.id), text(group[0].id));
   }
@@ -288,8 +297,11 @@ function WorkspaceUpdate({ row, openObjective, epoch, settled }: {
     if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
-  if (modelInterruption(row)) return <CoordinatorReply id={'notice-' + text(row.id)} sentAt={text(row.published_at)}>
-    <p>{t("I couldn't finish the task because the model request failed. You can check the work so far in the workspace conversation.")}</p>
+  const interruption = interruptionReason(row);
+  if (interruption) return <CoordinatorReply id={'notice-' + text(row.id)} sentAt={text(row.published_at)}>
+    <p>{interruption === "blocked" ? t("I couldn't verify every requirement with the available evidence.")
+      : interruption === "failed" ? t("The checks found issues that still need fixing.")
+      : t("I couldn't finish the task because the model request failed. You can check the work so far in the workspace conversation.")}</p>
     <WorkspaceSessionLinks sources={[source]} />
   </CoordinatorReply>;
   if (kind === "target" && canOpen) {

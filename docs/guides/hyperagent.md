@@ -44,4 +44,4 @@ Open a work item in Activity to inspect its instructions and replies. Back retur
 
 Independent work may run concurrently within capacity and workspace limits. Dependent work waits for its input. An ordinary execution summary can contain unfinished work. Check [formal acceptance](../architecture/verification.md) for an explicit review, Goal or a handoff.
 
-For an open, ordinary goal with one workspace, the reply distinguishes failed checks, missing evidence and stale results. Select the workspace name for the original answer. Older summaries without a recorded reason show only that verification is incomplete. Archiving the session or workspace hides the link and the reason.
+For an open, ordinary goal with one workspace, the reply distinguishes failed checks, missing evidence and stale results. For a single work item, matching failure and summary notifications appear as one reply. Conflicting results stay visible. Select the workspace name for the original answer. Older summaries without a recorded reason show only that verification is incomplete. Archiving the session or workspace hides the link and the reason.

@@ -438,6 +438,45 @@ it("reports a single interrupted run in plain language without a duplicate failu
   expect(within(log).getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
 });
 
+it.each([
+  ["blocked", "Verification did not establish all requirements.", "I couldn't verify every requirement with the available evidence."],
+  ["failed", "Verification found unresolved defects.", "The checks found issues that still need fixing."],
+])("explains a single %s verification outcome once and keeps the workspace link", async (issue, label, reply) => {
+  const blocked = { ...modelFailure, source: { ...modelFailure.source, label } };
+  const summary = { ...settledRooms, execution_summary: [
+    { ...settledRooms.execution_summary[0], status: "failed", verification_status: "incomplete", verification_issue: issue },
+  ] };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [summary, blocked] : [],
+  }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", closure: "open", input_revision: 1 }} />);
+  const log = screen.getByRole("log");
+  await within(log).findByText(reply);
+  expect(log.querySelectorAll(".message.assistant")).toHaveLength(1);
+  expect(log.textContent).not.toContain("1 failed");
+  expect(log.textContent).not.toContain(label);
+  expect(within(log).getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperTask")).toBe(false);
+});
+
+it("keeps contradictory single-task outcomes visible for review", async () => {
+  const blocked = { ...modelFailure, source: {
+    ...modelFailure.source, label: "Verification did not establish all requirements.",
+  } };
+  const summary = { ...settledRooms, execution_summary: [
+    { ...settledRooms.execution_summary[0], status: "failed", verification_status: "incomplete",
+      verification_issue: "failed" },
+  ] };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [summary, blocked] : [],
+  }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0} />);
+  const log = screen.getByRole("log");
+  await within(log).findByText(/1 failed/);
+  expect(log.querySelectorAll(".message.assistant")).toHaveLength(2);
+});
+
 it("keeps a different work item's failure visible beside an interrupted session", async () => {
   const failed = { ...settledRooms, execution_summary: [
     { ...settledRooms.execution_summary[0], task_id: "another", status: "failed" },
