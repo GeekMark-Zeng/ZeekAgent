@@ -38,13 +38,17 @@ def digest(data):
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def legacy_summary(profile, db, session, name, records, phrase):
+def legacy_summary(profile, db, session, name, records, phrase, *, segment=None, actor=None):
     selected = [
         {"id": row["id"], "version": row["version"], "digest": row["content_digest"]}
         for row in records
     ]
     payload = encoded(
-        {"sources": selected, "message": {"type": "human", "data": {"content": phrase}}}
+        {
+            "sources": selected,
+            "message": {"type": "human", "data": {"content": phrase}},
+            **(segment or {}),
+        }
     )
     identity = digest(payload)
     (profile / "blobs").mkdir(exist_ok=True)
@@ -55,7 +59,7 @@ def legacy_summary(profile, db, session, name, records, phrase):
         "version": 1,
         "created_at": stamp,
         "updated_at": stamp,
-        "origin": {"kind": "context", "purpose": "summary", "session_id": session},
+        "origin": {"kind": "context", "purpose": "summary", "session_id": session, **(actor or {})},
         "status": "ready",
         "digest": identity,
         "byte_length": len(payload),
@@ -67,14 +71,64 @@ def legacy_summary(profile, db, session, name, records, phrase):
         "context_epoch": 0,
         "artifact_id": name,
         "artifact_digest": identity,
-        "kind": "manual",
+        "kind": "automatic" if segment else "manual",
         "sources": selected,
     }
     db.execute("INSERT INTO zeek_artifacts VALUES(?,?)", (name, json.dumps(meta)))
     db.execute(
-        "INSERT INTO zeek_context_summaries VALUES(?,?,0,'manual',1,?,?)",
-        (name, session, stamp, json.dumps(record)),
+        "INSERT INTO zeek_context_summaries VALUES(?,?,0,?,?,?,?)",
+        (name, session, record["kind"], int(not segment), stamp, json.dumps(record)),
     )
+
+
+@pytest.mark.parametrize("change", ["run", "missing_actor", "document", "unknown_format"])
+def test_imported_segments_require_the_original_actor_and_document(tmp_path, change):
+    directory = tmp_path / "synthetic"
+    with local_model(route(exchange)) as (endpoint, calls):
+        with native_client(directory) as client:
+            path, first, context = prepare(client, endpoint)
+            history = messages(client, first)
+        session = first["session"]["id"]
+        count = len(calls)
+        with closing(sqlite3.connect(directory / "native.sqlite3")) as db, db:
+            invocation = context["invocation_id"]
+            (run,) = db.execute(
+                "SELECT run_id FROM zeek_invocations WHERE id=?", (invocation,)
+            ).fetchone()
+            assert run != first["run"]["run_id"]
+            actor = {"invocation_id": invocation, "run_id": run}
+            document = {
+                "narrative": "Earlier decision",
+                "facts": [],
+                "constraints": [],
+                "open_tasks": [],
+            }
+            phrase = "Historical data. " + encoded(document).decode()
+            segment = {
+                "format": "zeek.context-segment/1",
+                "original_input_tokens": 1200,
+                "document": document,
+            }
+            if change == "run":
+                actor["run_id"] = first["run"]["run_id"]
+            elif change == "missing_actor":
+                actor.clear()
+            elif change == "document":
+                document["narrative"] = "Unreported change"
+            else:
+                segment["format"] = "unknown"
+            legacy_summary(
+                directory, db, session, "segment", history[:2], phrase, segment=segment, actor=actor
+            )
+        with native_client(directory) as client:
+            window = client.get(API + path + "/context/window")
+            if change == "run":
+                assert window.status_code == 412
+            else:
+                projected = window.raise_for_status().json()
+                assert projected["status"] == "unavailable"
+                assert projected["diagnostics"][0]["code"] == "context_projection_unavailable"
+            assert len(calls) == count
 
 
 def test_multiple_imported_summaries_reuse_only_current_disjoint_sources(tmp_path):

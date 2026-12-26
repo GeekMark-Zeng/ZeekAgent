@@ -89,6 +89,25 @@ pub(super) fn metadata(db: &Connection, record: &Value) -> Result<Value> {
     {
         return Err(changed());
     }
+    let origin = &meta["origin"];
+    if record["kind"] == "automatic"
+        && (!origin["invocation_id"].is_null() || !origin["run_id"].is_null())
+        && !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_invocations i JOIN zeek_runs r ON i.run_id=r.id
+             JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
+             WHERE i.id=? AND r.id=? AND i.parent_id IS NULL AND r.session_id=?
+               AND json_extract(c.snapshot_json,'$.context_epoch')=?",
+            )?
+            .exists(params![
+                origin["invocation_id"].as_str(),
+                origin["run_id"].as_str(),
+                record["session_id"].as_str(),
+                record["context_epoch"].as_u64()
+            ])?
+    {
+        return Err(changed());
+    }
     Ok(meta)
 }
 
@@ -119,14 +138,31 @@ pub(super) fn read(directory: &Path, meta: &Value, record: &Value) -> Result<Val
     // Older immutable records contain a serialized HumanMessage. Its content
     // stays quoted as historical data, without activating a framework class.
     let old = &value["message"];
-    if value.get("format").is_some() || old["type"] != "human" {
+    if old["type"] != "human" {
         return Err(changed());
     }
     let text = old["data"]["content"]
         .as_str()
         .filter(|v| !v.trim().is_empty())
         .ok_or_else(changed)?;
-    Ok(json!({"narrative":text}))
+    match value.get("format") {
+        None => Ok(json!({"narrative":text})),
+        Some(tag) if tag == "zeek.context-segment/1" && record["kind"] == "automatic" => {
+            // The previous engine embedded the canonical document in a
+            // HumanMessage. Keep only its checked data, never the wrapper.
+            let document = &value["document"];
+            super::generation::validate(document)?;
+            if !meta["origin"]["invocation_id"].is_string()
+                || !meta["origin"]["run_id"].is_string()
+                || !text.contains(&document.to_string())
+                || !matches!(value.get("original_input_tokens"), Some(n) if n.is_null() || n.is_u64())
+            {
+                return Err(changed());
+            }
+            Ok(document.clone())
+        }
+        Some(_) => Err(changed()),
+    }
 }
 
 struct Part {
