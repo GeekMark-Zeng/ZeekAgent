@@ -60,6 +60,8 @@ flowchart LR
 
 开发版默认使用 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`，安装版使用同级的 `core`。需要空白测试环境时，新开 PowerShell 窗口运行以下命令。测试后关闭该窗口。此设置仅影响配置、数据和日志，无法用来指定可执行文件。
 
+`STUDIO_PROFILE_DIR` 应指向包含 `core-dev` 或 `core` 的**上一级目录**。Studio 在创建 Electron 资料前核对所选路径。如果误选数据库目录或其子目录，应用会提示退出。查看旧记录时选原来的外层目录，独立测试时使用别处的空目录。
+
 ~~~powershell
 $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
 npm run desktop:dev

@@ -104,6 +104,65 @@ it("keeps a capabilities-only history frozen, with inert links and no embedded m
   expect(bridge.subscribe).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["workspace_readonly", "trusted_local", "Workspace read-only", "Trusted local"],
+  ["workspace_full", "isolated", "Workspace access", "Isolated"],
+  ["full", "trusted_local", "Full access", "Trusted local"],
+])("labels %s as the saved permission while the snapshot stays read-only", async (level, mode, permission, execution) => {
+  start({
+    listSessions: { items: [{ id: "s", title: "Past work", permission_level: level, execution_mode: mode }] },
+  });
+  const settings = within(await screen.findByLabelText("Saved session settings"));
+  expect(settings.getByText("Saved permissions").nextElementSibling?.textContent).toBe(permission);
+  expect(settings.getByText("Saved execution mode").nextElementSibling?.textContent).toBe(execution);
+  expect(screen.getByText("Read-only history")).toBeTruthy();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperAgent")).toBe(false);
+});
+
+it.each([
+  ["explicit", "saved/worker", "saved/worker"],
+  ["user_default", null, "User default"],
+])("shows the %s coordinator setting even without recorded conversations", async (source, model, expected) => {
+  start({
+    getHyperAgent: {
+      model_source: source,
+      coordinator_model_ref: model,
+      model_status: "unavailable",
+      model_reason: "read_only_review",
+      effective_model_ref: null,
+      dispatch_enabled: false,
+    },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "HyperAgent" }));
+  const state = within(await screen.findByLabelText("Coordination settings"));
+  const status = await state.findByText("Read only");
+  expect(status.getAttribute("data-tooltip")).toBe("read_only_review");
+  expect(state.queryByText("read_only_review")).toBeNull();
+  expect(state.getByText("Saved coordination model").nextElementSibling?.textContent).toBe(expected);
+  expect(state.queryByRole("button")).toBeNull();
+  expect(bridge.request.mock.calls.every(([op]) => [
+    "getHealth", "getCapabilities", "listSessions", "listMessages", "listHyperConversations", "getHyperAgent",
+  ].includes(op))).toBe(true);
+});
+
+it("does not present an active coordinator response as a saved review model", async () => {
+  start({
+    getHyperAgent: {
+      model_source: "explicit",
+      coordinator_model_ref: "unconfirmed/model",
+      effective_model_ref: "live/model",
+      model_status: "ready",
+      dispatch_enabled: true,
+    },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "HyperAgent" }));
+  const state = within(await screen.findByLabelText("Coordination settings"));
+  await state.findByText("Not reported");
+  expect(state.queryByText(/unconfirmed|live\/model|read_only_review/)).toBeNull();
+  expect(bridge.subscribe).not.toHaveBeenCalled();
+});
+
 it("allows explicit reconnection from a reviewed snapshot to the normal Studio", async () => {
   start();
   fireEvent.click(await screen.findByRole("button", { name: "Service connection" }));

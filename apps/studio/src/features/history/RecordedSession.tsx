@@ -1,5 +1,6 @@
 import { memo, useId, useMemo, useState } from "react";
 import { nameOf, record, text, type RecordValue } from "../../../../../packages/client-core/records";
+import { permissionLabels } from "../../../../../packages/client-core/shared/permission-options";
 import {
   conversationBlocks,
   conversationEntries,
@@ -188,6 +189,26 @@ function RunChanges({ session }: { session: string }) {
 const tabs = ["Messages", "Checkpoints", "Changes"] as const;
 type Section = (typeof tabs)[number];
 
+function SavedSessionSettings({ session }: { session: RecordValue }) {
+  const t = useTranslation();
+  const permission = text(session.permission_level);
+  const mode = text(session.execution_mode);
+  const label = Object.hasOwn(permissionLabels, permission) ? permissionLabels[permission] : undefined;
+  const environment = mode === "trusted_local" ? "Trusted local" : mode === "isolated" ? "Isolated" : undefined;
+  return (
+    <dl className="history-settings history-session-settings" aria-label={t("Saved session settings")}>
+      <div>
+        <dt>{t("Saved permissions")}</dt>
+        <dd data-no-i18n data-tooltip={label ? permission : undefined}>{t(label || "Not reported")}</dd>
+      </div>
+      <div>
+        <dt>{t("Saved execution mode")}</dt>
+        <dd data-no-i18n data-tooltip={environment ? mode : undefined}>{t(environment || "Not reported")}</dd>
+      </div>
+    </dl>
+  );
+}
+
 export function RecordedSession({ session }: { session: RecordValue }) {
   const t = useTranslation();
   const id = useId();
@@ -228,6 +249,7 @@ export function RecordedSession({ session }: { session: RecordValue }) {
           ))}
         </div>
       </header>
+      <SavedSessionSettings session={session} />
       <section id={id} role="tabpanel" aria-labelledby={id + section} className="history-body">
         {section === "Messages" && <SessionText session={sessionId} />}
         {section === "Checkpoints" && (

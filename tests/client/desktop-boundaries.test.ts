@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import {
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -10,7 +11,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   validateCall,
   trustedAppUrl,
@@ -201,6 +202,85 @@ it("preserves existing service and connection locations while separating browser
       profile: "relative",
     }),
   ).toThrow("absolute");
+});
+
+it.each([
+  { packaged: false, marker: "zeek.db", nested: false },
+  { packaged: true, marker: "native.sqlite3", nested: false },
+  { packaged: false, marker: "restore.pending.json", nested: false },
+  { packaged: true, marker: "zeek.db-wal", nested: false },
+  { packaged: false, marker: "native.sqlite3", nested: true },
+])("rejects a Studio profile inside service storage before creating anything ($marker, nested=$nested)",
+  async ({ packaged, marker, nested }) => {
+    const root = await directory();
+    const database = join(root, "selected");
+    await mkdir(database);
+    await writeFile(join(database, marker), "original");
+    const profile = nested ? join(database, "artifacts", "new") : database;
+    expect(() => servicePaths({ localData: root, config: root, resources: root, packaged, profile }))
+      .toThrow(/STUDIO_PROFILE_DIR.*Studio profile root/);
+    expect(await readdir(database)).toEqual([marker]);
+    expect(await readFile(join(database, marker), "utf8")).toBe("original");
+  },
+);
+
+it("reports a misplaced Studio profile before assigning Electron state or taking the instance lock", async () => {
+  const profile = await directory();
+  await writeFile(join(profile, "zeek.db"), "original");
+  const app = {
+    isPackaged: false,
+    getPath: () => profile,
+    setName: vi.fn(),
+    setAppUserModelId: vi.fn(),
+    setPath: vi.fn(),
+    requestSingleInstanceLock: vi.fn(() => false),
+    quit: vi.fn(),
+    exit: vi.fn(),
+  };
+  const showErrorBox = vi.fn();
+  vi.stubEnv("STUDIO_PROFILE_DIR", profile);
+  vi.doMock("electron", () => ({
+    app,
+    dialog: { showErrorBox },
+    protocol: { registerSchemesAsPrivileged: vi.fn() },
+  }));
+  try {
+    await import("../../apps/desktop/main/entry");
+    await vi.dynamicImportSettled();
+    expect(showErrorBox).toHaveBeenCalledWith("ZeekAgent Studio", expect.stringContaining("Studio profile root"));
+    expect(app.exit).toHaveBeenCalledWith(1);
+    expect(app.setPath).not.toHaveBeenCalled();
+    expect(app.requestSingleInstanceLock).not.toHaveBeenCalled();
+    expect(await readdir(profile)).toEqual(["zeek.db"]);
+  } finally {
+    vi.doUnmock("electron");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
+it("rejects a file in place of a Studio profile directory", async () => {
+  const root = await directory();
+  const profile = join(root, "selected");
+  await writeFile(profile, "original");
+  expect(() => servicePaths({ localData: root, config: root, resources: root, packaged: true, profile }))
+    .toThrow("STUDIO_PROFILE_DIR");
+  expect(await readFile(profile, "utf8")).toBe("original");
+});
+
+it.each([false, true])("keeps a blank or paired Studio profile as the explicit root (packaged=%s)", async (packaged) => {
+  const root = await directory();
+  const name = packaged ? "core" : "core-dev";
+  const select = (profile: string) => servicePaths({ localData: root, config: root, resources: root, packaged, profile });
+  const blank = join(root, "new", "profile");
+  expect(select(blank).dataDir).toBe(join(blank, name));
+  expect(await readdir(root)).toEqual([]);
+  await mkdir(join(root, name));
+  await mkdir(join(root, name + ".native"));
+  await writeFile(join(root, name, "zeek.db"), "original");
+  await writeFile(join(root, name + ".native", "native.sqlite3"), "paired");
+  expect(select(root).dataDir).toBe(join(root, name));
+  expect(select(root).configPath).toBe(join(root, "connection.json"));
 });
 
 it("checks transferred preferences against the source digest", async () => {

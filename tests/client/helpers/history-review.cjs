@@ -60,6 +60,14 @@ async function exercise(contents) {
   };
   const find = (selector) => "document.querySelector(" + JSON.stringify(selector) + ")";
   const ready = (selector) => waitFor("!!" + find(selector), selector);
+  const checkSessionSettings = async () => {
+    const fields = await evaluate(
+      "[...document.querySelectorAll('.history-session-settings dd')].map(el => el.innerText.trim() && el.dataset.tooltip)",
+    );
+    assert.equal(fields.length, 2);
+    assert(["workspace_readonly", "workspace_full", "full"].includes(fields[0]));
+    assert(["trusted_local", "isolated"].includes(fields[1]));
+  };
   const click = async (selector) => {
     const position = await waitFor(
       `(() => {
@@ -96,6 +104,8 @@ async function exercise(contents) {
   assert.equal(app.getAppMetrics().find((p) => p.pid === contents.getOSProcessId())?.sandboxed, true);
   contents.focus();
   await ready(".history-transcript .message");
+  await checkSessionSettings();
+  assert(!requests.some((row) => row.path === "/api/v1/hyperagent"));
   await capture("session");
   if (kind === "note") {
     await waitFor(
@@ -117,6 +127,11 @@ async function exercise(contents) {
     await ready(".history-transcript .message");
   } else {
     await click(".rail > .rail-link:first-child");
+    await waitFor(
+      "document.querySelector('.history-coordinator [data-tooltip=read_only_review]')?.innerText.trim()",
+      "the saved coordinator status",
+    );
+    assert(requests.some((row) => row.path === "/api/v1/hyperagent" && row.method === "GET"));
     await ready(".history-hyper .message");
     await ready(".history-goals .history-trigger");
     if (!(await evaluate("!!document.querySelector('.history-goals [aria-expanded=true]')")))
@@ -137,11 +152,12 @@ async function exercise(contents) {
   }
   owner.setBounds({ x: left(), y: 0, width: 560, height: 650 });
   await capture("narrow");
+  await checkSessionSettings();
   await click(".topbar .button");
   await ready(".service-connection");
   assert(requests.length >= 5);
   assert(requests.every((row) => row.status === 200 && row.method === "GET"));
-  assert(!requests.some((row) => /\/(?:events|providers|service|artifacts|file-events)\b/.test(row.path)));
+  assert(!requests.some((row) => /\/(?:events|providers|credentials|service|artifacts|file-events)\b/.test(row.path)));
 }
 
 app.on("web-contents-created", (_event, contents) => {

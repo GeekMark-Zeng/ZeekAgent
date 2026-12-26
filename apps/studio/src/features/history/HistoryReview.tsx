@@ -109,6 +109,38 @@ function ArchiveToggle({ active, onChange }: { active: boolean; onChange: (value
   return <IconButton icon="archive" label="Archived" aria-pressed={active} onClick={() => onChange(!active)} />;
 }
 
+function RecordedCoordinationSettings() {
+  const t = useTranslation();
+  const { row, loading, loaded, error } = useQuery("getHyperAgent");
+  // The inspection service reports only a saved choice. Never resolve a
+  // default model or use a live coordinator response to fill a missing value.
+  const reviewed =
+    !error &&
+    row.model_reason === "read_only_review" &&
+    row.model_status === "unavailable" &&
+    row.dispatch_enabled === false &&
+    row.effective_model_ref === null;
+  const model = reviewed && row.model_source === "explicit" && text(row.coordinator_model_ref);
+  const inherited = reviewed && row.model_source === "user_default" && row.coordinator_model_ref === null;
+  const fallback = !error && (!loaded || loading) ? "Loading…" : "Not reported";
+  return (
+    <dl className="history-settings history-coordinator" aria-label={t("Coordination settings")}>
+      <div>
+        <dt>{t("Saved coordination model")}</dt>
+        <dd>
+          {model ? <code data-no-i18n>{model}</code> : t(inherited ? "User default" : fallback)}
+        </dd>
+      </div>
+      {reviewed && (
+        <div>
+          <dt>{t("Review status")}</dt>
+          <dd data-no-i18n data-tooltip="read_only_review">{t("Read only")}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
 function Browser({ directory }: { directory: Directory }) {
   const t = useTranslation();
   const { operation, label } = directories[directory];
@@ -132,7 +164,8 @@ function Browser({ directory }: { directory: Directory }) {
             />
           )}
         </div>
-        <div className="history-scroll" key={String(archived)}>
+        <div className="history-scroll" key={String(archived)} tabIndex={directory === "hyperagent" ? 0 : undefined}>
+          {directory === "hyperagent" && <RecordedCoordinationSettings />}
           <RecordedList source={list}>
             {(row) => (
               <HistoryRow

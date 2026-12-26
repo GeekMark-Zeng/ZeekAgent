@@ -16,6 +16,7 @@ const reviewReads = new Set<OperationId>([
   "getCheckpointDetails",
   "getRunChanges",
   "getRunChangeDiff",
+  "getHyperAgent",
   "listHyperConversations",
   "listHyperConversationTurns",
   "listHyperObjectives",
