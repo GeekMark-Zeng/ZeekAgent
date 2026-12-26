@@ -586,6 +586,9 @@ impl Receipt {
             )?;
             return Ok(None);
         }
+        if allowed {
+            effects::explain_edit(db, &record, &mut result)?;
+        }
         if allowed
             && matches!(self.name.as_str(), "run_browser" | "run_validation")
             && result["process_id"].is_string()

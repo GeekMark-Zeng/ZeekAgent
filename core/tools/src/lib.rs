@@ -78,6 +78,18 @@ pub fn registered(name: &str) -> bool {
     CATALOG.contains_key(name) || name == "run_workflow"
 }
 
+/// Only replace arguments of an already materialized single-effect action.
+/// This is not discovery: it cannot select a new tool or grant permission.
+pub fn review_schema(name: &str) -> Option<&'static Value> {
+    match name {
+        "read_file" | "list_directory" | "search_files" | "search_content" | "write_file"
+        | "edit_file" | "delete_file" | "delete_directory" | "run_shell" => {
+            CATALOG.get(name).map(|entry| &entry.parameters)
+        }
+        _ => None,
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Single,

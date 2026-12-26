@@ -314,3 +314,85 @@ async fn a_known_denial_at_publication_is_not_an_unknown_effect() {
     })
     .await
 }
+
+async fn reviewed(svc: &Fixture<'_>, actor: Option<String>, risk: bool) -> Result<(String, Value)> {
+    let lease = svc.lease().await?;
+    if actor.is_none() {
+        svc.checkpoint(&lease, "approval").await?;
+    }
+    svc.write(move|db,req| {
+        let invocation=if let Some(id)=actor {id} else {
+            let registered=execution::begin_invocation(db,req,&lease,&InvocationSpec::main("agent","fixture/model"))?;
+            registered.snapshot["id"].as_str().unwrap().to_string()
+        };
+        let requested=zeekagent_tools::Request{name:"run_shell".into(),arguments:json!({
+            "program":"node","argv":["source.mjs"]
+        })};
+        let call=effects::ReviewedCall::load(db,&lease,&invocation,"single",&requested)?;
+        let proposed=ProposedAction{
+            workspace_id: lease.workspace_id.clone().unwrap(),
+            tool:requested.name,
+            effect:Effect::WorkspaceCommand{read_only:false},
+            targets:Targets::AllInside,
+            high_risk:risk,
+            fingerprint:[if call.edited(){8}else{6};32],
+        };
+        let result=effects::admit_reviewed(db,req,&lease,Dispatch {
+            public_call:Some(("shell","run_shell")),key:call.key(),invocation:&invocation,
+            proposal:&proposed,arguments:call.request().arguments.clone(),
+            target:json!({"workspace_id":lease.workspace_id}),
+            context:json!({"mode":lease.configuration["execution_mode"],"working_copy_id":lease.working_copy_id}),
+            permission_revision:execution::permission_revision(db,&lease.session_id)?,
+            read_only:false,reusable:true,
+        },&call)?;
+        let value=match result {
+            Admission::Waiting(id)=>{
+                execution::apply(db,req,&lease,Action::WaitApproval{approval_ids:vec![id.clone()]})?;
+                let mut get=Call::new("getApproval");
+                get.path.insert("approval_id".into(),id);
+                effects::handle(db,&get)?.body
+            }
+            Admission::Granted(item)=>{
+                let mut observation=json!({});
+                effects::explain_edit(db,&item.operation,&mut observation)?;
+                observation
+            }
+            Admission::Denied(message)=>panic!("Unexpected denial: {message}"),
+        };
+        Ok((invocation,value))
+    }).await
+}
+
+#[tokio::test]
+async fn lowering_the_risk_by_editing_does_not_skip_a_fresh_review() {
+    setup(async |svc| {
+        copies::register(svc,"review-command").await?;
+        let (job, target) = copies::capture(svc).await?;
+        copies::close(svc, job, copies::empty(svc, target).await?).await?;
+        let (actor,first)=reviewed(svc,None,true).await?;
+        assert_eq!(first["request_version"],1);
+        let edited=json!({"program":"node","argv":["changed.mjs"]});
+        let mut req=svc.command("decideApproval");
+        req.path.insert("approval_id".into(),first["id"].as_str().unwrap().into());
+        req.version=first["version"].as_i64();
+        req.body=json!({"decision":"edit","expected_version":1,"action_digest":first["action_digest"],
+            "edited_args":edited,"grant_scope":"none"});
+        svc.write(move|db,_|effects::handle(db,&req)).await?;
+        let (actor,second)=reviewed(svc,Some(actor),false).await?;
+        assert_eq!(second["status"],"pending");
+        assert_eq!(second["request_version"],2);
+        assert_eq!(second["allowed_grant_scopes"],json!(["none"]));
+        assert_eq!(second["editable_args"],edited);
+        assert_ne!(first["operation_id"],second["operation_id"]);
+        let mut req=svc.command("decideApproval");
+        req.path.insert("approval_id".into(),second["id"].as_str().unwrap().into());
+        req.version=second["version"].as_i64();
+        req.body=json!({"decision":"approve","expected_version":second["request_version"],
+            "action_digest":second["action_digest"],"grant_scope":"none"});
+        svc.write(move|db,_|effects::handle(db,&req)).await?;
+        let (_,out)=reviewed(svc,Some(actor),false).await?;
+        assert_eq!(out["reviewed_arguments"],edited);
+        assert_eq!(out["edited_from_approval_id"],first["id"]);
+        Ok(())
+    }).await
+}

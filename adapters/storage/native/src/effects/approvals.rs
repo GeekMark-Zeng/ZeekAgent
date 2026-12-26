@@ -118,6 +118,18 @@ pub(super) fn authorization_for(
     high_risk: bool,
     reusable: bool,
 ) -> Result<Authorization> {
+    request(db, req, owner, op, high_risk, reusable, None)
+}
+
+pub(super) fn request(
+    db: &Connection,
+    req: &Call,
+    owner: super::Owner<'_>,
+    op: &Value,
+    high_risk: bool,
+    reusable: bool,
+    review: Option<&super::ReviewedCall>,
+) -> Result<Authorization> {
     if op["run_id"] != json!(owner.run())
         || op["job_id"] != json!(owner.job())
         || op["generation"] != json!(owner.generation())
@@ -187,7 +199,11 @@ pub(super) fn authorization_for(
         "high_risk":high_risk,"allowed_decisions":["approve","reject"],"allowed_grant_scopes":scopes,
         "status":"pending","expires_at":null
     });
-    super::edits::offer(db, op, &mut record)?;
+    if let Some(call) = review {
+        call.offer(op, &mut record)?;
+    } else {
+        super::edits::offer(db, op, &mut record)?;
+    }
     db.execute("INSERT INTO zeek_approvals(id,version,operation_id,request_version,run_id,job_id,status,snapshot_json)
         VALUES(?,1,?,?,?,?,'pending',?)",params![id,value(op,"id")?,op["version"].as_i64(),
             owner.run(),owner.job(),record.to_string()])?;

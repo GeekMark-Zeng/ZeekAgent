@@ -198,7 +198,17 @@ pub fn admit(
     lease: &Lease,
     dispatch: Dispatch<'_>,
 ) -> Result<Admission> {
-    admit_inner(db, req, lease, dispatch, None)
+    admit_inner(db, req, lease, dispatch, None, None)
+}
+
+pub fn admit_reviewed(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    dispatch: Dispatch<'_>,
+    review: &super::ReviewedCall,
+) -> Result<Admission> {
+    admit_inner(db, req, lease, dispatch, None, Some(review))
 }
 
 pub(crate) fn admit_mcp_round(
@@ -208,7 +218,7 @@ pub(crate) fn admit_mcp_round(
     dispatch: Dispatch<'_>,
     round: &super::mcp::Round,
 ) -> Result<Admission> {
-    admit_inner(db, req, lease, dispatch, Some(round))
+    admit_inner(db, req, lease, dispatch, Some(round), None)
 }
 
 fn admit_inner(
@@ -217,6 +227,7 @@ fn admit_inner(
     lease: &Lease,
     dispatch: Dispatch<'_>,
     round: Option<&super::mcp::Round>,
+    review: Option<&super::ReviewedCall>,
 ) -> Result<Admission> {
     let owner = Owner::Run(lease);
     owner.validate(db, req, false)?;
@@ -291,6 +302,15 @@ fn admit_inner(
         action["kind"] = json!("mcp_tool");
         action["tool_id"] = json!(p.tool);
     }
+    if let Some(call) = review {
+        call.bind(
+            lease,
+            dispatch.invocation,
+            dispatch.key,
+            &p.tool,
+            &mut action,
+        )?;
+    }
     let mut plan = Plan {
         key: dispatch.key,
         invocation: Some(dispatch.invocation),
@@ -302,7 +322,9 @@ fn admit_inner(
     if let Some(round) = round {
         round.logical_target(&mut plan)?;
     }
-    let revision = round.and_then(|r| r.revision.as_ref());
+    let revision = round
+        .and_then(|r| r.revision.as_ref())
+        .or_else(|| review.and_then(|v| v.revision.as_ref()));
     let op = super::ledger::proposal(db, req, owner, plan, revision)?;
     let op_id = op["id"].as_str().ok_or_else(changed)?;
     if op["status"] != "not_started" {
@@ -318,26 +340,40 @@ fn admit_inner(
     )?;
     let mut approval = None;
     let mut grant_id = None;
-    let grant = match auth.decide(p) {
+    let decision = auth.decide(p);
+    // A replacement always needs its own explicit review, even if the new
+    // target would ordinarily be automatic. Hard denials remain final.
+    if matches!(decision, Decision::Ask(_))
+        || revision.is_some() && matches!(decision, Decision::Allow(_))
+    {
+        match approvals::request(
+            db,
+            req,
+            owner,
+            &op,
+            p.high_risk,
+            dispatch.reusable && revision.is_none(),
+            review,
+        )? {
+            approvals::Authorization::Pending(id) => return Ok(Admission::Waiting(id)),
+            approvals::Authorization::Denied => {
+                return Ok(Admission::Denied("The action was not approved.".into()));
+            }
+            approvals::Authorization::Once(id) => approval = Some(id),
+            approvals::Authorization::Grant(id) if revision.is_none() => grant_id = Some(id),
+            approvals::Authorization::Grant(_) => return Err(changed()),
+        }
+    }
+    let grant = match decision {
         Decision::Allow(g) => g,
         Decision::Deny(_) => {
             return Ok(Admission::Denied(
                 "The current authority forbids this operation.".into(),
             ));
         }
-        Decision::Ask(challenge) => {
-            match approvals::authorization(db, req, lease, &op, p.high_risk, dispatch.reusable)? {
-                approvals::Authorization::Pending(id) => return Ok(Admission::Waiting(id)),
-                approvals::Authorization::Denied => {
-                    return Ok(Admission::Denied("The action was not approved.".into()));
-                }
-                approvals::Authorization::Once(id) => approval = Some(id),
-                approvals::Authorization::Grant(id) => grant_id = Some(id),
-            }
-            challenge
-                .approve_once(&auth.binding, p.fingerprint)
-                .map_err(|_| changed())?
-        }
+        Decision::Ask(challenge) => challenge
+            .approve_once(&auth.binding, p.fingerprint)
+            .map_err(|_| changed())?,
     };
     let attempt_key;
     let (op, grant, key) = if let Some(round) = round {

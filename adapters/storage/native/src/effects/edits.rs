@@ -1,9 +1,13 @@
 //! Replacing arguments supersedes an unstarted proposal. A revision identifies
 //! the next proposal only. It never acts as a grant or a dispatch permit.
 use super::{approvals, conflict, get};
-use crate::{Error, Result};
+use crate::{
+    Error, Result,
+    execution::{self, Lease},
+};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
+use zeekagent_tools::Request;
 
 fn changed() -> Error {
     conflict("The reviewed command, owner or authorization changed.")
@@ -95,11 +99,16 @@ pub(crate) struct Revision {
 
 impl Revision {
     pub(super) fn verify(&self, plan: &super::Plan<'_>) -> Result<()> {
-        if self.key != plan.key
-            || self.arguments != plan.action["arguments"]
+        let current = if plan.action["kind"] == "mcp_tool" {
+            self.arguments == plan.action["arguments"]
+                && super::mcp::compatible(&self.target, &plan.target)
+        } else {
+            plan.action["reviewed_input_digest"] == super::digest(&self.arguments)?
+        };
+        if !current
+            || self.key != plan.key
             || self.tool != plan.action["adapter"]
             || self.epoch != plan.permission_epoch
-            || !super::mcp::compatible(&self.target, &plan.target)
         {
             return Err(changed());
         }
@@ -179,4 +188,124 @@ pub(crate) fn annotate(op: &Value, result: &mut Value) {
         result["reviewed_arguments"] = op["normalized_action"]["arguments"].clone();
         result["edited_from_approval_id"] = json!(id);
     }
+}
+
+/// A caller can inspect a replacement only after loading the decision chain
+/// for the running actor. No capability or file handle is carried here.
+pub struct ReviewedCall {
+    run: String,
+    generation: i64,
+    actor: String,
+    key: String,
+    request: Request,
+    pub(super) revision: Option<Revision>,
+}
+
+impl ReviewedCall {
+    pub fn load(
+        db: &Connection,
+        lease: &Lease,
+        actor: &str,
+        key: &str,
+        request: &Request,
+    ) -> Result<Self> {
+        let owner = execution::get_invocation(db, actor)?;
+        if owner["run_id"] != lease.run_id
+            || owner["generation"] != lease.generation
+            || owner["status"] != "running"
+            || owner["kind"] != "main_agent"
+            || !owner["parent_id"].is_null()
+            || zeekagent_tools::review_schema(&request.name).is_none()
+        {
+            return Err(changed());
+        }
+        let revision = replacement(
+            db,
+            &lease.run_id,
+            lease.generation,
+            actor,
+            key,
+            Some((&request.name, &request.arguments)),
+        )?;
+        let arguments = revision
+            .as_ref()
+            .map_or(&request.arguments, |item| &item.arguments);
+        let key = revision.as_ref().map_or(key, |item| &item.key);
+        Ok(Self {
+            run: lease.run_id.clone(),
+            generation: lease.generation,
+            actor: actor.to_owned(),
+            key: key.to_owned(),
+            request: Request {
+                name: request.name.clone(),
+                arguments: arguments.clone(),
+            },
+            revision,
+        })
+    }
+
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+    pub fn request(&self) -> &Request {
+        &self.request
+    }
+    pub fn edited(&self) -> bool {
+        self.revision.is_some()
+    }
+
+    pub(super) fn bind(
+        &self,
+        lease: &Lease,
+        actor: &str,
+        key: &str,
+        tool: &str,
+        action: &mut Value,
+    ) -> Result<()> {
+        if self.run != lease.run_id
+            || self.generation != lease.generation
+            || self.actor != actor
+            || self.key != key
+            || self.request.name != tool
+        {
+            return Err(changed());
+        }
+        action["reviewed_input_digest"] = json!(super::digest(&self.request.arguments)?);
+        Ok(())
+    }
+
+    pub(super) fn offer(&self, op: &Value, record: &mut Value) -> Result<()> {
+        let schema = zeekagent_tools::review_schema(&self.request.name).ok_or_else(changed)?;
+        record["allowed_decisions"] = json!(["approve", "reject", "edit"]);
+        record["editable_tool_name"] = json!(&self.request.name);
+        record["editable_args"] = self.request.arguments.clone();
+        record["argument_schema"] = schema.clone();
+        if self.edited() {
+            record["edited_from_approval_id"] = op["edited_from_approval_id"].clone();
+        }
+        Ok(())
+    }
+}
+
+/// Keep the original model proposal unchanged. For a released result include
+/// the exact accepted replacement, not normalized or redacted ledger fields.
+pub fn explain_edit(db: &Connection, op: &Value, result: &mut Value) -> Result<()> {
+    let Some(id) = op["edited_from_approval_id"].as_str() else {
+        return Ok(());
+    };
+    let raw:String=db.prepare_cached(
+        "SELECT a.decision_json FROM zeek_approvals a JOIN zeek_operations o ON o.id=a.operation_id
+         WHERE a.id=? AND a.status='superseded' AND a.run_id=? AND o.generation=? AND o.status='not_started'
+         AND json_extract(o.snapshot_json,'$.invocation_id')=? AND json_extract(a.decision_json,'$.decision')='edit'",
+    )?.query_row(params![id,op["run_id"].as_str(),op["generation"].as_i64(),op["invocation_id"].as_str()],
+        |r|r.get(0)).optional()?.ok_or_else(changed)?;
+    let data: Value = serde_json::from_str(&raw)?;
+    let args = &data["edited_args"];
+    if !args.is_object() || op["normalized_action"]["reviewed_input_digest"] != super::digest(args)?
+    {
+        return Err(changed());
+    }
+    result["reviewed_arguments"] = args.clone();
+    result["edited_from_approval_id"] = json!(id);
+    Ok(())
 }
