@@ -2,9 +2,10 @@
 //! workspace agents. A plan is still untrusted until the host binds its quotations.
 use super::*;
 use crate::{Store, hyper};
+use hyper::jobs::output::{self, Output};
 use zeekagent_models::{
-    Completion,
-    client::{Cancellation, Client, ClientOptions},
+    Completion, Message, ModelRequest,
+    client::{Cancellation, Client, ClientOptions, Continuation},
 };
 
 pub use crate::hyper::jobs::KINDS as COORDINATION_JOBS;
@@ -17,10 +18,7 @@ fn call(job: &JobLease, name: &str) -> Call {
 
 // Each completed exchange retains its own usage. The job view sums the
 // confirmed receipts exactly once, including responses fenced by a pause.
-fn total_usage(db: &Connection, job: &JobLease, latest: &Usage) -> Result<Value> {
-    if job.payload["restart_after"].is_null() {
-        return Ok(usage(latest));
-    }
+fn total_usage(db: &Connection, job: &JobLease) -> Result<Value> {
     let mut query=db.prepare_cached(
         "SELECT json_extract(snapshot_json,'$.result.usage') FROM zeek_operations
          WHERE job_id=? AND status='succeeded' AND json_extract(snapshot_json,'$.normalized_action.tool')='model_request'"
@@ -33,6 +31,18 @@ fn total_usage(db: &Connection, job: &JobLease, latest: &Usage) -> Result<Value>
         observations.push(serde_json::from_value(value)?);
     }
     Ok(aggregate_usage(&observations))
+}
+
+struct Correction {
+    original: Invocation,
+    recipient: String,
+    continuation: Option<Continuation>,
+    document: Value,
+}
+
+enum Step {
+    Done(Value),
+    Correct(Box<(Invocation, ModelRequest, Correction)>),
 }
 
 pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation) -> Result<Value> {
@@ -88,7 +98,31 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
                 .await;
         }
     };
-    let receipts = gate::Received::default();
+    let mut pending = (inv, request, None);
+    loop {
+        match exchange(&store, &job, &binding, &cancel, pending).await? {
+            Step::Done(result) => return Ok(result),
+            Step::Correct(next) => {
+                let (inv, request, correction) = *next;
+                pending = (inv, request, Some(correction));
+            }
+        }
+    }
+}
+
+async fn exchange(
+    store: &Arc<Store>,
+    job: &Arc<JobLease>,
+    binding: &Binding,
+    cancel: &Cancellation,
+    (inv, mut request, correction): (Invocation, ModelRequest, Option<Correction>),
+) -> Result<Step> {
+    let scope = Scope::Job(job.clone());
+    let receipts = correction
+        .as_ref()
+        .map_or_else(gate::Received::default, |prior| {
+            gate::Received::correction(prior.original.clone(), prior.recipient.clone())
+        });
     let provider = gate::Gate {
         store: store.clone(),
         scope: scope.clone(),
@@ -97,11 +131,17 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
         invocation: inv.clone(),
         pending: receipts.clone(),
     };
+    let prior = correction
+        .as_ref()
+        .and_then(|p| p.continuation.as_ref())
+        .into_iter()
+        .collect::<Vec<_>>();
     let reply = match Client::open(binding.clone(), provider, ClientOptions::default()) {
-        Ok(client) => client.generate(&inv, &request, &[], None, &cancel).await,
+        Ok(client) => client.generate(&inv, &request, &prior, None, cancel).await,
         Err(e) => Err(e),
     };
-    let current = reply.is_err() || crate::configuration::refresh(&store, None).await.is_ok();
+    let current = reply.is_err() || crate::configuration::refresh(store, None).await.is_ok();
+    let (job, binding, cancel) = (job.clone(), binding.clone(), cancel.clone());
     store
         .write(move |db| {
             let req = call(&job, "settleCoordinator");
@@ -114,27 +154,62 @@ pub async fn coordinate(store: Arc<Store>, task: JobLease, cancel: Cancellation)
                         json!({"response_digest":out.receipt.response_digest, "usage":usage(observed)}),
                     )?;
                     let confirmed = current && !cancel.cancelled()
-                        && matches!(out.response.completion,
-                            Completion::Completed { ref tool_calls } if tool_calls.is_empty())
+                        && matches!(out.response.completion, Completion::Completed { .. })
                         && gate::authorized_at_delivery(db, &inv, &binding, Purpose::Inference)?;
                     if confirmed && let Some(held) =
                         execution::park_coordination(db, &req, &job, Some(&inv.operation_id))?
                     {
-                        return Ok(held);
+                        return Ok(Step::Done(held));
                     }
-                    finish_reply(db, &req, &job, confirmed, &out.response.text, observed)
+                    let decoded = if confirmed {
+                        output::decode(db, &job, &request, &out.response, correction.as_ref().map(|c| &c.document))
+                    } else {
+                        Output::Rejected
+                    };
+                    match decoded {
+                        Output::Document(text) => finish_reply(db, &req, &job, true, &text),
+                        Output::Rejected => finish_reply(db, &req, &job, false, ""),
+                        Output::MissingPlan(document) => {
+                            // One real return call, one matching validation result, no fabricated turns.
+                            let [call] = out.response.tool_calls() else {
+                                return finish_reply(db, &req, &job, false, "").map(Step::Done);
+                            };
+                            let key = format!("provider/format/{}", inv.operation_id);
+                            let Ok(next) = scope.register_keyed(db, &req, &binding, Purpose::Inference, &key) else {
+                                return finish_reply(db, &req, &job, false, "").map(Step::Done);
+                            };
+                            request.messages.push(Message::Assistant {
+                                text: out.response.text.clone(), calls: vec![call.clone()],
+                            });
+                            request.messages.push(Message::Tool {
+                                call_id: call.call_id.clone(),
+                                failed: true,
+                                content: vec![concat!(
+                                    "The delegated decision requires a plan. Return ConversationDecision ",
+                                    "once, adding the missing plan and changing no other fields."
+                                ).into()],
+                            });
+                            let follow_up = Correction {
+                                original: inv, recipient: out.actual_model_ref,
+                                continuation: out.continuation, document,
+                            };
+                            return Ok(Step::Correct(Box::new((next, request, follow_up))));
+                        }
+                    }.map(Step::Done)
                 }
                 Err(e) => {
                     receipts.flush(db, &inv)?;
                     let unknown = failure(db, &req, &scope, &inv, e.outcome)?;
                     if !unknown && e.outcome == Outcome::NotSent
-                        && let Some(held) = execution::park_coordination(db, &req, &job, None)?
+                        && let Some(held) = execution::park_coordination(
+                            db, &req, &job, correction.as_ref().map(|c| c.original.operation_id.as_str())
+                        )?
                     {
-                        return Ok(held);
+                        return Ok(Step::Done(held));
                     }
                     let reason = if unknown { "operation_result_unknown" } else { "model_failed" };
                     hyper::jobs::reject(db, &req, &job, reason)?;
-                    jobs::finish_failure(db, &req, &job, unknown, jobs::message(&e))
+                    jobs::finish_failure(db, &req, &job, unknown, jobs::message(&e)).map(Step::Done)
                 }
             }
         })
@@ -147,9 +222,8 @@ fn finish_reply(
     job: &JobLease,
     confirmed: bool,
     text: &str,
-    observed: &Usage,
 ) -> Result<Value> {
-    let consumed = total_usage(db, job, observed)?;
+    let consumed = total_usage(db, job)?;
     let admitted = confirmed && execution::validate_job_lease(db, req, job).is_ok();
     let publication = if admitted {
         // Verify current bindings, sources and policy inside the transaction.

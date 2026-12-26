@@ -77,7 +77,10 @@ def test_explicit_review_is_one_read_only_call_bound_to_the_current_reports(tmp_
 
     def reply(data):
         if "available workspace reports" in data["messages"][0]["content"]:
-            assert not data.get("tools")
+            (channel,) = data["tools"]
+            assert channel["type"] == "function"
+            assert channel["function"]["name"] == "HyperReviewAdvice"
+            assert channel["function"]["parameters"]["additionalProperties"] is False
             observed.append(data)
             return response(
                 json.dumps({"summary": "Signed.", "source_numbers": [1], "next_steps": []})

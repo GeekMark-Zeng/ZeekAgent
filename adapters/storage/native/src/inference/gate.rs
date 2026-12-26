@@ -19,11 +19,65 @@ pub(super) struct Gate {
 /// Each transport issues one request at a time. Save the previous response
 /// alongside the next admission or final disposition, including decode errors.
 #[derive(Default, Clone)]
-pub(super) struct Received(Arc<Mutex<Option<Receipt>>>);
+pub(super) struct Received {
+    pending: Arc<Mutex<Option<Receipt>>>,
+    prior: Option<Arc<(Invocation, String)>>,
+}
 
 impl Received {
+    /// A second format exchange must be sent only to the exact recipients
+    /// authorized for, and confirmed by, the first exchange.
+    pub fn correction(inv: Invocation, actual_model_ref: String) -> Self {
+        Self {
+            prior: Some(Arc::new((inv, actual_model_ref))),
+            ..Self::default()
+        }
+    }
+
+    fn verify_prior(
+        &self,
+        db: &Connection,
+        current: &Invocation,
+        root: &Binding,
+        binding: &Binding,
+        ordinal: u32,
+        revision: u64,
+    ) -> Result<()> {
+        let Some((first, selected)) = self.prior.as_deref() else {
+            return Ok(());
+        };
+        if first.session_id != current.session_id
+            || first.workspace_id != current.workspace_id
+            || first.generation != current.generation
+            || (binding.fingerprint() != root.fingerprint()
+                && binding.model_ref().as_ref() != Some(selected))
+            || !db
+                .prepare_cached(
+                    "SELECT 1 FROM zeek_operations first
+                 JOIN zeek_operations next ON next.job_id=first.job_id
+                       AND next.logical_key='provider/format/' || first.id
+                 JOIN zeek_model_requests r ON r.operation_id=first.id
+                 WHERE first.id=? AND first.status='succeeded' AND next.id=?
+                       AND r.ordinal=? AND r.provider_id=? AND r.provider_version=?
+                       AND r.credential_revision=? AND r.receipt_json IS NOT NULL",
+                )?
+                .exists(params![
+                    first.operation_id,
+                    current.operation_id,
+                    ordinal & 255,
+                    binding.source().id,
+                    binding.source().version,
+                    revision
+                ])?
+            || !authorized_at_delivery(db, first, root, Purpose::Inference)?
+        {
+            return Err(conflict());
+        }
+        Ok(())
+    }
+
     pub fn flush(&self, db: &Connection, inv: &Invocation) -> Result<()> {
-        let entry = self.0.lock().map_err(|_| Error::unavailable())?;
+        let entry = self.pending.lock().map_err(|_| Error::unavailable())?;
         if let Some(r) = entry.as_ref() {
             save(db, inv, std::slice::from_ref(r))?;
         }
@@ -167,7 +221,7 @@ impl Authority for Gate {
         {
             return Err(Denied::Changed);
         }
-        let mut item = self.pending.0.lock().map_err(|_| Denied::Storage)?;
+        let mut item = self.pending.pending.lock().map_err(|_| Denied::Storage)?;
         if item.is_some() {
             return Err(Denied::Duplicate);
         }
@@ -245,6 +299,7 @@ impl Authority for Gate {
                 }
             }
             providers::verify_access(db,&binding,inv.workspace_id.as_deref(),purpose,revision)?;
+            pending.verify_prior(db,&inv,&root,&binding,ordinal,revision)?;
             pending.flush(db,&inv)?;
             let owner=scope.owner();
             let current=effects::get(db,&inv.operation_id)?;
@@ -284,7 +339,7 @@ impl Authority for Gate {
                 purpose_name(purpose),method,req.now])?!=1{return Err(duplicate());}
             Ok(())
         }).await.map_err(refused)?;
-        *self.pending.0.lock().map_err(|_| Denied::Storage)? = None;
+        *self.pending.pending.lock().map_err(|_| Denied::Storage)? = None;
         Ok(())
     }
 }

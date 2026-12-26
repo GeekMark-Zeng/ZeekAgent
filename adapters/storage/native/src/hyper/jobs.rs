@@ -1,4 +1,6 @@
 use super::*;
+pub(crate) mod output;
+use output::Contract;
 
 pub(super) fn payload(db: &Connection, mut facts: Value, text: &str) -> Result<Value> {
     let (model, route) =
@@ -102,8 +104,9 @@ fn selection(db: &Connection, job: &JobLease) -> Result<(Binding, Vec<Value>)> {
     if !valid {
         return Err(conflict("coordination_superseded"));
     }
-    let model = providers::load_binding(db, None, field(p, "model_ref")?)?;
-    if p["fingerprint"] != hex::encode(model.fingerprint()) {
+    let (reference, model) =
+        config::coordinator(db)?.ok_or_else(|| conflict("coordination_binding_changed"))?;
+    if p["model_ref"] != reference || p["fingerprint"] != hex::encode(model.fingerprint()) {
         return Err(conflict("coordination_binding_changed"));
     }
     let query = if job.kind == "hyper_conversation" {
@@ -158,15 +161,24 @@ pub(crate) fn prepare(
     job: &JobLease,
 ) -> Result<(Binding, ModelRequest)> {
     let (model, preferences) = selection(db, job)?;
-    Ok((model, request(db, req, job, &preferences)?))
+    let (contract, mut request) = request(db, req, job, &preferences)?;
+    contract.negotiate(&model, &mut request)?;
+    Ok((model, request))
 }
 
-fn request(db: &Connection, req: &Call, job: &JobLease, prefs: &[Value]) -> Result<ModelRequest> {
+fn request(
+    db: &Connection,
+    req: &Call,
+    job: &JobLease,
+    prefs: &[Value],
+) -> Result<(Contract, ModelRequest)> {
     if job.kind == "hyper_review" {
-        if job.payload["synthesis"].is_string() {
-            return synthesis::request(db, job);
-        }
-        return handoffs::inquiry::request(db, job);
+        return match job.payload["synthesis"].as_str() {
+            Some("draft") => Ok((Contract::Synthesis, synthesis::request(db, job)?)),
+            Some("review") => Ok((Contract::Verification, synthesis::request(db, job)?)),
+            Some(_) => Err(denied()),
+            None => Ok((Contract::Advice, handoffs::inquiry::request(db, job)?)),
+        };
     }
     let p = &job.payload;
     let chat = job.kind == "hyper_conversation";
@@ -260,15 +272,23 @@ fn request(db: &Connection, req: &Call, job: &JobLease, prefs: &[Value]) -> Resu
         history.reverse();
         context["recent_chat"] = json!(history);
     }
-    let instruction = if chat {
-        format!("{CHAT}{PLANNING}")
+    let (contract, instruction) = if chat {
+        (Contract::Conversation, format!("{CHAT}{PLANNING}"))
+    } else if context["recent_instructions"]
+        .as_array()
+        .is_some_and(|items| !items.is_empty())
+    {
+        (Contract::History, PLANNING.to_string())
     } else {
-        PLANNING.to_string()
+        (Contract::Current, PLANNING.to_string())
     };
-    Ok(ModelRequest::chat(vec![
-        Message::System(instruction),
-        Message::user(context.to_string()),
-    ]))
+    Ok((
+        contract,
+        ModelRequest::chat(vec![
+            Message::System(instruction),
+            Message::user(context.to_string()),
+        ]),
+    ))
 }
 
 fn complete_chat(

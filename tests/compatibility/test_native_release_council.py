@@ -256,7 +256,12 @@ class Council:
         self.events.append("verify_decision" if review else "draft_decision")
         request = data["messages"][-1]["content"]
         body = json.loads(request if isinstance(request, str) else request[0]["text"])
-        assert not data.get("tools")
+        (channel,) = data["tools"]
+        assert channel["type"] == "function"
+        assert channel["function"]["name"] == (
+            "SynthesisReview" if review else "HyperSynthesisAdvice"
+        )
+        assert channel["function"]["parameters"]["additionalProperties"] is False
         assert len(body["requirements"]) == 1
         assert body["requirements"][0] in self.original.splitlines()[0]
         refs = {}

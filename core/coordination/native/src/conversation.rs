@@ -87,7 +87,37 @@ pub fn explicit(input: &str) -> Option<Destination> {
     }
 }
 
+/// A formatting correction can ask for an omitted plan only after the same
+/// authorization check as an otherwise complete delegation.
+pub fn authorized_destination(
+    text: &str,
+    has_goal: bool,
+    authorization: &str,
+    destination: Option<Destination>,
+) -> Result<Destination, Invalid> {
+    let quote = authorization.trim();
+    if !valid(quote)
+        || discussion(text)
+        || !text.contains(quote)
+        || !prose(text).contains(prose(quote).trim())
+        || !prose(quote).chars().any(char::is_alphanumeric)
+    {
+        return Err(Invalid::Owner);
+    }
+    let destination = explicit(text)
+        .or(destination)
+        .or_else(|| (!has_goal).then_some(Destination::New))
+        .ok_or(Invalid::Owner)?;
+    if destination == Destination::Current && !has_goal {
+        return Err(Invalid::Owner);
+    }
+    Ok(destination)
+}
+
 pub fn route(text: &str, has_goal: bool, raw: Value, revision: u64) -> Result<Action, Invalid> {
+    if raw.as_object().is_none_or(|envelope| envelope.len() != 1) {
+        return Err(Invalid::Plan);
+    }
     let intent: Intent =
         serde_json::from_value(raw["decision"].clone()).map_err(|_| Invalid::Plan)?;
     match intent {
@@ -98,22 +128,7 @@ pub fn route(text: &str, has_goal: bool, raw: Value, revision: u64) -> Result<Ac
             destination,
             plan,
         } => {
-            let quote = authorization.trim();
-            if !valid(quote)
-                || discussion(text)
-                || !text.contains(quote)
-                || !prose(text).contains(prose(quote).trim())
-                || !prose(quote).chars().any(char::is_alphanumeric)
-            {
-                return Err(Invalid::Owner);
-            }
-            let destination = explicit(text)
-                .or(destination)
-                .or_else(|| (!has_goal).then_some(Destination::New))
-                .ok_or(Invalid::Owner)?;
-            if destination == Destination::Current && !has_goal {
-                return Err(Invalid::Owner);
-            }
+            let destination = authorized_destination(text, has_goal, &authorization, destination)?;
             let rev = if destination == Destination::Current {
                 revision
             } else {
