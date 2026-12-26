@@ -39,6 +39,20 @@ pub(super) struct Binding {
 }
 
 impl Binding {
+    /// A previous output may have created a shared parent between batch
+    /// preflight and this file's turn. Every existing ancestor and leaf
+    /// must still have the original identity and version.
+    pub(super) fn check_publication(&self, initial: &Self) -> Result<()> {
+        let created = self.ancestors.len().saturating_sub(initial.ancestors.len());
+        if self.file != initial.file
+            || !self.ancestors.starts_with(&initial.ancestors)
+            || initial.missing.get(created..) != Some(self.missing.as_slice())
+        {
+            return Err(Error::FileConflict);
+        }
+        Ok(())
+    }
+
     pub(super) fn directory_identity(&self) -> Option<&Identity> {
         if self.file.is_some() || !self.missing.is_empty() {
             return None;

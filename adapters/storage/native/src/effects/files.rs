@@ -62,6 +62,12 @@ pub fn save_file_intent(
     let action = &op["normalized_action"];
     let before = input.before.as_ref().map(PreparedOutput::digest);
     let after = input.after.as_ref().map(PreparedOutput::digest);
+    if op["target"]["command_publication_id"].is_string()
+        && (op["target"]["before_digest"] != json!(before)
+            || op["target"]["after_digest"] != json!(after))
+    {
+        return Err(stale());
+    }
     crate::delegations::verify_publication(db, lease, &op, &input.path, before, after)?;
     let valid = match action["tool"].as_str() {
         Some("write_file") => after.is_some(),

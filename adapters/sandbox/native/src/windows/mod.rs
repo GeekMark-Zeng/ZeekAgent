@@ -35,10 +35,10 @@ use paths::{Pins, Target};
 pub use registration::DirectoryPin;
 
 pub use files::{
-    CaptureSettings, Change, ContentHit, DirectoryEntry, ExternalTarget, FileRead, FileResult,
-    Files, FrozenInputs, ManifestEntry, Mutation, PreparedMutation, PreparedPreview, PreparedRead,
-    PreparedRemoval, PreparedSearch, PreparedSnapshot, PreviewResult, SearchQuery, SearchResult,
-    SnapshotManifest,
+    CaptureSettings, Change, CommandOutput, ContentHit, DirectoryEntry, ExternalTarget, FileRead,
+    FileResult, Files, FrozenInputs, ManifestEntry, Mutation, PreparedMutation, PreparedPreview,
+    PreparedRead, PreparedRemoval, PreparedSearch, PreparedSnapshot, PreviewResult, PublishedFile,
+    ScopedCommand, SearchQuery, SearchResult, SnapshotManifest,
 };
 
 #[derive(Serialize)]
@@ -480,14 +480,18 @@ impl PreparedCommand {
         if stop.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        let validation = self.snapshot.as_ref().and_then(|_| {
-            launch::Monitor::attach(
-                &process,
-                &self.scope.workspace.path,
-                &image.binary.path,
-                &self.request.arguments,
-            )
-        });
+        let validation = self
+            .snapshot
+            .as_ref()
+            .filter(|_| self.request.access == Access::ReadOnly)
+            .and_then(|_| {
+                launch::Monitor::attach(
+                    &process,
+                    &self.scope.workspace.path,
+                    &image.binary.path,
+                    &self.request.arguments,
+                )
+            });
         let result = observe::resume(
             process,
             self.request.timeout,
@@ -495,7 +499,9 @@ impl PreparedCommand {
             stop,
             validation,
         )?;
-        if let Some(snapshot) = &self.snapshot {
+        if let Some(snapshot) = &self.snapshot
+            && self.request.access == Access::ReadOnly
+        {
             snapshot
                 .verify(&StopToken::default())
                 .map_err(|_| Error::Unknown(launch.process.clone()))?;

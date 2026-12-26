@@ -69,7 +69,7 @@ impl Finished {
     }
 }
 
-fn command(req: &Request, access: CommandAccess) -> native::Result<CommandRequest> {
+pub(super) fn command(req: &Request, access: CommandAccess) -> native::Result<CommandRequest> {
     let bad = || native::Error::Invalid("Invalid program or arguments.");
     let args = &req.arguments;
     let (program, arguments) = if let Some(body) = args["command"].as_str() {

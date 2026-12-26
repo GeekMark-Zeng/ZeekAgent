@@ -165,6 +165,15 @@ fn result(db: &Connection, req: &Call, op: &Value, status: &str) -> Result<Value
     if super::external::recorded(op) {
         return super::external::resolve(db, req, op, status);
     }
+    if status != "failed"
+        && (op["normalized_action"]["execution_scope"] == "command_snapshot"
+            || op["normalized_action"]["kind"] == "command_publication"
+            || op["target"]["command_publication_id"].is_string())
+    {
+        return Err(Error::invalid(
+            "An interrupted command publication must be reconciled and aborted before starting a new request.",
+        ));
+    }
     // An interrupted native proposal may already have mutated a repository,
     // removed part of a tree or consumed a search credit. A note can close
     // the incident, but cannot mint a receipt or reinstate a spent permit.

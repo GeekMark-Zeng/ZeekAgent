@@ -8,6 +8,7 @@ mod files;
 mod inputs;
 mod mcp;
 mod process;
+mod publish;
 mod removal;
 mod repository;
 mod review_host;
@@ -285,6 +286,9 @@ impl Runs {
                 &name,
                 "Isolated commands require an available, approved container. No local command was started.",
             )));
+        }
+        if name == "run_shell" && request.arguments.get("write_paths").is_some() {
+            return self.publish_command(job, request, cancel).await;
         }
         if external::selected(&job, &request) {
             return match external::prepare(&self.store, &job, request).await {

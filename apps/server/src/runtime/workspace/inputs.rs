@@ -153,12 +153,20 @@ pub(super) fn policy_digest(target: &Target, owner: &Lease) -> String {
 pub(super) enum Stage {
     Current,
     Inputs(Arc<Actor>),
+    Command(Arc<Actor>, Arc<Value>, Arc<effects::command_snapshot::View>),
     Before(String),
     After(String),
 }
 impl Stage {
+    fn observed(&self, db: &Connection, lease: &Lease) -> Result<Vec<String>> {
+        if matches!(self, Self::Current) {
+            effects::command_snapshot::published(db, lease)
+        } else {
+            Ok(Vec::new())
+        }
+    }
     fn actor(&self) -> Option<Arc<Actor>> {
-        if let Self::Inputs(actor) = self {
+        if let Self::Inputs(actor) | Self::Command(actor, ..) = self {
             Some(actor.clone())
         } else {
             None
@@ -168,13 +176,28 @@ impl Stage {
         let policy = mandate(db, lease)?;
         let scope = match self {
             Self::Inputs(actor) => actor.scope(db, lease)?,
+            Self::Command(actor, arguments, view) => {
+                let current = effects::command_snapshot::view(
+                    db,
+                    lease,
+                    &actor.invocation,
+                    &actor.key,
+                    arguments,
+                )?;
+                if current != **view
+                    || actor.candidate != delegations::candidate_task_id(db, &actor.invocation)?
+                {
+                    return Err(invalid());
+                }
+                current.files
+            }
             _ => policy.clone(),
         };
         Ok((scope, policy))
     }
     fn stage(&self) -> CaptureStage<'_> {
         match self {
-            Self::Current | Self::Inputs(_) => CaptureStage::Current,
+            Self::Current | Self::Inputs(_) | Self::Command(..) => CaptureStage::Current,
             Self::Before(id) => CaptureStage::Before(id),
             Self::After(id) => CaptureStage::After(id),
         }
@@ -203,10 +226,14 @@ fn freeze(
         let selected = stage.clone();
         handle.block_on(store.read(move |db| {
             let config = execution::capture_target(db, &req, Owner::Run(&lease), selected.stage())?;
-            Ok((config, selected.permissions(db, &lease)?))
+            Ok((
+                config,
+                selected.permissions(db, &lease)?,
+                selected.observed(db, &lease)?,
+            ))
         }))
     };
-    let (config, (scope, policy)) = fetch()?;
+    let (config, (scope, policy), observed) = fetch()?;
     let target = Target::open(&store, config, scope, policy, stage.actor())?;
     let cfg = &target.config;
     if paths
@@ -218,7 +245,9 @@ fn freeze(
             "Use explicitly authorized input files for this assignment.",
         ));
     }
-    let tool = if browser {
+    let tool = if matches!(stage, Stage::Command(..)) {
+        "run_shell"
+    } else if browser {
         "run_browser"
     } else {
         "run_validation"
@@ -252,10 +281,29 @@ fn freeze(
         .transpose()
         .map_err(to_error)?
         .flatten();
-    let plan = target
-        .tree
-        .capture(&cfg.settings, allowed, browser)
-        .map_err(to_error)?;
+    let plan = if let Stage::Command(_, _, view) = &stage {
+        target
+            .tree
+            .files()
+            .map_err(to_error)?
+            .prepare_scoped_snapshot(
+                native::capture_settings(&cfg.settings).map_err(to_error)?,
+                &view.writes,
+                &view.excluded,
+            )
+    } else if !observed.is_empty() && !browser && paths.is_none() {
+        target
+            .tree
+            .files()
+            .map_err(to_error)?
+            .prepare_observed_snapshot(
+                native::capture_settings(&cfg.settings).map_err(to_error)?,
+                &observed,
+            )
+    } else {
+        target.tree.capture(&cfg.settings, allowed, browser)
+    }
+    .map_err(to_error)?;
     let Decision::Allow(permit) = auth.decide(plan.action()) else {
         return Err(invalid());
     };
@@ -263,9 +311,13 @@ fn freeze(
         .capture(permit, &stop, || {
             if commits.has_changed().map_err(io::Error::other)? {
                 commits = store.subscribe();
-                let (mut checked, (scope, policy)) = fetch().map_err(io::Error::other)?;
+                let (mut checked, (scope, policy), current) = fetch().map_err(io::Error::other)?;
                 checked.snapshot_id.clone_from(&cfg.snapshot_id);
-                if checked != *cfg || scope != target.tree.scope || policy != target.policy {
+                if checked != *cfg
+                    || scope != target.tree.scope
+                    || policy != target.policy
+                    || current != observed
+                {
                     return Err(io::ErrorKind::PermissionDenied.into());
                 }
             }
@@ -314,10 +366,21 @@ fn freeze(
     let req = call(&store, "confirmCapture");
     let saved = handle.block_on(store.write(move |db| {
         let (scope, policy) = stage.permissions(db, &owner)?;
-        if scope != target.tree.scope || policy != target.policy {
+        if scope != target.tree.scope
+            || policy != target.policy
+            || observed != stage.observed(db, &owner)?
+        {
             return Err(invalid());
         }
         let row = execution::complete_capture(db, &req, Owner::Run(&owner), &prepared)?;
+        if matches!(stage, Stage::Command(..)) {
+            effects::command_snapshot::retain(
+                db,
+                &owner,
+                row["snapshot_id"].as_str().ok_or_else(invalid)?,
+                None,
+            )?;
+        }
         if let Some(actor) = stage.actor()
             && let Some(task) = actor.candidate.as_deref()
         {

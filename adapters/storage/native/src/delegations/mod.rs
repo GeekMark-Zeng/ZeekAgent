@@ -208,6 +208,7 @@ pub mod pipeline;
 mod publication;
 mod queue;
 pub(crate) use authority::check_action;
+pub(crate) use authority::scoped_command;
 pub use authority::verify_model;
 pub use authority::{artifact_allowed, pending_sources, read_artifact, track_inputs};
 pub use authority::{constraints, decide_constraint, guard, guard_keyed};

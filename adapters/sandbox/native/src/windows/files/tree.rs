@@ -99,9 +99,10 @@ impl Walker<'_> {
         // A private copy must be verified in full. A generated ignore rule can never
         // hide an extra file from the closing inventory.
         if !matches!(self.mode, Walk::Private)
-            && let Some(ignore) = entries
-                .iter()
-                .find(|e| e.path.rsplit('/').next() == Some(".gitignore"))
+            && let Some(ignore) = entries.iter().find(|e| {
+                e.path.rsplit('/').next() == Some(".gitignore")
+                    && !matches!(self.mode,Walk::Inputs(filter) if filter.excluded(&e.path))
+            })
         {
             if ignore.kind != "file" {
                 return Err(Error::FileScope);

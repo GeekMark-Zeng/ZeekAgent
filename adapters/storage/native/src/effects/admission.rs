@@ -185,6 +185,7 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
         return Err(changed());
     }
     let op = super::get(db, operation)?;
+    super::command_snapshot::validate_file(db, req, lease, &op)?;
     external::require_owner(db, lease, &op)?;
     super::mcp::require_parent(db, req, lease, &op)?;
     super::repository::current(db, lease, &op)?;
@@ -194,6 +195,8 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
     let action = &op["normalized_action"];
     let check = if external::recorded(&op) {
         external::scope
+    } else if action["execution_scope"] == "command_snapshot" {
+        super::command_snapshot::scope
     } else {
         crate::delegations::check_action
     };
@@ -290,8 +293,11 @@ fn admit_inner(
     {
         return Err(changed());
     }
+    let scoped = super::command_snapshot::selected(&dispatch, review)?;
     let check = if external_kind.is_some() {
         external::scope
+    } else if scoped {
+        super::command_snapshot::scope
     } else {
         crate::delegations::check_action
     };
@@ -316,6 +322,9 @@ fn admit_inner(
         "scope_digest":super::digest(&json!(scope))?});
     if host {
         host::describe(&mut action, &dispatch.target)?;
+    }
+    if scoped {
+        super::command_snapshot::describe(&mut action, &dispatch.target);
     }
     if let Some(kind) = external_kind {
         action["kind"] = json!(kind);
@@ -441,7 +450,9 @@ fn admit_inner(
     let op_id = op["id"].as_str().ok_or_else(changed)?;
     let repository_write =
         p.effect == Effect::GitProposal && op["target"]["phase"] != "read_remote_head";
-    if repository_write
+    if scoped {
+        super::command_snapshot::reserve(db, lease, &op)?;
+    } else if repository_write
         || matches!(
             p.effect,
             Effect::FileWrite | Effect::FileDelete | Effect::WorkspaceCommand { read_only: false }

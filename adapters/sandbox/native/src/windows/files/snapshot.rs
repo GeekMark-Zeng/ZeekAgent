@@ -16,8 +16,10 @@ use zeekagent_security::{
 
 use super::{Files, Guard, OpenAs, Pins, Prepared, WorkspaceIdentity, tree};
 use crate::{Access, CommandRequest, Error, PreparedCommand, Result, Sandbox, StopToken, text};
+mod command;
+pub use command::{CommandOutput, PublishedFile, ScopedCommand};
 
-const DEFAULTS: &[&str] = &[
+const CACHE_DIRECTORIES: &[&str] = &[
     "/.zeek/.config-*.tmp",
     "node_modules/",
     ".venv/",
@@ -28,6 +30,8 @@ const DEFAULTS: &[&str] = &[
     ".ruff_cache/",
     ".uv-cache/",
     ".cache/",
+];
+const PRIVATE: &[&str] = &[
     ".env",
     ".env.*",
     "!.env.example",
@@ -44,6 +48,10 @@ const DEFAULTS: &[&str] = &[
     "credentials.json",
     "credentials.yaml",
 ];
+
+fn defaults() -> impl Iterator<Item = &'static str> {
+    CACHE_DIRECTORIES.iter().chain(PRIVATE).copied()
+}
 
 #[derive(Clone, Serialize)]
 pub struct CaptureSettings {
@@ -109,6 +117,8 @@ pub(super) struct InputFilter {
     defaults: Gitignore,
     exclude: Gitignore,
     include: Vec<String>,
+    declared: Vec<String>,
+    excluded: std::collections::BTreeSet<String>,
 }
 
 impl InputFilter {
@@ -122,9 +132,11 @@ impl InputFilter {
             PathTarget::file(path)?;
         }
         Ok(Self {
-            defaults: match_patterns(DEFAULTS.iter().copied())?,
+            defaults: match_patterns(defaults())?,
             exclude: match_patterns(settings.exclude.iter().map(String::as_str))?,
             include: settings.include.clone(),
+            declared: Vec::new(),
+            excluded: Default::default(),
         })
     }
 
@@ -136,8 +148,35 @@ impl InputFilter {
                 file == path
             }
         });
-        self.exclude.matched(path, folder).is_ignore()
-            || (!forced && (ignored || self.defaults.matched(path, folder).is_ignore()))
+        let output = self.declared.iter().any(|file| {
+            if folder {
+                tree::relative(file, path).is_some()
+            } else {
+                file == path
+            }
+        });
+        // A declared output can require traversing an otherwise ignored
+        // directory. This never makes its siblings or private names visible.
+        let cached_parent = output
+            && folder
+            && CACHE_DIRECTORIES.iter().any(|name| {
+                name.trim_end_matches('/')
+                    .eq_ignore_ascii_case(path.rsplit('/').next().unwrap_or(""))
+            });
+        let default_skip = if !output && !self.declared.is_empty() {
+            self.defaults
+                .matched_path_or_any_parents(path, folder)
+                .is_ignore()
+        } else {
+            !cached_parent && self.defaults.matched(path, folder).is_ignore()
+        };
+        self.excluded.contains(&path.to_lowercase())
+            || self.exclude.matched(path, folder).is_ignore()
+            || (!forced && (ignored && !output || default_skip))
+    }
+
+    pub(super) fn excluded(&self, path: &str) -> bool {
+        self.excluded.contains(&path.to_lowercase())
     }
 }
 
@@ -221,7 +260,11 @@ impl Files {
             guard,
             tool,
             Effect::FileRead,
-            ("closed-inputs-v1", DEFAULTS, &settings),
+            (
+                "closed-inputs-v1",
+                defaults().collect::<Vec<_>>(),
+                &settings,
+            ),
         )?;
         Ok(PreparedSnapshot {
             request,
@@ -359,6 +402,11 @@ impl PreparedSnapshot {
             }
             let private = Files::open(&source.id, copy.path(), &protected, FileScope::default())?;
             let digest = text::digest(&serde_json::to_vec(&manifest).map_err(io::Error::other)?);
+            let writes = if self.action().tool == "run_shell" {
+                command::targets(source, &manifest, &self.filter.declared, &mut check)?
+            } else {
+                Vec::new()
+            };
             let owner = SnapshotOwner::from(grant.binding());
             grant.consume(&live()?, self.action())?;
             return Ok(FrozenInputs(Arc::new(Materialized {
@@ -370,6 +418,7 @@ impl PreparedSnapshot {
                 tool: self.action().tool.clone(),
                 original: source.identity(),
                 settings: self.settings,
+                writes,
                 _owner: copy,
             })));
         }
@@ -409,6 +458,7 @@ struct Materialized {
     tool: String,
     original: WorkspaceIdentity,
     settings: CaptureSettings,
+    writes: Vec<command::Target>,
     _owner: tempfile::TempDir,
 }
 
@@ -477,7 +527,10 @@ impl FrozenInputs {
         owner: &Binding,
         mut publish: impl FnMut(&ManifestEntry, &[u8]) -> io::Result<()>,
     ) -> Result<()> {
-        self.check_owner(owner, "run_validation")?;
+        if !matches!(self.0.tool.as_str(), "run_validation" | "run_shell") {
+            return Err(Error::FileScope);
+        }
+        self.check_owner(owner, &self.0.tool)?;
         let limit = self.0.settings.max_file_bytes.min(64 * 1024 * 1024);
         for expected in &self.0.manifest.files {
             let bytes = self.read_manifest_file(expected, limit)?;

@@ -554,6 +554,28 @@ pub fn guard_keyed(
     tool: &str,
     key: &str,
 ) -> Result<FileScope> {
+    file_authority(db, lease, invocation, tool, key, false)
+}
+
+/// Only the disposable command adapter may request this projection. It
+/// retains all read/write restrictions and cannot authorize a live command.
+pub(crate) fn scoped_command(
+    db: &Connection,
+    lease: &Lease,
+    invocation: &str,
+    key: &str,
+) -> Result<FileScope> {
+    file_authority(db, lease, invocation, "run_shell", key, true)
+}
+
+fn file_authority(
+    db: &Connection,
+    lease: &Lease,
+    invocation: &str,
+    tool: &str,
+    key: &str,
+    scoped: bool,
+) -> Result<FileScope> {
     let actor = execution::get_invocation(db, invocation)?;
     if actor["run_id"] != lease.run_id
         || actor["generation"] != lease.generation
@@ -628,7 +650,8 @@ pub fn guard_keyed(
                 .collect::<Result<Vec<_>>>()?,
         );
     }
-    if (matches!(tool, "run_shell" | "git_commit" | "git_push" | "git_pull")
+    if (tool == "run_shell" && !scoped
+        || matches!(tool, "git_commit" | "git_push" | "git_pull")
         || tool.starts_with("mcp_tool_"))
         && (state.pending() || !state.restrictions.is_empty() || !files.is_empty())
     {
