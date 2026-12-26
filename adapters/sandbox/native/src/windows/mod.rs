@@ -47,6 +47,8 @@ struct Image {
     binary: Target,
     sha256: [u8; 32],
     installation: Option<Target>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bundled_bootstrap: Option<[u8; 32]>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     tools: Vec<host::ScriptTool>,
 }
@@ -130,6 +132,7 @@ impl Sandbox {
                     binary,
                     sha256,
                     installation,
+                    bundled_bootstrap: None,
                     tools: vec![],
                 },
             );
@@ -146,6 +149,9 @@ impl Sandbox {
                         binary,
                         sha256,
                         installation: None,
+                        bundled_bootstrap: Some(
+                            Sha256::digest(policy::BUNDLED_NODE_STARTUP).into(),
+                        ),
                         tools: vec![],
                     },
                 );

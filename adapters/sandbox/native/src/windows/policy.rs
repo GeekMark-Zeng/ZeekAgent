@@ -143,7 +143,7 @@ pub(super) fn environment(
     program: &Image,
     scratch: &Path,
     read_only: bool,
-    node_startup: Option<&Path>,
+    node_startup: Option<(&Path, &Path)>,
 ) -> Result<Vec<String>> {
     let win = unicode(windows)?;
     let temp = unicode(scratch)?;
@@ -189,14 +189,22 @@ pub(super) fn environment(
     if read_only {
         entries.push(format!("ZEEK_VALIDATION_SCRATCH={temp}"));
     }
-    if let Some(file) = node_startup {
-        let file = unicode(file)?.replace('\\', "/");
+    if let Some((file, root)) = node_startup {
         let flags = if read_only {
             "--preserve-symlinks --preserve-symlinks-main "
         } else {
             ""
         };
-        entries.push(format!("NODE_OPTIONS={flags}--require=\"{file}\""));
+        if program.bundled_bootstrap.is_some() {
+            let url = url::Url::from_file_path(file).map_err(|_| Error::FileScope)?;
+            entries.push(format!(
+                "NODE_OPTIONS={flags}--experimental-vfs --import={url}"
+            ));
+            entries.push(format!("ZEEK_NODE_WORKSPACE={}", unicode(root)?));
+        } else {
+            let file = unicode(file)?.replace('\\', "/");
+            entries.push(format!("NODE_OPTIONS={flags}--require=\"{file}\""));
+        }
         entries.push(format!("ZEEK_COMMAND_SCRATCH={temp}"));
     } else if read_only {
         entries.push("NODE_OPTIONS=--preserve-symlinks --preserve-symlinks-main".into());
@@ -209,6 +217,9 @@ pub(super) fn environment(
 // directory based on that untrusted path. Bind Node's TEMP to its already authorized scratch.
 pub(super) const NODE_STARTUP: &[u8] =
     b"process.env.TEMP = process.env.TMP = process.env.TMPDIR = process.env.ZEEK_COMMAND_SCRATCH;\n";
+
+// This path is available only to the Node image verified against the build pin.
+pub(super) const BUNDLED_NODE_STARTUP: &[u8] = include_bytes!("bundled-node.mjs");
 
 fn immutable_file(path: &Path, bytes: &[u8]) -> Result<std::fs::File> {
     let mut file = OpenOptions::new()
@@ -283,14 +294,19 @@ impl PolicyFile {
         if let Some(location) = &image.installation {
             readable.push(&location.path);
         }
-        let startup = owner.path.join("scratch-path.cjs");
+        let (filename, module) = if image.bundled_bootstrap.is_some() {
+            ("scratch-path.mjs", BUNDLED_NODE_STARTUP)
+        } else {
+            ("scratch-path.cjs", NODE_STARTUP)
+        };
+        let startup = owner.path.join(filename);
         let node_startup = if image
             .binary
             .path
             .file_name()
             .is_some_and(|name| name.eq_ignore_ascii_case("node.exe"))
         {
-            let handle = immutable_file(&startup, NODE_STARTUP)?;
+            let handle = immutable_file(&startup, module)?;
             readable.push(&startup);
             Some(handle)
         } else {
@@ -299,7 +315,9 @@ impl PolicyFile {
         let mut denied: Vec<PathBuf> = scope.denied.iter().map(|t| t.path.clone()).collect();
         denied.push(root.join(".git"));
         denied.push(root.join(".zeek"));
-        let startup_path = node_startup.as_ref().map(|_| startup.as_path());
+        let startup_path = node_startup
+            .as_ref()
+            .map(|_| (startup.as_path(), root.as_path()));
         let config = json!({
             "version": "1.0.0",
             "containerId": format!("zeek-workspace-{}", uuid::Uuid::new_v4().simple()),

@@ -21,12 +21,6 @@ fn installed_copy() -> tempfile::TempDir {
 #[test]
 #[ignore = "requires the pinned Windows package from npm run prepare:sidecar"]
 fn clean_machine_gets_only_the_standalone_node_image() {
-    let runtime = installed_copy();
-    let broker = runtime.path().join("wxc-exec.exe");
-    let sandbox = Programs::select(&broker, vec![], true).unwrap();
-    assert_eq!(sandbox.programs().collect::<Vec<_>>(), ["node"]);
-    let project = tempfile::tempdir().unwrap();
-    let workspace = sandbox.workspace("project", project.path(), &[]).unwrap();
     let inspect = r#"
         const fs = require('node:fs'), path = require('node:path');
         const home = path.dirname(process.execPath);
@@ -41,10 +35,129 @@ fn clean_machine_gets_only_the_standalone_node_image() {
         }
         console.log('isolated-node');
     "#;
+    check_command(&["-e", inspect], &[]);
+}
+
+#[test]
+#[ignore = "requires the pinned Windows package from npm run prepare:sidecar"]
+fn nested_node_workspace_reads_its_own_module_without_external_package_access() {
+    let main = r#"
+        const fs = require('node:fs');
+        try { fs.readFileSync('../package.json'); process.exit(22); }
+        catch (e) { if (!['EPERM','EACCES','ENOENT'].includes(e.code)) throw e; }
+        console.log(require('./value.js'));
+    "#;
+    check_command(
+        &["app.js"],
+        &[
+            ("app.js", main),
+            ("value.js", "module.exports = 'isolated-node';"),
+        ],
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned Windows package from npm run prepare:sidecar"]
+fn nested_module_keeps_the_workspaces_own_module_format() {
+    check_command(
+        &["app.js"],
+        &[
+            ("package.json", r#"{"type":"module"}"#),
+            (
+                "app.js",
+                "import answer from './local.js'; console.log(answer);",
+            ),
+            ("local.js", "export default 'isolated-node';"),
+        ],
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned Windows package from npm run prepare:sidecar"]
+fn nested_node_workspace_honors_invalid_local_metadata() {
+    let result = run_node(
+        &["app.js"],
+        &[
+            ("package.json", "{not valid"),
+            ("app.js", "console.log('unexpected');"),
+        ],
+    );
+    assert!(!result.receipt.success());
+    assert!(result.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("ERR_INVALID_PACKAGE_CONFIG"));
+}
+
+#[test]
+#[ignore = "requires the pinned Windows package from npm run prepare:sidecar"]
+fn nested_node_workspace_preserves_module_relative_reads_and_detection() {
+    check_command(
+        &["src/main.js"],
+        &[
+            (
+                "src/main.js",
+                r#"
+                import fs from 'node:fs';
+                import answer from './value.js';
+                if (fs.readFileSync(new URL('./note', import.meta.url), 'utf8') !== answer) process.exit(42);
+                console.log(answer);
+            "#,
+            ),
+            ("src/value.js", "export default 'isolated-node';"),
+            ("src/note", "isolated-node"),
+        ],
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned Windows package from npm run prepare:sidecar"]
+fn nested_node_test_workers_resolve_relative_sources_and_keep_their_own_temp_directory() {
+    let result = run_node(
+        &["--test", "checks.test.js"],
+        &[
+            (
+                "checks.test.js",
+                r#"
+                const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+                require('node:test')('check source', () => {
+                    const assert = require('node:assert/strict');
+                    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'session-'));
+                    assert.equal(require('./value.js'), 'yes');
+                    assert.throws(() => fs.readFileSync('../package.json'));
+                    fs.writeFileSync(path.join(scratch, 'inside'), 'ok');
+                });
+            "#,
+            ),
+            ("value.js", "module.exports = 'yes';"),
+        ],
+    );
+    assert!(
+        result.receipt.success(),
+        "{} {}",
+        String::from_utf8_lossy(&result.stderr),
+        String::from_utf8_lossy(&result.stdout)
+    );
+    assert!(String::from_utf8_lossy(&result.stdout).contains("check source"));
+}
+
+fn run_node(args: &[&str], files: &[(&str, &str)]) -> native::Execution {
+    let runtime = installed_copy();
+    let broker = runtime.path().join("wxc-exec.exe");
+    let sandbox = Programs::select(&broker, vec![], true).unwrap();
+    assert_eq!(sandbox.programs().collect::<Vec<_>>(), ["node"]);
+    let parent = tempfile::tempdir().unwrap();
+    fs::write(parent.path().join("package.json"), r#"{"type":"module"}"#).unwrap();
+    let project = parent.path().join("inner project");
+    fs::create_dir(&project).unwrap();
+    for (name, content) in files {
+        let path = project.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, content).unwrap();
+    }
+    let workspace = sandbox.workspace("project", &project, &[]).unwrap();
     let plan = workspace
         .prepare(native::CommandRequest {
             program: "node".into(),
-            arguments: vec!["-e".into(), inspect.into()],
+            arguments: args.iter().map(|s| s.to_string()).collect(),
             cwd: ".".into(),
             access: native::Access::ReadOnly,
             timeout: Duration::from_secs(15),
@@ -72,6 +185,19 @@ fn clean_machine_gets_only_the_standalone_node_image() {
     let result = plan
         .run(grant, &StopToken::default(), |_| Ok(()), || Ok(auth))
         .unwrap();
+    assert_eq!(
+        fs::read_dir(&project).unwrap().count(),
+        files
+            .iter()
+            .map(|(n, _)| n.split('/').next())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    );
+    result
+}
+
+fn check_command(args: &[&str], files: &[(&str, &str)]) {
+    let result = run_node(args, files);
     assert!(
         result.receipt.success(),
         "{:?} {}",

@@ -308,6 +308,32 @@ fn a_grant_bound_to_another_command_cannot_register_a_launch() {
 }
 
 #[test]
+fn node_eval_does_not_inherit_a_parent_projects_package_or_its_files() {
+    let f = fixture();
+    let manifest = f.root.parent().unwrap().join("package.json");
+    fs::write(&manifest, r#"{"name":"external-project","type":"module"}"#).unwrap();
+    let mut request = node(
+        r#"
+        const fs = require('node:fs');
+        for (const external of ['../package.json', '../outside.txt']) {
+            try { fs.readFileSync(external); process.exit(42); }
+            catch (e) { if (!['EPERM','EACCES','ENOENT'].includes(e.code)) throw e; }
+        }
+        console.log('local only');
+    "#,
+    );
+    request.access = Access::ReadOnly;
+    let result = run(&f.workspace, request);
+    assert!(
+        result.receipt.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&result.stdout).trim(), "local only");
+    assert!(!f.root.join("package.json").exists());
+}
+
+#[test]
 fn a_node_test_child_uses_a_disposable_temp_folder_without_extra_read_access() {
     let f = fixture();
     let script = r#"

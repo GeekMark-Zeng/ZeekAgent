@@ -325,3 +325,9 @@ Windows 发布目录含六个原生程序、锁定版本的 Windows 隔离程序
 - **工作流智能体。** [16 项服务测试](../../tests/compatibility/test_native_workflow_acceptance.py)覆盖指定范围写入、已停用检查、未指定范围、中断、虚假引用、复核期间文件变化和已批准节点的恢复。节点经过自身必需的检查后才可发布 JSON。节点回执不能替代父任务的正式验收。
 - **恢复所需的程序。** 另一资料目录原先可在观察期替换程序。更新前现在会核对所有保留版本。7 项 Rust 回归覆盖共用程序、第二次占用失败、清理和其他安装布局。另一次跨进程测试在安装器持有更新标记时拒绝登记，随后成功登记并回退。两项历史测试首次因 Cargo 硬链接被拒，使用独立程序副本后，5 项相关测试全部通过，身份校验不变。
 - **Windows 安装程序。** [静默探针](../../tests/client/nsis-runtime.test.mjs)编译实际 NSIS 检查逻辑，以合成登记值代替注册表写入。12 项全部通过，覆盖旧版卸载命令回退、整机升级和位于安装目录中的私有资料。测试没有安装应用，干净系统升级仍须单独验证。
+
+### 重复迁移、工作流结果和独立程序 · 2026-12-26
+
+- **切换和回退。** 来源位置按旧库日志记录，投影位置单独保留。一次回退后重新迁移的来源位置为 40，投影位置为 41。旧回执缺少真实来源位置时保持未知。归档前须核对新的冷备包，并按摘要保留前一次退役的资料。原代次接收新任务后再次演练，两份资料均保留。
+- **工作流。** [委派](../../tests/compatibility/test_native_workflow_delegation.py)受当前节点、已授予的权限和可用名额约束。未指定写入范围时只读。[MCP 结果](../../tests/compatibility/test_native_workflow_tool_receipts.py)需要匹配已批准的操作、实际工具回执及结构要求。拒绝后待处理节点会结束。集成复测覆盖 11 项委派和 6 项 MCP 检查。
+- **独立 JavaScript 脚本。** 随包 Node 26.15.0 会因授权范围外的上级 `package.json` 导致空项目中的独立脚本无法启动。[6 项 Windows 检查](../../apps/server/src/runtime/workspace/inputs/bundled_node.rs)覆盖直接执行、CommonJS、ES 模块、有效及损坏的项目配置、相对路径读取和测试子进程。另有 2 项系统 Node 对照和[构建摘要](../../tests/client/sidecar-fingerprint.test.mjs)检查通过。虚拟路径的使用范围见[开发指南](../guides/studio-development.zh-CN.md)。

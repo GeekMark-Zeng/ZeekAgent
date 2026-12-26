@@ -62,6 +62,7 @@ impl Script {
                 binary,
                 sha256,
                 installation: None,
+                bundled_bootstrap: None,
                 tools: ScriptTool::registered(backend)?,
             },
             _pins: pins,

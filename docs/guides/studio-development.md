@@ -54,6 +54,8 @@ Copy [portable-service.mjs](../../tooling/development/portable-service.mjs) besi
 
 The script checks executable digests against the package receipt and uses a fresh temporary profile. A loopback fixture exercises chat, a refused and a permitted local read, HyperAgent dispatch, independent verification, Markdown export and answering an open question after restart. The summary includes the build fingerprint and request counts. Restricting the service search path to System32 on a development machine cannot prove that system libraries are absent. Record the separate clean Windows result before release.
 
+**Node.js in a nested workspace.** A registered system Node keeps priority. If the verified bundled Node cannot determine the format of a standalone `.js` entry because a parent project is outside the grant, the launcher uses Node's virtual filesystem rooted at the workspace. Relative module reads still work. In this fallback, `__filename`, `__dirname` and `import.meta.url` may use virtual paths. Use the working directory for physical project paths, or add a valid `package.json` to specify module format. An invalid local manifest remains an error. The launcher does not create a manifest or request access to the parent.
+
 ### Isolated development and debugging
 
 By default, development uses `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`. An installed build uses `core`. For a disposable profile, open a new PowerShell session, run the following commands and close that shell after testing. The override changes the profile and logs only. It cannot select an executable.

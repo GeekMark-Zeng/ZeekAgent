@@ -20,7 +20,7 @@ function* sources(directory, assets) {
       continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) yield* sources(path, assets);
-    else if (assets || /\.(?:rs|sql|toml)$/.test(entry.name)) {
+    else if (assets || /\.(?:rs|sql|toml|mjs)$/.test(entry.name)) {
       if (entry.isSymbolicLink())
         throw new Error("A native build input is a symbolic link.");
       if (/^node(?:\.exe|-.*LICENSE\.txt)$/i.test(entry.name)) continue;
