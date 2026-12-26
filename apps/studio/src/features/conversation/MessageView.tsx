@@ -23,6 +23,7 @@ export const MessageView = memo(function MessageView({
   visibleBlocks,
   instruction,
   delivery,
+  activity,
   hideFooter = false,
 }: {
   message: RecordValue;
@@ -32,6 +33,7 @@ export const MessageView = memo(function MessageView({
   visibleBlocks?: RecordValue[];
   instruction?: RecordValue;
   delivery?: ReactNode;
+  activity?: ReactNode;
   hideFooter?: boolean;
 }) {
   const t = useTranslation();
@@ -100,7 +102,7 @@ export const MessageView = memo(function MessageView({
       footer={!hideFooter && (
         <>
           {delivery}
-          <MessageFooter message={message} instruction={instruction} />
+          <MessageFooter message={message} instruction={instruction}>{activity}</MessageFooter>
         </>
       )}
     >

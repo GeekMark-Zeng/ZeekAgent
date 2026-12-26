@@ -85,6 +85,33 @@ function setup(activity: RecordValue, language = "en") {
   };
 }
 
+it.each([
+  ["run", { program: "python" }, "\u6267\u884c\u547d\u4ee4"],
+  ["read", { directory: "." }, "\u5217\u51fa\u76ee\u5f55"],
+  ["read", { path: "app.py" }, "\u8bfb\u53d6\u6587\u4ef6"],
+  ["write", {}, "\u5199\u5165\u6587\u4ef6"],
+  ["edit", {}, "\u7f16\u8f91\u6587\u4ef6"],
+  ["search_tools", {}, "\u641c\u7d22\u5de5\u5177"],
+])("localizes the workspace tool %s in the timeline", (name, data, label) => {
+  const { update } = setup({}, "zh-CN");
+  update([{
+    ...answer,
+    content_blocks: [{ type: "tool_call", tool_name: name, tool_call_id: "c", text: JSON.stringify(data) }],
+  }, { ...answer, id: "last" }], "", "succeeded");
+  expect(document.querySelector(".compact-activity-name")?.textContent).toBe(label);
+});
+
+it("shares the footer with live status only on the current assistant reply", () => {
+  const { update } = setup({ state: "waiting" });
+  const reply = { ...answer, session_id: "s", created_at: "2026-12-26T00:00:00Z" };
+  update([reply]);
+  const row = screen.getByRole("status").closest(".message-footer");
+  expect(row?.querySelector("time")).toBeTruthy();
+  expect(row?.querySelector("button")).toBeTruthy();
+  update([{ ...reply, turn_id: "previous" }]);
+  expect(screen.getByRole("status").closest(".message-footer")).toBeNull();
+});
+
 it("displays the actual timeout retry numerator and maximum", () => {
   setup({
     state: "retrying",

@@ -193,6 +193,22 @@ it("identifies a failed run even when no detailed reason is available", async ()
   );
 });
 
+it("keeps an unverified reply readable without a runtime error or an automatic restart", async () => {
+  const { streams } = setup({
+    status: "failed", reason: "Verification did not establish all requirements.",
+    phases: [
+      { phase: "verify", generation: 1, status: "failed" },
+      { phase: "response", generation: 1, status: "completed",
+        details: { verification: "blocked", delivery: { final_message_id: "answer" } } },
+    ],
+  });
+  await waitFor(() => expect(streams.has("first")).toBe(true));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("First reply")).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Message" }).hasAttribute("readonly")).toBe(false);
+  expect(bridge.request.mock.calls.some(([op]) => ["resumeRun", "retryRun"].includes(op))).toBe(false);
+});
+
 it("does not report a failed phase from an earlier generation as the current cause", async () => {
   const { streams } = setup({
     status: "failed",

@@ -28,6 +28,7 @@ function operationPresentation(operation: ToolActivity) {
   return toolPresentation(
     text(source.block.tool_name) ||
       (operation.call ? "Tool call" : "Tool result"),
+    source.block,
   );
 }
 

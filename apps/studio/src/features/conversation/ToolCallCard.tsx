@@ -21,7 +21,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   const result = block.type === "tool_result";
   const data = record(block.data);
   const name = text(block.tool_name) || text(block.type);
-  const [label, icon] = toolPresentation(name);
+  const [label, icon] = toolPresentation(name, block);
   const active = (running || streaming) && !result;
   const { status: resultStatus, reason } = toolResultPresentation(block);
   const failed = ["error", "failed"].includes(resultStatus);

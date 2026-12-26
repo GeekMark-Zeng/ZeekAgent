@@ -15,10 +15,10 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-function show(diagnostics: unknown[], invocationId?: string) {
+function show(diagnostics: unknown[], invocationId?: string, language = "en") {
   localStorage.setItem(
     "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
+    JSON.stringify({ language }),
   );
   const context = clientContext({ connected: false });
   context.api.set(
@@ -46,6 +46,16 @@ function show(diagnostics: unknown[], invocationId?: string) {
     </PreferencesProvider>,
   );
 }
+it("shows Chinese tool labels and preserves provider identifiers on hover", () => {
+  show([{
+    code: "context_token_estimate",
+    details: { tools_parameter_present: true, tool_names: ["run", "report_to_coordinator", "custom-tool"] },
+  }], undefined, "zh-CN");
+  expect(screen.getByText("\u6267\u884c\u547d\u4ee4").getAttribute("title")).toBe("run");
+  expect(screen.getByText("\u5411\u534f\u8c03\u8005\u6c47\u62a5").getAttribute("title")).toBe("report_to_coordinator");
+  expect(screen.getByText("custom-tool")).toBeTruthy();
+});
+
 it("shows observed token categories separately from provider usage", () => {
   show([
     {

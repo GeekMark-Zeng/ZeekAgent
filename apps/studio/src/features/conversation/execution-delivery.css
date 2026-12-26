@@ -1,3 +1,25 @@
+.delivery-review {
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+  overflow-wrap: anywhere;
+}
+.delivery-review > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding-block: var(--space-1);
+  cursor: pointer;
+  list-style: none;
+}
+.delivery-review > summary::before { display: none; }
+.delivery-review-count { flex: none; font-variant-numeric: tabular-nums; }
+.delivery-review > summary:hover { color: var(--text); }
+.delivery-review > summary > svg { flex: none; }
+.delivery-review > summary > svg:first-child { color: var(--amber); }
+.delivery-review[open] > summary > svg:last-child { transform: rotate(90deg); }
 .execution-process {
   margin: var(--space-2) 0 var(--space-1);
   min-width: 0;

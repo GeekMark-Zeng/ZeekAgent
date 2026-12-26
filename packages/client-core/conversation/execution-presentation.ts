@@ -12,14 +12,32 @@ function visibleMessage(message: RecordValue) {
   );
 }
 
+// The native runtime deliberately keeps the run unsuccessful when acceptance
+// is blocked. Only its completed response phase can identify a saved answer.
+export function incompleteResponse(run: RecordValue) {
+  if (run.status !== "failed" || run.awaiting_children || typeof run.generation !== "number")
+    return undefined;
+  const response = records(run.phases).filter(
+    phase => phase.generation === run.generation && phase.phase === "response",
+  ).at(-1);
+  const details = record(response?.details);
+  const verdict = details.verification;
+  if (response?.status !== "completed" || (verdict !== "blocked" && verdict !== "failed") ||
+      !text(record(details.delivery).final_message_id))
+    return undefined;
+  return verdict;
+}
+
 function confirmedDeliveries(run: RecordValue, messages: RecordValue[]) {
+  const incomplete = incompleteResponse(run);
   return records(run.phases)
     .filter(
       (phase) =>
         phase.phase === "response" &&
         phase.status === "completed" &&
         (phase.generation !== run.generation ||
-          (run.status === "succeeded" && !run.awaiting_children)),
+          (run.status === "succeeded" && !run.awaiting_children) ||
+          (incomplete && record(phase.details).verification === incomplete)),
     )
     .map<RecordValue>((phase) => ({
       generation: phase.generation,
@@ -41,7 +59,7 @@ function confirmedDeliveries(run: RecordValue, messages: RecordValue[]) {
 }
 
 export function deliveredOutcome(run: RecordValue, messages: RecordValue[]) {
-  if (run.status !== "succeeded" || run.awaiting_children) return undefined;
+  if ((run.status !== "succeeded" && !incompleteResponse(run)) || run.awaiting_children) return undefined;
   const phase = [...records(run.phases)]
     .reverse()
     .find(
@@ -151,7 +169,7 @@ export function executionSections(
         run,
         last: true,
         verificationIncomplete:
-          deliveries.get(id)?.verification_status === "incomplete",
+          !!incompleteResponse(run) || deliveries.get(id)?.verification_status === "incomplete",
       };
       const previous = latestProcess.get(id);
       if (previous) previous.last = false;

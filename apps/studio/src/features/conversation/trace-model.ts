@@ -148,7 +148,7 @@ function reasoningPreview(
     if (block.type === "reasoning") break;
     if (block.type === "tool_call")
       actions.push(
-        translate(toolPresentation(text(block.tool_name) || "Tool")[0]),
+        translate(toolPresentation(text(block.tool_name) || "Tool", block)[0]),
       );
     else if (
       (block.type === "text" && text(block.text).trim()) ||
@@ -261,7 +261,7 @@ export function buildTrace(
         id: `${text(message.id)}:${text(block.block_id) || index}`,
         category,
         title: isTool
-          ? toolPresentation(name || "Tool")[0]
+          ? toolPresentation(name || "Tool", block)[0]
           : type === "reasoning"
             ? "Thinking"
             : type === "image"

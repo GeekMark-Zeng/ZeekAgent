@@ -1,10 +1,46 @@
 import { record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { Glyph } from "../../../../../packages/design-system/ui";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
+import { incompleteResponse } from "../../../../../packages/client-core/conversation/execution-presentation";
 import { CheckpointActions } from "./CheckpointActions";
+
+export function ReviewOutcome({ run }: { run: RecordValue }) {
+  const t = useTranslation();
+  const outcome = incompleteResponse(run);
+  if (!outcome) return null;
+  const summary = outcome === "failed"
+    ? "Verification found unresolved defects."
+    : "Verification did not establish all requirements.";
+  const reason = text(run.reason);
+  const phase = records(run.phases).filter(
+    item => item.generation === run.generation && item.phase === "verify",
+  ).at(-1);
+  const acceptance = record(record(record(phase?.details).reports).acceptance);
+  const report = record(acceptance.report);
+  const items = report.status === outcome ? records(report.acceptance_items) : [];
+  const passed = items.filter(item => item.status === "passed").length;
+  const issues = new Set(items.flatMap(item =>
+    item.status !== "passed" && Array.isArray(item.issues) ? item.issues : [],
+  ));
+  return (
+    <details className="delivery-review">
+      <summary title={t("Review and continue")}>
+        <Glyph name="warning" size={14} />
+        <span>{t(summary)}</span>
+        {items.length > 0 && <span className="delivery-review-count">{t("Passed")} {passed}/{items.length}</span>}
+        <Glyph name="chevron" size={13} />
+      </summary>
+      {issues.has("launch") && <p>{t("The checks need more recorded CLI launches.")}</p>}
+      {issues.has("duplicate") && <p>{t("Separate requirements need distinct test assertions.")}</p>}
+      {reason && reason !== summary && <p>{t(reason)}</p>}
+      <CheckpointActions run={run} />
+    </details>
+  );
+}
 
 export function RunFailureNotice({ run }: { run: RecordValue }) {
   const t = useTranslation();
+  if (incompleteResponse(run)) return null;
   const failedPhase = records(run.phases)
     .filter(
       (phase) =>

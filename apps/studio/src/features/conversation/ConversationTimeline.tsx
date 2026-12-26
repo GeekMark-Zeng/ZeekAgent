@@ -6,10 +6,10 @@ import type { ServiceEvent } from "../../../../../packages/client-sdk/protocol";
 import { RunCompletion } from "./RunDuration";
 import { useConversationRuns } from "./use-conversation-runs";
 import { CompactConversationMessages } from "./CompactConversationMessages";
-import { executionSections } from "../../../../../packages/client-core/conversation/execution-presentation";
+import { executionSections, incompleteResponse } from "../../../../../packages/client-core/conversation/execution-presentation";
 import { ExecutionProcess } from "./ExecutionProcess";
 import { DeliveredFiles } from "./DeliveredFiles";
-import { RunFailureNotice } from "./RunFailureNotice";
+import { ReviewOutcome, RunFailureNotice } from "./RunFailureNotice";
 import { ConversationLoading } from "./ConversationLoading";
 import type { LiveActivity } from "../../../../../packages/client-core/conversation/conversation-activity";
 
@@ -65,11 +65,14 @@ export function ConversationTimeline({
             }
             delivery={
               entry.kind === "delivery" && (
-                <DeliveredFiles
-                  runId={text(entry.run.id)}
-                  delivery={entry.receipt}
-                  onOpenChange={onOpenChange}
-                />
+                <>
+                  {entry.receipt.generation === entry.run.generation && <ReviewOutcome run={entry.run} />}
+                  <DeliveredFiles
+                    runId={text(entry.run.id)}
+                    delivery={entry.receipt}
+                    onOpenChange={onOpenChange}
+                  />
+                </>
               )
             }
           />
@@ -85,7 +88,9 @@ export function ConversationTimeline({
           />
         ) : (
           <Fragment key={entry.key}>
-            <RunCompletion run={entry.run} />
+            {incompleteResponse(entry.run)
+              ? <ReviewOutcome run={entry.run} />
+              : <RunCompletion run={entry.run} />}
             {entry.run.id !== run.id && <RunFailureNotice run={entry.run} />}
           </Fragment>
         ),

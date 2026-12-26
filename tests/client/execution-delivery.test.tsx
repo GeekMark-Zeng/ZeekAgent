@@ -272,6 +272,45 @@ it("does not fabricate an agent answer when steering is only saved or applied", 
   ).toBeNull();
 });
 
+it("explains only current evidence gaps without repeating the same issue or old reviews", () => {
+  const verify = (generation: number, issues: string[]) => ({
+    phase: "verify", status: "failed", generation,
+    details: { reports: { acceptance: { report: { status: "blocked", acceptance_items: [
+      { status: "passed" }, { status: "blocked", issues }, { status: "blocked", issues },
+    ] } } } },
+  });
+  setup({ ...run, status: "failed", phases: [
+    verify(1, ["launch"]), verify(2, ["duplicate"]),
+    { phase: "response", status: "completed", generation: 1,
+      details: { delivery: { final_message_id: "final" }, verification: "blocked" } },
+  ] });
+  const summary = screen.getByText("Verification did not establish all requirements.").closest("summary")!;
+  expect(summary.textContent).toContain("1/3");
+  fireEvent.click(summary);
+  expect(screen.getAllByText("The checks need more recorded CLI launches.")).toHaveLength(1);
+  expect(screen.queryByText("Separate requirements need distinct test assertions.")).toBeNull();
+});
+
+it.each(["failed", "blocked"])("keeps a native answer visible when verification is %s", (verification) => {
+  const current = {
+    ...run, status: "failed", reason: "Verification did not establish all requirements.",
+    phases: [
+      { phase: "verify", status: "failed", generation: 1, details: {} },
+      { phase: "response", status: "completed", generation: 1,
+        details: { delivery: { final_message_id: "final", files: [{ path: "index.html", after_hash: "sha" }] },
+          verification } },
+    ],
+  };
+  setup(current);
+  const article = screen.getByText("The verified board is ready.").closest("article")!;
+  expect(article.querySelector(".delivered-files")).toBeTruthy();
+  expect(article.textContent).toContain(verification === "blocked"
+    ? "Verification did not establish all requirements."
+    : "Verification found unresolved defects.");
+  expect(screen.queryByText("Run failed")).toBeNull();
+  expect(screen.queryByText("Completed")).toBeNull();
+});
+
 it("identifies a recoverable run in the execution summary", () => {
   setup({ ...run, status: "recovery_required", phases: [] }, [user, progress]);
   const process = screen.getByRole("button", { name: "Execution process" });

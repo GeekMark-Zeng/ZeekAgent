@@ -1,8 +1,29 @@
 import type { ServiceEvent } from "../../../../../packages/client-sdk/protocol";
 import type { IconName } from "../../../../../packages/design-system/ui";
-import { records, text, type RecordValue } from "../../../../../packages/client-core/records";
+import { record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 
 const tools: Record<string, [string, IconName]> = {
+  run: ["Run command", "terminal"],
+  run_command: ["Run command", "terminal"],
+  read: ["Read", "file"],
+  edit: ["Edit file", "edit"],
+  write: ["Write file", "edit"],
+  search_tools: ["Search tools", "search"],
+  manage_context: ["Manage context", "files"],
+  delete_directory: ["Delete directory", "trash"],
+  get_process: ["Process details", "terminal"],
+  stop_process: ["Stop process", "close"],
+  report_to_coordinator: ["Report to coordinator", "chat"],
+  read_handoff: ["Read handoff", "file"],
+  list_handoffs: ["List handoffs", "files"],
+  remember_memory: ["Save memory", "book"],
+  report_missing_evidence: ["Report missing evidence", "warning"],
+  git_status: ["Check Git status", "graph"],
+  git_diff: ["View Git diff", "files"],
+  git_log: ["View Git history", "history"],
+  git_commit: ["Propose Git commit", "graph"],
+  git_pull: ["Propose Git pull", "graph"],
+  git_push: ["Propose Git push", "graph"],
   ask_user: ["Ask a question", "chat"],
   read_file: ["Read file", "file"],
   write_file: ["Write file", "edit"],
@@ -33,8 +54,22 @@ const tools: Record<string, [string, IconName]> = {
   web_fetch: ["Read web page", "plug"],
 };
 
-export function toolPresentation(name: string): [string, IconName] {
-  return tools[name] || [name, "plug"];
+export function toolPresentation(name: string, block?: RecordValue): [string, IconName] {
+  if (name === "read" && block?.type === "tool_call") {
+    // Native calls store arguments as JSON text. Never parse a result or an unbounded payload for a label.
+    let args = record(block.data);
+    if (block.data == null && typeof block.text === "string" && block.text.length <= 8192) {
+      try {
+        args = record(JSON.parse(block.text));
+      } catch {
+        // A streaming call may not yet contain a complete object.
+      }
+    }
+    if (text(args.directory)) return tools.list_directory;
+    if (text(args.artifact_id)) return tools.read_artifact;
+    if (text(args.path)) return tools.read_file;
+  }
+  return Object.hasOwn(tools, name) ? tools[name] : [name, "plug"];
 }
 
 export function commandPresentation(

@@ -6,6 +6,7 @@ import {
   conversationEntries,
   type LiveActivity,
 } from "../../../../../packages/client-core/conversation/conversation-activity";
+import { ActivityStatus } from "./ActivityStatus";
 import { MessageView } from "./MessageView";
 import { messageActivityPending } from "./tool-presentation";
 
@@ -29,7 +30,15 @@ export function CompactConversationMessages({
   const entries = conversationEntries(messages, undefined, liveActivity);
   // An activity can split a delivered answer. Its files and actions belong to the last part.
   const finalPart = delivery ? entries.filter((entry) => entry.kind === "message").at(-1) : undefined;
+  const tail = entries.at(-1);
+  const preceding = entries.at(-2);
+  const inline = !delivery && tail?.kind === "activity" && !tail.items.length && tail.live &&
+    preceding?.kind === "message" && preceding.message.role === "assistant" &&
+    preceding.message.status === "completed" && preceding.message.turn_id === tail.live.turnId &&
+    (preceding.message.invocation_id || "") === tail.live.invocationId
+    ? tail.live : undefined;
   return entries.map((entry) =>
+    inline && entry === tail ? null :
     entry.kind === "activity" ? (
       <CompactActivityGroup
         key={entry.key}
@@ -53,6 +62,7 @@ export function CompactConversationMessages({
         visibleBlocks={entry.blocks}
         hideTools
         activeTools={activeTools}
+        activity={inline && entry === preceding && <ActivityStatus label={inline.label} running={inline.running} />}
         delivery={delivery}
         hideFooter={!!finalPart && entry !== finalPart}
       />

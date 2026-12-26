@@ -1,4 +1,6 @@
-import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
+import { useContext } from "react";
+import { toolPresentation } from "./tool-presentation";
+import { LanguageContext, Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { Badge } from "../../../../../packages/design-system/ui";
 import { DataView } from "../shared/DataView";
@@ -12,6 +14,7 @@ function count(value: unknown) {
 
 function InputEstimate({ details }: { details: RecordValue }) {
   const t = useTranslation();
+  const language = useContext(LanguageContext);
   const split =
     details.system_tokens !== undefined ||
     details.conversation_tokens !== undefined;
@@ -60,7 +63,9 @@ function InputEstimate({ details }: { details: RecordValue }) {
           {details.tools_parameter_present === true && names?.length ? (
             <div className="context-tool-names" data-no-i18n>
               {names.map((name, index) => (
-                <code key={`${name}:${index}`}>{name}</code>
+                <code key={`${name}:${index}`} title={name}>
+                  {language === "zh-CN" ? t(toolPresentation(name)[0]) : name}
+                </code>
               ))}
             </div>
           ) : (

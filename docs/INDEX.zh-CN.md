@@ -41,7 +41,7 @@ reviewed: 2026-12-26
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-26 | 2d631a860abf |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-26 | c20c7d7f45b8 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-26 | 669e595dd397 |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-26 | 4d6fc3f12f1f |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-26 | 6371f4d343ba |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |
 

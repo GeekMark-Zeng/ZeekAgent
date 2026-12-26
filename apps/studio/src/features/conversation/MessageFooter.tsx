@@ -56,7 +56,7 @@ export function MessageFooter({ message, children, pending, instruction }: {
     !!text(message.created_at) && blocks.some(
       block => ["text", "image", "artifact"].includes(text(block.type)),
     );
-  if (!outgoing && !canFork && !assistantTime) return null;
+  if (!outgoing && !canFork && !assistantTime && !children) return null;
   const command = instruction ? records(instruction.content_blocks)
     .filter(block => block.type === "text").map(block => text(block.text)).join("\n\n") : content;
   const bubbleText = message.role === "coordinator"

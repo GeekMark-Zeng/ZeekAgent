@@ -4,6 +4,7 @@ import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { Button, Glyph, type IconName } from "../../../../../packages/design-system/ui";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
+import { toolPresentation } from "./tool-presentation";
 import { DataView } from "../shared/DataView";
 
 type Group = {
@@ -106,7 +107,7 @@ function SourceItem({
         .join(" ") ||
       blocks
         .filter((block) => block.type === "tool_call")
-        .map((block) => text(block.tool_name))
+        .map((block) => t(toolPresentation(text(block.tool_name), block)[0]))
         .join(", ") ||
       text(record(row.definition).description) ||
       text(row.content)
