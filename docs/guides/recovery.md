@@ -112,6 +112,10 @@ Read-only review reports `read_only_review` and shows the saved coordinator sele
 
 As the original OS user, confirm `blockers=[]` and make sure the previous service is still stopped. Set `$legacy` to the actual legacy service executable and `$server` to the exact executable the desktop will start during observation. A separate copy from `target/release` cannot substitute for it even with the same digest. Keep both programs and profile directories, the stopped original database, the cold copy and credentials intact. Avoid rebuilds and program replacements during observation.
 
+For a Studio `core-runtime`, keep the complete installation and `studio-runtime.json` in place. The maintenance tool checks the native receipt against every shipped file. For the old Python build it records the installed tree, including application code, launchers and dependencies. A modified or new bytecode cache blocks a switch. A version-tagged cache with its original source may be absent. Linked files and directory junctions require a separately verified, self-contained installation before preparation. Keep the old desktop and SDK tools closed throughout observation because they may run setup before opening the database.
+
+Keep `legacy_runtime_sha256` and `server_runtime_sha256` with the other preparation results when present. Older registrations and standalone development binaries retain their executable binding. For these, preserve and verify the corresponding application source and dependency environment separately.
+
 ~~~powershell
 $operatorName = Read-Host 'Operator'
 & $migrate cutover-prepare --source $entry --target $candidate --backup-copy $copy `
@@ -185,7 +189,7 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 & $migrate cutover-resume @pair
 ~~~
 
-Start only the approved replacement after confirming `active`. This changes the program authorized for the same native profile. Interrupted effects still require reconciliation, and rollback to the legacy writer remains blocked.
+Start only the approved replacement after confirming `active`. This changes the program authorized for the same native profile. A bound Studio package requires another complete package. Keep all registered builds at their original locations until observation ends. Interrupted effects still require reconciliation, and rollback to the legacy writer remains blocked.
 
 ## Back up and restore a native profile
 

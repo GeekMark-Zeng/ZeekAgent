@@ -146,7 +146,7 @@ fn inspect_replacement(source: &Path, runtime: &Path) -> Result<()> {
     if state.closed && state.phase == "active" {
         return Ok(());
     }
-    if pair.service.path.starts_with(runtime) || pair.previous.path.starts_with(runtime) {
+    if state.programs.protects(runtime) || pair.previous.path.starts_with(runtime) {
         return Err(super::busy());
     }
     Ok(())

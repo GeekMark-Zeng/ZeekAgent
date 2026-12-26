@@ -11,6 +11,8 @@ mod rebind;
 #[cfg(windows)]
 #[path = "cutover/registration.rs"]
 mod registration;
+#[path = "cutover/runtime.rs"]
+mod runtime;
 #[path = "cutover/studio.rs"]
 mod studio;
 

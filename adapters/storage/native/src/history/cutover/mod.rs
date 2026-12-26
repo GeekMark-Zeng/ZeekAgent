@@ -5,6 +5,7 @@
 mod files;
 mod monitor;
 mod repair;
+mod runtime;
 mod studio;
 mod workspaces;
 pub(super) use files::{identity as file_identity, marker as fence, pinned as pin_database};
@@ -282,6 +283,12 @@ fn summary(db: &Connection) -> Result<Value> {
         "log":actions,
     });
     state.programs.describe(&mut report);
+    if let Some(bundle) = &pair.previous.bundle {
+        report["legacy_runtime_sha256"] = json!(bundle.digest()?);
+    }
+    if let Some(bundle) = &pair.service.bundle {
+        report["server_runtime_sha256"] = json!(bundle.digest()?);
+    }
     Ok(report)
 }
 
@@ -387,7 +394,7 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
     {
         return Err(changed());
     }
-    let ([original, backup, previous, service], guards) = files::sources(
+    let ([original, backup, mut previous, mut service], mut guards) = files::sources(
         &legacy.path,
         request.backup_copy,
         request.legacy_program,
@@ -407,6 +414,40 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let (saved, manifest_sha256) = manifest(&tx, request.review_sha256)?;
     let (source_epoch, source_event) = metadata(&tx)?;
+    let prior = registered(&tx)?;
+    if let Some(state) = &prior {
+        if state.phase != "prepared" {
+            return Err(changed());
+        }
+        previous.bundle.clone_from(&state.pair.previous.bundle);
+        service.bundle.clone_from(&state.pair.service.bundle);
+        guards
+            .files
+            .extend(runtime::verify(&previous, runtime::Role::Legacy, true)?);
+        guards
+            .files
+            .extend(runtime::verify(&service, runtime::Role::Native, true)?);
+    } else {
+        let private = [
+            legacy.path.clone(),
+            native.path.clone(),
+            backup.path.clone(),
+        ];
+        runtime::bind(
+            &tx,
+            &mut previous,
+            runtime::Role::Legacy,
+            &private,
+            &mut guards.files,
+        )?;
+        runtime::bind(
+            &tx,
+            &mut service,
+            runtime::Role::Native,
+            &private,
+            &mut guards.files,
+        )?;
+    }
     let pair = Pair {
         format: "zeekagent.cutover.v1".to_owned(),
         legacy,
@@ -426,7 +467,7 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
     };
     let body = serde_json::to_string(&pair)?;
     let digest = hash(&body);
-    let fresh = match registered(&tx)? {
+    let fresh = match prior {
         None => true,
         Some(state)
             if state.phase == "prepared" && state.digest == digest && state.pair == pair =>
@@ -525,12 +566,12 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
         let _owner = files::locked(&pair.legacy.path)?;
         pair.legacy.verify()?;
         let _old = pair.original.verify()?;
-        let _previous = pair.previous.verify()?;
+        let _previous = runtime::verify(&pair.previous, runtime::Role::Legacy, true)?;
         let _backup = pair.backup.verify()?;
         if files::guard_present(&pair.legacy.path)? {
             // A crash can leave a committed retirement and a live guard.
             // Never release it on the strength of the earlier check alone.
-            let _service = pair.service.verify()?;
+            let _service = runtime::verify(&pair.service, runtime::Role::Native, true)?;
             crate::providers::verify_history_credentials(&db)
                 .map_err(super::stage("credentials"))?;
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;

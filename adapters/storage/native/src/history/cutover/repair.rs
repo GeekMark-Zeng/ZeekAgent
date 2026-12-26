@@ -42,6 +42,7 @@ struct Archive {
 pub(super) struct Programs {
     archive: Archive,
     digests: Vec<String>,
+    initial: std::path::PathBuf,
 }
 
 fn sha(value: &str) -> bool {
@@ -49,6 +50,15 @@ fn sha(value: &str) -> bool {
 }
 
 impl Programs {
+    pub(super) fn protects(&self, runtime: &Path) -> bool {
+        self.initial.starts_with(runtime)
+            || self
+                .archive
+                .replacements
+                .iter()
+                .any(|revision| revision.replacement.path.starts_with(runtime))
+    }
+
     pub(super) fn owner(&self) -> &str {
         &self.digests[0]
     }
@@ -109,6 +119,7 @@ impl Programs {
                 },
             )
         };
+        let initial = pair.service.path.clone();
         let mut digests = vec![hash(&archive.original)];
         let mut seen = BTreeSet::from([
             pair.original.sha256.clone(),
@@ -119,6 +130,7 @@ impl Programs {
             let new = &change.replacement;
             package::local_name(&new.path)?;
             if change.previous != pair.service.sha256
+                || pair.service.bundle.is_some() && new.bundle.is_none()
                 || !sha(&change.operator_sha256)
                 || !sha(&new.sha256)
                 || !seen.insert(new.sha256.clone())
@@ -137,7 +149,14 @@ impl Programs {
         if digests.last().map(String::as_str) != Some(expected) {
             return Err(changed());
         }
-        Ok((pair, Self { archive, digests }))
+        Ok((
+            pair,
+            Self {
+                archive,
+                digests,
+                initial,
+            },
+        ))
     }
 }
 
@@ -212,8 +231,19 @@ pub fn rebind(request: Rebind<'_>) -> Result<Value> {
     {
         return Err(changed());
     }
-    let (replacement, _pin) = Resource::inspect(request.service_program)?;
+    let (mut replacement, _pin) = Resource::inspect(request.service_program)?;
     if replacement.sha256 != request.service_sha256 {
+        return Err(changed());
+    }
+    let mut runtime_files = vec![];
+    runtime::bind(
+        &db,
+        &mut replacement,
+        runtime::Role::Native,
+        &[],
+        &mut runtime_files,
+    )?;
+    if pair.service.bundle.is_some() && replacement.bundle.is_none() {
         return Err(changed());
     }
     let revision = Replacement {

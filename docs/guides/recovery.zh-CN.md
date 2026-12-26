@@ -112,6 +112,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 
 由原系统用户确认 `blockers=[]` 并核实旧服务仍已停止。`$legacy` 指旧服务实际使用的可执行文件。`$server` 必须是桌面端观察期实际启动的文件。即使摘要相同，单独复制的 `target/release` 程序也不能代替它。绑定后保留两端程序、数据目录、停服原库、冷备和凭据，观察期内避免重新构建或替换程序。
 
+使用 Studio 自带的 `core-runtime` 时，原位保留完整安装目录和 `studio-runtime.json`。维护工具逐项核对原生包清单，并为旧版 Python 程序记录包括应用代码、启动脚本和依赖在内的实际安装内容。新增或改动过的字节码缓存会阻止切换。能对应到原源码且带版本标记的派生缓存允许缺失。如安装中有链接文件或目录联接，请在登记前准备并核验独立完整的安装。观察期内保持旧桌面端和 SDK 工具关闭，它们可能在打开数据库前执行环境准备。
+
+若输出包含 `legacy_runtime_sha256` 和 `server_runtime_sha256`，请与其他登记结果一起另存。早期登记和独立开发程序保留原有的可执行文件绑定，相关应用源码和依赖环境应另行保留并核实。
+
 ~~~powershell
 $operatorName = Read-Host 'Operator'
 & $migrate cutover-prepare --source $entry --target $candidate --backup-copy $copy `
@@ -185,7 +189,7 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 & $migrate cutover-resume @pair
 ~~~
 
-确认 `active` 后只启动已核准的修复版。它继续使用同一原生库，未决效果仍需逐项核实，原服务的回退屏障继续生效。
+确认 `active` 后只启动已核准的修复版。它继续使用同一原生库。已绑定的 Studio 整包须用另一份完整构建修复。观察结束前原位保留所有已登记的构建。未决效果仍需逐项核实，原服务的回退屏障继续生效。
 
 ## 备份和恢复原生库
 

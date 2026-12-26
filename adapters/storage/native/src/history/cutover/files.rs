@@ -1,7 +1,7 @@
 //! Bind two ordinary, disjoint roots. The legacy marker is deliberately
 //! NOT a recovery plan: old startup rejects its presence and the old repair
 //! parser rejects the foreign shape. Never replace any existing marker.
-use super::{Pair, changed};
+use super::{Pair, changed, runtime};
 use crate::{
     Result,
     history::{
@@ -50,6 +50,8 @@ pub(super) struct Resource {
     pub bytes: u64,
     pub sha256: String,
     identity: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle: Option<runtime::Bundle>,
 }
 
 pub(in crate::history) fn pinned(path: &Path) -> Result<File> {
@@ -119,6 +121,7 @@ impl Resource {
                 bytes,
                 sha256: hex::encode(digest.finalize()),
                 identity: identity(&f)?,
+                bundle: None,
             },
             f,
         ))
@@ -309,7 +312,8 @@ pub(super) fn check(pair: &Pair, digest: &str, all: bool) -> Result<Guards> {
     pair.legacy.verify()?;
     pair.native.verify()?;
     let source = locked(&pair.legacy.path)?;
-    let mut files = vec![pair.service.verify()?, pair.previous.verify()?];
+    let mut files = runtime::verify(&pair.service, runtime::Role::Native, all)?;
+    files.extend(runtime::verify(&pair.previous, runtime::Role::Legacy, all)?);
     if all {
         files.push(pair.original.verify()?);
         files.push(pair.backup.verify()?);
