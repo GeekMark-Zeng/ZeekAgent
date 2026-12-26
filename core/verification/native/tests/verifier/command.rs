@@ -189,6 +189,46 @@ fn rerunning_one_discovered_method_by_module_cannot_cover_both_keyed_retries() {
 }
 
 #[test]
+fn readiness_requires_two_distinct_relaunched_methods_including_reusable_current_evidence() {
+    for (directory, class, expected) in [
+        ("tests", "Cases", Some(ReadinessGap::CliRetries)),
+        ("tests", "Other", None),
+        ("checks", "Cases", None),
+    ] {
+        let (mut plan, facts, _) = qualified_rerun(directory, class);
+        plan.requires_independent = true;
+        plan.changed_paths.insert("pkg/tests/test_cli.py".into());
+        let missing = missing_evidence(&plan, &facts);
+        assert_eq!(missing.gap(), expected, "{directory} {class}");
+    }
+}
+
+#[test]
+fn static_calls_and_one_observed_launch_do_not_replace_a_restart_receipt() {
+    let (mut plan, mut facts, _) = qualified_rerun("tests", "Other");
+    plan.requires_independent = true;
+    let path = "pkg/tests/test_cli.py";
+    plan.changed_paths.insert(path.into());
+    let process = &mut facts.processes[1];
+    let ExecutionOutput::Command { stderr_digest, .. } = &process.output else {
+        unreachable!()
+    };
+    let single = launch_reference(
+        process,
+        stderr_digest,
+        "pkg.tests.test_cli.Other.test_reopen",
+        "pkg/__main__.py",
+        1,
+    );
+    if let ExecutionOutput::Command { launch_refs, .. } = &mut process.output {
+        *launch_refs = [single].into();
+    }
+    let missing = missing_evidence(&plan, &facts);
+    assert_eq!(missing.gap(), Some(ReadinessGap::CliRetries));
+    assert_eq!(missing.cli_retries, [path.to_string()].into());
+}
+
+#[test]
 fn one_discovered_method_referenced_by_module_cannot_cover_two_dimensions() {
     let (mut plan, facts, mut report) = qualified_rerun("tests", "Cases");
     plan.criteria.clear();

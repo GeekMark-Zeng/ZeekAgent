@@ -8,8 +8,9 @@ use crate::{
 };
 use rusqlite::{Connection, params};
 use serde_json::Value;
-use std::{collections::BTreeSet, sync::Arc};
+use std::sync::Arc;
 use zeekagent_security::{FileEffect, PermissionLevel};
+use zeekagent_verification::{MissingEvidence, ReadinessGap, missing_evidence};
 
 fn automatic(config: &Value) -> bool {
     let pipeline = &config["pipeline"];
@@ -27,8 +28,8 @@ impl Materialized {
         db: &Connection,
         req: &Call,
         lease: &Lease,
-        paths: &BTreeSet<String>,
-    ) -> Result<bool> {
+        mut paths: MissingEvidence,
+    ) -> Result<Option<ReadinessGap>> {
         if !automatic(&settings::read(db)?)
             || !super::effective::Repairs::load(db, lease)?.available()
             || db
@@ -43,7 +44,7 @@ impl Materialized {
                     Some("workspace_full" | "full")
                 )
         {
-            return Ok(false);
+            return Ok(None);
         }
         let current = prepare(db, req, lease, &self.request)?;
         if current.key != self.key {
@@ -55,21 +56,34 @@ impl Materialized {
                 .model()
                 .is_some_and(|model| model.tool_calling)
         {
-            return Ok(false);
+            return Ok(None);
         }
         let actor = &self.request.invocation_id;
         let read = delegations::guard(db, lease, actor, "run_validation")?;
+        let mut writes = Vec::new();
         for operation in ["edit_file", "write_file"] {
             if tools.contains(operation) {
-                let scope = delegations::guard(db, lease, actor, operation)?;
-                if paths.iter().any(|path| {
-                    read.readable(path) && scope.writable(path, FileEffect::Write, false)
-                }) {
-                    return Ok(true);
-                }
+                writes.push(delegations::guard(db, lease, actor, operation)?);
             }
         }
-        Ok(false)
+        let permitted = |path: &String| {
+            read.readable(path)
+                && writes
+                    .iter()
+                    .any(|scope| scope.writable(path, FileEffect::Write, false))
+        };
+        paths.transition.retain(permitted);
+        if self
+            .plan()
+            .cli_entry
+            .as_ref()
+            .is_some_and(|entry| read.readable(entry))
+        {
+            paths.cli_retries.retain(permitted);
+        } else {
+            paths.cli_retries.clear();
+        }
+        Ok(paths.gap())
     }
 
     /// Reuse the materialized review. No new capture, command, invocation,
@@ -79,11 +93,12 @@ impl Materialized {
         store: &Store,
         req: Call,
         lease: Arc<Lease>,
-    ) -> Result<(Self, bool)> {
+    ) -> Result<(Self, Option<ReadinessGap>)> {
         let config = &lease.configuration;
         let plan = self.plan();
         if !self.abbreviations_allowed()
             || !automatic(config)
+            || self.project_fingerprint().is_some()
             || [
                 "workflow",
                 "workflow_parent",
@@ -97,20 +112,20 @@ impl Materialized {
             || !plan.changed_paths.iter().any(|p| p.ends_with(".py"))
             || self.facts.processes.is_empty()
         {
-            return Ok((self, false));
+            return Ok((self, None));
         }
         let (view, paths) = tokio::task::spawn_blocking(move || {
-            let paths = zeekagent_verification::missing_transition(self.plan(), &self.facts);
+            let paths = missing_evidence(self.plan(), &self.facts);
             (self, paths)
         })
         .await
         .map_err(|_| Error::unavailable())?;
-        if paths.is_empty() {
-            return Ok((view, false));
+        if paths.gap().is_none() {
+            return Ok((view, None));
         }
         store
             .read(move |db| {
-                let permitted = view.can_revisit(db, &req, &lease, &paths)?;
+                let permitted = view.can_revisit(db, &req, &lease, paths)?;
                 Ok((view, permitted))
             })
             .await

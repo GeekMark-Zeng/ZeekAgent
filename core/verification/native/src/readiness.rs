@@ -1,4 +1,4 @@
-//! Detect a missing rejection/observation pair before the first review.
+//! Detect missing recovery checks and CLI relaunches before the first review.
 //! A syntactic match can only suppress a reminder. It can never supply a
 //! witness, determine correctness or remove any independent obligation.
 use crate::{
@@ -11,6 +11,30 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     sync::LazyLock,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadinessGap {
+    Transition,
+    CliRetries,
+    Both,
+}
+
+#[derive(Default)]
+pub struct MissingEvidence {
+    pub transition: BTreeSet<String>,
+    pub cli_retries: BTreeSet<String>,
+}
+
+impl MissingEvidence {
+    pub fn gap(&self) -> Option<ReadinessGap> {
+        match (self.transition.is_empty(), self.cli_retries.is_empty()) {
+            (false, false) => Some(ReadinessGap::Both),
+            (false, true) => Some(ReadinessGap::Transition),
+            (true, false) => Some(ReadinessGap::CliRetries),
+            (true, true) => None,
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Check {
@@ -195,30 +219,48 @@ impl Shape {
     }
 }
 
-fn relevant(plan: &Plan) -> bool {
+fn recovery(plan: &Plan) -> bool {
     static RECOVERY: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)\brecovery\b|\u6062\u590d").unwrap());
-    plan.automatic
-        && plan.max_repairs > 0
-        && plan.isolated
-        && plan.requires_process
-        && plan.observer == plan.developer
-        && !plan.developer.read_only
-        && plan.changed_paths.iter().any(|p| p.ends_with(".py"))
-        && (plan.coverage.iter().any(|c| c.id == "failure_recovery")
-            || plan.requires_independent
-                && plan
-                    .passages
-                    .iter()
-                    .any(|p| p.requires_execution && RECOVERY.is_match(&p.text)))
+    plan.coverage.iter().any(|c| c.id == "failure_recovery")
+        || plan.requires_independent
+            && plan
+                .passages
+                .iter()
+                .any(|p| p.requires_execution && RECOVERY.is_match(&p.text))
 }
 
 /// Return changed test files with observed assertions only when none of the
 /// current executed tests contains both parts. A missing, stale, excessively
 /// large or unsupported test record is not a reason to start another turn.
 pub fn missing_transition(plan: &Plan, facts: &Facts) -> BTreeSet<String> {
-    if !relevant(plan) || !facts.unresolved_failures.is_empty() || plan.validate().is_err() {
-        return BTreeSet::new();
+    missing_evidence(plan, facts).transition
+}
+
+/// Inspect the same authenticated, current command proofs used by assessment.
+/// Only changed test files can be proposed for further work.
+pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
+    let mut missing = MissingEvidence::default();
+    if !plan.automatic
+        || plan.max_repairs == 0
+        || !plan.isolated
+        || !plan.requires_process
+        || plan.observer != plan.developer
+        || plan.developer.read_only
+        || !plan.changed_paths.iter().any(|p| p.ends_with(".py"))
+        || !facts.unresolved_failures.is_empty()
+        || plan.validate().is_err()
+    {
+        return missing;
+    }
+    let transition = recovery(plan);
+    let retries = plan.requires_independent
+        && plan.cli_entry.as_ref().is_some_and(|entry| {
+            plan.readable.contains(entry) && plan.snapshot.manifest.files.contains_key(entry)
+        })
+        && !plan.keyed_retries().is_empty();
+    if !transition && !retries {
+        return missing;
     }
     let mut ids = Vec::new();
     let mut remaining = 4 * 1024 * 1024usize;
@@ -238,14 +280,14 @@ pub fn missing_transition(plan: &Plan, facts: &Facts) -> BTreeSet<String> {
         // Bound aggregate work across repeated validations. Do not inspect a
         // prefix of an oversized set, since a later receipt may fill the gap.
         if ids.len() == 16 || stdout.len() + stderr.len() > remaining {
-            return BTreeSet::new();
+            return missing;
         }
         remaining -= stdout.len() + stderr.len();
         if let Some(manifest) = plan.snapshot.manifest.project(&process.input_paths) {
             for path in manifest.files.keys().filter(|s| s.ends_with(".py")) {
                 let size = facts.sources.get(path).map_or(0, String::len);
                 if size > remaining {
-                    return BTreeSet::new();
+                    return missing;
                 }
                 remaining -= size;
             }
@@ -253,17 +295,35 @@ pub fn missing_transition(plan: &Plan, facts: &Facts) -> BTreeSet<String> {
         ids.push(process.process_id.as_str());
     }
     if ids.is_empty() {
-        return BTreeSet::new();
+        return missing;
     }
     let index = Index::build(plan, facts, &ids);
     let mut methods = BTreeMap::<&str, BTreeSet<(&str, &str)>>::new();
-    for id in ids {
-        let Ok(record) = index.get(id) else { continue };
+    let mut relaunched = BTreeSet::new();
+    for process in &facts.processes {
+        let Ok(record) = index.get(&process.process_id) else {
+            continue;
+        };
         let Proof::Command(tests) = &record.proof else {
             continue;
         };
         for (path, canonical) in tests.sources() {
+            // A different discovery root or a repeated run never creates
+            // a second method. Two separate single launches do not add up.
+            if retries
+                && relaunched.len() < 2
+                && let Some(test) = tests.get(path, canonical)
+                && test.launches >= 2
+            {
+                relaunched.insert((path, tests.witness_name(test)));
+            }
             if !path.ends_with(".py") || !plan.changed_paths.contains(path) {
+                continue;
+            }
+            if retries && process.actor == plan.developer {
+                missing.cli_retries.insert(path.to_owned());
+            }
+            if !transition {
                 continue;
             }
             let mut parts = canonical.rsplit('.');
@@ -272,7 +332,9 @@ pub fn missing_transition(plan: &Plan, facts: &Facts) -> BTreeSet<String> {
             }
         }
     }
-    let mut files = BTreeSet::new();
+    if relaunched.len() >= 2 {
+        missing.cli_retries.clear();
+    }
     for (path, selected) in methods {
         let Some(suite) = facts.sources.get(path).and_then(|s| cli::parse(s)) else {
             continue;
@@ -291,13 +353,14 @@ pub fn missing_transition(plan: &Plan, facts: &Facts) -> BTreeSet<String> {
                 let mut shape = Shape::default();
                 shape.inspect(&f.body);
                 if shape.followed {
-                    return BTreeSet::new();
+                    missing.transition.clear();
+                    return missing;
                 }
                 if shape.observed {
-                    files.insert(path.to_owned());
+                    missing.transition.insert(path.to_owned());
                 }
             }
         }
     }
-    files
+    missing
 }

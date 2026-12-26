@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use zeekagent_context::State;
 use zeekagent_model_api::{Completion, ModelResponse, ToolCall};
+use zeekagent_verification::ReadinessGap;
 
 pub const FORMAT: &str = "zeekagent.runtime.v1";
 
@@ -21,6 +22,8 @@ pub enum Step {
 #[serde(rename_all = "snake_case")]
 enum Readiness {
     Pending,
+    PendingCliRetries,
+    PendingBoth,
     Sent,
 }
 
@@ -30,6 +33,26 @@ const TRANSITION_HINT: &str = concat!(
     "the next valid operation and reopening where applicable. Stay within the assignment. ",
     "Do not repeat passing checks. This is a reminder, not an acceptance result."
 );
+
+const CLI_RETRY_HINT: &str = concat!(
+    "Current receipts lack two distinct named Python unittest methods that each launch the real CLI at least twice. ",
+    "Check same-key retries after success and after a completed business refusal, using matching and conflicting inputs. ",
+    "Verify the decision and absence of new effects. Reuse current evidence. Within scope, run only missing checks. ",
+    "Do not rerun benchmarks or passing tests."
+);
+
+impl Readiness {
+    fn hint(self) -> Option<&'static str> {
+        static BOTH: std::sync::LazyLock<String> =
+            std::sync::LazyLock::new(|| format!("{TRANSITION_HINT} {CLI_RETRY_HINT}"));
+        match self {
+            Self::Pending => Some(TRANSITION_HINT),
+            Self::PendingCliRetries => Some(CLI_RETRY_HINT),
+            Self::PendingBoth => Some(BOTH.as_str()),
+            Self::Sent => None,
+        }
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -125,8 +148,7 @@ impl Cursor {
             return Err(Error::Identity);
         }
         if !data.valid_bindings()
-            || data.readiness == Some(Readiness::Pending)
-                && (data.step != Step::Model || !data.formal)
+            || data.transition_hint().is_some() && (data.step != Step::Model || !data.formal)
             || data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
             || (matches!(data.step, Step::Complete | Step::Review) != data.delivery.is_some())
         {
@@ -222,16 +244,29 @@ impl Cursor {
         self.readiness.is_none() && self.reviewed.is_none() && self.repair.is_none()
     }
 
+    pub fn note_transition_gap(
+        &mut self,
+        proposal: Option<&ToolCall>,
+    ) -> Result<&'static str, Error> {
+        self.note_readiness_gap(ReadinessGap::Transition, proposal)
+    }
+
     /// Leave counters, limits and all evidence untouched. A submitted tool
     /// receives the notice in its result. A text delivery needs a single
     /// runtime message on the next normal developer request.
-    pub fn note_transition_gap(
+    pub fn note_readiness_gap(
         &mut self,
+        gap: ReadinessGap,
         proposal: Option<&ToolCall>,
     ) -> Result<&'static str, Error> {
         if !self.readiness_available() {
             return Err(Error::Invalid);
         }
+        let pending = match gap {
+            ReadinessGap::Transition => Readiness::Pending,
+            ReadinessGap::CliRetries => Readiness::PendingCliRetries,
+            ReadinessGap::Both => Readiness::PendingBoth,
+        };
         if let Some(tool) = proposal {
             self.verify(tool)?;
             if self.step != Step::Tools
@@ -246,19 +281,19 @@ impl Cursor {
             if self.step != Step::Review || self.delivery.take().is_none() {
                 return Err(Error::Invalid);
             }
-            self.readiness = Some(Readiness::Pending);
+            self.readiness = Some(pending);
             self.step = Step::Model;
         }
         self.require_review();
-        Ok(TRANSITION_HINT)
+        pending.hint().ok_or(Error::Invalid)
     }
 
     pub(crate) fn transition_hint(&self) -> Option<&'static str> {
-        (self.readiness == Some(Readiness::Pending)).then_some(TRANSITION_HINT)
+        self.readiness.and_then(Readiness::hint)
     }
 
     fn consume_hint(&mut self) {
-        if self.readiness == Some(Readiness::Pending) {
+        if self.transition_hint().is_some() {
             self.readiness = Some(Readiness::Sent);
         }
     }

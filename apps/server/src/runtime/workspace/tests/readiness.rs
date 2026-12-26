@@ -62,32 +62,44 @@ fn draft(cursor: &mut Cursor) {
 }
 
 async fn fixture(source: &str, check: impl AsyncFnOnce(&Runs, Frame) -> Result<()>) {
+    assignment(
+        "Implement a database update and check recovery after invalid writes.",
+        &[("test_change.py", source)],
+        check,
+    )
+    .await
+}
+
+async fn assignment(
+    task: &str,
+    files: &[(&str, &str)],
+    check: impl AsyncFnOnce(&Runs, Frame) -> Result<()>,
+) {
     crate::review::tests::workspace_request(
         "workspace_full",
         "sim",
         false,
-        "Implement a database update and check recovery after invalid writes.",
+        task,
         async |fixture, owner, actor| {
             let (engine, _tx) = host(fixture.store.clone())?;
             let cancel = Cancellation::new();
-            for (name, args) in [
-                (
-                    "write_file",
-                    json!({"path":"test_change.py","content":source}),
-                ),
-                (
-                    "run_validation",
-                    json!({"program":"python","argv":["-B","-m","unittest","-v","test_change"],
-                    "input_paths":["test_change.py"]}),
-                ),
-            ] {
+            let writes = files
+                .iter()
+                .map(|(path, content)| ("write_file", json!({"path":path,"content":content})));
+            let validate = (
+                "run_validation",
+                json!({"program":"python","argv":["-B","-m","unittest","-v","test_change"],
+                "input_paths":files.iter().map(|f|f.0).collect::<Vec<_>>()}),
+            );
+            for (index, (name, args)) in writes.chain([validate]).enumerate() {
+                let key = format!("{name}_{index}");
                 let action = ToolCall {
-                    call_id: name.into(),
+                    call_id: key.clone(),
                     name: name.into(),
                     arguments: args.as_object().unwrap().clone(),
                 };
                 let result =
-                    TaskHost::inspect(&engine, owner.clone(), actor, &action, name, &cancel)
+                    TaskHost::inspect(&engine, owner.clone(), actor, &action, &key, &cancel)
                         .await?;
                 assert!(result["error"].is_null(), "{name}: {result}");
                 if name == "run_validation" {
@@ -132,45 +144,58 @@ async fn reaches_review(engine: &Runs, frame: Frame) -> Result<()> {
 
 #[tokio::test]
 async fn an_observed_rejection_without_a_followup_returns_to_development_before_any_review() {
-    fixture(SOURCE, async |engine, frame| {
-        let owner = frame.owner.clone();
-        let mut next = journal::deliver(engine, frame, &Cancellation::new())
-            .await
-            .expect(
-                "a genuine missing check should return to the developer before any model admission",
-            )
-            .expect("a writable assignment can still collect the missing check");
-        assert_eq!(next.cursor.step(), Step::Model);
-        let checkpoint = engine
-            .store
-            .read(move |db| {
-                assert!(
-                    !db.prepare_cached("SELECT 1 FROM zeek_verification_reviews")?
-                        .exists([])?
-                );
-                assert!(
-                    !db.prepare_cached("SELECT 1 FROM zeek_verification_admissions")?
-                        .exists([])?
-                );
-                assert!(
-                    !db.prepare_cached("SELECT 1 FROM zeek_model_requests")?
-                        .exists([])?
-                );
-                Ok(execution::checkpoint(db, &owner)?.unwrap()["state"].clone())
-            })
-            .await?;
-        assert_eq!(checkpoint, next.cursor.checkpoint().unwrap());
-        next.cursor = Cursor::resume(
-            checkpoint,
-            &next.owner.run_id,
-            next.owner.generation,
-            &next.invocation,
-        )
-        .unwrap();
-        draft(&mut next.cursor);
-        reaches_review(engine, next).await
-    })
+    fixture(SOURCE, revisit_once).await
+}
+
+#[tokio::test]
+async fn keyed_retries_without_cli_launches_return_once_even_when_recovery_is_covered() {
+    let source = format!("{SOURCE}        self.assertEqual(int('7'), 7)\n");
+    assignment(
+        "Build a CLI named order.py. Handle idempotent retries using the same key.",
+        &[
+            ("order.py", "print('saved')\n"),
+            ("test_change.py", &source),
+        ],
+        revisit_once,
+    )
     .await
+}
+
+async fn revisit_once(engine: &Runs, frame: Frame) -> Result<()> {
+    let owner = frame.owner.clone();
+    let mut next = journal::deliver(engine, frame, &Cancellation::new())
+        .await
+        .expect("a genuine missing check should return to the developer before any model admission")
+        .expect("a writable assignment can still collect the missing check");
+    assert_eq!(next.cursor.step(), Step::Model);
+    let checkpoint = engine
+        .store
+        .read(move |db| {
+            assert!(
+                !db.prepare_cached("SELECT 1 FROM zeek_verification_reviews")?
+                    .exists([])?
+            );
+            assert!(
+                !db.prepare_cached("SELECT 1 FROM zeek_verification_admissions")?
+                    .exists([])?
+            );
+            assert!(
+                !db.prepare_cached("SELECT 1 FROM zeek_model_requests")?
+                    .exists([])?
+            );
+            Ok(execution::checkpoint(db, &owner)?.unwrap()["state"].clone())
+        })
+        .await?;
+    assert_eq!(checkpoint, next.cursor.checkpoint().unwrap());
+    next.cursor = Cursor::resume(
+        checkpoint,
+        &next.owner.run_id,
+        next.owner.generation,
+        &next.invocation,
+    )
+    .unwrap();
+    draft(&mut next.cursor);
+    reaches_review(engine, next).await
 }
 
 #[tokio::test]

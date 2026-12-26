@@ -423,10 +423,10 @@ impl Runs {
                         Ok(crate::review::Review::NotSelected) => {
                             Observation::success(&name, json!({"action":"not_required"}))
                         }
-                        Ok(crate::review::Review::EntryIncomplete) => {
+                        Ok(crate::review::Review::EntryIncomplete(gap)) => {
                             let note = frame
                                 .cursor
-                                .note_transition_gap(Some(&proposal))
+                                .note_readiness_gap(gap, Some(&proposal))
                                 .map_err(|_| invalid())?;
                             Observation::success(
                                 &name,

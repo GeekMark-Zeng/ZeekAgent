@@ -334,10 +334,10 @@ pub async fn deliver(
             let checked = checked?;
             let not_selected = matches!(checked, Some(crate::review::Review::NotSelected));
             let decision = match checked {
-                Some(crate::review::Review::EntryIncomplete) => {
+                Some(crate::review::Review::EntryIncomplete(gap)) => {
                     frame
                         .cursor
-                        .note_transition_gap(None)
+                        .note_readiness_gap(gap, None)
                         .map_err(|_| invalid())?;
                     save(db, &req, &frame)?;
                     return Ok(Some(frame));

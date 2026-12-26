@@ -195,3 +195,99 @@ fn manual_or_unrelated_reviews_never_reopen_implementation() {
         assert!(missing_transition(&p, &f).is_empty(), "{reason}");
     }
 }
+
+fn retry_plan() -> (Plan, Facts) {
+    let (mut plan, facts, _) = execution();
+    let rule = "Handle idempotent retries using the same key.";
+    plan.original.insert("message".into(), rule.into());
+    plan.passages[0].text = rule.into();
+    plan.passages[0].end = rule.len();
+    plan.criteria[0].id = plan.passages[0].criterion_id();
+    plan.criteria[0].requirement = rule.into();
+    plan.requires_independent = true;
+    plan.changed_paths.insert(TEST.into());
+    plan.validate().unwrap();
+    (plan, facts)
+}
+
+#[test]
+fn retry_and_recovery_gaps_share_one_notice() {
+    let (mut plan, facts) = retry_plan();
+    assert_eq!(
+        missing_evidence(&plan, &facts).gap(),
+        Some(ReadinessGap::CliRetries)
+    );
+    plan.coverage.push(Coverage {
+        id: "failure_recovery".into(),
+        requirement: "Check recovery after a rejected update.".into(),
+        inspection_allowed: false,
+        browser_required: false,
+    });
+    let missing = missing_evidence(&plan, &facts);
+    assert_eq!(missing.gap(), Some(ReadinessGap::Both));
+    assert_eq!(missing.transition, [TEST.to_owned()].into());
+    assert_eq!(missing.cli_retries, missing.transition);
+}
+
+#[test]
+fn retry_reminders_require_a_current_changed_test_run_with_authority_and_a_bound_entry() {
+    for reason in [
+        "unrelated",
+        "no_entry",
+        "hidden_entry",
+        "missing_entry",
+        "unchanged",
+        "read_only",
+        "independent",
+        "manual",
+        "no_repairs",
+        "not_required",
+        "revoked",
+        "stale",
+        "incomplete",
+        "unknown",
+        "unresolved",
+        "unexecuted",
+        "foreign",
+        "modified",
+        "reconciled",
+    ] {
+        let (mut plan, mut facts) = retry_plan();
+        match reason {
+            "unrelated" => plan.criteria.clear(),
+            "no_entry" => plan.cli_entry = None,
+            "hidden_entry" => {
+                plan.readable.remove(ENTRY);
+            }
+            "missing_entry" => plan.cli_entry = Some("missing.py".into()),
+            "unchanged" => plan.changed_paths = [ENTRY.into()].into(),
+            "read_only" => {
+                plan.developer.read_only = true;
+                plan.observer = plan.developer.clone();
+            }
+            "independent" => review(&mut plan, &mut facts, Role::Reviewer),
+            "manual" => plan.automatic = false,
+            "no_repairs" => plan.max_repairs = 0,
+            "not_required" => plan.requires_independent = false,
+            "revoked" => facts.authorized.clear(),
+            "stale" => plan.snapshot.environment_digest = bytes_digest(b"changed"),
+            "incomplete" => {
+                if let ExecutionOutput::Command { complete, .. } = &mut facts.processes[0].output {
+                    *complete = false;
+                }
+            }
+            "unknown" => facts.processes[0].completed = false,
+            "unresolved" => {
+                facts.unresolved_failures.insert("unknown".into());
+            }
+            "unexecuted" => facts.processes.clear(),
+            "foreign" => facts.processes[0].scope.generation += 1,
+            "modified" => {
+                facts.sources.insert(TEST.into(), "stale".into());
+            }
+            "reconciled" => facts.processes[0].reconciled = true,
+            _ => unreachable!(),
+        }
+        assert_eq!(missing_evidence(&plan, &facts).gap(), None, "{reason}");
+    }
+}

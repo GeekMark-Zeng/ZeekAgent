@@ -2,6 +2,7 @@ use serde_json::json;
 use zeekagent_context::{Owner, Source, View};
 use zeekagent_model_api::{Completion, Message, ModelProfile, ModelResponse, ToolCall};
 use zeekagent_runtime::{Access, Cursor, Input, Step};
+use zeekagent_verification::ReadinessGap;
 
 fn response(calls: Vec<ToolCall>) -> ModelResponse {
     ModelResponse {
@@ -145,4 +146,68 @@ fn applying_a_reminder_cannot_interrupt_a_repair_or_relabel_a_user_request() {
     let mut malformed = cursor.checkpoint().unwrap();
     malformed["readiness"] = "pending".into();
     assert!(Cursor::resume(malformed, "run", 1, "developer").is_err());
+}
+
+#[test]
+fn retry_gaps_survive_resume_and_share_the_existing_turn_with_any_recovery_gap() {
+    for gap in [ReadinessGap::CliRetries, ReadinessGap::Both] {
+        let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+        cursor.accepted(&response(vec![]), "draft").unwrap();
+        let cycle = cursor.cycle();
+        let guidance = cursor.note_readiness_gap(gap, None).unwrap();
+        assert!(guidance.contains("two distinct"));
+        assert!(guidance.contains("twice"));
+        assert!(guidance.contains("business refusal"));
+        assert!(guidance.contains("benchmarks"));
+        assert_eq!(
+            guidance.contains("next valid operation"),
+            gap == ReadinessGap::Both
+        );
+        let mut resumed = restore(&cursor);
+        assert_eq!(resumed.cycle(), cycle);
+        let input = projection(&resumed);
+        let reminders: Vec<_> = input
+            .request
+            .messages
+            .iter()
+            .filter_map(|m| match m {
+                Message::RuntimeContext(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reminders, [guidance]);
+        resumed.accepted(&response(vec![]), "next").unwrap();
+        let mut consumed = restore(&resumed);
+        assert_eq!(consumed.step(), Step::Review);
+        assert!(consumed.note_transition_gap(None).is_err());
+        assert!(consumed.note_readiness_gap(gap, None).is_err());
+    }
+}
+
+#[test]
+fn an_explicit_retry_notice_is_sent_only_in_the_submission_result() {
+    let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+    let tool = ToolCall {
+        call_id: "t".into(),
+        name: "submit_verification".into(),
+        arguments: Default::default(),
+    };
+    cursor.accepted(&response(vec![tool.clone()]), "m").unwrap();
+    let note = cursor
+        .note_readiness_gap(ReadinessGap::CliRetries, Some(&tool))
+        .unwrap();
+    assert!(note.contains("CLI"));
+    assert!(!note.contains("next valid operation"));
+    cursor
+        .settled(&tool, "submit_verification", false, "receipt")
+        .unwrap();
+    let after = restore(&cursor);
+    assert!(!after.readiness_available());
+    assert!(
+        !projection(&after)
+            .request
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::RuntimeContext(_)))
+    );
 }

@@ -308,7 +308,7 @@ async fn independent(
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Review {
     NotSelected,
-    EntryIncomplete,
+    EntryIncomplete(zeekagent_verification::ReadinessGap),
     Decided(Decision),
 }
 
@@ -349,8 +349,8 @@ pub(crate) async fn review(
         if cancel.cancelled() {
             return Err(invalid());
         }
-        if missing {
-            return Ok(Review::EntryIncomplete);
+        if let Some(gap) = missing {
+            return Ok(Review::EntryIncomplete(gap));
         }
         view
     } else {
