@@ -60,7 +60,7 @@ impl StreamPreview {
         // authorize delivery in the same transaction that publishes the batch.
         self.scope.verify(db, req)?;
         self.scope.handoff_route(db, &self.binding)?;
-        if !gate::authorized_to_stream(db, &self.invocation, &self.binding)? {
+        if !gate::authorized_run_output(db, &self.invocation, &self.binding, &self.scope, true)? {
             return Err(conflict());
         }
         execution::append_deltas(db, req, lease, fragments).map(|_| ())
@@ -85,8 +85,7 @@ pub(super) fn actor_binding(db: &Connection, lease: &Lease, actor: &str) -> Resu
 }
 
 fn configured_binding(db: &Connection, lease: &Lease, cfg: &Value) -> Result<Binding> {
-    let model_ref = cfg["model_ref"].as_str().ok_or_else(conflict)?;
-    let binding = providers::load_binding(db, lease.workspace_id.as_deref(), model_ref)?;
+    let binding = providers::admitted_binding(db, lease.workspace_id.as_deref(), cfg)?;
     if cfg["model_source_id"] != binding.source().id
         || cfg["model_revision"] != binding.source().version
         || cfg["model_binding_digest"] != format!("sha256:{}", hex::encode(binding.fingerprint()))
@@ -285,12 +284,8 @@ impl Pending {
                     || crate::memory::verify_recall(db, lease, attempt).is_err()
                     || execution::validate_lease(db, req, lease).is_err()
                     || crate::configuration::verify_selection(db, &lease.configuration).is_err()
-                    || !gate::authorized_at_delivery(
-                        db,
-                        inv,
-                        &self.call.binding,
-                        Purpose::Inference,
-                    )? {
+                    || !gate::authorized_run_output(db, inv, &self.call.binding, scope, false)?
+                {
                     failed(
                         "The execution authority changed during the request.",
                         "permission_denied",

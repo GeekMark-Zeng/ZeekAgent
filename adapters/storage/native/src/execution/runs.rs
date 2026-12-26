@@ -229,11 +229,8 @@ impl Run {
         {
             return Ok(());
         }
-        let selected = crate::providers::load_binding(
-            db,
-            self.workspace.as_deref(),
-            field(&self.config, "model_ref")?,
-        )?;
+        let selected =
+            crate::providers::admitted_binding(db, self.workspace.as_deref(), &self.config)?;
         if self.config["model_source_id"] != selected.source().id
             || self.config["model_revision"] != selected.source().version
             || self.config["model_binding_digest"]

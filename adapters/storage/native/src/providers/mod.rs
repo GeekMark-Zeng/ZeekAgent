@@ -9,6 +9,7 @@ mod migration;
 mod oauth;
 pub(crate) use oauth::OAuthVault;
 mod profile;
+mod profile_history;
 mod references;
 mod secrets;
 
@@ -18,8 +19,10 @@ use sha2::{Digest, Sha256};
 
 use crate::{Call, Error, Reply, RequestKey, Result, Store};
 
+pub(crate) use access::{
+    admitted_binding, load_embedding, model_index, resolve_for_run, verify_for_run, with_effort,
+};
 pub use access::{load_binding, resolve_credential, verify_access};
-pub(crate) use access::{load_embedding, model_index, with_effort};
 pub(crate) use catalog::identity as provider_identity;
 pub(crate) use files::{exported, relocate, synchronize};
 pub use jobs::{load_job_binding, publish_discovery};

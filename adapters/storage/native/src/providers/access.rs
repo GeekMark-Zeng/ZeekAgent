@@ -1,4 +1,4 @@
-use std::{borrow::Cow, collections::BTreeMap};
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
 use rusqlite::{Connection, params};
 use serde_json::Value;
@@ -12,7 +12,7 @@ use zeekagent_models::{
 use super::{
     activation, changed, conflict, forbidden, invalid, secrets::Credential, unsupported, workspace,
 };
-use crate::{Error, Result, Store};
+use crate::{Error, Result, Store, execution::Lease};
 
 fn selector(value: &str) -> Result<String> {
     let mut output = Vec::with_capacity(value.len());
@@ -214,6 +214,37 @@ pub fn load_binding(db: &Connection, owner: Option<&str>, reference: &str) -> Re
     load_model(db, owner, reference, true)
 }
 
+/// The current alias resolution, enablement, scope and credential checks are
+/// mandatory even when an admitted turn retains an older model profile.
+pub(crate) fn admitted_binding(
+    db: &Connection,
+    owner: Option<&str>,
+    cfg: &Value,
+) -> Result<Binding> {
+    let reference = cfg["model_ref"].as_str().ok_or_else(changed)?;
+    // A missing workspace must not be mistaken for an unlisted model.
+    workspace(db, owner, true)?;
+    let live = load_model(db, owner, reference, true);
+    if live
+        .as_ref()
+        .is_ok_and(|b| cfg["model_revision"] == b.source().version)
+        || !super::profile_history::eligible(cfg, owner)
+    {
+        return live;
+    }
+    let current = match live {
+        Ok(current) => current,
+        Err(error) if error.status == 404 => {
+            // The model may have been unlisted. Resolve the original reference
+            // again without selecting a model. No fallback to another source.
+            let (key, _) = reference.split_once('/').ok_or_else(changed)?;
+            resolve(db, owner, &provider_key(db, owner, key)?, None, false)?
+        }
+        Err(error) => return Err(error),
+    };
+    super::profile_history::restore(db, &current, cfg, reference)
+}
+
 /// Apply one session's choice after resolving its versioned route. An omitted
 /// or reset choice uses the provider profile, including its own default.
 pub(crate) fn with_effort(binding: Binding, effort: &Value) -> Result<Binding> {
@@ -300,8 +331,15 @@ fn authorized(
     binding: &Binding,
     owner: Option<&str>,
     purpose: Purpose,
+    run: Option<&Lease>,
 ) -> Result<Option<Credential>> {
-    let current = if let Some(reference) = binding.model_ref() {
+    let current = if let Some(run) = run
+        && purpose == Purpose::Inference
+        && run.workspace_id.as_deref() == owner
+        && binding.model_ref().as_deref() == run.configuration["model_ref"].as_str()
+    {
+        admitted_binding(db, owner, &run.configuration)?
+    } else if let Some(reference) = binding.model_ref() {
         load_binding(db, owner, &reference)?
     } else {
         load_provider(db, owner, &binding.source().id)?
@@ -330,7 +368,25 @@ pub fn verify_access(
     purpose: Purpose,
     credential_revision: u64,
 ) -> Result<()> {
-    match authorized(db, binding, workspace_id, purpose)? {
+    verify_for_run(
+        db,
+        binding,
+        workspace_id,
+        purpose,
+        credential_revision,
+        None,
+    )
+}
+
+pub(crate) fn verify_for_run(
+    db: &Connection,
+    binding: &Binding,
+    workspace_id: Option<&str>,
+    purpose: Purpose,
+    credential_revision: u64,
+    run: Option<&Lease>,
+) -> Result<()> {
+    match authorized(db, binding, workspace_id, purpose, run)? {
         Some(record) => record.check_revision(credential_revision),
         None if credential_revision == 0 => Ok(()),
         None => Err(changed()),
@@ -340,6 +396,14 @@ pub fn verify_access(
 /// Resolve outside the write transaction. A separately admitted attempt must still
 /// compare the current provider, generation, run policy and credential revision.
 pub async fn resolve_credential(store: &Store, access: &Access<'_>) -> Result<Material> {
+    resolve_for_run(store, access, None).await
+}
+
+pub(crate) async fn resolve_for_run(
+    store: &Store,
+    access: &Access<'_>,
+    run: Option<Arc<Lease>>,
+) -> Result<Material> {
     let binding = access.binding.clone();
     let purpose = access.purpose;
     if target(&binding, purpose)? != (access.credential_ref, access.auth) {
@@ -350,7 +414,7 @@ pub async fn resolve_credential(store: &Store, access: &Access<'_>) -> Result<Ma
     let owner = access.invocation.workspace_id.clone();
     crate::configuration::refresh(store, owner.as_deref()).await?;
     let record = store
-        .read(move |db| authorized(db, &binding, owner.as_deref(), purpose))
+        .read(move |db| authorized(db, &binding, owner.as_deref(), purpose, run.as_deref()))
         .await?;
     let Some(record) = record else {
         if purpose == Purpose::Embedding {

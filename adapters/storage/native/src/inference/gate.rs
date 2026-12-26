@@ -122,15 +122,35 @@ pub(super) fn authorized_at_delivery(
     binding: &Binding,
     purpose: Purpose,
 ) -> Result<bool> {
-    current_access(db, inv, binding, purpose, false)
+    current_access(db, inv, binding, purpose, false, None)
 }
 
-pub(super) fn authorized_to_stream(
+fn primary_run(scope: &Scope) -> Option<&Arc<Lease>> {
+    match scope {
+        Scope::Run {
+            lease,
+            fallback: None,
+            ..
+        } => Some(lease),
+        _ => None,
+    }
+}
+
+pub(super) fn authorized_run_output(
     db: &Connection,
     inv: &Invocation,
     binding: &Binding,
+    scope: &Scope,
+    streaming: bool,
 ) -> Result<bool> {
-    current_access(db, inv, binding, Purpose::Inference, true)
+    current_access(
+        db,
+        inv,
+        binding,
+        Purpose::Inference,
+        streaming,
+        primary_run(scope).map(Arc::as_ref),
+    )
 }
 
 fn current_access(
@@ -139,6 +159,7 @@ fn current_access(
     binding: &Binding,
     purpose: Purpose,
     streaming: bool,
+    run: Option<&Lease>,
 ) -> Result<bool> {
     let mut stmt = db.prepare_cached(
         "SELECT DISTINCT provider_id,provider_version,credential_revision,purpose
@@ -158,9 +179,14 @@ fn current_access(
             .find(|model| model.source().id == id && model.source().version == version)
             .ok_or_else(conflict)?;
         root |= current.source().id == binding.source().id;
-        if let Err(error) =
-            providers::verify_access(db, current, inv.workspace_id.as_deref(), purpose, revision)
-        {
+        if let Err(error) = providers::verify_for_run(
+            db,
+            current,
+            inv.workspace_id.as_deref(),
+            purpose,
+            revision,
+            run,
+        ) {
             if error.status < 500
                 || matches!(
                     error.code.as_str(),
@@ -237,7 +263,7 @@ impl Authority for Gate {
             .read(move |db| scope.verify(db, &req))
             .await
             .map_err(refused)?;
-        providers::resolve_credential(&self.store, a)
+        providers::resolve_for_run(&self.store, a, primary_run(&self.scope).cloned())
             .await
             .map_err(|e| match e.status {
                 403 | 404 => Denied::Scope,
@@ -298,7 +324,8 @@ impl Authority for Gate {
                     return Err(conflict());
                 }
             }
-            providers::verify_access(db,&binding,inv.workspace_id.as_deref(),purpose,revision)?;
+            providers::verify_for_run(db,&binding,inv.workspace_id.as_deref(),purpose,revision,
+                primary_run(&scope).map(Arc::as_ref))?;
             pending.verify_prior(db,&inv,&root,&binding,ordinal,revision)?;
             pending.flush(db,&inv)?;
             let owner=scope.owner();
