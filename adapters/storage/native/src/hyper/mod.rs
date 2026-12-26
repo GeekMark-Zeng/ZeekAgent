@@ -5,6 +5,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use zeekagent_coordination::{Plan, directory::Workspace};
 
+mod acceptance;
+pub use acceptance::released_duties;
 mod adoption;
 pub(crate) mod registration;
 pub use registration::prepare as prepare_registration;

@@ -12,6 +12,7 @@ struct Member {
     control: i64,
     binding: String,
     unissued: bool,
+    continuation: Option<Value>,
     workspace_epoch: i64,
 }
 
@@ -75,6 +76,7 @@ fn registered(db: &Connection, policy: &Value) -> Result<Members> {
                 "outcome":detail["outcome"]}),
             revision:row.get(3)?, control:detail["control_epoch"].as_i64().ok_or_else(denied)?,
             binding:hex::encode(model.fingerprint()), unissued:run.is_none(), workspace_epoch:row.get(5)?,
+            continuation:if run.is_some() { acceptance::binding(db, &id)? } else { None },
         });
     }
     Ok(result)
@@ -125,7 +127,7 @@ fn owner_options(
             if *participant != member.participant || !ids.insert(member.id()) {
                 break;
             }
-            if member.unissued && member.id() != owner {
+            if (member.unissued || member.continuation.is_some()) && member.id() != owner {
                 waiting.push(member.id());
             }
         }
@@ -343,6 +345,7 @@ impl Changes {
         }
         let mut transferred = vec![];
         let mut seen = BTreeSet::new();
+        let mut pending = BTreeSet::new();
         for change in &self.assignments {
             let key = &change.requirement_id;
             let option = options.outcomes.get(key).ok_or_else(bad_transfer)?;
@@ -354,7 +357,7 @@ impl Changes {
                 .ok_or_else(bad_transfer)?;
             let participants = change.participant_task_ids.iter().collect::<BTreeSet<_>>();
             if !seen.insert(key)
-                || !to.unissued
+                || !(to.unissued || to.continuation.is_some())
                 || to.id() == prior
                 || !participants.contains(&change.owner_task_id)
                 || participants.len() != change.participant_task_ids.len()
@@ -380,6 +383,11 @@ impl Changes {
                     json!({"objective_id":goal,"task_id":id}),
                 )?;
             }
+            acceptance::relinquish(db, prior, key)?;
+            if let Some(pin) = &to.continuation {
+                acceptance::queue(db, pin, field(p, "review_id")?, key)?;
+                pending.insert(to.id());
+            }
             transferred.push(json!({"requirement_id":key,"text":option["text"],"owner_task_id":to.id(),
                 "owner_outcome":to.participant["outcome"],"owner_workspace_name":to.participant["workspace_name"],
                 "participant_task_ids":option["previous_participants"],"source_report_id":source["id"],
@@ -387,6 +395,9 @@ impl Changes {
         }
         if !transferred.is_empty() {
             saved["assignments"] = json!(transferred)
+        }
+        for task in pending {
+            acceptance::advance(db, req, task)?;
         }
         objectives::changed(db, req, goal)?;
         if !self.dependencies.is_empty() {

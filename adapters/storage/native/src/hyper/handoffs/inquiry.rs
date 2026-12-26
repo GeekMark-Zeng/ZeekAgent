@@ -16,18 +16,44 @@ pub(in crate::hyper) fn materials(
     goal: &str,
     model: &Binding,
 ) -> Result<Vec<Value>> {
+    scoped_materials(db, goal, model, None)
+}
+
+// Only a previously published receipt may resolve its own reporting run
+// through the read-only check that it authorized. New model requests always
+// start with the current execution and cannot import its predecessor.
+fn scoped_materials(
+    db: &Connection,
+    goal: &str,
+    model: &Binding,
+    assigned_by: Option<&str>,
+) -> Result<Vec<Value>> {
     let mut stmt=db.prepare_cached(
      "SELECT r.detail_json,r.id,r.run_id,r.generation,w.id,w.workspace_id,w.session_id,r.summary,r.kind
        FROM zeek_hyper_workspace_reports r
-       JOIN zeek_hyper_work_items w ON w.id=r.work_item_id AND w.objective_id=r.objective_id AND w.run_id=r.run_id
+       JOIN zeek_hyper_work_items w ON w.id=r.work_item_id AND w.objective_id=r.objective_id
        JOIN zeek_runs b ON b.id=r.run_id AND b.generation=r.generation AND b.session_id=w.session_id
        JOIN zeek_turns t ON t.id=b.turn_id AND t.effective_run_id=b.id
        JOIN zeek_sessions s ON s.id=w.session_id AND s.workspace_id=w.workspace_id
        JOIN zeek_workspaces p ON p.id=w.workspace_id AND p.location_epoch=json_extract(w.detail_json,'$.location_epoch')
-       WHERE r.objective_id=? AND w.management_state='managed' AND w.intent<>'stopped'
+       WHERE r.objective_id=?1 AND w.management_state='managed' AND w.intent<>'stopped'
+       AND (w.run_id=r.run_id OR (?2 IS NOT NULL AND b.status='succeeded' AND EXISTS(
+           SELECT 1 FROM zeek_hyper_instructions n
+           JOIN zeek_runs f ON f.id=n.run_id AND f.session_id=s.id AND f.id=w.run_id
+           JOIN zeek_turns v ON v.id=f.turn_id AND v.effective_run_id=f.id
+           JOIN zeek_config_snapshots c ON c.id=f.config_snapshot_id AND c.digest=json_extract(f.snapshot_json,'$.config_digest')
+           JOIN json_each(n.mandate_json,'$.acceptance.duties') d ON d.value=?2
+           WHERE n.work_item_id=w.id AND n.input_id=w.source_input_id AND n.session_id=s.id
+             AND json_extract(c.snapshot_json,'$.mandate')=json(n.mandate_json)
+             AND json_extract(c.snapshot_json,'$.execution_limit.authorized_permission')='workspace_readonly'
+             AND json_extract(n.mandate_json,'$.acceptance.binding.run')=b.id
+             AND json_extract(n.mandate_json,'$.acceptance.binding.generation')=b.generation
+             AND json_extract(n.mandate_json,'$.acceptance.binding.configuration')=json_extract(b.snapshot_json,'$.config_digest')
+             AND json_extract(n.mandate_json,'$.acceptance.binding.permission')=s.permission_revision
+             AND json_extract(n.mandate_json,'$.acceptance.binding.context')=s.context_epoch)))
        AND s.deleted_at IS NULL AND s.archived_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL
        ORDER BY r.ordinal DESC")?;
-    let mut rows = stmt.query([goal])?;
+    let mut rows = stmt.query(params![goal, assigned_by])?;
     let mut accepted = BTreeSet::new();
     let mut represented = BTreeSet::new();
     let mut deliveries = vec![];

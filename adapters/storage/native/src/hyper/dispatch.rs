@@ -179,12 +179,20 @@ pub fn validate_mandate(db: &Connection, run: &Value, config: &Value) -> Result<
     {
         return Err(denied());
     }
+    if run["status"] == "running" {
+        acceptance::live(db, run, config)?;
+    }
     handoffs::validate_mandate(db, run, config)
 }
 
 fn passages(db: &Connection, ticket: &Ticket, reissue: bool) -> Result<(Vec<Value>, Vec<String>)> {
     let mut claims = Vec::new();
     let mut lines = Vec::new();
+    let assigned = ticket
+        .detail
+        .get("pending_acceptance")
+        .map(|turn| acceptance::validate(db, &ticket.task, turn))
+        .transpose()?;
     let mut stmt = db.prepare_cached(
         "SELECT a.id,a.start,a.end,a.detail_json,a.owner_task_id,i.text
           FROM zeek_hyper_requirements a JOIN zeek_hyper_inputs i ON a.source_input_id=i.id
@@ -196,6 +204,11 @@ fn passages(db: &Connection, ticket: &Ticket, reissue: bool) -> Result<(Vec<Valu
     )?;
     let mut rows = stmt.query(params![ticket.goal, ticket.input, ticket.task, reissue])?;
     while let Some(row) = rows.next()? {
+        if let Some(keys) = &assigned
+            && !keys.contains(&row.get::<_, String>(0)?)
+        {
+            continue;
+        }
         let (start, end) = (row.get::<_, usize>(1)?, row.get::<_, usize>(2)?);
         let evidence: Value = serde_json::from_str(&row.get::<_, String>(3)?)?;
         let original = row.get::<_, String>(5)?;
@@ -227,7 +240,7 @@ fn passages(db: &Connection, ticket: &Ticket, reissue: bool) -> Result<(Vec<Valu
             "owner":row.get::<_,String>(4)?==ticket.task,"participants":evidence["participants"]}),
         );
     }
-    if lines.is_empty() {
+    if lines.is_empty() || assigned.is_some_and(|ids| ids.len() != lines.len()) {
         return Err(denied());
     }
     Ok((claims, lines))
@@ -318,13 +331,35 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(C
     } else {
         sessions::prepare(db, &mut req)?;
     }
-    let grant = issue(db, ticket, claims, permission, &routed)?;
+    let mut grant = issue(db, ticket, claims, permission, &routed)?;
+    if let Some(turn) = base.get("pending_acceptance") {
+        let pin = &turn["binding"];
+        let selected = providers::load_binding(db, Some(&ticket.workspace), &routed)?;
+        if live
+            || routed != pin["model"]
+            || format!("sha256:{}", hex::encode(selected.fingerprint())) != pin["binding"]
+            || prior.as_ref().is_none_or(|existing| {
+                existing.session != pin["session"]
+                    || existing.development != pin["development"]
+                    || existing.model != routed
+            })
+        {
+            return Err(conflict("assignment_scope_changed"));
+        }
+        grant.mandate["acceptance"] = turn.clone();
+        grant.mandate["outcome"] = json!("Verify the newly assigned acceptance passages only.");
+        grant.limit["authorized_permission"] = json!("workspace_readonly");
+        grant.limit["permission_level"] = json!("workspace_readonly");
+    }
     Ok((req, grant))
 }
 
 fn admit(db: &Connection, ticket: &Ticket, req: Call, assignment: Assignment) -> Result<()> {
     if candidate(db)?.as_ref() != Some(ticket) {
         return Ok(());
+    }
+    if let Some(turn) = ticket.detail.get("pending_acceptance") {
+        acceptance::validate(db, &ticket.task, turn)?;
     }
     if assignment.mandate["files"]
         != handoffs::declarations(db, &ticket.task, field(&req.body, "model_ref")?)?
@@ -368,9 +403,25 @@ fn record_dispatch(
         params![new_id("instruction"),ticket.goal,ticket.task,ticket.input,session,run,message,version,hash,
             assignment.mandate.to_string(),req.now])?;
     adoption::received(db, &ticket.task, &ticket.detail)?;
-    db.execute("UPDATE zeek_hyper_work_items SET version=version+1,state='dispatched',
-        session_id=?,development_id=?,run_id=?,detail_json=json_set(json_remove(detail_json,'$.predecessor','$.adoption_resolution'),'$.permission_ceiling',?)
-        WHERE id=?",params![session,development,run,field(&assignment.limit,"authorized_permission")?,ticket.task])?;
+    let ceiling = if assignment.mandate["acceptance"].is_object() {
+        field(&ticket.detail, "permission_ceiling")?
+    } else {
+        field(&assignment.limit, "authorized_permission")?
+    };
+    db.execute(
+        "UPDATE zeek_hyper_work_items SET version=version+1,state='dispatched',
+        session_id=?,development_id=?,run_id=?,detail_json=json_set(json_remove(detail_json,
+        '$.predecessor','$.adoption_resolution','$.pending_acceptance'),'$.permission_ceiling',?)
+        WHERE id=?",
+        params![session, development, run, ceiling, ticket.task],
+    )?;
+    if assignment.mandate["acceptance"].is_object() {
+        db.execute(
+            "UPDATE zeek_hyper_work_items SET detail_json=json_set(json_remove(detail_json,
+           '$.delivery','$.verification_snapshot_id','$.checks'),'$.closure','open') WHERE id=?",
+            [&ticket.task],
+        )?;
+    }
     let raw: String = db.query_row(
         "SELECT delivery_json FROM zeek_hyper_inputs WHERE id=?",
         [&ticket.input],

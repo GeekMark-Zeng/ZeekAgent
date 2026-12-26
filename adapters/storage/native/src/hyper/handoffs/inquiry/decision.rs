@@ -76,14 +76,19 @@ fn scope(db: &Connection, current: &Value) -> Result<Scope> {
 
 /// New publications do not change a running round. Losing an authorization
 /// or superseding a cited result invalidates that specific source.
-fn publications(db: &Connection, policy: &Value, model: &Binding) -> Result<Vec<Value>> {
+fn publications(
+    db: &Connection,
+    policy: &Value,
+    model: &Binding,
+    assigned_by: Option<&str>,
+) -> Result<Vec<Value>> {
     let goal = field(policy, "objective_id")?;
     let mut current = db.prepare_cached(
         "SELECT 1 FROM zeek_hyper_workspace_reports r
-         JOIN zeek_hyper_work_items t ON t.id=r.work_item_id AND t.run_id=r.run_id AND t.intent='active'
-         JOIN zeek_hyper_instructions h ON h.work_item_id=t.id AND h.run_id=t.run_id AND h.session_id=t.session_id
+         JOIN zeek_hyper_work_items t ON t.id=r.work_item_id AND t.intent='active'
+         JOIN zeek_hyper_instructions h ON h.work_item_id=t.id AND h.run_id=r.run_id AND h.session_id=t.session_id
            AND h.objective_id=t.objective_id AND h.input_id=t.source_input_id
-         JOIN zeek_runs b ON b.id=t.run_id AND b.generation=r.generation AND b.session_id=t.session_id
+         JOIN zeek_runs b ON b.id=r.run_id AND b.generation=r.generation AND b.session_id=t.session_id
          JOIN zeek_sessions s ON s.id=t.session_id
          JOIN zeek_config_snapshots c ON c.id=b.config_snapshot_id AND c.digest=json_extract(b.snapshot_json,'$.config_digest')
          WHERE r.id=? AND t.source_input_id=? AND t.input_revision=? AND r.logical_key GLOB 'tool/*'
@@ -95,7 +100,7 @@ fn publications(db: &Connection, policy: &Value, model: &Binding) -> Result<Vec<
                AND newer.ordinal>r.ordinal))"
     )?;
     let mut eligible = vec![];
-    for row in materials(db, goal, model)? {
+    for row in scoped_materials(db, goal, model, assigned_by)? {
         if row["kind"] != "delivery"
             && current.exists(params![
                 field(&row, "id")?,
@@ -136,7 +141,7 @@ fn prepare(db: &Connection, target: &Scope, report: &Value) -> Result<(Value, Op
         Some((id, job)) => (id, Some(job)),
         None => (new_id("review"), None),
     };
-    let mut rows = publications(db, policy, &target.model)?;
+    let mut rows = publications(db, policy, &target.model, None)?;
     let mut seen = BTreeSet::new();
     let trigger = field(report, "id")?;
     rows.retain(|r| {
@@ -230,8 +235,13 @@ pub(in crate::hyper) fn admit(
     Ok(Some(id))
 }
 
-fn resolve(db: &Connection, p: &Value, model: &Binding) -> Result<Vec<Value>> {
-    let rows = publications(db, &p["policy"], model)?;
+fn resolve(
+    db: &Connection,
+    p: &Value,
+    model: &Binding,
+    assigned_by: Option<&str>,
+) -> Result<Vec<Value>> {
+    let rows = publications(db, &p["policy"], model, assigned_by)?;
     let mut frozen = vec![];
     let mut required = vec![];
     let id = field(p, "review_id")?;
@@ -276,7 +286,7 @@ pub(super) fn active(
     {
         return Err(stale());
     }
-    let rows = resolve(db, p, &target.model)?;
+    let rows = resolve(db, p, &target.model, None)?;
     choices::verify(db, p)?;
     Ok((target.objective, target.model, rows))
 }
@@ -300,7 +310,7 @@ pub(super) fn available(
             && p["sources"] == saved["sources"]
             && p["fingerprint"] == hex::encode(model.fingerprint())
             && choices::rules_available(db, &p)?
-            && resolve(db, &p, model).is_ok(),
+            && resolve(db, &p, model, saved["id"].as_str()).is_ok(),
     ))
 }
 

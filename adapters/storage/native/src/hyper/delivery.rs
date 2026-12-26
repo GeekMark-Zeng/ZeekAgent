@@ -408,7 +408,15 @@ pub(crate) fn transition(db: &Connection, req: &Call, run: &Value, cfg: &Value) 
     source["workspace_name"] = task["workspace_name"].clone();
     source["run_id"] = run["id"].clone();
     match status {
-        "succeeded" => close(db, req, &task, cfg)?,
+        "succeeded" => match acceptance::live(db, run, cfg) {
+            Ok(()) => close(db, req, &task, cfg)?,
+            Err(error) if error.status < 500 => {
+                db.execute("UPDATE zeek_hyper_work_items SET version=version+1,detail_json=json_set(detail_json,
+                    '$.closure','incomplete','$.reason','assignment_scope_changed') WHERE id=?",[work])?;
+                notices::publish(db, req, goal, "blocked", work, "pending", &[source])?;
+            }
+            Err(error) => return Err(error),
+        },
         "waiting_input" | "waiting_approval" => {
             let (name, purpose) = if status == "waiting_input" {
                 ("questions", "question")

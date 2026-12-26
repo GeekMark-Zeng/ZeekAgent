@@ -42,6 +42,8 @@ impl<'a> Sources<'a> {
         }
         // Imported proofs passed historical manifest, citation and phase checks.
         // They have no native F decision and cannot be upgraded into a live grant.
+        let prior = output.is_none_or(|item| item["state"] == "local_verified")
+            && acceptance::preserved(self.db, task, id, run, proof)?;
         let legacy:Option<bool>=self.db.prepare_cached(
             "SELECT coalesce(json_extract(t.detail_json,'$.legacy'),0)
              FROM zeek_hyper_work_items t
@@ -49,7 +51,8 @@ impl<'a> Sources<'a> {
                AND w.location_epoch=json_extract(t.detail_json,'$.location_epoch')
              JOIN zeek_sessions s ON s.id=t.session_id AND s.workspace_id=w.id
                AND s.archived_at IS NULL AND s.deleted_at IS NULL
-             JOIN zeek_runs r ON r.id=t.run_id AND r.session_id=s.id AND r.status='succeeded'
+             JOIN zeek_runs r ON r.id=?5 AND (r.id=t.run_id OR ?12)
+               AND r.session_id=s.id AND r.status='succeeded'
              JOIN zeek_turns b ON b.id=r.turn_id AND b.effective_run_id=r.id
              JOIN zeek_messages m ON m.turn_id=r.turn_id AND m.owner_session_id=s.id
                AND m.role='assistant' AND m.status='completed'
@@ -58,10 +61,10 @@ impl<'a> Sources<'a> {
              JOIN zeek_copy_snapshot_cursors c ON c.working_copy_id=s.working_copy_id
                AND c.effect_epoch=c.snapshot_epoch
              JOIN zeek_snapshots a ON a.workspace_id=w.id
-             WHERE t.objective_id=? AND t.id=? AND t.management_state='managed' AND t.intent<>'stopped'
-               AND w.id=? AND s.id=? AND r.id=? AND r.generation=? AND m.id=? AND m.version=?
-               AND m.content_digest=? AND a.id=? AND json_extract(a.snapshot_json,'$.manifest.digest')=?
-               AND (a.id=c.snapshot_id OR (coalesce(json_extract(t.detail_json,'$.legacy'),0)=0 AND EXISTS(
+             WHERE t.objective_id=?1 AND t.id=?2 AND t.management_state='managed' AND t.intent<>'stopped'
+               AND w.id=?3 AND s.id=?4 AND r.generation=?6 AND m.id=?7 AND m.version=?8
+               AND m.content_digest=?9 AND a.id=?10 AND json_extract(a.snapshot_json,'$.manifest.digest')=?11
+               AND (a.id=c.snapshot_id OR ?12 OR (coalesce(json_extract(t.detail_json,'$.legacy'),0)=0 AND EXISTS(
                    SELECT 1 FROM zeek_capture_links original
                    JOIN zeek_capture_links fresh ON fresh.owner_digest=original.owner_digest
                        AND fresh.working_copy_id=original.working_copy_id AND fresh.stage='current'
@@ -77,7 +80,7 @@ impl<'a> Sources<'a> {
                )))"
         )?.query_row(params![self.goal,task,member["workspace_id"].as_str(),proof["session_id"].as_str(),run,
              proof["generation"].as_i64(),proof["message_id"].as_str(),proof["message_version"].as_i64(),
-             proof["message_digest"].as_str(),proof["snapshot_id"].as_str(),proof["snapshot_digest"].as_str()],
+             proof["message_digest"].as_str(),proof["snapshot_id"].as_str(),proof["snapshot_digest"].as_str(),prior],
              |row|row.get(0)).optional()?;
         let Some(legacy) = legacy else {
             return Ok(false);

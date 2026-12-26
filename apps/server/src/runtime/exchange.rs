@@ -78,7 +78,7 @@ impl Runs {
             && !access.disabled.contains("resource_feedback")
             && (cycle.is_multiple_of(8) || cycle.is_multiple_of(3)))
         .then(|| frame.invocation.clone());
-        let (model,skills,labels,recall,usage)=self.store.read(move|db|{
+        let (model,skills,labels,recall,usage,released)=self.store.read(move|db|{
             let usage=note_for.map(|id| execution::get_invocation(db,&id)
                 .map(|mut invocation|invocation["usage"].take())).transpose()?;
             let binding=run::run_binding(db,&owner)?;
@@ -91,7 +91,8 @@ impl Runs {
                     labels.push(json!({"label":format!("p{}",n+1),"criterion_id":p.criterion_id(),"requirement":p.text}));
                 }
             }
-            Ok((binding,skills,labels,recall,usage))
+            let released=zeekagent_storage::hyper::released_duties(db,&owner)?;
+            Ok((binding,skills,labels,recall,usage,released))
         }).await?;
         let mut required = Vec::<String>::new();
         let agent = &config["agent_binding"];
@@ -123,6 +124,19 @@ impl Runs {
                 "Report concrete results and material blockers, without claiming broader acceptance.").into());
             required.push(format!("Assignment label for reference only. It cannot grant access or replace the request.\n{}",
                 config["mandate"]["outcome"]));
+            if config["mandate"]["acceptance"].is_object() {
+                required.push(
+                    concat!(
+                        "This turn is a read-only check of newly assigned acceptance duties. ",
+                        "Verify only the current passages. Do not repeat prior development work."
+                    )
+                    .into(),
+                );
+            }
+            if !released.is_empty() {
+                required.push(format!("Another participant now owns the following checks. Finish only your remaining work.\n{}",
+                    released.join("\n")));
+            }
             let files = &config["mandate"]["files"];
             if files["outgoing"]
                 .as_array()

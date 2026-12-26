@@ -47,7 +47,7 @@ pub(super) fn advance(db: &Connection, req: &Call, task: &str) -> Result<()> {
          ORDER BY i.input_revision,r.start LIMIT 1")?
          .query_row([task],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?))).optional()?;
     let Some((goal, old, input, revision, index, outcome, requirement)) = next else {
-        return Ok(());
+        return acceptance::advance(db, req, task);
     };
     if crate::effects::ensure_settled(db, Some(&old), None).is_err() {
         return Ok(());
@@ -55,7 +55,7 @@ pub(super) fn advance(db: &Connection, req: &Call, task: &str) -> Result<()> {
     handoffs::rebind(db, req, &goal, task, &old)?;
     db.execute("UPDATE zeek_hyper_work_items SET state='ready',ready_since=?,source_input_id=?,input_revision=?,
         proposal_index=?,version=version+1,detail_json=json_set(json_remove(detail_json,'$.reason','$.delivery',
-         '$.delivery_gap','$.verification_snapshot_id','$.checks','$.dispatch_reason'),
+         '$.delivery_gap','$.verification_snapshot_id','$.checks','$.dispatch_reason','$.pending_acceptance'),
          '$.closure','open','$.outcome',?,'$.requirement_id',?,'$.predecessor',?)
         WHERE id=? AND run_id=? AND state='dispatched'",
         params![req.now,input,revision,index,outcome,requirement,old,task,old])?;
@@ -149,6 +149,7 @@ pub(crate) fn earlier(db: &Connection, run: &str, session: &str) -> Result<Vec<V
          AND c.digest=json_extract(r.snapshot_json,'$.config_digest')
          AND json_extract(c.snapshot_json,'$.context_epoch')=s.context_epoch
        WHERE selected.run_id=? AND selected.session_id=? AND old.input_id<>selected.input_id
+         AND json_type(selected.mandate_json,'$.acceptance') IS NULL
          AND i.input_revision<n.input_revision AND json_extract(old.mandate_json,'$.workspace_id')=t.workspace_id
          AND json_extract(old.mandate_json,'$.task_id')=t.id AND json_extract(old.mandate_json,'$.input_id')=old.input_id
          AND NOT EXISTS(SELECT 1 FROM zeek_hyper_instructions h WHERE h.work_item_id=t.id
