@@ -34,6 +34,9 @@ def subscribed(tmp_path, protocol, *, honor=True):
     b.replies = Queue()
     b.opened = Event()
     b.methods = []
+    b.cancelled_requests = []
+    b.cancelled = Event()
+    b.streams = 0
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -50,6 +53,7 @@ def subscribed(tmp_path, protocol, *, honor=True):
                 self.wfile.write(data)
 
         def listen(self, first):
+            b.streams += 1
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Connection", "close")
@@ -76,6 +80,25 @@ def subscribed(tmp_path, protocol, *, honor=True):
             message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             method = message["method"]
             b.methods.append(method)
+            if method == "tools/call" and b.suspend_at:
+                assert protocol == "sse" and self.path == "/messages"
+                b.rounds.append(message)
+                self.send(202)
+                b.sent.set()
+                return
+            if method == "notifications/cancelled":
+                assert protocol == "sse" and self.path == "/messages"
+                b.cancelled_requests.append(message["params"]["requestId"])
+                self.send(202)
+                b.replies.put(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": message["params"]["requestId"],
+                        "error": {"code": -32800, "message": "The pending call was cancelled."},
+                    }
+                )
+                b.cancelled.set()
+                return
             if method == "subscriptions/listen":
                 assert protocol == "modern" and self.headers["Mcp-Method"] == method
                 assert self.headers["Mcp-Protocol-Version"] == "2026-07-28"
@@ -220,3 +243,53 @@ def test_a_lost_modern_subscription_never_reopens_or_publishes_an_unowned_catalo
         assert after["status"] == "failed"
         assert b.methods == ["server/discover", "subscriptions/listen", "tools/list"]
         assert not b.rounds
+
+
+def cancel_legacy_call(b):
+    run = resource(b.client, b.path)
+    post(
+        b.client,
+        b.path + "/cancel",
+        {
+            "expected_version": run["version"],
+            "expected_generation": run["generation"],
+            "reason": "Cancel a pending legacy SSE request.",
+        },
+        status=202,
+        headers={"If-Match": f'"{run["version"]}"'},
+    )
+    paused = resource(b.client, b.path, ("recovery_required", "failed", "cancelled"))
+    assert paused["status"] == "recovery_required"
+    ops = resource(b.client, b.path + "/operations")["items"]
+    assert len([op for op in ops if op["status"] == "unknown"]) == 1
+
+
+def test_a_legacy_cancellation_signals_the_original_request_and_keeps_its_result_uncertain(
+    tmp_path,
+):
+    with subscribed(tmp_path, "sse") as b:
+        b.connect()
+        b.suspend_at = 1
+        assert b.start() is None and b.sent.wait(timeout=5)
+        cancel_legacy_call(b)
+        assert b.cancelled.wait(timeout=4)
+        (call,) = b.rounds
+        assert b.cancelled_requests == [call["id"]]
+        (before,) = connections(b)
+        b.expanded = True
+        b.replies.put({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+        updated = wait_for(b, lambda row: row["version"] > before["version"])
+        assert updated["status"] == "ready" and updated["version"] > before["version"]
+        assert b.streams == 1 and b.methods.count("tools/call") == 1
+
+
+def test_a_revoked_legacy_target_cannot_receive_another_control_message(tmp_path):
+    with subscribed(tmp_path, "sse") as b:
+        b.connect()
+        b.suspend_at = 1
+        assert b.start() is None and b.sent.wait(timeout=5)
+        b.enable(False)
+        previous = b.methods.copy()
+        cancel_legacy_call(b)
+        assert not b.cancelled_requests and b.methods == previous
+        assert b.streams == 1 and len(b.rounds) == 1

@@ -167,3 +167,61 @@ pub(super) async fn observe(
         let _ = channel.abort().await;
     }
 }
+
+/// Only cancellation of the exact running operation can use its existing
+/// transport. Shutdown, expiry and revoked bindings never send a new POST.
+pub(super) async fn cancellation(
+    store: &Store,
+    lease: &zeekagent_kernel::Lease,
+    operation: &str,
+    target: &Value,
+    session: &mut Session,
+) -> Result<()> {
+    if !session.cancellable() {
+        return Ok(());
+    }
+    let owner = Owner {
+        id: field(target, "connection_id")?.to_owned(),
+        job: field(target, "connection_job_id")?.to_owned(),
+        digest: field(target, "catalog_digest")?.to_owned(),
+    };
+    refresh(store, lease.workspace_id.as_deref(), None, "mcp").await?;
+    let operation = operation.to_owned();
+    let lease = lease.clone();
+    let target = target.clone();
+    let req = runtime::request(store);
+    store
+        .write(move |db| {
+            crate::effects::Owner::Run(&lease).validate(db, &req, true)?;
+            let payload = owner.current(db)?;
+            if payload["server"]["connection"]["transport"] != "sse"
+                || payload["session_id"] != lease.session_id
+                || !db
+                    .prepare_cached(
+                        "SELECT 1 FROM zeek_operations o JOIN zeek_runs r ON o.run_id=r.id
+                 JOIN zeek_mcp_tools t ON t.id=? AND t.server_id=?
+                 WHERE o.id=? AND o.run_id=? AND o.generation=? AND o.claim_token=?
+                   AND o.status='running' AND r.status='cancelling'
+                   AND t.version=? AND t.deleted=0 AND json_extract(t.snapshot_json,'$.enabled')=1
+                   AND json_extract(t.snapshot_json,'$.catalog_approved')=1
+                   AND json_extract(t.snapshot_json,'$.catalog_digest')=?",
+                    )?
+                    .exists(params![
+                        target["tool_id"].as_str(),
+                        target["server_id"].as_str(),
+                        operation,
+                        lease.run_id,
+                        lease.generation,
+                        lease.token,
+                        target["tool_version"].as_i64(),
+                        owner.digest
+                    ])?
+                || crate::effects::get(db, &operation)?["target"] != target
+            {
+                return Err(forbidden());
+            }
+            Ok(())
+        })
+        .await?;
+    session.cancel_pending().await.map_err(failure)
+}

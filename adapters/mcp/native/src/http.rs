@@ -341,6 +341,9 @@ impl Channel for Http {
     fn background(&self) -> bool {
         self.incoming.is_some()
     }
+    fn supports_cancellation(&self) -> bool {
+        self.legacy
+    }
     fn try_receive(&mut self) -> Result<Option<Value>> {
         let Some(subscription) = self.incoming.as_mut() else {
             return Ok(None);

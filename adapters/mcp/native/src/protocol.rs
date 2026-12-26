@@ -29,6 +29,9 @@ pub trait Channel: Send {
     fn background(&self) -> bool {
         false
     }
+    fn supports_cancellation(&self) -> bool {
+        false
+    }
     fn try_receive(&mut self) -> Result<Option<Value>> {
         Ok(None)
     }
@@ -275,9 +278,15 @@ impl Session {
         let outgoing = json!({"jsonrpc":"2.0","method":method,"id":self.sequence,"params":params});
         message(&outgoing)?;
         self.channel.send(outgoing).await?;
+        if method == "tools/call" && self.channel.supports_cancellation() {
+            self.notices.sent(self.sequence);
+        }
         for _ in 0..NOTIFICATIONS {
             let mut value = self.channel.receive().await?;
             message(&value)?;
+            if self.notices.late_reply(&value) {
+                continue;
+            }
             if value.get("method").is_some() {
                 if self.protocol == MODERN && value.get("id").is_some() {
                     return Err(Error::Unsupported);
@@ -413,7 +422,9 @@ impl Session {
         if let Some(prior) = answer {
             prior.add_to(&mut params);
         }
-        let result = self.request("tools/call", params).await?;
+        let outcome = self.request("tools/call", params).await;
+        self.notices.finished();
+        let result = outcome?;
         if elicitation::parse(&result)?.is_some() {
             return if interactive {
                 Ok(result)

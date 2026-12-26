@@ -393,8 +393,16 @@ pub(super) async fn invoke(
     }
     let result = tokio::select! {
         biased;
-        _=stop.wait()=>return Err(Error::outstanding()),
         _=live.closing.wait()=>return Err(Error::outstanding()),
+        _=stop.wait()=>{
+            tokio::select! {
+                biased;
+                _=live.closing.wait()=>{},
+                _=tokio::time::timeout(Duration::from_secs(2),
+                    notifications::cancellation(store,lease,&operation,target,&mut session))=>{},
+            }
+            return Err(Error::outstanding());
+        }
         data=tokio::time::timeout_at(deadline,async {
             if let Interaction::Round(answer)=resumed{
                 session.invoke_round(expected,name,invocation.arguments.clone(),answer.as_ref()).await

@@ -10,9 +10,27 @@ pub(super) struct Notices {
     subscribed: bool,
     pending: Option<Value>,
     lost: bool,
+    pending_call: Option<u64>,
+    cancelled: BTreeSet<u64>,
 }
 
 impl Notices {
+    pub(super) fn sent(&mut self, id: u64) {
+        self.pending_call = Some(id);
+    }
+
+    pub(super) fn finished(&mut self) {
+        self.pending_call = None;
+    }
+
+    pub(super) fn late_reply(&mut self, value: &Value) -> bool {
+        value.get("method").is_none()
+            && value.get("result").is_some() != value.get("error").is_some()
+            && value["id"]
+                .as_u64()
+                .is_some_and(|id| self.cancelled.remove(&id))
+    }
+
     pub(super) fn validate(&mut self, value: &Value) -> Result<()> {
         if !self.subscribed {
             return Ok(());
@@ -33,6 +51,30 @@ impl Notices {
 }
 
 impl Session {
+    pub fn cancellable(&self) -> bool {
+        self.notices.pending_call == Some(self.sequence) && !self.notices.lost
+    }
+
+    /// A legacy SSE peer accepted the POST but its result is still pending.
+    /// The cancellation is a one-way signal, never evidence of nonexecution.
+    pub async fn cancel_pending(&mut self) -> Result<()> {
+        if !self.cancellable() {
+            return Err(Error::Authority);
+        }
+        if self.notices.cancelled.len() >= NOTIFICATIONS {
+            self.notices.lost = true;
+            return Err(Error::Limit);
+        }
+        self.notices.finished();
+        self.notices.cancelled.insert(self.sequence);
+        self.channel
+            .send(json!({
+                "jsonrpc":"2.0","method":"notifications/cancelled",
+                "params":{"requestId":self.sequence,"reason":"Cancelled by the user."}
+            }))
+            .await
+    }
+
     pub(super) async fn subscribe(&mut self) -> Result<()> {
         let filter = json!({"toolsListChanged":true});
         let mut params = json!({"notifications":filter});
@@ -86,6 +128,9 @@ impl Session {
                 return Ok(self.changed);
             };
             message(&value)?;
+            if self.notices.late_reply(&value) {
+                continue;
+            }
             if value.get("method").is_none() || self.protocol == MODERN && value.get("id").is_some()
             {
                 self.notices.lost = true;
