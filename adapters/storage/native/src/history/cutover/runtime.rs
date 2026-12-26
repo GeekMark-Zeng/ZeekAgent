@@ -323,10 +323,10 @@ pub(super) fn bind(
     private: &[PathBuf],
     pins: &mut Vec<File>,
 ) -> Result<()> {
-    if let Some(root) = root_of(program, role)? {
-        workspaces::PrivatePaths::require_path(private, root)?;
-        workspaces::PrivatePaths::load(db)?.require(root)?;
-        projection::require_disjoint_roots(db, &[root])?;
+    let bundle = root_of(program, role)?;
+    workspaces::PrivatePaths::require_program(db, &program.path, bundle, private)?;
+    projection::require_disjoint_roots(db, &[bundle.unwrap_or(&program.path)])?;
+    if let Some(root) = bundle {
         program.bundle = Some(inspect(root, role, pins)?);
     }
     Ok(())

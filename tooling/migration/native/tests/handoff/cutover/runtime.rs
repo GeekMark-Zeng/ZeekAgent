@@ -345,6 +345,98 @@ fn another_writable_name_for_an_imported_python_module_prevents_sealing() {
     assert!(!e.marker().exists());
 }
 
+fn workspace_probe(e: &Exercise, path: &Path) -> zeekagent_storage::Result<()> {
+    let db = rusqlite::Connection::open_with_flags(
+        e.case.target.join("native.sqlite3"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let mut operation = Call::new("createWorkspace");
+    operation.body = json!({"root_path":path});
+    zeekagent_storage::conversations::prepare(&db, &mut operation)
+}
+
+#[test]
+fn an_observed_legacy_runtime_is_still_reserved_before_rollback() {
+    let mut e = Exercise::new();
+    let old = stage(&e.case.source.parent().unwrap().join("keep"), true);
+    e.legacy = old.join("python.exe");
+    let token = e.prepare();
+    e.activate(&token);
+    let unrelated = old.parent().unwrap().join("examples/core-runtime");
+    fs::create_dir_all(&unrelated).unwrap();
+    workspace_probe(&e, &unrelated).unwrap();
+    for path in [&old, &old.join("Lib"), old.parent().unwrap()] {
+        assert_eq!(workspace_probe(&e, path).unwrap_err().status, 403);
+    }
+    assert_eq!(
+        service::rollback(&e.case.target, &token).unwrap()["stage"],
+        "retired"
+    );
+    assert!(!e.marker().exists());
+}
+
+#[test]
+fn observed_runtime_reservations_follow_the_complete_approved_repair_chain() {
+    let (e, old, initial) = install();
+    let mut state = changed_profile(&e);
+    let mut protected = vec![initial.join("browser_sdk"), old.join("Lib")];
+    for key in ["first-repair", "second-repair"] {
+        let dir = stage(&e.case.source.parent().unwrap().join(key), false);
+        let program = dir.join("zeekagent-server.exe");
+        fs::write(&program, key).unwrap();
+        attest(&dir, "zeekagent-server.exe");
+        let bound = candidate(&e, &state, &program).unwrap();
+        assert_eq!(candidate(&e, &state, &program).unwrap(), bound);
+        let token = bound["binding_sha256"].as_str().unwrap();
+        state = service::resume(&e.case.target, token).unwrap();
+        protected.push(dir.join("browser_sdk"));
+    }
+    for path in &protected {
+        assert_eq!(workspace_probe(&e, path).unwrap_err().status, 403);
+    }
+    let token = state["binding_sha256"].as_str().unwrap();
+    service::complete(&e.case.target, token).unwrap();
+    for path in &protected {
+        workspace_probe(&e, path).unwrap();
+    }
+    assert!(e.marker().exists());
+}
+
+#[test]
+fn a_standalone_legacy_program_reserves_only_its_file() {
+    let mut e = Exercise::new();
+    let dev = e.case.source.parent().unwrap().join("developer");
+    let other = dev.join("tools");
+    fs::create_dir_all(&other).unwrap();
+    e.legacy = dev.join("python.exe");
+    fs::write(&e.legacy, "standalone synthetic interpreter").unwrap();
+    let token = e.prepare();
+    e.activate(&token);
+    workspace_probe(&e, &other).unwrap();
+    assert_eq!(workspace_probe(&e, &dev).unwrap_err().status, 403);
+}
+
+#[test]
+fn a_standalone_program_under_an_existing_project_cannot_retire_the_old_writer() {
+    let mut e = Exercise::new();
+    e.legacy = e.case.source.join("project/python.exe");
+    fs::write(&e.legacy, "standalone synthetic interpreter").unwrap();
+    assert!(service::prepare(e.request()).is_err());
+    assert!(!e.marker().exists());
+    assert!(service::status(&e.case.target).is_err());
+}
+
+#[test]
+fn an_installation_cannot_own_the_only_registered_cold_backup() {
+    let (mut e, old, _) = install();
+    e.backup = old.join("cold.db");
+    fs::copy(e.source.join("zeek.db"), &e.backup).unwrap();
+    assert!(service::prepare(e.request()).is_err());
+    assert!(!e.marker().exists());
+    assert!(service::status(&e.case.target).is_err());
+}
+
 #[cfg(windows)]
 #[test]
 fn a_component_added_after_enumeration_cannot_escape_the_release_check() {

@@ -42,7 +42,7 @@ struct Archive {
 pub(super) struct Programs {
     archive: Archive,
     digests: Vec<String>,
-    initial: std::path::PathBuf,
+    initial: Resource,
 }
 
 fn sha(value: &str) -> bool {
@@ -50,13 +50,18 @@ fn sha(value: &str) -> bool {
 }
 
 impl Programs {
-    pub(super) fn protects(&self, runtime: &Path) -> bool {
-        self.initial.starts_with(runtime)
-            || self
-                .archive
+    pub(super) fn approved(&self) -> impl Iterator<Item = &Resource> {
+        std::iter::once(&self.initial).chain(
+            self.archive
                 .replacements
                 .iter()
-                .any(|revision| revision.replacement.path.starts_with(runtime))
+                .map(|revision| &revision.replacement),
+        )
+    }
+
+    pub(super) fn protects(&self, runtime: &Path) -> bool {
+        self.approved()
+            .any(|program| program.path.starts_with(runtime))
     }
 
     pub(super) fn owner(&self) -> &str {
@@ -119,7 +124,7 @@ impl Programs {
                 },
             )
         };
-        let initial = pair.service.path.clone();
+        let initial = pair.service.clone();
         let mut digests = vec![hash(&archive.original)];
         let mut seen = BTreeSet::from([
             pair.original.sha256.clone(),
@@ -184,7 +189,7 @@ pub(super) fn verify_source(db: &Connection, pair: &Pair) -> Result<()> {
     studio::stable_program(&pair.service.path)?;
     studio::stable_program(&pair.previous.path)?;
     files::assets(&pair.legacy.path, &saved)?;
-    workspaces::PrivatePaths::load(db)?.require(&pair.service.path)?;
+    workspaces::PrivatePaths::require_program(db, &pair.service.path, None, &[])?;
     projection::require_disjoint_roots(
         db,
         &[

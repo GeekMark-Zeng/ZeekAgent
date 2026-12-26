@@ -108,6 +108,25 @@ pub(crate) struct PrivatePaths {
 
 impl PrivatePaths {
     pub(crate) fn load(db: &Connection) -> Result<Self> {
+        Self::collect(db, None)
+    }
+
+    /// Offline verification of the selected native program must still
+    /// exclude the data, the old writer and every other registered build.
+    pub(super) fn require_program(
+        db: &Connection,
+        program: &Path,
+        bundle: Option<&Path>,
+        pending: &[PathBuf],
+    ) -> Result<()> {
+        let mut paths = Self::collect(db, Some(program))?;
+        // The initial pair is not in SQLite yet. Its canonical Windows
+        // paths must use the same drive prefix and case as recorded roots.
+        paths.roots.extend(pending.iter().map(|root| key(root)));
+        paths.require(bundle.unwrap_or(program))
+    }
+
+    fn collect(db: &Connection, selected: Option<&Path>) -> Result<Self> {
         let profile = database_directory(db)?;
         let sources = super::super::backup::resume::protected_roots(db)?;
         let state = registered(db)?;
@@ -117,6 +136,22 @@ impl PrivatePaths {
             roots.push(key(&state.pair.legacy.path));
             roots.push(key(&state.pair.native.path));
             roots.push(key(&state.pair.backup.path));
+            if !state.closed {
+                let native = state
+                    .programs
+                    .approved()
+                    .filter(|p| Some(p.path.as_path()) != selected);
+                for program in std::iter::once(&state.pair.previous).chain(native) {
+                    // Only a sealed inventory reserves its containing tree.
+                    // Standalone tools do not own unrelated sibling projects.
+                    let reserved = if program.bundle.is_some() {
+                        program.path.parent().ok_or_else(denied)?
+                    } else {
+                        &program.path
+                    };
+                    roots.push(key(reserved));
+                }
+            }
             // A manual migration is not a Studio pairing. Check both sides
             // of the fixed naming convention, even in a restored copy.
             if let Some(sibling) = studio::legacy(&state.pair.native.path)
