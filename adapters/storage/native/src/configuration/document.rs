@@ -15,13 +15,56 @@ const USER: &str = "SettingsPatch";
 const WORKSPACE: &str = "WorkspaceConfigurationPatch";
 const NAME: &str = "config.yaml";
 
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct OAuthLimits {
+    pub(super) authorization_ttl_seconds: i64,
+    pub(super) pending_authorizations: usize,
+}
+
+impl Default for OAuthLimits {
+    fn default() -> Self {
+        Self {
+            authorization_ttl_seconds: 600,
+            pending_authorizations: 20,
+        }
+    }
+}
+
+impl OAuthLimits {
+    fn parse(raw: Option<&Value>) -> Result<Self> {
+        let Some(raw) = raw else {
+            return Ok(Self::default());
+        };
+        let deny = || {
+            invalid(
+                "Choose an OAuth lifetime of 1 to 86400 seconds and 1 to 1000 pending authorizations.",
+            )
+        };
+        let limits: Self = serde_json::from_value(raw.clone()).map_err(|_| deny())?;
+        if !(1..=86400).contains(&limits.authorization_ttl_seconds)
+            || !(1..=1000).contains(&limits.pending_authorizations)
+        {
+            return Err(deny());
+        }
+        Ok(limits)
+    }
+}
+
+pub(super) fn oauth_limits(db: &Connection) -> Result<OAuthLimits> {
+    OAuthLimits::parse(user_runtime(db)?.get("oauth"))
+}
+
 /// Runtime-only configuration belongs to the user source. Never add its
 /// values to the public settings response or to a workspace's inherited view.
 fn runtime(settings: &Value) -> Result<Value> {
     let web = crate::effects::web::configured(settings.get("web"))?;
     let sandbox = &settings["sandbox"];
     let valid = zeekagent_containers::Settings::parse(sandbox).is_ok();
-    Ok(json!({"web":web,"sandbox_digest":digest(sandbox)?,"sandbox":valid.then_some(sandbox)}))
+    let oauth = OAuthLimits::parse(settings.get("oauth"))?;
+    Ok(
+        json!({"web":web,"oauth":oauth,"sandbox_digest":digest(sandbox)?,"sandbox":valid.then_some(sandbox)}),
+    )
 }
 
 fn user_runtime(db: &Connection) -> Result<Value> {
@@ -507,9 +550,13 @@ pub(super) async fn refresh(store: &Store, ids: BTreeSet<String>, force: bool) -
                 targets.push(Candidate {
                     scope,
                     prior: prior(db, &key)?,
-                    backfill: key.is_empty() && db.prepare_cached(
-                        "SELECT 1 FROM zeek_configuration_sources WHERE scope='' AND json_type(view_json,'$.runtime') IS NULL"
-                    )?.exists([])?,
+                    backfill: key.is_empty()
+                        && db
+                            .prepare_cached(
+                                "SELECT 1 FROM zeek_configuration_sources WHERE scope=''
+                         AND json_type(view_json,'$.runtime.oauth') IS NULL",
+                            )?
+                            .exists([])?,
                 });
             }
             Ok(targets)
@@ -567,7 +614,7 @@ pub(super) async fn refresh(store: &Store, ids: BTreeSet<String>, force: bool) -
                         let limits = runtime(&revision.doc["settings"])?;
                         db.execute(
                             "UPDATE zeek_configuration_sources SET view_json=json_set(view_json,'$.runtime',json(?))
-                             WHERE scope='' AND json_type(view_json,'$.runtime') IS NULL",
+                             WHERE scope='' AND json_type(view_json,'$.runtime.oauth') IS NULL",
                             [limits.to_string()],
                         )?;
                     }

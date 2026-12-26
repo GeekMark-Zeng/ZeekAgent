@@ -233,6 +233,7 @@ fn start(
     id: &str,
 ) -> Result<Reply> {
     let now = OffsetDateTime::now_utc();
+    let limits = crate::configuration::document::oauth_limits(db)?;
     let mut count = 0usize;
     let server = field(&begin.server, "id")?;
     for key in pending(db, None)? {
@@ -245,14 +246,14 @@ fn start(
             count += 1
         }
     }
-    if count >= 20 {
+    if count >= limits.pending_authorizations {
         return Err(Error::new(
             429,
             "capacity_exceeded",
             "Too many pending authorizations.",
         ));
     }
-    let expires = (now + time::Duration::minutes(10))
+    let expires = (now + time::Duration::seconds(limits.authorization_ttl_seconds))
         .format(&Rfc3339)
         .map_err(|_| unavailable())?;
     let owner = begin.server["source"]["scope_id"].as_str();
@@ -333,6 +334,7 @@ async fn begin(store: &Store, req: Call, key: RequestKey) -> Result<Reply> {
             Ok((scope, session, rev))
         })
         .await?;
+    crate::configuration::refresh(store, None).await?;
     refresh(store, scope.as_deref(), None, "mcp").await?;
     let alias = callback(&server)?;
     let callback = url(store, &alias)?;

@@ -16,8 +16,20 @@ fn config() -> Value {
 }
 
 async fn setup(f: impl AsyncFnOnce(&Store, Value, String, String) -> Result<()>) {
+    with_limits(json!({}), f).await
+}
+
+async fn with_limits(
+    limits: Value,
+    f: impl AsyncFnOnce(&Store, Value, String, String) -> Result<()>,
+) {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path().join("data")).await.unwrap();
+    std::fs::write(
+        store.directory().join("config.yaml"),
+        json!({"settings":{"oauth":limits}}).to_string(),
+    )
+    .unwrap();
     configuration::startup(&store).await.unwrap();
     configuration::install_address(&store, "127.0.0.1:9911".parse().unwrap()).unwrap();
     let mut req = Call::new("createMcpServer");
@@ -60,6 +72,66 @@ async fn setup(f: impl AsyncFnOnce(&Store, Value, String, String) -> Result<()>)
     let result = f(&store, server, alias, nonce).await;
     store.shutdown().await.unwrap();
     result.unwrap();
+}
+
+#[tokio::test]
+async fn invalid_oauth_budgets_are_rejected_before_a_vault_or_endpoint_is_needed() {
+    let root = tempfile::tempdir().unwrap();
+    let store = Store::open(root.path().join("profile")).await.unwrap();
+    for bad in [
+        json!({"pending_authorizations":0}),
+        json!({"pending_authorizations":1001}),
+        json!({"authorization_ttl_seconds":0}),
+        json!({"authorization_ttl_seconds":86401}),
+        json!({"authorization_ttl_seconds":false}),
+    ] {
+        std::fs::write(
+            store.directory().join("config.yaml"),
+            json!({"settings":{"oauth":bad}}).to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            configuration::refresh(&store, None)
+                .await
+                .unwrap_err()
+                .status,
+            422
+        );
+    }
+    store.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn pending_authorization_deadlines_use_the_user_profile_lifetime() {
+    with_limits(
+        json!({"authorization_ttl_seconds":75}),
+        async |store, _, _, _| {
+            let auth = store.read(|db| Transaction::load(db, "auth")).await?;
+            let started =
+                OffsetDateTime::parse(field(&auth.snapshot, "created_at")?, &Rfc3339).unwrap();
+            assert_eq!((auth.expiry()? - started).whole_seconds(), 75);
+            Ok(())
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn the_pending_authorization_budget_is_shared_across_distinct_servers() {
+    with_limits(json!({"pending_authorizations":1}),async|store,_,_,_| {
+        let mut req=Call::new("createMcpServer");
+        req.body=json!({"enabled":true,"name":"second","connection":config(),"write_scope":{"scope":"user"}});
+        let key=RequestKey::new("POST","/server","second",&req)?;
+        let server=configuration::dispatch(store,req,Some(key)).await?.body;
+        let alias=callback(field(&server,"id")?)?;
+        let callback=url(store,&alias)?;
+        let entry=Start{server,scope:None,session:None,revision:None,alias,callback};
+        let req=runtime::request(store);
+        let result=store.write(move|db|start(db,&req,entry,&token()?,&vault(),&token()?,"second-auth")).await;
+        assert_eq!(result.err().unwrap().status,429);
+        assert_eq!(store.read(|db|pending(db,None)).await?,["auth"]);
+        Ok(())
+    }).await;
 }
 
 #[tokio::test]
