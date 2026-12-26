@@ -29,6 +29,7 @@ pytestmark = pytest.mark.skipif(
 OUTPUT = "Verified result."
 INSTRUCTION = "Read guide.md and verify it contains the requested result."
 INLINE_PROMPT = "Create guide.md with the Docs workflow."
+COORDINATION = ["start_agent_task", "get_agent_tasks", "wait_agent_tasks", "reply_agent_task"]
 
 
 def document(*, scoped, permission="workspace_full"):
@@ -143,6 +144,7 @@ def exercise(
     unchanged=False,
     interrupt=False,
     edit_during_review=False,
+    delegation=False,
 ):
     folder = tmp_path / "project"
     folder.mkdir()
@@ -210,6 +212,8 @@ def exercise(
             assert resource(client, run_path(initial), FINAL)["status"] == "succeeded"
         configure(client, enabled=enabled)
         spec = document(scoped=scoped, permission=permission)
+        if delegation:
+            spec["nodes"]["generate"]["tools"].extend(COORDINATION)
         if omit_read:
             spec["nodes"]["generate"]["tools"].remove("read_file")
         if forged_write:
@@ -305,9 +309,11 @@ def test_writable_node_still_checks_a_preexisting_unchanged_document(tmp_path):
     assert run["status"] == "succeeded"
 
 
-def test_workflow_agent_checks_the_scoped_write_before_returning_json(tmp_path):
-    folder, run, actors, offers, reviews = exercise(tmp_path, scoped=True)
+@pytest.mark.parametrize("delegation", [False, True])
+def test_workflow_agent_checks_the_scoped_write_before_returning_json(tmp_path, delegation):
+    folder, run, actors, offers, reviews = exercise(tmp_path, scoped=True, delegation=delegation)
     assert (folder / "guide.md").read_text() == OUTPUT, (offers, run)
+    assert all(set(COORDINATION).issubset(tools) == delegation for tools in offers)
     assert len(reviews) == 2, (actors, run)
     assert INSTRUCTION in str(reviews[0][1]) and OUTPUT in str(reviews[-1][1])
     assert all(

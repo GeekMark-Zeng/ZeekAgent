@@ -4,19 +4,19 @@ use zeekagent_model_api::{Completion, Content, ImageDetail, Message};
 use zeekagent_storage::{artifacts, delegations::Outcome};
 use zeekagent_tools::{Mode, Surface};
 
-type Job<'a> = Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
+type Job<'a, T = ()> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 /// Child futures share the parent's scheduler slot, but never share an active
 /// inference permit. No detached worker can outlive the run or its ownership.
-pub(crate) async fn drive(
+pub(crate) async fn drive<T: Send>(
     host: &impl TaskHost,
     store: &Store,
     lease: Arc<Lease>,
     parent: &str,
     cancel: &Cancellation,
     // Pin before constructing the driver, including on the no-delegation path.
-    mut main: Job<'_>,
-) -> Result<()> {
+    mut main: Job<'_, T>,
+) -> Result<T> {
     if lease.configuration["harness"]["mode"] != "standard"
         || lease.configuration["agent_binding"]["definition"]["delegation"]["enabled"] != true
     {

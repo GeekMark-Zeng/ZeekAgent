@@ -246,6 +246,17 @@ pub fn actor_binding(db: &Connection, owner: &Lease, actor: &str) -> Result<Opti
     if crate::verification::workflow::is_reviewer(&invocation) {
         return crate::verification::workflow::identity(db, owner, actor).map(Some);
     }
+    if invocation["kind"] == "subagent" {
+        let parent = field(&invocation, "parent_id")?;
+        if execution::get_invocation(db, parent)?["kind"] == "workflow" {
+            crate::delegations::verify_model(db, owner, actor)?;
+            let (_, selected) = node(db, owner, parent)?;
+            if selected["model_ref"] != invocation["model_ref"] {
+                return Err(forbidden());
+            }
+            return Ok(Some(selected));
+        }
+    }
     if invocation["kind"] != "workflow" || invocation["parent_id"].is_null() {
         return Ok(None);
     }
@@ -281,6 +292,41 @@ pub fn agent_read_only(db: &Connection, owner: &Lease, actor: &str) -> Result<bo
         return Err(forbidden());
     }
     Ok(level(db, owner, &spec, &binding)? == PermissionLevel::WorkspaceReadonly)
+}
+
+pub(crate) struct Delegation {
+    pub binding: Value,
+    pub definition: Value,
+    pub permission: PermissionLevel,
+}
+
+pub(crate) fn delegation(db: &Connection, owner: &Lease, actor: &str) -> Result<Delegation> {
+    let (spec, binding) = node(db, owner, actor)?;
+    if spec["type"] != "agent" || !db.prepare_cached(
+        "SELECT 1 FROM zeek_workflow_nodes n JOIN zeek_workflow_runs w ON w.run_id=n.run_id
+         AND w.generation=n.generation JOIN zeek_invocations i ON i.id=n.invocation_id
+         AND i.parent_id=json_extract(w.control_json,'$.root') WHERE i.id=? AND i.execution_key=n.actor_key
+         AND n.request_digest=json_extract(w.control_json,'$.pending.digest')
+         AND n.actor_key=json_extract(w.control_json,'$.pending.key')"
+    )?.exists([actor])? {return Err(forbidden());}
+    let current = configuration::bind_agent(
+        db,
+        owner.workspace_id.as_deref(),
+        field(&spec, "agent_ref")?,
+    )?;
+    let definition = &current["definition"];
+    if current["id"] != binding["agent"]["id"]
+        || digest(definition) != binding["agent"]["definition_digest"]
+        || definition["delegation"]["enabled"] != true
+    {
+        return Err(forbidden());
+    }
+    let permission = level(db, owner, &spec, &binding)?;
+    Ok(Delegation {
+        binding,
+        definition: definition.clone(),
+        permission,
+    })
 }
 
 pub(crate) fn guard(

@@ -121,6 +121,12 @@ pub fn begin_invocation(
     run.current_authority(db)?;
     let selected = if spec.kind == "workflow" && spec.parent_id.is_some() {
         spec.model_ref == crate::workflows::expected_model(db, lease, &spec.execution_key)?
+    } else if spec.kind == "subagent"
+        && let Some(parent) = spec.parent_id.as_deref()
+        && invocation(db, &run, parent)?["kind"] == "workflow"
+    {
+        let pinned = crate::workflows::delegation(db, lease, parent)?;
+        spec.model_ref.as_deref() == Some(field(&pinned.binding, "model_ref")?)
     } else if spec.kind == "command_check"
         && spec.agent_ref.as_deref() == Some(crate::verification::workflow::REVIEWER)
     {

@@ -202,16 +202,18 @@ pub(crate) use history::{import_history, restore_prepared_reservations};
 mod candidates;
 mod controls;
 pub use candidates::{PrivateTree, candidate_task_id, private_tree};
-pub use controls::{Command, command, dispatchable, events, prior, record_accept, unsettled};
+pub use controls::{
+    Command, command, dispatchable, events, prior, record_accept, unsettled, workflow_tasks_pending,
+};
 mod mailbox;
 pub mod pipeline;
 mod publication;
 mod queue;
 pub(crate) use authority::check_action;
 pub(crate) use authority::scoped_command;
-pub use authority::verify_model;
 pub use authority::{artifact_allowed, pending_sources, read_artifact, track_inputs};
 pub use authority::{constraints, decide_constraint, guard, guard_keyed};
+pub use authority::{verify_model, workflow_controls};
 pub use mailbox::handle;
 pub(crate) use publication::verify_publication;
 pub use publication::{Publication, accept, prepare_accept, prepare_delivery};

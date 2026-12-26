@@ -382,23 +382,48 @@ pub async fn read_artifact(
     Ok((item, bytes))
 }
 
-pub(super) fn live_parent(
+fn parent_context(
     db: &Connection,
     lease: &Lease,
     parent: &str,
-) -> Result<BTreeSet<String>> {
+) -> Result<(BTreeSet<String>, Option<crate::workflows::Delegation>)> {
     let actor = execution::get_invocation(db, parent)?;
     if actor["run_id"] != lease.run_id
         || actor["generation"] != lease.generation
         || actor["status"] != "running"
-        || actor["kind"] != "main_agent"
-        || !actor["parent_id"].is_null()
         || lease.configuration["harness"]["mode"] != "standard"
         || lease.configuration["agent_binding"]["definition"]["delegation"]["enabled"] != true
     {
         return Err(forbidden());
     }
-    configuration::allowed_tools(db, &lease.configuration)
+    let mut allowed = configuration::allowed_tools(db, &lease.configuration)?;
+    if actor["kind"] == "workflow" && actor["parent_id"].is_string() {
+        let node = crate::workflows::delegation(db, lease, parent)?;
+        let declared = node.binding["tools"].as_array().ok_or_else(forbidden)?;
+        allowed.retain(|name| declared.iter().any(|item| item == name));
+        return Ok((allowed, Some(node)));
+    }
+    if actor["kind"] != "main_agent" || !actor["parent_id"].is_null() {
+        return Err(forbidden());
+    }
+    Ok((allowed, None))
+}
+
+pub(super) fn live_parent(
+    db: &Connection,
+    lease: &Lease,
+    parent: &str,
+) -> Result<BTreeSet<String>> {
+    Ok(parent_context(db, lease, parent)?.0)
+}
+
+pub fn workflow_controls(db: &Connection, lease: &Lease, parent: &str) -> Result<BTreeSet<String>> {
+    let (mut tools, node) = parent_context(db, lease, parent)?;
+    if node.is_none() {
+        return Err(forbidden());
+    }
+    tools.retain(|name| zeekagent_tools::COORDINATION.contains(&name.as_str()));
+    Ok(tools)
 }
 
 fn admitted_files(
@@ -406,6 +431,7 @@ fn admitted_files(
     lease: &Lease,
     parent: &str,
     contract: &TaskContract,
+    workflow: bool,
 ) -> Result<(BTreeSet<String>, BTreeSet<String>)> {
     let input: String = db
         .prepare_cached(
@@ -419,7 +445,7 @@ fn admitted_files(
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|item| item["type"] == "image")
+        .filter(|item| !workflow && item["type"] == "image")
         .filter_map(|item| item["artifact_id"].as_str().map(String::from))
         .collect::<BTreeSet<_>>();
     let mut available = BTreeSet::new();
@@ -427,9 +453,10 @@ fn admitted_files(
         let artifact = crate::artifacts::get_for_session(db, id, &lease.session_id)?;
         let src = &artifact["origin"];
         let mut allowed = images.contains(id)
-            || input["attachments"]
-                .as_array()
-                .is_some_and(|a| a.iter().any(|s| s == id));
+            || !workflow
+                && input["attachments"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|s| s == id));
         if !allowed && let Some(source) = released_by(db, lease, id, src)? {
             allowed = source == parent
                 || accepted_source(db, lease, parent, &source)?
@@ -449,28 +476,50 @@ pub(super) fn mandate(
     parent: &str,
     contract: &TaskContract,
 ) -> Result<(Mandate, FileScope)> {
-    let tools = live_parent(db, lease, parent)?;
+    let (tools, node) = parent_context(db, lease, parent)?;
     if !tools.contains("start_agent_task") {
         return Err(forbidden());
     }
     let definition = &lease.configuration["agent_binding"]["definition"];
-    let granted = crate::execution::live_permission(db, lease)?;
-    let root = constraints(db, lease)?
+    let mut granted = crate::execution::live_permission(db, lease)?;
+    let mut root = constraints(db, lease)?
         .restrict(FileScope::default())
         .map_err(translate)?;
-    let model = field(&lease.configuration, "model_ref")?;
+    let mut model = field(&lease.configuration, "model_ref")?;
+    let mut definition_digest = digest(&lease.configuration["agent_binding"]);
+    if let Some(node) = &node {
+        if contract.owner_key.is_some() {
+            return Err(forbidden());
+        }
+        granted = granted.min(node.permission);
+        root = crate::workflows::guard(db, lease, parent, "start_agent_task", root)?;
+        model = field(&node.binding, "model_ref")?;
+        definition_digest = digest(&json!([definition_digest, parent, node.binding]));
+    }
+    for dependency in &contract.depends_on {
+        if !db.prepare_cached(
+           "SELECT 1 FROM zeek_delegations d LEFT JOIN zeek_invocations i ON i.id=d.parent_id
+            WHERE d.id=?1 AND d.development_id=?2 AND d.session_id=?3 AND
+             ((?4 AND d.parent_id=?5) OR (NOT ?4 AND coalesce(json_extract(i.snapshot_json,'$.kind'),'')<>'workflow'))"
+        )?.exists(params![dependency,identity(lease),lease.session_id,node.is_some(),parent])? {
+            return Err(forbidden());
+        }
+    }
     let template = if let Some(request) = contract.template_ref.as_deref() {
         let id = lease.workspace_id.as_deref();
         let chosen = configuration::bind_template(db, id, request)?;
-        let approved = definition["delegation"]["template_refs"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|s| s.as_str())
-            .any(|key| {
-                configuration::bind_template(db, id, key).is_ok_and(|b| b["id"] == chosen["id"])
-            });
-        if !approved
+        let permits = |definition: &Value| {
+            definition["delegation"]["template_refs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s.as_str())
+                .any(|key| {
+                    configuration::bind_template(db, id, key).is_ok_and(|b| b["id"] == chosen["id"])
+                })
+        };
+        if !permits(definition)
+            || node.as_ref().is_some_and(|n| !permits(&n.definition))
             || chosen["definition"]["model_ref"]
                 .as_str()
                 .is_some_and(|other| other != model)
@@ -486,7 +535,8 @@ pub(super) fn mandate(
     } else {
         None
     };
-    let (readable_artifacts, input_images) = admitted_files(db, lease, parent, contract)?;
+    let (readable_artifacts, input_images) =
+        admitted_files(db, lease, parent, contract, node.is_some())?;
     let policy = Policy {
         standard: true,
         enabled: true,
@@ -495,7 +545,7 @@ pub(super) fn mandate(
         tools,
         template_refs: template.iter().map(|e| e.reference.clone()).collect(),
         model_ref: model.into(),
-        definition_digest: digest(&lease.configuration["agent_binding"]),
+        definition_digest,
         readable_artifacts,
         input_images,
         files: root.clone(),

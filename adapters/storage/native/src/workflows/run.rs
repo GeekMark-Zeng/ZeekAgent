@@ -798,6 +798,11 @@ pub fn complete_reviewed(
         return Err(stale());
     }
     work.validate_pending(db, lease)?;
+    if work.step.action == Action::Agent
+        && crate::delegations::workflow_tasks_pending(db, lease, &work.invocation)?
+    {
+        return Err(Error::outstanding());
+    }
     let assessment = crate::verification::workflow::settle(db, req, lease, &work, &answer, review)?;
     if assessment.as_ref().is_some_and(|a| a["status"] != "passed") {
         answer = Answer::Failed;

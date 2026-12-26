@@ -197,7 +197,7 @@ mod transfer;
 pub(crate) use transfer::{export_workspace, import_workspace, preview_import};
 mod run;
 pub(crate) use catalog::publish;
-pub(crate) use dependencies::guard;
+pub(crate) use dependencies::{Delegation, delegation, guard};
 pub use dependencies::{actor_binding, agent_read_only, expected_model};
 pub(crate) use replay::admit_replay;
 pub use run::{Progress, Work, advance, complete, complete_reviewed};

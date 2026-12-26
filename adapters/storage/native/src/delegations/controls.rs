@@ -308,6 +308,16 @@ pub fn unsettled(db: &Connection, run: &str, generation: i64) -> Result<bool> {
     )?.exists(params![run,generation])?)
 }
 
+/// Only a settled, parent-owned disposition lets a workflow advance. Child
+/// completion does not confer permission to publish its candidate.
+pub fn workflow_tasks_pending(db: &Connection, lease: &Lease, parent: &str) -> Result<bool> {
+    Ok(db.prepare_cached(
+        "SELECT 1 FROM zeek_delegations d WHERE d.run_id=? AND d.generation=? AND d.parent_id=?
+            AND d.status<>'accepted' AND coalesce(json_extract(d.snapshot_json,'$.result.main_takeover'),0)=0
+            AND coalesce(json_extract(d.snapshot_json,'$.result.steering_retired'),0)=0"
+    )?.exists(params![lease.run_id,lease.generation,parent])?)
+}
+
 pub fn events(db: &Connection, req: &Call, lease: &Lease, command: &Command<'_>) -> Result<Value> {
     command.authorize(db, req, lease)?;
     if !matches!(command.name, "get_agent_tasks" | "wait_agent_tasks") {
@@ -327,13 +337,22 @@ pub fn events(db: &Connection, req: &Call, lease: &Lease, command: &Command<'_>)
         return Err(conflict());
     }
     let dev = authority::identity(lease);
+    let workflow = execution::get_invocation(db, command.parent)?["kind"] == "workflow";
     let mut query = db.prepare_cached(
         "SELECT e.task_id,max(e.sequence) AS last FROM zeek_delegation_events e
          JOIN zeek_delegations d ON d.id=e.task_id AND d.development_id=e.development_id
+         LEFT JOIN zeek_invocations i ON i.id=d.parent_id
          WHERE e.development_id=?1 AND e.sequence>?2 AND d.session_id=?3
+           AND ((?4 AND d.parent_id=?5) OR (NOT ?4 AND coalesce(json_extract(i.snapshot_json,'$.kind'),'')<>'workflow'))
          GROUP BY e.task_id ORDER BY last",
     )?;
-    let mut rows = query.query(params![dev, after, lease.session_id])?;
+    let mut rows = query.query(params![
+        dev,
+        after,
+        lease.session_id,
+        workflow,
+        command.parent
+    ])?;
     let mut cursor = after;
     let mut items = vec![];
     let mut more = false;
@@ -366,7 +385,9 @@ pub fn events(db: &Connection, req: &Call, lease: &Lease, command: &Command<'_>)
         }
     }
     let active:bool=db.prepare_cached(
-        "SELECT 1 FROM zeek_delegations WHERE development_id=? AND status IN ('queued','running','cancelling')"
-    )?.exists([&dev])?;
+        "SELECT 1 FROM zeek_delegations d LEFT JOIN zeek_invocations i ON i.id=d.parent_id
+         WHERE d.development_id=?1 AND d.status IN ('queued','running','cancelling')
+           AND ((?2 AND d.parent_id=?3) OR (NOT ?2 AND coalesce(json_extract(i.snapshot_json,'$.kind'),'')<>'workflow'))"
+    )?.exists(params![dev,workflow,command.parent])?;
     Ok(json!({"items":items,"cursor":cursor,"has_more":more,"active":active}))
 }

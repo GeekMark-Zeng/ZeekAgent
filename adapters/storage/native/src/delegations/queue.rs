@@ -86,7 +86,7 @@ pub fn start(
     lease: &Lease,
     parent: &str,
     key: &str,
-    contract: TaskContract,
+    mut contract: TaskContract,
 ) -> Result<Value> {
     execution::validate_lease(db, req, lease)?;
     let development = authority::identity(lease);
@@ -94,6 +94,15 @@ pub fn start(
         return Err(Error::invalid("A task idempotency key is required."));
     }
     let preview = lease.workspace_id.is_none();
+    // A workflow may ask for analysis of the supplied task alone. Without a
+    // workspace an omitted selector grants no file or tool authority.
+    if preview
+        && contract.purpose == Purpose::Analysis
+        && execution::get_invocation(db, parent)?["kind"] == "workflow"
+    {
+        contract.read_paths.get_or_insert_default();
+        contract.requested_capabilities.get_or_insert_default();
+    }
     if preview
         && !(contract.purpose == Purpose::Analysis
             && contract.read_paths.as_ref().is_some_and(Vec::is_empty)
