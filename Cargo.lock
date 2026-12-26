@@ -3530,6 +3530,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeekagent-containers"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+ "tokio",
+ "url",
+ "zeekagent-domain",
+ "zeroize",
+]
+
+[[package]]
 name = "zeekagent-context"
 version = "0.1.0"
 dependencies = [
@@ -3638,6 +3654,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "url",
+ "zeekagent-containers",
  "zeekagent-credentials",
  "zeekagent-domain",
  "zeroize",
@@ -3866,6 +3883,7 @@ dependencies = [
  "uuid",
  "winapi-util",
  "yaml-rust2",
+ "zeekagent-containers",
  "zeekagent-context",
  "zeekagent-coordination",
  "zeekagent-credentials",

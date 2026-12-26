@@ -9,7 +9,7 @@ mod supervisor;
 #[cfg(test)]
 mod tests;
 
-use super::{Channel, Error, LIMIT, Pending, Result};
+use super::{Error, LIMIT, Pending, Result};
 use engine::Stream;
 pub use engine::{Connector, Engine, Pipe};
 use serde::{Deserialize, Serialize};
@@ -137,7 +137,7 @@ impl Engine {
         inputs: Inputs,
         mut secrets: Zeroizing<Vec<String>>,
         access: Arc<dyn Access>,
-    ) -> Result<Box<dyn Channel>> {
+    ) -> Result<Transport> {
         plan.validate()?;
         inputs.validate(&plan.settings, &plan.cwd)?;
         let routed = !plan.targets.is_empty();
@@ -226,12 +226,12 @@ impl Engine {
             plan.targets,
             access.clone(),
         ));
-        Ok(Box::new(Transport {
+        Ok(Transport {
             tool,
             access,
             monitor,
             cleanup: Cleanup(cleanup.0.take()),
-        }))
+        })
     }
 }
 
@@ -249,7 +249,7 @@ impl Drop for Cleanup {
     }
 }
 
-struct Transport {
+pub struct Transport {
     tool: Stream,
     access: Arc<dyn Access>,
     monitor: tokio::task::JoinHandle<Result<()>>,
@@ -262,23 +262,17 @@ impl Drop for Transport {
     }
 }
 
-impl Channel for Transport {
-    fn background(&self) -> bool {
-        true
-    }
-    fn try_receive(&mut self) -> Result<Option<Value>> {
+impl Transport {
+    pub fn try_receive(&mut self) -> Result<Option<Value>> {
         if !self.available() {
             return Err(Error::Authority);
         }
         self.tool.try_read()
     }
-    fn available(&self) -> bool {
+    pub fn available(&self) -> bool {
         !self.monitor.is_finished()
     }
-    fn discover_first(&self) -> bool {
-        true
-    }
-    fn send(&mut self, message: Value) -> Pending<'_, ()> {
+    pub fn send(&mut self, message: Value) -> Pending<'_, ()> {
         Box::pin(async move {
             self.access.check().await?;
             if self.monitor.is_finished() {
@@ -287,7 +281,7 @@ impl Channel for Transport {
             self.tool.write(&message).await
         })
     }
-    fn receive(&mut self) -> Pending<'_, Value> {
+    pub fn receive(&mut self) -> Pending<'_, Value> {
         Box::pin(async move {
             if self.monitor.is_finished() {
                 return Err(Error::Authority);
@@ -297,7 +291,7 @@ impl Channel for Transport {
             Ok(result)
         })
     }
-    fn abort(&mut self) -> Pending<'_, ()> {
+    pub fn abort(&mut self) -> Pending<'_, ()> {
         Box::pin(async move {
             self.monitor.abort();
             if let Some((engine, owner)) = &self.cleanup.0 {

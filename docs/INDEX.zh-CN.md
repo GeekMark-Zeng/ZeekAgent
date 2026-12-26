@@ -22,7 +22,7 @@ reviewed: 2026-12-26
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-22 | bf1599d41c78 |
+| [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-26 | 9cd1bac39992 |
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-22 | 5fc67c38d8d9 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-22 | d2527e89694b |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-22 | f1b58ceb68cb |
@@ -37,7 +37,7 @@ reviewed: 2026-12-26
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 6b386c57ed9c |
-| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 77153f584397 |
+| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | a164be45657f |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f1a9b18e846b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 0ded4dc4e4f5 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |

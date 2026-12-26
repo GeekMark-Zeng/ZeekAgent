@@ -8,12 +8,12 @@ mod tests;
 pub(super) use binding::{admit, refresh_binding, selection, verify};
 pub(super) use launch::{launch, prepare, proposal, recover};
 
-fn engine() -> zeekagent_mcp::container::Engine {
+fn engine() -> zeekagent_containers::Engine {
     #[cfg(test)]
     if let Ok(peer) = tests::ENGINE.try_with(Clone::clone) {
         return peer;
     }
-    zeekagent_mcp::container::Engine::local()
+    zeekagent_containers::Engine::local()
 }
 
 pub(super) fn required(config: &Value, workspace: Option<&str>) -> bool {

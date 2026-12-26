@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # CoreService 2.0 architecture for a Rust implementation
@@ -90,7 +90,7 @@ The root [Cargo workspace](../../Cargo.toml) declares 30 crates. Where the same 
 | `core/{context,memory,models,tools,workflows}` | Model input, durable memory, invocation semantics, tool descriptions and workflow versions. |
 | `core/{security,verification}` | Authorization, evidence checks and acceptance decisions. |
 | `harnesses/{minimal,standard}` | Which capabilities to present and how to organize execution. |
-| `adapters/{api,storage,models,diagnostics,processes,sandbox,browser,network,credentials,mcp}` | HTTP, SQLite, artifacts, migrations, diagnostics, protocols and controlled system calls. |
+| `adapters/{api,storage,models,diagnostics,processes,sandbox,containers,browser,network,credentials,mcp}` | HTTP, SQLite, artifacts, migrations, diagnostics, protocols and controlled system calls. |
 | `contracts/`, `resources/` | Retain public contracts, tools, skills, provider records and prompts. Version storage formats independently. |
 | `tests/`, `evals/`, `tooling/`, `docs/` | Behavioral comparisons, fault injection, load testing, release tooling and bilingual documentation. |
 

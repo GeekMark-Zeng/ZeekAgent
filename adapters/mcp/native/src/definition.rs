@@ -3,10 +3,7 @@
 use super::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    net::IpAddr,
-};
+use std::collections::{BTreeMap, BTreeSet};
 use url::Url;
 use zeekagent_credentials::valid_variable;
 
@@ -121,30 +118,6 @@ pub(crate) fn endpoint(value: &str) -> Result<Url> {
     Ok(url)
 }
 
-pub(crate) fn host(value: &str) -> Result<String> {
-    if let Ok(ip) = value.parse::<IpAddr>() {
-        return Ok(ip.to_string());
-    }
-    let name = value.trim_end_matches('.');
-    let url::Host::Domain(domain) = url::Host::parse(name).map_err(|_| Error::Definition)? else {
-        return Err(Error::Definition);
-    };
-    if domain.len() > 253
-        || domain.split('.').any(|segment| {
-            segment.is_empty()
-                || segment.len() > 63
-                || segment.starts_with('-')
-                || segment.ends_with('-')
-                || segment
-                    .bytes()
-                    .any(|b| !b.is_ascii_alphanumeric() && b != b'-')
-        })
-    {
-        return Err(Error::Definition);
-    }
-    Ok(domain)
-}
-
 pub fn reference(value: &str) -> Option<&str> {
     let token = value.strip_prefix('$')?;
     let name = token
@@ -206,7 +179,7 @@ fn stdio(value: Value) -> Result<Value> {
     }
     let mut destinations = BTreeMap::new();
     for target in &mut config.network_targets {
-        target.host = host(&target.host)?;
+        target.host = zeekagent_containers::canonical_host(&target.host)?;
         if target.port == 0
             || destinations
                 .insert((target.host.clone(), target.port), target.allow_private)

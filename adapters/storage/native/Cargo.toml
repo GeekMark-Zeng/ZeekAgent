@@ -43,6 +43,7 @@ zeekagent-coordination.workspace = true
 zeekagent-credentials.workspace = true
 zeekagent-models.workspace = true
 zeekagent-network.workspace = true
+zeekagent-containers.workspace = true
 zeekagent-mcp.workspace = true
 zeekagent-model-api.workspace = true
 zeekagent-security.workspace = true

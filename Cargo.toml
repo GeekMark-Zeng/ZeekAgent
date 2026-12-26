@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "adapters/api/native",
     "adapters/browser/native",
+    "adapters/containers/native",
     "adapters/credentials/native",
     "adapters/diagnostics/native",
     "adapters/mcp/native",
@@ -74,6 +75,7 @@ zeekagent-security = { path = "core/security/native" }
 zeekagent-verification = { path = "core/verification/native" }
 zeekagent-workflows = { path = "core/workflows/native" }
 zeekagent-delegation = { path = "core/delegation/native" }
+zeekagent-containers = { path = "adapters/containers/native" }
 zeekagent-credentials = { path = "adapters/credentials/native" }
 zeekagent-mcp = { path = "adapters/mcp/native" }
 zeekagent-models = { path = "adapters/models/native" }

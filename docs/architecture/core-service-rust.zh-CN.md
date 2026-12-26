@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # CoreService 2.0 全面 Rust 化架构设计
@@ -90,7 +90,7 @@ flowchart TB
 | `core/{context,memory,models,tools,workflows}` | 模型输入、长期记忆、调用语义、工具描述和工作流版本。 |
 | `core/{security,verification}` | 授权规则、证据核对和验收判定。 |
 | `harnesses/{minimal,standard}` | 向模型展示哪些能力及如何组织执行。 |
-| `adapters/{api,storage,models,diagnostics,processes,sandbox,browser,network,credentials,mcp}` | HTTP、SQLite、产物、迁移、诊断、协议适配和受控系统调用。 |
+| `adapters/{api,storage,models,diagnostics,processes,sandbox,containers,browser,network,credentials,mcp}` | HTTP、SQLite、产物、迁移、诊断、协议适配和受控系统调用。 |
 | `contracts/`、`resources/` | 保留公共契约、工具、技能、服务商和提示词资源。增加独立版本的存储格式说明。 |
 | `tests/`、`evals/`、`tooling/`、`docs/` | 行为对照、故障注入、负载、发布工具和双语资料。 |
 

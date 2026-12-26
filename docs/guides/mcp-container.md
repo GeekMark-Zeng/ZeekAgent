@@ -13,13 +13,13 @@ Use this path for a stdio server installed in a trusted Linux image. The [CoreSe
 
 Provide an already running local Docker-compatible Linux Engine with API v1.43. The service uses `npipe:////./pipe/docker_engine` on Windows or `unix:///var/run/docker.sock` on Unix. It never starts the engine or pulls an image. The final image must contain the approved MCP program, have no declared volumes and support unprivileged execution with a read-only root filesystem.
 
-The example builds the [Rust guard](../../adapters/mcp/native/src/bin/zeekagent-mcp-guard.rs) inside a Linux build stage. Use the repository root as the build context. Substitute your own preloaded, trusted Linux images for both stage names. Choose a current Rust compiler and a runtime with matching architecture and compatible system libraries. The guard uses only the Rust standard library.
+The example builds the [Rust guard](../../adapters/containers/native/src/bin/zeekagent-mcp-guard.rs) inside a Linux build stage. Use the repository root as the build context. Substitute your own preloaded, trusted Linux images for both stage names. Choose a current Rust compiler and a runtime with matching architecture and compatible system libraries. The guard uses only the Rust standard library.
 
 ~~~dockerfile
 FROM local-approved-rust-builder AS guard
 WORKDIR /build
-COPY adapters/mcp/native/src/bin/zeekagent-mcp-guard.rs src/bin/
-COPY adapters/mcp/native/src/container/guard.rs adapters/mcp/native/src/container/relay.rs src/container/
+COPY adapters/containers/native/src/bin/zeekagent-mcp-guard.rs src/bin/
+COPY adapters/containers/native/src/container/guard.rs adapters/containers/native/src/container/relay.rs src/container/
 RUN ["rustc", "--edition", "2024", "-O", "-Dwarnings", "src/bin/zeekagent-mcp-guard.rs", "-o", "/build/zeekagent-mcp-guard"]
 
 FROM local-approved-mcp-runtime

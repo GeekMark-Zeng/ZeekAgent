@@ -2,7 +2,7 @@
 //! workspace, server or tool cannot provide a runtime or a mount path.
 use super::*;
 use crate::{artifacts, configuration, configuration::document, execution};
-use zeekagent_mcp::container::{Inputs, Settings};
+use zeekagent_containers::{Inputs, Settings};
 
 async fn source(store: &Store, mode: &Value) -> Result<Value> {
     if mode != "isolated" {
@@ -93,7 +93,7 @@ pub(super) fn verify_sources(db: &Connection, profile: &Path, body: &Value) -> R
     user.pin_identity()?;
     let raw = user.read("config.yaml")?.ok_or_else(forbidden)?;
     let doc = yaml::parse(&raw)?;
-    if json!(Settings::parse(&doc["settings"]["sandbox"]).map_err(failure)?)
+    if json!(Settings::parse(&doc["settings"]["sandbox"]).map_err(|e| failure(e.into()))?)
         != body["container"]["settings"]
     {
         return Err(forbidden());
@@ -133,7 +133,7 @@ fn settings(source: &Value) -> Result<Option<Settings>> {
     if value.is_null() {
         return Ok(None);
     }
-    let selection = Settings::parse(value).map_err(failure)?;
+    let selection = Settings::parse(value).map_err(|e| failure(e.into()))?;
     if !selection.enabled {
         return Ok(None);
     }
@@ -232,7 +232,7 @@ fn plan(
         .cloned()
         .unwrap_or_else(|| json!([]));
     Ok(json!({
-        "settings":settings,"image":settings.image().map_err(failure)?,
+        "settings":settings,"image":settings.image().map_err(|e| failure(e.into()))?,
         "agent":agent_limit(db,session,workspace,writable)?,
         "snapshot":copy(db,session,workspace,ctx)?,
         "cwd":cwd(config)?,"read_only":!writable,"network_targets":targets,
@@ -286,7 +286,7 @@ pub(in super::super) fn verify(db: &Connection, payload: &Value) -> Result<()> {
         }
         return Ok(());
     }
-    let settings = Settings::parse(&target["settings"]).map_err(failure)?;
+    let settings = Settings::parse(&target["settings"]).map_err(|e| failure(e.into()))?;
     if !ctx["environment_id"]
         .as_str()
         .is_some_and(|v| v.starts_with("zeek-mcp-env_"))

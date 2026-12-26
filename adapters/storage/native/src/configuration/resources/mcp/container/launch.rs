@@ -3,11 +3,11 @@
 use super::*;
 use crate::{artifacts, effects, execution, store::ReadView};
 use std::sync::Arc;
-use zeekagent_kernel::JobLease;
-use zeekagent_mcp::{
-    Channel, Pending,
-    container::{Access, Engine, File, Identity, Inputs, Pipe, Plan, Settings, Target},
+use zeekagent_containers::{
+    Access, Engine, File, Identity, Inputs, Pending, Pipe, Plan, Settings, Target,
 };
+use zeekagent_kernel::JobLease;
+use zeekagent_mcp::Channel;
 use zeekagent_security::{AuthorizedAction, Effect, ProposedAction, Targets};
 use zeroize::Zeroizing;
 
@@ -148,7 +148,7 @@ impl Access for Policy {
         Box::pin(async {
             self.current()
                 .await
-                .map_err(|_| zeekagent_mcp::Error::Authority)
+                .map_err(|_| zeekagent_containers::Error::Authority)
         })
     }
     fn read<'a>(&'a self, file: &'a File) -> Pending<'a, Vec<u8>> {
@@ -160,13 +160,13 @@ impl Access for Policy {
                 artifacts::load_blob(&root, &digest, size, 64 * 1024 * 1024)
             })
             .await
-            .map_err(|_| zeekagent_mcp::Error::Transport)?
-            .map_err(|_| zeekagent_mcp::Error::Authority)
+            .map_err(|_| zeekagent_containers::Error::Transport)?
+            .map_err(|_| zeekagent_containers::Error::Authority)
         })
     }
     fn connect<'a>(&'a self, target: &'a Target) -> Pending<'a, Box<dyn Pipe>> {
         Box::pin(async move {
-            use zeekagent_mcp::Error::{Authority, Transport};
+            use zeekagent_containers::Error::{Authority, Transport};
             let approved = &self.job.payload["container"]["network_targets"];
             let targets: Vec<Target> =
                 serde_json::from_value(approved.clone()).map_err(|_| Authority)?;
@@ -214,7 +214,7 @@ pub(in super::super) async fn prepare(store: &Store, job: &JobLease) -> Result<P
         config["args"].clone(),
     )?);
     let plan = Plan {
-        settings: Settings::parse(&scope["settings"]).map_err(failure)?,
+        settings: Settings::parse(&scope["settings"]).map_err(|e| failure(e.into()))?,
         identity: identity(store.epoch(), &job.payload, field(&op, "id")?)?,
         read_only: scope["read_only"].as_bool().ok_or_else(forbidden)?,
         targets: serde_json::from_value(scope["network_targets"].clone())?,
@@ -224,7 +224,7 @@ pub(in super::super) async fn prepare(store: &Store, job: &JobLease) -> Result<P
     let inputs = binding::inputs(store, &scope["snapshot"]).await?;
     inputs
         .validate(&plan.settings, &plan.cwd)
-        .map_err(failure)?;
+        .map_err(|e| failure(e.into()))?;
     let mut secrets = Zeroizing::new(vec![]);
     for (key, value) in config["env"].as_object().ok_or_else(forbidden)? {
         let reference = value
@@ -280,5 +280,6 @@ pub(in super::super) async fn launch(
         .engine
         .start(prepared.plan, prepared.inputs, prepared.secrets, policy)
         .await
+        .map(|transport| Box::new(transport) as Box<dyn Channel>)
         .map_err(|_| Error::outstanding())
 }

@@ -13,13 +13,13 @@ reviewed: 2026-12-26
 
 本机需要已运行的 Docker 兼容 Linux 引擎，提供 v1.43 API。Windows 使用 `npipe:////./pipe/docker_engine`，Unix 使用 `unix:///var/run/docker.sock`。服务不会启动引擎或拉取镜像。最终镜像应包含已核准的 MCP 程序，不声明数据卷，支持在只读根文件系统中以非特权用户运行。
 
-以下示例在 Linux 构建阶段编译 [Rust 守卫](../../adapters/mcp/native/src/bin/zeekagent-mcp-guard.rs)。将仓库根目录用作构建上下文，把示例的两个基础镜像替换为预先加载的受信任 Linux 镜像。请使用较新的 Rust 编译器，选择架构一致、系统库兼容的运行镜像。守卫只依赖 Rust 标准库。
+以下示例在 Linux 构建阶段编译 [Rust 守卫](../../adapters/containers/native/src/bin/zeekagent-mcp-guard.rs)。将仓库根目录用作构建上下文，把示例的两个基础镜像替换为预先加载的受信任 Linux 镜像。请使用较新的 Rust 编译器，选择架构一致、系统库兼容的运行镜像。守卫只依赖 Rust 标准库。
 
 ~~~dockerfile
 FROM local-approved-rust-builder AS guard
 WORKDIR /build
-COPY adapters/mcp/native/src/bin/zeekagent-mcp-guard.rs src/bin/
-COPY adapters/mcp/native/src/container/guard.rs adapters/mcp/native/src/container/relay.rs src/container/
+COPY adapters/containers/native/src/bin/zeekagent-mcp-guard.rs src/bin/
+COPY adapters/containers/native/src/container/guard.rs adapters/containers/native/src/container/relay.rs src/container/
 RUN ["rustc", "--edition", "2024", "-O", "-Dwarnings", "src/bin/zeekagent-mcp-guard.rs", "-o", "/build/zeekagent-mcp-guard"]
 
 FROM local-approved-mcp-runtime

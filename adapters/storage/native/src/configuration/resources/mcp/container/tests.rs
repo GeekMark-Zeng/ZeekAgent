@@ -7,10 +7,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream};
-use zeekagent_mcp::{
-    Pending,
-    container::{Connector, Engine, Pipe},
-};
+use zeekagent_containers::{Connector, Engine, Pending, Pipe};
 use zeekagent_models::client::Cancellation;
 
 tokio::task_local! {pub(super) static ENGINE:Engine;}
@@ -34,7 +31,7 @@ impl Connector for Peer {
         let owner = self.clone();
         Box::pin(async move {
             if owner.0.lock().unwrap().offline {
-                return Err(zeekagent_mcp::Error::Transport);
+                return Err(zeekagent_containers::Error::Transport);
             }
             let (reader, writer) = tokio::io::duplex(16384);
             tokio::spawn(async move {

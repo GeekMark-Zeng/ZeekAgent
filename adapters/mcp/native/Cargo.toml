@@ -17,5 +17,6 @@ thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
 zeroize = "1"
+zeekagent-containers.workspace = true
 zeekagent-domain.workspace = true
 zeekagent-credentials.workspace = true

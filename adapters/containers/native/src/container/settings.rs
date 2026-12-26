@@ -216,7 +216,7 @@ impl Plan {
         }
         for (index, target) in self.targets.iter().enumerate() {
             if target.port == 0
-                || crate::definition::host(&target.host)? != target.host
+                || crate::canonical_host(&target.host)? != target.host
                 || self.targets[..index].iter().any(|other| {
                     other.port == target.port
                         && other.host == target.host
