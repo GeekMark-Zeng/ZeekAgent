@@ -288,7 +288,10 @@ impl Visitor for Use {
         if matches!(n.name.as_str(), "mock" | "unittest.mock" | "*") {
             self.dynamic = true;
         }
-        self.assign(n.asname.as_ref().unwrap_or(&n.name).as_str());
+        // A dotted import without an alias binds its first component.
+        let module = n.name.as_str();
+        let bound = module.split_once('.').map_or(module, |(first, _)| first);
+        self.assign(n.asname.as_ref().map_or(bound, |name| name.as_str()));
     }
     fn visit_stmt_import_from(&mut self, n: ast::StmtImportFrom) {
         if n.module
@@ -302,6 +305,37 @@ impl Visitor for Use {
     fn visit_stmt_function_def(&mut self, n: Function) {
         self.assign(n.name.as_str());
         self.generic_visit_stmt_function_def(n);
+    }
+    fn visit_stmt_async_function_def(&mut self, n: ast::StmtAsyncFunctionDef) {
+        self.assign(n.name.as_str());
+        self.generic_visit_stmt_async_function_def(n);
+    }
+    fn visit_excepthandler_except_handler(&mut self, n: ast::ExceptHandlerExceptHandler) {
+        if let Some(name) = &n.name {
+            self.assign(name.as_str());
+        }
+        self.generic_visit_excepthandler_except_handler(n);
+    }
+    fn visit_match_case(&mut self, n: ast::MatchCase) {
+        self.visit_pattern(n.pattern);
+        if let Some(expr) = n.guard {
+            self.visit_expr(*expr);
+        }
+        for stmt in n.body {
+            self.visit_stmt(stmt);
+        }
+    }
+    fn visit_pattern(&mut self, n: ast::Pattern) {
+        let bound = match &n {
+            ast::Pattern::MatchAs(p) => &p.name,
+            ast::Pattern::MatchStar(p) => &p.name,
+            ast::Pattern::MatchMapping(p) => &p.rest,
+            _ => &None,
+        };
+        if let Some(name) = bound {
+            self.assign(name.as_str());
+        }
+        self.generic_visit_pattern(n);
     }
     fn visit_stmt_class_def(&mut self, n: ast::StmtClassDef) {
         self.assign(n.name.as_str());
@@ -385,6 +419,7 @@ fn join(base: &str, file: &str) -> String {
 struct Environment<'a> {
     entry: &'a str,
     variables: BTreeMap<String, String>,
+    interpreters: BTreeSet<String>,
     global: Use,
     methods: BTreeMap<String, &'a Function>,
     helpers: BTreeMap<String, &'a Function>,
@@ -394,6 +429,53 @@ struct Environment<'a> {
 }
 
 impl Environment<'_> {
+    // An indexed ancestor is meaningful only for the bound test file. Never
+    // resolve a path on the host or clamp an out-of-snapshot index to root.
+    fn ancestor(&self, lookup: &ast::ExprSubscript) -> Option<String> {
+        let Expr::Attribute(field) = &*lookup.value else {
+            return None;
+        };
+        if !self.has_path
+            || field.attr.as_str() != "parents"
+            || self.global.fields.contains("parents")
+        {
+            return None;
+        }
+        let mut base = &*field.value;
+        if let Expr::Call(resolve) = base
+            && let Expr::Attribute(method) = &*resolve.func
+            && method.attr.as_str() == "resolve"
+            && resolve.args.is_empty()
+            && resolve.keywords.is_empty()
+            && !self.global.fields.contains("resolve")
+        {
+            base = &method.value;
+        }
+        let Expr::Call(path) = base else {
+            return None;
+        };
+        if name(&path.func) != Some("Path")
+            || !path.keywords.is_empty()
+            || !matches!(path.args.as_slice(), [arg] if name(arg) == Some("__file__"))
+        {
+            return None;
+        }
+        let Expr::Constant(c) = &*lookup.slice else {
+            return None;
+        };
+        let Constant::Int(index) = &c.value else {
+            return None;
+        };
+        let mut path = self.variables.get("__file__")?.as_str();
+        for _ in 0..=usize::try_from(index).ok()? {
+            if path.is_empty() {
+                return None;
+            }
+            path = parent(path);
+        }
+        Some(path.into())
+    }
+
     fn location(&self, expr: &Expr) -> Option<String> {
         match expr {
             Expr::Name(n) => self.variables.get(n.id.as_str()).cloned(),
@@ -420,9 +502,11 @@ impl Environment<'_> {
                     None
                 }
             }
-            Expr::Attribute(a) if a.attr.as_str() == "parent" => {
-                Some(parent(&self.location(&a.value)?).into())
-            }
+            Expr::Attribute(a) if a.attr.as_str() == "parent" => self
+                .location(&a.value)
+                .filter(|base| !base.is_empty())
+                .map(|base| parent(&base).into()),
+            Expr::Subscript(sub) => self.ancestor(sub),
             Expr::BinOp(op) if op.op == Operator::Div => {
                 Some(join(&self.location(&op.left)?, &self.location(&op.right)?))
             }
@@ -430,11 +514,18 @@ impl Environment<'_> {
         }
     }
 
+    fn interpreter(&self, expr: &Expr) -> bool {
+        // A write through a module alias can replace the interpreter too.
+        !self.global.fields.contains("executable")
+            && (attribute(expr, "sys") == Some("executable")
+                || name(expr).is_some_and(|key| self.interpreters.contains(key)))
+    }
+
     fn prefix(&self, expr: &Expr) -> bool {
         let Some(args) = elements(expr) else {
             return false;
         };
-        if args.len() < 2 || attribute(&args[0], "sys") != Some("executable") {
+        if args.len() < 2 || !self.interpreter(&args[0]) {
             return false;
         }
         let idx = if literal(&args[1]) == Some("-B") {
@@ -722,11 +813,6 @@ pub(crate) fn analyze(
         return output;
     };
     let global = Use::suite(&body);
-    let has_path = body.iter().any(|stmt| {
-        matches!(stmt,Stmt::ImportFrom(import)
-        if import.module.as_ref().is_some_and(|id|id.as_str()=="pathlib") &&
-        import.names.iter().any(|a|a.name.as_str()=="Path" && a.asname.is_none()))
-    });
     let native = entry.is_some()
         && !global.dynamic
         && global.changes("__file__") == 0
@@ -738,21 +824,43 @@ pub(crate) fn analyze(
     let mut env = Environment {
         entry: entry.unwrap_or_default(),
         variables: BTreeMap::from([("__file__".into(), file.to_owned())]),
+        interpreters: BTreeSet::new(),
         global,
         methods: BTreeMap::new(),
         helpers: BTreeMap::new(),
         builders: BTreeSet::new(),
         native_tempfile: plain_import(&body, "tempfile"),
-        has_path,
+        has_path: false,
     };
+    let mut has_sys = false;
     for stmt in &body {
+        has_sys |= plain_import(std::slice::from_ref(stmt), "sys");
+        if let Stmt::ImportFrom(import) = stmt
+            && import
+                .level
+                .as_ref()
+                .is_none_or(|level| level.to_u32() == 0)
+            && import
+                .module
+                .as_ref()
+                .is_some_and(|id| id.as_str() == "pathlib")
+            && import
+                .names
+                .iter()
+                .any(|a| a.name.as_str() == "Path" && a.asname.is_none())
+        {
+            env.has_path = true;
+        }
         if let Stmt::Assign(a) = stmt
             && a.targets.len() == 1
             && let Some(k) = name(&a.targets[0])
             && env.global.changes(k) == 1
-            && let Some(v) = env.location(&a.value)
         {
-            env.variables.insert(k.into(), v);
+            if has_sys && env.interpreter(&a.value) {
+                env.interpreters.insert(k.into());
+            } else if let Some(v) = env.location(&a.value) {
+                env.variables.insert(k.into(), v);
+            }
         }
         if let Stmt::FunctionDef(f) = stmt
             && env.global.changes(f.name.as_str()) == 1

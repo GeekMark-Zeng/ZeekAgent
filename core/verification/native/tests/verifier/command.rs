@@ -35,6 +35,187 @@ const ASSERT: &str = "self.assertEqual(1, 1)";
 const RELAUNCH: &str =
     "subprocess.run(self.build('one'))\nsubprocess.run(self.build('two'))\nself.assertEqual(1, 1)";
 
+const PACKAGE: &str = r#"import subprocess, sys, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / '__main__.py'
+PYTHON = sys.executable
+def cli(*args):
+    return subprocess.run([PYTHON, str(CLI), *args], cwd=ROOT, capture_output=True)
+class Cases(unittest.TestCase):
+    def invoke(self, *args):
+        return cli('--db', 'local.db', *args)
+    def test_reopen(self):
+        self.assertEqual(self.invoke('save').returncode, 0)
+        self.assertIn(b'saved', self.invoke('read').stdout)
+"#;
+
+const STORE: &str = r#"import sys
+from pathlib import Path
+db = Path(sys.argv[2])
+if sys.argv[3] == 'save':
+    db.write_text('saved')
+else:
+    print(db.read_text())
+"#;
+
+fn package_restart(source: &str, adjust: impl FnOnce(&mut ProcessReceipt)) -> Assessment {
+    let (mut plan, mut facts, mut report) = execution();
+    let requirement = "The saved record survives a CLI restart.";
+    plan.original.insert("message".into(), requirement.into());
+    plan.passages[0].text = requirement.into();
+    plan.passages[0].end = requirement.len();
+    plan.criteria[0].requirement = requirement.into();
+    plan.criteria[0].id = plan.passages[0].criterion_id();
+    plan.criteria[0].persistent = true;
+    let entry = "pkg/__main__.py";
+    let test = "pkg/tests/test_cli.py";
+    let method = "test_cli.Cases.test_reopen";
+    plan.cli_entry = Some(entry.into());
+    plan.snapshot.manifest.directories = ["pkg".into(), "pkg/tests".into()].into();
+    let process = &mut facts.processes[0];
+    process.input_paths.clear();
+    for (path, content) in [
+        (entry, "import store\n"),
+        ("pkg/store.py", STORE),
+        (test, source),
+    ] {
+        process.input_paths.push(path.into());
+        plan.readable.insert(path.into());
+        plan.snapshot
+            .manifest
+            .files
+            .insert(path.into(), FileVersion::new(content.as_bytes(), false));
+        facts.sources.insert(path.into(), content.into());
+    }
+    process.arguments["argv"] = json!(["-m", "unittest", "discover", "-s", "pkg/tests", "-v"]);
+    process.arguments["input_paths"] = json!(process.input_paths);
+    process.command_digest = digest(&process.arguments);
+    process.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&process.input_paths)
+        .unwrap()
+        .digest();
+    let stderr = format!("test_reopen ({method}) ... ok\n\nRan 1 test in 2.0s\n\nOK\n");
+    let stderr_digest = bytes_digest(stderr.as_bytes());
+    process.output = ExecutionOutput::Command {
+        launch_refs: [launch_reference(process, &stderr_digest, method, entry, 2)].into(),
+        stderr,
+        stderr_digest,
+        stdout: String::new(),
+        stdout_digest: bytes_digest(b""),
+        complete: true,
+    };
+    adjust(process);
+    facts
+        .action_digests
+        .insert(process.operation_id.clone(), process.action_digest());
+    report["dependency_paths"] = json!(process.input_paths);
+    let item = &mut report["acceptance_items"][0];
+    item["dependency_paths"] = json!(process.input_paths);
+    item["criterion_id"] = json!(plan.criteria[0].id);
+    item["requirement"] = json!(requirement);
+    item["scenario"]["assertions"][0]["test_path"] = json!(test);
+    item["scenario"]["assertions"][0]["test_name"] = json!(method);
+    assess(&plan, &facts, report).unwrap()
+}
+
+#[test]
+fn package_cli_restart_binds_the_test_ancestor_and_interpreter_alias() {
+    for source in [
+        PACKAGE
+            .replace("parents[1]", "parent.parent")
+            .replace("[PYTHON,", "[sys.executable,"),
+        PACKAGE.to_owned(),
+        PACKAGE.replace(
+            "PYTHON = sys.executable",
+            "BIN = sys.executable\nPYTHON = BIN",
+        ),
+        PACKAGE.replace(".resolve().parents[1]", ".parents[2] / 'pkg'"),
+    ] {
+        let result = package_restart(&source, |_| {});
+        assert_eq!(
+            result.status,
+            Status::Passed,
+            "{source}\n{:?}",
+            result.reasons()
+        );
+    }
+}
+
+#[test]
+fn package_cli_cannot_substitute_a_rebound_interpreter_or_helper() {
+    for source in [
+        PACKAGE.replace("sys.executable", "'python'"),
+        PACKAGE.replace("sys.executable", "sys.executable\nPYTHON = 'stub'"),
+        PACKAGE.replace(
+            "PYTHON =",
+            "runtime = sys\nruntime.executable = 'stub'\nPYTHON =",
+        ),
+        PACKAGE.replace("def cli(*args):", "def cli(*args, PYTHON='stub'):"),
+        PACKAGE.replace("return cli(", "cli = stub\n        return cli("),
+        PACKAGE.replace("def cli(", "@cached\ndef cli("),
+        PACKAGE.replace("self.invoke(", "fake("),
+        format!("{PACKAGE}\ncli = stub\n"),
+        format!("{PACKAGE}\nimport PYTHON.stub\n"),
+        format!("{PACKAGE}\nasync def PYTHON(): pass\n"),
+        format!("{PACKAGE}\nmatch 'stub':\n    case PYTHON: pass\n"),
+        format!("{PACKAGE}\ntry: pass\nexcept Exception as PYTHON: pass\n"),
+    ] {
+        let result = package_restart(&source, |_| {});
+        assert!(result.reasons().contains(&Issue::Launch), "{source}");
+    }
+}
+
+#[test]
+fn package_cli_ancestor_must_stay_in_the_snapshot_and_select_the_bound_entry() {
+    for source in [
+        PACKAGE.replace("from pathlib", "from .pathlib"),
+        PACKAGE.replace("ROOT = Path", "Path.resolve = stub\nROOT = Path"),
+        PACKAGE.replace("ROOT / '__main__.py'", "ROOT / 'store.py'"),
+        PACKAGE.replace("ROOT / '__main__.py'", "ROOT / '../pkg/__main__.py'"),
+        PACKAGE.replace("parents[1]", "parents[0]"),
+        PACKAGE.replace("parents[1]", "parents[True]"),
+        PACKAGE.replace("parents[1]", "parents[-1] / 'pkg'"),
+        PACKAGE.replace("parents[1]", "parents[3] / 'pkg'"),
+        PACKAGE.replace("parents[1]", "parents[2].parent / 'pkg'"),
+        PACKAGE.replace("parents[1]", "parents[18446744073709551617]"),
+        PACKAGE.replace("CLI = ROOT", "ROOT = stub\nCLI = ROOT"),
+    ] {
+        let result = package_restart(&source, |_| {});
+        assert!(result.reasons().contains(&Issue::Launch), "{source}");
+    }
+}
+
+#[test]
+fn package_cli_restart_needs_both_authenticated_launches() {
+    let result = package_restart(PACKAGE, |record| {
+        if let ExecutionOutput::Command { launch_refs, .. } = &mut record.output {
+            launch_refs.clear();
+        }
+    });
+    assert!(result.reasons().contains(&Issue::Launch));
+}
+
+#[test]
+fn package_cli_restart_cannot_use_truncated_output() {
+    let result = package_restart(PACKAGE, |record| {
+        if let ExecutionOutput::Command { complete, .. } = &mut record.output {
+            *complete = false;
+        }
+    });
+    assert!(result.reasons().contains(&Issue::Receipt));
+}
+
+#[test]
+fn package_cli_restart_cannot_use_a_changed_snapshot() {
+    let result = package_restart(PACKAGE, |record| {
+        record.after_snapshot_id = "changed".into()
+    });
+    assert!(result.reasons().contains(&Issue::Receipt));
+}
+
 #[test]
 fn duplicate_and_skipped_aliases_invalidate_the_same_test() {
     let logs = "test_save (test_benchmark.Run) ... ok\ntest_save (test_benchmark.Run.test_save) ... skipped 'later'\n";
