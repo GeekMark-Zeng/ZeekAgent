@@ -35,7 +35,7 @@ reviewed: 2026-12-26
 | [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-19 | 337141458062 |
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
-| [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
+| [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-26 | 6a5b745a55d3 |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 6b386c57ed9c |
 | [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 566c6c1d79bc |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f1a9b18e846b |
