@@ -9,6 +9,7 @@ members = [
     "adapters/mcp/native",
     "adapters/models/native",
     "adapters/network/native",
+    "adapters/network/system",
     "adapters/processes/native",
     "adapters/sandbox/native",
     "adapters/storage/history-rs",

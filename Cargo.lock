@@ -3750,6 +3750,7 @@ dependencies = [
  "url",
  "zeekagent-domain",
  "zeekagent-security",
+ "zeekagent-system-proxy",
  "zeroize",
 ]
 
@@ -3915,6 +3916,13 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "zeekagent-system-proxy"
+version = "0.1.0"
+dependencies = [
  "windows-sys 0.61.2",
 ]
 

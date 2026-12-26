@@ -29,6 +29,15 @@ use zeekagent_models::{
 
 pub use jobs::{PROVIDER_JOBS, execute_job};
 
+// Use only operator routing. Provider documents, workspaces and tool inputs
+// cannot nominate a proxy. Recheck before resolving a key and before admission.
+pub(crate) fn provider_route(
+    target: &url::Url,
+) -> std::result::Result<Option<url::Url>, zeekagent_models::client::Denied> {
+    zeekagent_network::provider::proxy_for(target)
+        .map_err(|_| zeekagent_models::client::Denied::Scope)
+}
+
 pub const SCHEMA: &str = concat!(
     include_str!("schema.sql"),
     "\n",

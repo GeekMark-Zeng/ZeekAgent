@@ -169,7 +169,7 @@ impl<A: Authority> Client<A> {
                 ClientOptions {
                     timeout: self.timeout(),
                     limits: self.limits,
-                    approved_proxy: self.proxy.as_ref().map(Url::to_string),
+                    approved_proxy: self.explicit_proxy.as_ref().map(Url::to_string),
                 },
             )?;
             let mut forwarding = request.clone();

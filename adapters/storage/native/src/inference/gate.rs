@@ -227,7 +227,7 @@ impl Gate {
                 .routes(a.ordinal)
                 .any(|allowed| a.binding.fingerprint() == allowed.fingerprint())
             || a.purpose != self.purpose
-            || a.proxy.is_some()
+            || self.proxy_for(a.endpoint)?.as_ref() != a.proxy
         {
             return Err(Denied::Scope);
         }
@@ -236,6 +236,10 @@ impl Gate {
 }
 
 impl Authority for Gate {
+    fn proxy_for(&self, target: &url::Url) -> std::result::Result<Option<url::Url>, Denied> {
+        crate::inference::provider_route(target)
+    }
+
     fn observe(&self, r: &Receipt) -> GateResult<()> {
         if r.operation_id != self.invocation.operation_id
             || r.generation != self.invocation.generation

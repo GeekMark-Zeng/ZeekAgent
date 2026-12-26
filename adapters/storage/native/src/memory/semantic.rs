@@ -149,7 +149,7 @@ impl Query<'_> {
             || a.invocation.session_id.is_some()
             || a.purpose != Purpose::Embedding
             || a.method != "POST"
-            || a.proxy.is_some()
+            || self.proxy_for(a.endpoint)?.as_ref() != a.proxy
         {
             return Err(Denied::Scope);
         }
@@ -158,6 +158,10 @@ impl Query<'_> {
 }
 
 impl Authority for Query<'_> {
+    fn proxy_for(&self, target: &url::Url) -> std::result::Result<Option<url::Url>, Denied> {
+        crate::inference::provider_route(target)
+    }
+
     async fn resolve(&self, a: &Access<'_>) -> AccessResult<Material> {
         self.check(a)?;
         providers::resolve_credential(self.store, a)

@@ -210,18 +210,15 @@ impl<A: Authority> Client<A> {
         } else {
             (def.credential_ref(), def.route().auth)
         };
-        let client = if embedding {
-            self.embedding_http.as_ref().unwrap_or(&self.chat_http)
-        } else {
-            &self.chat_http
-        };
+        let route = self.transport(&operation.target, embedding)?;
+        let client = &route.http;
         let body_digest: [u8; 32] = Sha256::digest(&operation.body).into();
         let method = match operation.method {
             reqwest::Method::GET => "GET",
             reqwest::Method::POST => "POST",
             _ => return Err(ConfigError::Unsupported.into()),
         };
-        let proxy = self.proxy.as_ref().filter(|_| !loopback(&operation.target));
+        let proxy = route.proxy.as_ref();
         let mut hash = Sha256::new();
         serde_json::to_writer(
             &mut hash,

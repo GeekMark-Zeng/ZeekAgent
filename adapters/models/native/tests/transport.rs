@@ -5,6 +5,8 @@ mod gateway;
 mod inventory;
 #[path = "transport/router.rs"]
 mod router;
+#[path = "transport/routing.rs"]
+mod routing;
 mod support;
 
 use std::time::Duration;

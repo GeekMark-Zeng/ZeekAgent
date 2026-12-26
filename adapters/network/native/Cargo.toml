@@ -16,4 +16,5 @@ tokio.workspace = true
 url.workspace = true
 zeekagent-domain.workspace = true
 zeekagent-security.workspace = true
+zeekagent-system-proxy = { path = "../system" }
 zeroize = "1"

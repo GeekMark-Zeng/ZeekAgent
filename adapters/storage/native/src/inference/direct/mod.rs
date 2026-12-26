@@ -69,7 +69,7 @@ impl Gate<'_> {
             || a.invocation.generation != self.invocation.generation
             || a.invocation.workspace_id != self.selection.workspace
             || a.invocation.session_id.as_deref() != Some(&self.selection.session)
-            || a.proxy.is_some()
+            || self.proxy_for(a.endpoint)?.as_ref() != a.proxy
             || a.purpose != Purpose::Inference
             || !inference::routes(&self.selection.model, a.ordinal)
                 .any(|b| b.fingerprint() == a.binding.fingerprint())
@@ -92,6 +92,10 @@ fn flush(db: &Connection, owner: &str, r: &Receipt) -> Result<()> {
 }
 
 impl Authority for Gate<'_> {
+    fn proxy_for(&self, target: &url::Url) -> std::result::Result<Option<url::Url>, Denied> {
+        crate::inference::provider_route(target)
+    }
+
     async fn resolve(&self, a: &Access<'_>) -> Checked<Material> {
         self.check(a)?;
         let target = self.selection.clone();

@@ -3,6 +3,7 @@
 
 mod address;
 mod content;
+pub mod provider;
 mod search;
 
 pub use address::normalize;

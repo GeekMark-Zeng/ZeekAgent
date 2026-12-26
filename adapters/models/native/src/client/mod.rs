@@ -171,6 +171,12 @@ impl Material {
 }
 
 pub trait Authority: Send + Sync {
+    /// The host selects a route for each endpoint. Absence of authority to
+    /// use system routing means a direct connection with no ambient overrides.
+    fn proxy_for(&self, _target: &Url) -> std::result::Result<Option<Url>, Denied> {
+        Ok(None)
+    }
+
     /// Check live authorization and retrieve the scoped credential. This operation is read-only.
     fn resolve(
         &self,
@@ -194,6 +200,10 @@ pub trait Authority: Send + Sync {
 }
 
 impl<T: Authority> Authority for &T {
+    fn proxy_for(&self, target: &Url) -> std::result::Result<Option<Url>, Denied> {
+        T::proxy_for(*self, target)
+    }
+
     async fn resolve(&self, access: &Access<'_>) -> std::result::Result<Material, Denied> {
         T::resolve(*self, access).await
     }
@@ -311,9 +321,9 @@ pub struct Client<A> {
     identity: identity::Broker,
     binding: Binding,
     authority: A,
-    chat_http: reqwest::Client,
-    embedding_http: Option<reqwest::Client>,
-    proxy: Option<Url>,
+    chat: std::sync::OnceLock<RouteClient>,
+    embeddings: std::sync::OnceLock<RouteClient>,
+    explicit_proxy: Option<Url>,
     limits: StreamLimits,
     timeout: Duration,
 }
@@ -332,12 +342,17 @@ fn loopback(url: &Url) -> bool {
     }
 }
 
-fn http(options: &ClientOptions, proxy: Option<&Url>) -> Result<reqwest::Client> {
+struct RouteClient {
+    proxy: Option<Url>,
+    http: reqwest::Client,
+}
+
+fn http(timeout: Duration, proxy: Option<&Url>) -> Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())
-        .timeout(options.timeout)
+        .timeout(timeout)
         .gzip(true)
         .referer(false);
     if let Some(approved) = proxy {
@@ -377,32 +392,50 @@ impl<A: Authority> Client<A> {
         if proxy.as_ref().is_some_and(|p| p.path() != "/") {
             return Err(ConfigError::Endpoint.into());
         }
-        let def = binding.definition();
-        let chat_proxy = proxy
-            .as_ref()
-            .filter(|_| def.base().is_ok_and(|base| !loopback(base)));
-        let chat_http = http(&options, chat_proxy)?;
-        let embedding_http = if let Some(profile) = def.embedding() {
-            let base = endpoint(&profile.base_url)?;
-            let selected = proxy.as_ref().filter(|_| !loopback(&base));
-            if selected != chat_proxy {
-                Some(http(&options, selected)?)
-            } else {
-                None
-            }
-        } else {
-            None
-        };
         Ok(Self {
             identity: identity::Broker::default(),
             binding,
             authority,
             limits: options.limits,
             timeout: options.timeout,
-            chat_http,
-            embedding_http,
-            proxy,
+            chat: Default::default(),
+            embeddings: Default::default(),
+            explicit_proxy: proxy,
         })
+    }
+
+    fn transport(&self, target: &Url, embedding: bool) -> Result<&RouteClient> {
+        let slot = if embedding {
+            &self.embeddings
+        } else {
+            &self.chat
+        };
+        let selected = if loopback(target) {
+            None
+        } else if let Some(explicit) = &self.explicit_proxy {
+            Some(explicit.clone())
+        } else {
+            self.authority
+                .proxy_for(target)
+                .map_err(|reason| RequestError::before(Failure::Authority(reason)))?
+        };
+        if slot.get().is_none() {
+            if let Some(proxy) = &selected {
+                endpoint(proxy.as_str())?;
+                if proxy.path() != "/" {
+                    return Err(ConfigError::Endpoint.into());
+                }
+            }
+            let client = http(self.timeout(), selected.as_ref())?;
+            let _ = slot.set(RouteClient {
+                http: client,
+                proxy: selected.clone(),
+            });
+        }
+        // Refuse a changed route between pages, including concurrent opens.
+        slot.get()
+            .filter(|route| route.proxy == selected)
+            .ok_or_else(|| RequestError::before(Failure::Authority(Denied::Changed)))
     }
 
     pub fn binding(&self) -> &Binding {

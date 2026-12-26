@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # 连接模型
@@ -39,10 +39,15 @@ Azure OpenAI 和 Azure AI Chat Completions 的协议可用时，Azure CLI 身份
 
 运行 `zeekagent provider-runtime --integration azurechatopenai` 或把标识换成 `azureaichatcompletionsmodel` 可离线查看限制。协议状态和 `restricted_identities` 分开报告。此处只验证了本地限制与历史配置，未启动 Azure CLI、读取账户缓存或验证真实云身份。
 
+### Windows 上的模型连接
+
+原生服务发现模型、请求推理和向量时，优先采用服务启动环境中的代理与例外设置。未配置这些变量时，读取 [Windows 当前用户的手动代理和例外列表](https://learn.microsoft.com/zh-cn/windows/win32/api/winhttp/nf-winhttp-winhttpgetieproxyconfigforcurrentuser)。回环地址上的本地模型直接连接。服务不执行自动代理脚本，也不接受在代理地址中嵌入凭据。
+
 ### 排查连接问题
 
 | 现象 | 先检查 |
 | --- | --- |
+| 发现模型时无法建立连接 | 核对端点、服务的代理和例外设置。变更启动环境后重启服务。结果未知的请求需要先核对再决定是否重试。 |
 | 能发现但不能推理 | 协议、部署名、地址路径和账号权限 |
 | 能聊天但工具不可用 | 当前模型是否支持工具调用和结构化响应 |
 | 回复提前结束 | 结束原因、用量记录和实际服务响应 |

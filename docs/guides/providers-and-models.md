@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # Connect a model
@@ -39,10 +39,15 @@ Azure OpenAI and Azure AI Chat Completions can have an available protocol while 
 
 Run `zeekagent provider-runtime --integration azurechatopenai` or use `azureaichatcompletionsmodel` to inspect the restriction offline. Protocol availability and `restricted_identities` are reported separately. Verification covered local restrictions and saved settings only. It did not launch Azure CLI, access account caches or verify a live cloud identity.
 
+### Model connections on Windows
+
+The native service uses the proxy settings in its startup environment for model discovery, inference and embeddings. If no proxy or bypass variables are set, it reads the [current user's manual proxy and exceptions](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpgetieproxyconfigforcurrentuser). Local model servers on loopback connect directly. The service does not run automatic configuration scripts or accept credentials in proxy URLs.
+
 ### Troubleshoot a connection
 
 | Symptom | First check |
 | --- | --- |
+| Discovery cannot connect | Check the endpoint and the service's proxy and bypass settings. Restart the service after changing its environment. A request with an unknown outcome needs reconciliation before any retry. |
 | Discovery works, inference fails | Protocol, deployment name, endpoint path and account permissions |
 | Chat works, tools fail | Tool calling and structured responses with this particular model |
 | Requests stop early | Finish reason, reported usage and actual service response |
