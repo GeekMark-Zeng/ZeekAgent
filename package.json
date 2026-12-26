@@ -39,7 +39,7 @@
     "test:desktop-live": "node tooling/development/test-desktop-live.mjs",
     "setup:electron": "install-electron",
     "test:build": "node --test tests/client/generated-directory.test.mjs tests/client/sidecar-fingerprint.test.mjs",
-    "test:installer": "node --test tests/client/nsis-paths.test.mjs",
+    "test:installer": "node --test tests/client/nsis-paths.test.mjs tests/client/nsis-runtime.test.mjs",
     "setup": "npm ci && npm run setup:electron",
     "check:architecture": "npm run check:core && node tooling/check-architecture.mjs",
     "ci:architecture": "npm run check:architecture && npm run fixtures:architecture && npm run test:entry"

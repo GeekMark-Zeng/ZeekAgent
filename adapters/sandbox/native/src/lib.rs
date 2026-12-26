@@ -14,6 +14,8 @@ use zeekagent_security::Denial;
 mod reservation;
 mod text;
 pub use reservation::RuntimeReservation;
+#[cfg(windows)]
+pub use reservation::register_runtime;
 pub use text::{MAX_FILE_BYTES, TextEdit, TextPage};
 
 #[cfg(windows)]

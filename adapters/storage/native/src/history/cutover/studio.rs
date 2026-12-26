@@ -91,7 +91,7 @@ pub(super) fn check_binding(profile: &Profile, state: Option<&State>) -> Result<
     Ok(())
 }
 
-fn inspect_replacement(source: &Path, runtime: &Path) -> Result<()> {
+fn inspect_replacement(source: &Path, runtime: &Path, replaced: &Path) -> Result<()> {
     let candidate = target(source).ok_or_else(incompatible)?;
     let paired = plain(&candidate, true)?;
     if !plain(source, true)? {
@@ -132,11 +132,15 @@ fn inspect_replacement(source: &Path, runtime: &Path) -> Result<()> {
         };
     };
     let pair = state.pair;
-    if pair.native != native || pair.legacy != legacy || pair.target_epoch != super::epoch(&db)? {
+    if pair.native != native
+        || pair.legacy != legacy
+        || pair.target_epoch != super::epoch(&db)?
+        || pair.backup.path.starts_with(replaced)
+    {
         return Err(incompatible());
     }
     if state.phase == "retired" {
-        return if guard || needs_legacy || pair.previous.path.starts_with(runtime) {
+        return if guard || needs_legacy || pair.previous.path.starts_with(replaced) {
             Err(incompatible())
         } else {
             Ok(())
@@ -146,7 +150,7 @@ fn inspect_replacement(source: &Path, runtime: &Path) -> Result<()> {
     if state.closed && state.phase == "active" {
         return Ok(());
     }
-    if state.programs.protects(runtime) || pair.previous.path.starts_with(runtime) {
+    if state.programs.protects(replaced) || pair.previous.path.starts_with(replaced) {
         return Err(super::busy());
     }
     Ok(())
@@ -178,8 +182,39 @@ pub fn check_runtime_update(home: &Path, runtime: &Path) -> Result<serde_json::V
     super::reservations::check(&runtime)?;
     if present {
         for name in ["core-dev", "core"] {
-            inspect_replacement(&home.join(name), &runtime)?;
+            inspect_replacement(&home.join(name), &runtime, &runtime)?;
         }
+    }
+    Ok(serde_json::json!({"replaceable":true}))
+}
+
+/// The Windows installer removes an entire application tree. Check the
+/// original installation and the selected destination independently. A
+/// fresh install may have several missing path components and must not
+/// create any profile or discover an executable from an existing install.
+pub fn check_studio_install(homes: &[PathBuf], installation: &Path) -> Result<serde_json::Value> {
+    let (root, installed) = intended_home(installation)?;
+    let (resources, _) = intended_home(&root.join("resources"))?;
+    let (runtime, _) = intended_home(&resources.join("core-runtime"))?;
+    if homes.is_empty() {
+        return Err(incompatible());
+    }
+    let normalized = |path: &Path| PathBuf::from(path.to_string_lossy().to_lowercase());
+    let replaced = normalized(&root);
+    for item in homes {
+        let (home, present) = intended_home(item)?;
+        let profile = normalized(&home);
+        if replaced.starts_with(&profile) || profile.starts_with(&replaced) {
+            return Err(incompatible());
+        }
+        if present && installed {
+            for name in ["core-dev", "core"] {
+                inspect_replacement(&home.join(name), &runtime, &root)?;
+            }
+        }
+    }
+    if installed {
+        super::reservations::check_installation(&root)?;
     }
     Ok(serde_json::json!({"replaceable":true}))
 }

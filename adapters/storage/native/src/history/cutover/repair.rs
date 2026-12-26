@@ -204,6 +204,8 @@ pub(super) fn verify_source(db: &Connection, pair: &Pair) -> Result<()> {
 /// Persist the entire approval and its audit transition in the same exclusive
 /// transaction. A lost reply permits only the identical retry while held.
 pub fn rebind(request: Rebind<'_>) -> Result<Value> {
+    #[cfg(windows)]
+    let _register = zeekagent_sandbox::register_runtime().map_err(|_| busy())?;
     let actor = request.operator.trim();
     if actor.is_empty() || actor.len() > 128 || actor.chars().any(char::is_control) {
         return Err(invalid());
@@ -296,7 +298,8 @@ pub fn rebind(request: Rebind<'_>) -> Result<Value> {
     }
     // Read back and validate the full chain before making it durable.
     let status = summary(&tx)?;
-    reservations::hold(&pair.service, state.programs.owner())?;
+    let service_hold = reservations::stage(&pair.service, state.programs.owner())?;
     tx.commit()?;
+    reservations::publish(service_hold)?;
     Ok(status)
 }

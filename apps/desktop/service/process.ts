@@ -20,16 +20,16 @@ async function directory(path: string) {
 }
 
 async function prepareDirectory(dataDir: string) {
-  const paired = /^(core|core-dev)$/i.test(basename(dataDir))
-    ? await directory(dataDir + ".native")
-    : undefined;
-  if (paired === false || (paired && !(await directory(dataDir)))) {
+  const [paired, retired] = /^(core|core-dev)$/i.test(basename(dataDir))
+    ? await Promise.all([directory(dataDir + ".native"), directory(dataDir + ".retired")])
+    : [];
+  if (paired === false || retired === false || ((paired || retired) && !(await directory(dataDir)))) {
     throw failure(
       "sidecar_database_incompatible",
       "This data directory cannot be opened by the current service. Existing files were preserved. Check the service log.",
     );
   }
-  if (!paired) await mkdir(dataDir, { recursive: true });
+  if (!paired && !retired) await mkdir(dataDir, { recursive: true });
   return !!paired;
 }
 

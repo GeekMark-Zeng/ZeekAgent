@@ -12,8 +12,8 @@ mod workspaces;
 pub(super) use files::{identity as file_identity, marker as fence, pinned as pin_database};
 pub(crate) use monitor::{attach, install};
 pub use repair::{Rebind, rebind};
-pub use studio::check_runtime_update;
 pub(crate) use studio::claim_service;
+pub use studio::{check_runtime_update, check_studio_install};
 pub(crate) use workspaces::{
     PrivatePaths, check_registered_root, check_workspace, check_workspace_creation,
 };
@@ -433,6 +433,8 @@ fn check_profile(db: &Connection, root: &Path, pair: &Pair, retiring: Option<&st
 /// A failed or interrupted prepare never enables the candidate. Only a
 /// byte-identical repeat of the same registration can repair a missing guard.
 pub fn prepare(request: Request<'_>) -> Result<Value> {
+    #[cfg(windows)]
+    let _register = zeekagent_sandbox::register_runtime().map_err(|_| busy())?;
     let operator = request.operator.trim();
     if operator.is_empty() || operator.len() > 128 || operator.chars().any(char::is_control) {
         return Err(invalid());
@@ -541,9 +543,11 @@ pub fn prepare(request: Request<'_>) -> Result<Value> {
         )?;
         record(&tx, &digest, "prepared", "offline_pair_verified")?;
     }
-    reservations::hold(&pair.previous, &digest)?;
-    reservations::hold(&pair.service, &digest)?;
+    let previous_hold = reservations::stage(&pair.previous, &digest)?;
+    let service_hold = reservations::stage(&pair.service, &digest)?;
     tx.commit()?;
+    reservations::publish(previous_hold)?;
+    reservations::publish(service_hold)?;
     let marker = files::marker(&pair.legacy.path, &digest, true)?;
     let result = summary(&db);
     drop((marker, guards));
@@ -691,6 +695,8 @@ pub fn rollback(target: &Path, digest: &str) -> Result<Value> {
 /// recovery decision. Unconfirmed effects remain subject to the normal
 /// reconciliation rules; this transition does not settle any operation.
 pub fn resume(target: &Path, digest: &str) -> Result<Value> {
+    #[cfg(windows)]
+    let _register = zeekagent_sandbox::register_runtime().map_err(|_| busy())?;
     let (_profile, mut db, state) = paired(target, digest)?;
     if state.phase != "held" || state.closed || state.write.is_none() && state.effect.is_none() {
         return Err(changed());
@@ -701,6 +707,12 @@ pub fn resume(target: &Path, digest: &str) -> Result<Value> {
     review::integrity(&tx)?;
     if state.programs.repaired() {
         repair::verify_source(&tx, &state.pair)?;
+        // A crash could have committed the replacement while its reservation
+        // was still staged. Do not activate until publication is confirmed.
+        reservations::publish(reservations::stage(
+            &state.pair.service,
+            state.programs.owner(),
+        )?)?;
     }
     if tx.execute(
         "UPDATE zeek_cutover SET phase='active' WHERE id=1 AND phase='held' AND digest=?",

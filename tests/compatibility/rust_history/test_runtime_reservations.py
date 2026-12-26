@@ -17,7 +17,7 @@ MODULE = "Lib/site-packages/zeekagent/service/api/app.py"
 CONTENTS = b"Retained service code."
 
 
-def observed(root):
+def configured(root):
     original = root / "synthetic"
     subprocess.run(
         [
@@ -64,7 +64,7 @@ def observed(root):
         "--manifest-sha256",
         (original / "transfer.sha256").read_text("ascii").strip(),
     )
-    pair = run(
+    arguments = (
         "cutover-prepare",
         *target,
         "--source",
@@ -80,6 +80,12 @@ def observed(root):
         "--operator",
         "offline-test",
     )
+    return run, target, arguments, module
+
+
+def observed(root):
+    run, target, arguments, module = configured(root)
+    pair = run(*arguments)
     options = (*target, "--binding-sha256", pair["binding_sha256"])
     assert run("cutover-verify", *options)["stage"] == "verified"
     assert run("cutover-activate", *options)["stage"] == "active"
@@ -96,3 +102,26 @@ def test_full_access_cannot_repurpose_a_retained_legacy_module(tmp_path, tool):
         assert "error" in finished(case)
         assert CONTENTS.decode() not in json.dumps(case.requests)
         assert module.read_bytes() == CONTENTS
+
+
+def test_registration_waits_for_a_release_that_already_cleared_preflight(tmp_path):
+    import ctypes
+    from ctypes import wintypes
+
+    run, target, arguments, _ = configured(tmp_path)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+    kernel.CreateMutexW.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
+    updating = kernel.CreateMutexW(None, False, r"Global\dev.zeekagent.studio.ReplacingRuntime.v1")
+    assert updating
+    try:
+        run(*arguments, rejected=True)
+        assert not (tmp_path / "synthetic" / "profile" / "restore.pending.json").exists()
+    finally:
+        assert kernel.CloseHandle(updating)
+    prepared = run(*arguments)
+    assert prepared["stage"] == "prepared"
+    rolled_back = run("cutover-rollback", *target, "--binding-sha256", prepared["binding_sha256"])
+    assert rolled_back["stage"] == "retired"

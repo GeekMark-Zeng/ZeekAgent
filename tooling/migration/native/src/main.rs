@@ -86,6 +86,11 @@ enum Command {
         #[arg(long)]
         operator: String,
     },
+    /// Preflight the full directory affected by a Windows installer or uninstaller.
+    CheckStudioInstall {
+        #[arg(long)]
+        installation: PathBuf,
+    },
     /// Check a trusted runtime location against both Studio profiles without resolving credentials.
     CheckRuntimeUpdate {
         #[arg(long)]
@@ -302,6 +307,23 @@ fn execute(command: Command) -> Result<Value, Error> {
             operator,
         } => history::archive_probe(&target, &review_sha256, &job_sha256, &operator)
             .map_err(stage("archive_probe")),
+        Command::CheckStudioInstall { installation } => {
+            let path = |key| {
+                std::env::var_os(key)
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+            };
+            let mut homes: Vec<_> = [path("LOCALAPPDATA"), path("APPDATA")]
+                .into_iter()
+                .flatten()
+                .map(|base| base.join("dev.zeekagent.studio"))
+                .collect();
+            if homes.is_empty() {
+                return Err(Error::Source);
+            }
+            homes.extend(path("STUDIO_PROFILE_DIR"));
+            cutover::check_studio_install(&homes, &installation).map_err(stage("runtime_update"))
+        }
         Command::CheckRuntimeUpdate {
             studio_home,
             runtime,

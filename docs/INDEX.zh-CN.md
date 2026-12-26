@@ -42,7 +42,7 @@ reviewed: 2026-12-26
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-22 | 3e44a6e11a38 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-26 | 669e595dd397 |
-| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-22 | 8471cf5626b8 |
+| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-26 | a621087a968b |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |
 
 ## implementation/core-service
@@ -92,5 +92,5 @@ reviewed: 2026-12-26
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-22 | 83c504280e6a |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 1ef37dfe1eaa |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | b670f2c64713 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

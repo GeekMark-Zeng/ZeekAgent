@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # Build and debug Studio
@@ -83,6 +83,10 @@ Keep the entry and its sibling in the same Studio directory. The entry retains t
 During observation, keep the exact service and previous program in place. A clean rollback releases the old writer only after both programs stop and the service proves there were no new writes or effects. If a rollback is held, resolve it through offline recovery. Completing observation permits program updates and permanently closes automatic rollback.
 
 `npm run prepare:sidecar` checks the default profile root and any `STUDIO_PROFILE_DIR` before replacing binaries. It verifies the installed receipt before discarding the previous build. After an interruption, rerun that command with Studio closed. Keep any unresolved `.swap` directory for recovery.
+
+**Protecting a release.** Before pairing programs, use complete, verified bundles with writable parent directories outside any project. For a read-only system installation, stage verified copies in a dedicated maintenance location accessible to the original account. Keep using the exact registered build during observation. The offline tool creates opaque `.zeekagent-runtime-*.hold` files beside each bundle. Each owner releases only its own files. Do not delete them. If preparation or forward repair was interrupted, repeat the same offline command with the same evidence.
+
+Before changing files, the Windows installer checks the selected and previously registered directories. The uninstaller checks its application tree too. An installer that stops with code `73` has not authorized replacement. Close other maintenance operations and inspect the original profile with `cutover-status`. Preserve any protected profiles, backups and retained builds. Studio will not recreate a missing source when a paired or retired directory exists.
 
 **Startup errors.** An occupied directory belongs to another process. Check the owner before reconnecting. For an incompatible or unfamiliar database, the connection dialog points to the data and log paths and offers the offline tool’s help. Keep the original directory intact. An old provider reference cannot cause the desktop to load an interpreter or install dependencies.
 

@@ -194,6 +194,19 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(await readFile(join(candidate, "native.sqlite3"), "utf8")).toBe("not verified");
     });
 
+    it("refuses to replace a missing owner after a retained rollback", async () => {
+      const { manager, paths, root } = await fixture();
+      paths.dataDir = join(root, "core");
+      const archive = paths.dataDir + ".retired";
+      await mkdir(archive);
+      await writeFile(join(archive, "proof"), "retained");
+      await expect(manager.connect()).rejects.toMatchObject({
+        detail: { code: "sidecar_database_incompatible" },
+      });
+      await expect(stat(paths.dataDir)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await readFile(join(archive, "proof"), "utf8")).toBe("retained");
+    });
+
     it("does not interpret or change obsolete SDK files when reopening a native profile", async () => {
       const { manager, paths, log } = await fixture();
       await manager.connect();

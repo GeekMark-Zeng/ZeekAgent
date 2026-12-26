@@ -561,3 +561,40 @@ fn completing_one_owner_cannot_release_a_shared_runtime_for_another() {
     service::complete(&second.case.target, &second_token).unwrap();
     assert!(service::check_runtime_update(&first.case.source, &new).is_ok());
 }
+
+#[test]
+fn a_failed_second_reservation_does_not_leave_the_first_program_blocked() {
+    let (e, old, new) = install();
+    let db = e.case.target.join("native.sqlite3");
+    let ready = fs::read(&db).unwrap();
+    let token = e.prepare();
+    let hold = fs::read_dir(new.parent().unwrap())
+        .unwrap()
+        .map(|item| item.unwrap().path())
+        .find(|item| item.extension().is_some_and(|ext| ext == "hold"))
+        .unwrap();
+    service::rollback(&e.case.target, &token).unwrap();
+    // Reproduce the same handoff on this fixture's initial reviewed bytes
+    // with an unrelated document blocking only the second reservation.
+    fs::write(&db, ready).unwrap();
+    fs::write(&hold, "not a reservation").unwrap();
+    assert!(service::prepare(e.request()).is_err());
+    assert!(!e.marker().exists());
+    assert_eq!(fs::read(&hold).unwrap(), b"not a reservation");
+    let other = tempfile::tempdir().unwrap();
+    assert!(service::check_runtime_update(other.path(), &old).is_ok());
+}
+
+#[test]
+fn installation_checks_cover_other_profiles_bundles_anywhere_under_the_installation() {
+    let (mut e, _, _) = install();
+    let app = e.case.source.parent().unwrap().join("studio");
+    let runtime = stage(&app.join("resources").join("retained"), false);
+    e.program = runtime.join("zeekagent-server.exe");
+    let homes = [e.case.source.parent().unwrap().join("unrelated")];
+    assert!(service::check_studio_install(&homes, &app).is_ok());
+    let token = e.prepare();
+    assert!(service::check_studio_install(&homes, &app).is_err());
+    service::rollback(&e.case.target, &token).unwrap();
+    assert!(service::check_studio_install(&homes, &app).is_ok());
+}

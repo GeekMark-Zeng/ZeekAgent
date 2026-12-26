@@ -336,16 +336,24 @@ pub(in crate::history) fn marker(root: &Path, digest: &str, install: bool) -> Re
     guarded_file(&file, &stamp(digest)?, install)
 }
 
+pub(super) fn stage_marker(file: &Path, body: &[u8]) -> Result<tempfile::NamedTempFile> {
+    let parent = file.parent().ok_or_else(changed)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|_| changed())?;
+    temp.write_all(body).map_err(|_| changed())?;
+    temp.as_file().sync_all().map_err(|_| changed())?;
+    Ok(temp)
+}
+
 pub(super) fn guarded_file(file: &Path, body: &[u8], install: bool) -> Result<File> {
     if !profile::plain(file, false)? {
         if !install {
             return Err(changed());
         }
-        let parent = file.parent().ok_or_else(changed)?;
-        let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|_| changed())?;
-        temp.write_all(body).map_err(|_| changed())?;
-        temp.as_file().sync_all().map_err(|_| changed())?;
-        drop(temp.persist_noclobber(file).map_err(|_| changed())?);
+        drop(
+            stage_marker(file, body)?
+                .persist_noclobber(file)
+                .map_err(|_| changed())?,
+        );
     }
     let mut handle = pinned(file)?;
     let mut verified = vec![];
