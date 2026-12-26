@@ -84,6 +84,9 @@ pub(super) async fn prepare(store: &Store, lease: &JobLease) -> Result<Option<Pi
     if config["transport"] != "stdio" {
         return Ok(None);
     }
+    if container::required(config, lease.workspace_id.as_deref()) {
+        return Err(container::unavailable());
+    }
     #[cfg(not(windows))]
     {
         let _ = store;

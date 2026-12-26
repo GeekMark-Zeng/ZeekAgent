@@ -59,9 +59,16 @@ pub(super) fn context(
         [session],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
+    let config = &server["connection"];
+    let linux = container::required(config, workspace.as_deref());
+    let session_image = linux
+        && server["source"]["scope"] == managed(None)
+        && server["source"]["scope_id"].is_null();
     if active(db, workspace.as_deref(), field(server, "id")?)? != *server
         || workspace.is_none()
-            && (!session_remote(server) || copy.is_some() || context["trusted_host_mcp"] == true)
+            && (!session_remote(server) && !session_image
+                || copy.is_some()
+                || context["trusted_host_mcp"] == true)
         || context["mode"] != mode
         || !context["environment_id"].is_null()
         || !context["working_copy_id"].is_null() && context["working_copy_id"] != json!(copy)
@@ -76,17 +83,21 @@ pub(super) fn context(
     {
         return Err(forbidden());
     }
-    let config = &server["connection"];
     if config["transport"] == "stdio" {
         let explicit_host = mode == "isolated"
             && config["execution_mode"] == "trusted_local"
             && context["trusted_host_mcp"] == true
             && config["trusted_host"] == true;
-        if workspace.is_none()
+        if workspace.is_none() && !session_image
             || config["execution_mode"] != mode && !explicit_host
+            || linux && context["trusted_host_mcp"] == true
             || access == "workspace_readonly" && config["workspace_access"] == "workspace_full"
         {
             return Err(forbidden());
+        }
+        if linux {
+            container::cwd(config)?;
+            return Err(container::unavailable());
         }
     }
     Ok(

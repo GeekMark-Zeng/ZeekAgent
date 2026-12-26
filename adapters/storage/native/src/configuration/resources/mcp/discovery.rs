@@ -84,7 +84,8 @@ fn bindings(
         }
         if session.is_some()
             && server["connection"]["transport"] == "stdio"
-            && server["connection"]["execution_mode"] != config["execution_mode"]
+            && (server["connection"]["execution_mode"] != config["execution_mode"]
+                || container::required(&server["connection"], workspace))
         {
             // Lazy startup never opts an isolated session into a trusted host.
             continue;
