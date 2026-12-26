@@ -337,9 +337,17 @@ pub(super) async fn invoke(
         _=live.closing.wait()=>return Err(forbidden()),
         guard=tokio::time::timeout_at(deadline,live.channel.lock())=>guard.map_err(|_|conflict())?,
     };
-    session
-        .accepts(expected, name, &invocation.arguments)
-        .map_err(failure)?;
+    if session.changed() {
+        // A queued notification still permits the authorized metadata refresh
+        // below. Invocation revalidates both the digest and the argument schema.
+        if session.digest() != expected {
+            return Err(conflict());
+        }
+    } else {
+        session
+            .accepts(expected, name, &invocation.arguments)
+            .map_err(failure)?;
+    }
     check(store, lease, &operation, &invocation, Some(grant)).await?;
     if let Some(id) = target["credential_id"].as_str() {
         let server_id = field(target, "server_id")?.to_owned();

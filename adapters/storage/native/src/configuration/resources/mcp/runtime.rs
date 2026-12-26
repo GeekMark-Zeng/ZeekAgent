@@ -45,9 +45,10 @@ pub fn install_mcp_sandbox(store: &Store, sandbox: zeekagent_sandbox::Sandbox) -
 pub(super) struct Live {
     installing: std::sync::atomic::AtomicBool,
     isolated: bool,
+    pub(super) timeout_seconds: u64,
     pub(super) job: String,
     pub(super) closing: Cancellation,
-    pub(super) channel: tokio::sync::Mutex<Session>,
+    pub(super) channel: Arc<tokio::sync::Mutex<Session>>,
 }
 
 impl McpSessions {
@@ -106,6 +107,7 @@ pub async fn watch_mcp(
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) -> Result<()> {
     let mut changes = store.subscribe();
+    let mut readers = tokio::task::JoinSet::new();
     loop {
         if *shutdown.borrow() {
             return Ok(());
@@ -126,6 +128,22 @@ pub async fn watch_mcp(
             return Ok(());
         }
         prune(&store, None).await?;
+        while readers.try_join_next().is_some() {}
+        let live = store.mcp.0.lock().map_err(|_| conflict())?;
+        for (id, actor) in live.iter() {
+            if !actor.installing.load(std::sync::atomic::Ordering::Acquire)
+                && !actor.closing.cancelled()
+                && let Ok(channel) = actor.channel.clone().try_lock_owned()
+                && channel.changed()
+            {
+                readers.spawn(notifications::observe(
+                    store.clone(),
+                    id.clone(),
+                    actor.clone(),
+                    channel,
+                ));
+            }
+        }
     }
 }
 
@@ -475,8 +493,9 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
     let tools = client.tools().to_owned();
     let live = Arc::new(Live {
         isolated,
+        timeout_seconds: timeout,
         installing: true.into(),
-        channel: tokio::sync::Mutex::new(client),
+        channel: Arc::new(tokio::sync::Mutex::new(client)),
         job: lease.job_id.clone(),
         closing: Cancellation::new(),
     });

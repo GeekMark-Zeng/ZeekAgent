@@ -7,6 +7,7 @@ mod catalogue;
 mod connections;
 mod container;
 mod discovery;
+mod notifications;
 pub(crate) use discovery::freeze_mcp_catalog;
 pub(super) mod oauth;
 pub(in crate::configuration) use oauth::recover as recover_oauth;
