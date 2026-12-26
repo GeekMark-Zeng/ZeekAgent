@@ -350,3 +350,35 @@ These are individual observations with different cache and build activity. The t
 | Desktop | The [history reader](../../tests/client/history-review-live.test.mjs) exercised imported synthetic sessions and managed work in Electron. The ordinary and managed profiles had 13 and 18 successful GETs respectively with unchanged digests. A 560-pixel window showed the saved permissions, environment and localized read-only state. No provider was resolved. |
 
 No user profile was activated. The [portable probe](../../tooling/development/portable-service.mjs) made 20 local completions across two starts and five sessions. It covered CLI, chat, denial, approval, dispatch, independent review, Markdown and recovery. It does not establish clean-machine or external provider results.
+
+### Candidate regression checks · 2026-12-26
+
+The first Windows release passed 1,046 of 1,049 HTTP compatibility tests. The rebuilt installer (`8b5be9990878`) and service manifest (`561e8a3b853a`) passed the five packaging checks. The [portable probe](../../tooling/development/portable-service.mjs) used only System32 on PATH and completed 20 local calls in five sessions over two starts. A fresh paired-program rehearsal returned the original synthetic database and backup byte for byte. None of these runs proves a clean Windows installation.
+
+All 82 affected tests passed on the new release. The set contains the three original failures, 74 adjacent tests and five new regressions. Matching test IDs across runs leaves no unresolved failure. The full suite ran once.
+
+| Discovery | Change and proof |
+| --- | --- |
+| [Five projects](../../tests/compatibility/test_native_batch_projects.py) took 54 model requests instead of 53 | The preflight missed ordered checks of a failed process and a fresh successful invocation in the same executed method. It now distinguishes them without merging branches or reusing one result. This only informs the preflight. The replay used 53 calls, verified all seven outcomes and tested invalidation. |
+| [Unbound session](../../tests/compatibility/test_native_unbound_reads.py) advertised a file reader too early | Standard mode requires explicit discovery before the next request can offer the tool. Minimal mode keeps its restricted reader. Both preserve approval before external access. |
+| [MCP startup](../../tests/compatibility/test_native_mcp_startup.py) retry failed with HTTP 412 | The test client used the approval version for the request. It now submits both versions independently. Mixing them still fails before startup. |
+| [Usage activity](../../tests/compatibility/test_native_usage_activity.py) reported four unknown requests | The runtime labels the job at capture. Two implementation and two independent verification requests survived restart. Only public tool names and estimates enter the diagnostic. Tool results are part of message counts, and estimated input stays separate from provider usage. |
+
+### Three alternating Windows load pairs · 2026-12-26
+
+With packaged manifest `561e8a3b853a`, [Rust](../../tests/benchmarks/test_native_saturation.py) and the [legacy reference](../../tests/benchmarks/test_hyperagent_saturation.py) each passed 84/84. Every run reached 24 executions and 10 model slots, served 142 controlled local calls and independently closed both sets of 14 orders with one final notification each. The business and process timeouts stayed at 120 and 200 seconds.
+
+| Order | Service | s | Writer P95 ms | Claim P95 ms | Peak MiB | Released MiB | Service + browser peak MiB | With driver peak MiB | With driver settled MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1-N | Rust | 5.29 | 115.39 | 60.30 | 116.17 | 102.88 | 1718.17 | 1923.19 | 625.13 |
+| 2-L | Python | 39.33 | 756.77 | 888.36 | 395.95 | 342.50 | 1990.21 | 1990.21 | 680.33 |
+| 3-L | Python | 39.84 | 770.97 | 906.24 | 399.89 | 342.65 | 2029.18 | 2029.18 | 682.69 |
+| 4-N | Rust | 5.40 | 109.54 | 58.89 | 116.50 | 106.61 | 1701.22 | 1904.45 | 629.54 |
+| 5-N | Rust | 5.13 | 110.52 | 49.66 | 116.10 | 109.49 | 1687.04 | 1890.95 | 632.17 |
+| 6-L | Python | 41.35 | 892.06 | 956.33 | 400.00 | 337.77 | 2060.61 | 2060.61 | 684.94 |
+| Median | Python | 39.84 | 770.97 | 906.24 | 399.89 | 342.50 | 2029.18 | 2029.18 | 682.69 |
+| Median | Rust | 5.29 | 110.52 | 58.89 | 116.17 | 106.61 | 1701.22 | 1904.45 | 629.54 |
+
+The median elapsed time fell 86.7% and claim P95 fell 93.5%. All five service medians met their [targets](../roadmap/core-service-rust-migration.md#performance). Python recorded 3,880, 3,884 and 3,887 lock acquisitions. Rust recorded 1,031 committed writer jobs in each run. Those queue populations differ. The same 28 claims per run are directly comparable.
+
+Python shares a process with the driver and model fixture. Rust runs separately. The service-only release sample is after teardown for Python and while live for Rust. Counting the driver, service and browser on both sides reduced sampled peak working set by 6.1% and live working set by 7.8% at 296–321 ms after completion. There were 94–96 tree samples per native run and 798–811 per legacy run. The largest sampling gaps were 227.32 and 288.88 ms respectively. These sums can count shared pages more than once and miss short peaks. This workload does not measure real model latency.
