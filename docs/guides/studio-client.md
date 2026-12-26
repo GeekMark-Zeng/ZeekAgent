@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-26
 ---
 
 # Your first workspace session
@@ -25,7 +25,7 @@ Choose workspace write access only when you want edits. Specify the scope and a 
 | --- | --- |
 | Sending | The local service has not confirmed receipt yet. Check the pending state before resending. |
 | Running indicator | Switch sessions freely. A completion dot identifies unseen work. |
-| Approval or question | Open the original request and review its target, effects and limits. |
+| Approval or question | Review the target and limits. For a host command, read the script or exact argument list, the working directory and the reason. Approving once does not change your session permission. |
 | Final message | Inspect [changed files](review.md), test failures and any unmet requirements. |
 
 Hover for a timestamp. Use search for older sessions. Archiving retains history. Deletion can remove private messages and attachments and may require stopping active work. Backups and exported copies have separate lifetimes.

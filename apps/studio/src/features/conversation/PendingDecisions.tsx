@@ -20,7 +20,8 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
   const action = record(approval.normalized_action);
   const commandArgs = record(action.arguments);
   const shellCommand =
-    action.tool === "run_shell"
+    action.tool === "run_shell" ||
+    (action.tool === "run_command" && action.adapter === "run_shell")
       ? commandPresentation(commandArgs, action.argv)
       : undefined;
   const outsideAccess =
