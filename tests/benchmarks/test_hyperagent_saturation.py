@@ -21,7 +21,7 @@ from tests.api.hyperagent_paired_browser import loopback_listener, paired_browse
 from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, task_rows
 from tests.api.test_hyperagent_objectives import ROOT
-from tests.benchmarks.native_service import tree_memory
+from tests.benchmarks.native_service import settled_tree_memory, tree_memory
 from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
 from tests.runtime.test_file_tools import tool_stream
@@ -252,6 +252,8 @@ async def exercise(root):
                 facts["settled_mib"] = memory()
                 facts["model_requests"] = len(calls)
                 assert facts["model_requests"] == 142
+                facts["live_mib"] = await settled_tree_memory(os.getpid(), group)
+                assert len(calls) == 142
         cleanup = json.loads((root / "host" / "cleanup.json").read_text())
         assert not cleanup["remaining"] and cleanup["studioAlive"]
     facts["desktop"] = cleanup["metrics"]

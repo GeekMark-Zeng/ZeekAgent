@@ -75,6 +75,7 @@ def launched(directory: Path):
         text=True,
         encoding="utf-8",
     ) as proc:
+        completed = False
         try:
             proc.stdin.write("browser_pair " + private + "\n")
             proc.stdin.flush()
@@ -85,8 +86,12 @@ def launched(directory: Path):
             url = detail["endpoint"]
             assert url.startswith("http://127.0.0.1:")
             yield proc, private, url
+            completed = True
         finally:
-            if proc.poll() is None:
+            status = proc.poll()
+            if status is not None and completed:
+                raise RuntimeError(f"Service exited before shutdown with code {status}.")
+            if status is None:
                 try:
                     proc.stdin.write("shutdown\n")
                     proc.stdin.flush()
@@ -105,6 +110,8 @@ def sample(proc):
     report = json.loads(body)
     assert report["writes"].pop("dropped") == 0
     assert report["memory"]["heap"]["default_committed"] > 0
+    assert report["memory"]["heap"]["default_allocated"] > 0
+    assert report["memory"]["sqlite_bytes"] > 0
     return report
 
 
@@ -135,28 +142,62 @@ def memory(pid):
         return {}
 
 
+def required_memory(pid):
+    result = memory(pid)
+    if not result or result["WorkingSetSize"] <= 0 or result["PagefileUsage"] <= 0:
+        raise RuntimeError("A required process memory sample is unavailable.")
+    return result
+
+
+def _snapshot(service_pid, group):
+    driver_pid = os.getpid()
+    members = group.members()
+    if service_pid in members or driver_pid in members:
+        raise RuntimeError("The service or driver would be counted twice.")
+    service = required_memory(service_pid)
+    driver = {} if service_pid == driver_pid else required_memory(driver_pid)
+    pages = list(map(memory, members))
+    if group.pid not in members or not all(pages) or members != group.members():
+        return None
+    combined = {}
+    with_driver = {}
+    for field in ("WorkingSetSize", "PagefileUsage"):
+        total = sum(page[field] for page in pages) + service[field]
+        combined[field] = round(total, 2)
+        with_driver[field] = round(total + driver.get(field, 0), 2)
+    return {"service": service, "service_and_browser": combined, "with_driver": with_driver}
+
+
+async def settled_tree_memory(service_pid, group):
+    """Use the same idle period while both the service and its browser host are live."""
+    start = perf_counter()
+    await asyncio.sleep(0.3)
+    snapshot = _snapshot(service_pid, group)
+    if snapshot is None:
+        raise RuntimeError("The browser job changed during the idle memory sample.")
+    snapshot["delay_ms"] = round((perf_counter() - start) * 1000, 2)
+    return snapshot
+
+
 @asynccontextmanager
 async def tree_memory(service_pid, group):
-    """Sample both runtimes' service and complete browser job at the same instants."""
-    peaks = {"samples": 0, "max_gap_ms": 0}
+    """Sample the service, browser job and driver together without duplicating a shared PID."""
+    peaks = {"samples": 0, "max_gap_ms": 0, "with_driver": {}}
 
     async def watch():
         last = perf_counter()
         while True:
-            service = memory(service_pid)
-            if not service:
-                raise RuntimeError("The measured service exited.")
-            members = group.members()
-            if service_pid in members:
-                raise RuntimeError("The service would be counted twice.")
-            pages = list(map(memory, members))
-            if group.pid in members and all(pages) and members == group.members():
+            snapshot = _snapshot(service_pid, group)
+            if snapshot is not None:
                 now = perf_counter()
                 peaks["max_gap_ms"] = max(peaks["max_gap_ms"], round((now - last) * 1000, 2))
                 last = now
-                for field in ("WorkingSetSize", "PagefileUsage"):
-                    total = round(sum(page[field] for page in pages) + service[field], 2)
-                    peaks[field] = max(total, peaks.get(field, 0))
+                for source, target in (
+                    ("service_and_browser", peaks),
+                    ("with_driver", peaks["with_driver"]),
+                ):
+                    for field, value in snapshot[source].items():
+                        target[field] = max(value, target.get(field, 0))
                 peaks["samples"] += 1
             await asyncio.sleep(0.05)
 

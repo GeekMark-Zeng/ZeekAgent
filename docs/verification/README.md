@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # Choose a verification path
@@ -35,6 +35,12 @@ Both use the same packaged browser worker, SDK and [workload](../../tests/benchm
 
 Report the service peak separately from `service_and_browser_peak_mib`, sampled every 50 ms across the service and the browser job. Check `max_gap_ms` for sampling delays. The `event_loop` metric follows the Python driver in both runs. Only the previous service shares that loop. Process memory and CPU therefore have different measurement boundaries.
 
+| Comparison | Matching scope |
+| --- | --- |
+| Total peak | `service_and_browser_peak_mib.with_driver` adds the driver at each sample. Count the shared legacy PID once. Concurrent working sets can include shared pages. |
+| Live after the workload | `live_mib.with_driver` samples all three roles after 300 ms while still paired. Check `delay_ms`. The historical `released_mib` includes different parts of shutdown in each runtime. |
+| Writes | Report sample counts. Python measures lock acquisition and Rust measures how long committed jobs waited for the writer. |
+
 `npm run eval:room -- sundial-0123a` only prints the fixed prompt. It does not submit a task. Choose a fresh directory for every run and verify model and mode in Studio.
 
 - Keep the model, prompt, permission, acceptance requirements, worker count and timeouts fixed. Use independent workspaces. Keep manual interventions separate.
@@ -45,7 +51,7 @@ Report the service peak separately from `service_and_browser_peak_mib`, sampled 
 
 Use a fresh PowerShell session at the repository root. Each board dispatches ten real work orders with a deterministic local model and a paired Electron browser. The journal under the new temporary directory includes the restart, resource samples and final status. Always choose a new test directory because pytest clears its base directory.
 
-After round 20 the native service restarts. Resubmitting the preceding request must return its completed objective without another model call. Expect 41 local requests per round plus 13 injected rate-limit responses across 40 rounds, for 1,653 total. Both stops must pass SQLite integrity and foreign key checks and leave no browser processes.
+After round 20 the native service restarts. Resubmitting the preceding request must return its completed objective without another model call. Expect 41 local requests per round plus 13 injected rate-limit responses across 40 rounds, for 1,653 total. Both stops must pass SQLite integrity and foreign key checks and leave no browser processes. Confirm the service was alive until the explicit stop, and reject missing memory samples. Report heap, SQLite and process trends separately for each PID.
 
 ```powershell
 $env:ZEEK_NATIVE_ENDURANCE = '1'
@@ -56,7 +62,7 @@ npm.cmd run fixtures:test -- -q -s --basetemp=$run tests/benchmarks/test_native_
 
 ### Check two Studio windows
 
-Use a fresh PowerShell session with the locked Cargo dependencies available offline. Run `npm run desktop:pack` first. Keep the default build and release directories. The check compares the installed runtime, the package and the sources before and after the test. One window opens 481 messages and an 80,000-line diff while the other handles 20 read-only orders across five workspaces. The test measures 24 trusted clicks.
+Use a fresh PowerShell session with the locked Cargo dependencies available offline. Run `npm run desktop:pack` first. Keep the default build and release directories. The check compares the installed runtime, the package and the sources before and after the test. One window opens 481 messages and an 80,000-line diff while the other handles 20 read-only orders across five workspaces. The test measures 24 trusted clicks. The native harness uses offscreen windows with background throttling disabled. Five model replies wait during the 20 initial visits and four repeat visits. Report the refresh rate and two-frame timing alongside P95. Foreground window checks are separate.
 
 ```powershell
 $env:ZEEK_HYPER_STUDIO_LOAD = '1'

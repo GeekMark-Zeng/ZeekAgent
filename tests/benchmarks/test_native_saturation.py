@@ -17,7 +17,14 @@ import pytest
 
 from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch
-from tests.benchmarks.native_service import initialize, memory, sample, service, tree_memory
+from tests.benchmarks.native_service import (
+    initialize,
+    required_memory,
+    sample,
+    service,
+    settled_tree_memory,
+    tree_memory,
+)
 from tests.benchmarks.test_hyperagent_saturation import (
     SLOTS,
     PairedRelease,
@@ -131,14 +138,14 @@ async def exercise(root: Path):
                 result["claims"] = claim_latencies(db)
                 result["model_requests"] = len(calls)
                 assert result["model_requests"] == fixture.count == 142
-                result["service_mib"] = memory(proc.pid)
+                result["service_mib"] = required_memory(proc.pid)
                 result["service_and_browser_peak_mib"] = peaks
                 result["start"] = start["memory"]
                 result["end"] = end["memory"]
                 result["runtime"] = (BIN / "zeekagent-server.exe").name
             # Measure after the task receipts are released, with no second request.
-            await asyncio.sleep(0.3)
-            result["released_mib"] = memory(proc.pid)
+            result["live_mib"] = await settled_tree_memory(proc.pid, group)
+            result["released_mib"] = result["live_mib"]["service"]
             assert len(calls) == 142
         with closing(sqlite3.connect(target, uri=True)) as db:
             assert db.execute("pragma integrity_check").fetchall() == [("ok",)]

@@ -13,7 +13,13 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_hyperagent_dispatch import allow_dispatch, task_rows
 from tests.api.test_hyperagent_objectives import ROOT
-from tests.benchmarks.native_service import initialize, memory, runtime_identity, sample, service
+from tests.benchmarks.native_service import (
+    initialize,
+    required_memory,
+    runtime_identity,
+    sample,
+    service,
+)
 from tests.benchmarks.test_native_saturation import Loopback, diagnose
 from tests.compatibility.native_service import API, local_model
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
@@ -186,7 +192,7 @@ def counters(proc):
     return {
         "memory": events["memory"],
         "writes": events["writes"]["writer_queue"],
-        "process": memory(proc.pid),
+        "process": required_memory(proc.pid),
         "handles": count.value,
         "threads": thread_count(proc.pid),
         "pool_kib": stats["QuotaPagedPoolUsage"] // 1024,
