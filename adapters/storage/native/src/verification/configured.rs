@@ -178,6 +178,23 @@ pub(crate) fn verify_module_rule(db: &Connection, lease: &Lease, rule: &Value) -
 }
 
 impl Checks {
+    pub(super) fn workflow_required(&self) -> bool {
+        !self.selected.is_empty() || self.requires_review || !self.manual && self.enabled
+    }
+
+    pub(super) fn restrict_tools(&mut self, allowed: &BTreeSet<String>) {
+        if let Some(active) = &mut self.tools {
+            active.retain(|t| allowed.contains(t));
+        } else {
+            self.tools = Some(allowed.clone());
+        }
+        for command in &mut self.commands {
+            if !allowed.contains("run_validation") {
+                command.approved = None;
+            }
+        }
+    }
+
     pub(super) fn select(
         db: &Connection,
         lease: &Lease,

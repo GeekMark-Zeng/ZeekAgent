@@ -121,6 +121,10 @@ pub fn begin_invocation(
     run.current_authority(db)?;
     let selected = if spec.kind == "workflow" && spec.parent_id.is_some() {
         spec.model_ref == crate::workflows::expected_model(db, lease, &spec.execution_key)?
+    } else if spec.kind == "command_check"
+        && spec.agent_ref.as_deref() == Some(crate::verification::workflow::REVIEWER)
+    {
+        crate::verification::workflow::validate_spec(db, lease, spec)?
     } else {
         spec.model_ref
             .as_ref()
@@ -278,6 +282,25 @@ pub fn finish_invocation(
     row["updated_at"] = json!(req.now);
     row["status"] = json!(status);
     row["summary"] = json!(summary);
+    if row["kind"] == "workflow" && details["verification"].is_object() {
+        let check = &details["verification"];
+        let child = invocation(db, &run, field(check, "invocation_id")?)?;
+        if !crate::verification::workflow::is_reviewer(&child)
+            || child["parent_id"] != id
+            || child["status"] != status
+            || child["usage"] != check["usage"]
+            || child["structured_result"]["assessment"]["version"] != check["version"]
+            || child["structured_result"]["assessment"]["status"] != check["status"]
+        {
+            return Err(mismatch());
+        }
+        row["phases"] = json!([{
+            "phase":"verify","status":if check["status"]=="passed" {"completed"} else {"failed"},
+            "generation":lease.generation,"iteration":0,"reason":null,"usage":check["usage"],
+            "details":{"invocation_id":check["invocation_id"],"version":check["version"],"status":check["status"]},
+            "intent":null
+        }]);
+    }
     row["structured_result"] = details;
     if db.execute(
         "UPDATE zeek_invocations SET status=?,version=version+1,updated_at=?,snapshot_json=?

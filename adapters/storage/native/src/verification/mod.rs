@@ -19,6 +19,7 @@ mod record;
 mod resolve;
 mod revisions;
 mod steps;
+pub mod workflow;
 pub use evidence::{bind_process, bind_read};
 pub(crate) use policy::goal_command;
 pub use policy::{current_policy, live_policy};

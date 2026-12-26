@@ -147,7 +147,9 @@ impl TaskHost for Runs {
                 }
                 match inv["kind"].as_str() {
                     Some("main_agent") if inv["parent_id"].is_null() => Ok(false),
-                    Some("workflow") if inv["parent_id"].is_string() => Ok(false),
+                    Some("workflow") if inv["parent_id"].is_string() => {
+                        zeekagent_storage::workflows::agent_read_only(db, &current, &actor)
+                    }
                     Some("subagent") if inv["parent_id"].is_string() => {
                         let assignment: String = db.query_row(
                             "SELECT snapshot_json FROM zeek_delegations

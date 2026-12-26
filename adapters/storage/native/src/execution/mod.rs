@@ -36,6 +36,7 @@ mod workspace;
 #[cfg(windows)]
 pub use workspace::{WorkspaceWatch, read_workspace};
 
+pub(crate) use change_record::invocation_changes;
 pub use change_record::{notify_changes, recorded_changes};
 pub(crate) use changes::inspect_changes;
 pub use changes::{CHANGE_READS, read_changes};

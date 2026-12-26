@@ -421,6 +421,7 @@ pub enum Progress {
 
 /// A work descriptor is capability-free. The host must still authorize every
 /// tool and the model immediately before transport.
+#[derive(Clone)]
 pub struct Work {
     pub invocation: String,
     pub key: String,
@@ -428,9 +429,43 @@ pub struct Work {
     pub spec: Value,
     pub binding: Value,
     revision: i64,
+    retry_scope: String,
 }
 
 impl Work {
+    /// Retrying a failed step does not undo its writes. Carry the changes
+    /// forward only within this graph frame and iteration, never its verdict.
+    pub(crate) fn review_actors(&self, db: &Connection, lease: &Lease) -> Result<Vec<String>> {
+        let mut earlier = db.prepare_cached(
+            "SELECT n.invocation_id FROM zeek_workflow_nodes n JOIN zeek_invocations i ON i.id=n.invocation_id
+             JOIN zeek_invocations a ON a.id=? AND a.parent_id=i.parent_id AND a.ordinal>i.ordinal
+             WHERE n.run_id=? AND n.generation=? AND n.node_id=? AND i.status='failed'
+               AND json_extract(n.resolution_json,'$.retry_scope')=? ORDER BY i.ordinal"
+        )?.query_map(params![self.invocation,lease.run_id,lease.generation,self.step.node,self.retry_scope],
+            |r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        earlier.push(self.invocation.clone());
+        Ok(earlier)
+    }
+
+    pub(crate) fn validate_pending(&self, db: &Connection, lease: &Lease) -> Result<()> {
+        let (version, path, expected): (String, String, String) = db.prepare_cached(
+            "SELECT n.version_id,json_extract(w.control_json,'$.stack[#-1].path'),n.request_digest
+             FROM zeek_workflow_nodes n JOIN zeek_workflow_runs w
+                ON w.run_id=n.run_id AND w.generation=n.generation
+             WHERE n.run_id=? AND n.generation=? AND n.invocation_id=? AND n.actor_key=?
+               AND n.node_id=? AND n.resolution_json IS NULL AND w.revision=?
+               AND json_extract(w.control_json,'$.pending.key')=n.actor_key
+               AND json_extract(w.control_json,'$.pending.version_id')=n.version_id
+               AND json_extract(w.control_json,'$.pending.node_id')=n.node_id
+               AND json_extract(w.control_json,'$.pending.digest')=n.request_digest"
+        )?.query_row(params![lease.run_id,lease.generation,self.invocation,self.key,self.step.node,self.revision],
+           |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?.ok_or_else(stale)?;
+        let path: Value = serde_json::from_str(&path)?;
+        if digest(&json!([self.step, self.binding, self.spec, path, version])) != expected {
+            return Err(stale());
+        }
+        Ok(())
+    }
     /// Untrusted output passes strict duplicate-key checks before the graph
     /// validates the exact node output schema and any downstream state writes.
     pub fn parse_output(&self, raw: &str) -> Answer {
@@ -714,6 +749,18 @@ fn external(
         )?.query_row(params![lease.run_id,lease.generation,key,fingerprint],|r|r.get::<_,String>(0))
           .optional()?.ok_or_else(Error::outstanding)?
     };
+    let (_, parents) = current.state["stack"]
+        .as_array()
+        .and_then(|rows| rows.split_last())
+        .ok_or_else(conflict)?;
+    let retry_scope = digest(&json!([
+        current.flow_id()?,
+        parents,
+        current.version,
+        current.path,
+        current.machine.superstep(),
+        step.node
+    ]));
     Ok(Progress::Execute(Box::new(Work {
         invocation,
         key,
@@ -721,6 +768,7 @@ fn external(
         spec,
         binding,
         revision: current.revision,
+        retry_scope,
     })))
 }
 
@@ -731,6 +779,17 @@ pub fn complete(
     work: Work,
     answer: Answer,
 ) -> Result<Progress> {
+    complete_reviewed(db, req, lease, work, answer, None)
+}
+
+pub fn complete_reviewed(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    work: Work,
+    mut answer: Answer,
+    review: Option<crate::verification::Evaluated>,
+) -> Result<Progress> {
     let mut current = Current::load(db, req, lease)?;
     if current.revision != work.revision
         || current.state["pending"]["key"] != work.key
@@ -738,15 +797,27 @@ pub fn complete(
     {
         return Err(stale());
     }
-    let result = match &answer {
+    work.validate_pending(db, lease)?;
+    let assessment = crate::verification::workflow::settle(db, req, lease, &work, &answer, review)?;
+    if assessment.as_ref().is_some_and(|a| a["status"] != "passed") {
+        answer = Answer::Failed;
+    }
+    let mut result = match &answer {
         Answer::Output(v) => json!({"output":v}),
         Answer::Failed => json!({"error":"workflow_node_failed"}),
         _ => return Err(Error::outstanding()),
     };
+    if let Some(assessment) = assessment {
+        result["verification"] = assessment;
+    }
+    let mut resolution = result.clone();
+    if work.step.action == Action::Agent && matches!(answer, Answer::Failed) {
+        resolution["retry_scope"] = json!(work.retry_scope);
+    }
     if db.execute(
         "UPDATE zeek_workflow_nodes SET resolution_json=? WHERE run_id=? AND generation=? AND invocation_id=?
           AND actor_key=? AND resolution_json IS NULL AND request_digest=?",
-        params![result.to_string(),lease.run_id,lease.generation,work.invocation,work.key,
+        params![resolution.to_string(),lease.run_id,lease.generation,work.invocation,work.key,
             current.state["pending"]["digest"].as_str()]
     )?!=1{return Err(stale())}
     let status = if matches!(answer, Answer::Failed) {

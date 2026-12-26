@@ -602,6 +602,15 @@ fn file_authority(
         if actor["agent_ref"] == pipeline::REVIEWER {
             return pipeline::limit(db, lease, invocation, tool, limits);
         }
+        if crate::verification::workflow::is_reviewer(&actor) {
+            let binding = crate::verification::workflow::identity(db, lease, invocation)?;
+            if !binding["tools"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|v| v == tool))
+            {
+                return Err(forbidden());
+            }
+        }
         if !matches!(
             tool,
             "read_file"
@@ -778,6 +787,9 @@ pub fn verify_model(db: &Connection, lease: &Lease, actor: &str) -> Result<()> {
     }
     if invocation["agent_ref"] == pipeline::REVIEWER {
         pipeline::review_identity(db, lease, actor)?;
+    }
+    if crate::verification::workflow::is_reviewer(&invocation) {
+        crate::verification::workflow::identity(db, lease, actor)?;
     }
     Ok(())
 }

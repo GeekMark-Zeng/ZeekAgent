@@ -65,6 +65,9 @@ pub fn supersede(db: &Connection, req: &Call, lease: &Lease, parent: &str) -> Re
 fn check(db: &Connection, req: &Call, lease: &Lease, invocation: &str) -> Result<()> {
     execution::validate_lease(db, req, lease)?;
     let active = execution::get_invocation(db, invocation)?;
+    if super::workflow::is_reviewer(&active) {
+        return super::workflow::identity(db, lease, invocation).map(|_| ());
+    }
     if active["agent_ref"] == crate::delegations::pipeline::REVIEWER {
         return crate::delegations::pipeline::review_identity(db, lease, invocation);
     }

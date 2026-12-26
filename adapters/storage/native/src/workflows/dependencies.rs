@@ -243,6 +243,9 @@ pub(super) fn node(db: &Connection, owner: &Lease, actor: &str) -> Result<(Value
 
 pub fn actor_binding(db: &Connection, owner: &Lease, actor: &str) -> Result<Option<Value>> {
     let invocation = execution::get_invocation(db, actor)?;
+    if crate::verification::workflow::is_reviewer(&invocation) {
+        return crate::verification::workflow::identity(db, owner, actor).map(Some);
+    }
     if invocation["kind"] != "workflow" || invocation["parent_id"].is_null() {
         return Ok(None);
     }
@@ -253,6 +256,33 @@ pub fn actor_binding(db: &Connection, owner: &Lease, actor: &str) -> Result<Opti
     Ok(Some(binding))
 }
 
+fn level(db: &Connection, owner: &Lease, spec: &Value, binding: &Value) -> Result<PermissionLevel> {
+    let mut level = crate::execution::live_permission(db, owner)?;
+    if let Some(limit) = spec.get("permission") {
+        level = level.min(serde_json::from_value(limit.clone())?);
+    }
+    if spec["type"] == "agent" {
+        if spec["write_scope"]["allow"]
+            .as_array()
+            .is_none_or(Vec::is_empty)
+        {
+            return Ok(PermissionLevel::WorkspaceReadonly);
+        }
+        level = level.min(serde_json::from_value(
+            binding["agent"]["permission"].clone(),
+        )?);
+    }
+    Ok(level)
+}
+
+pub fn agent_read_only(db: &Connection, owner: &Lease, actor: &str) -> Result<bool> {
+    let (spec, binding) = node(db, owner, actor)?;
+    if spec["type"] != "agent" {
+        return Err(forbidden());
+    }
+    Ok(level(db, owner, &spec, &binding)? == PermissionLevel::WorkspaceReadonly)
+}
+
 pub(crate) fn guard(
     db: &Connection,
     owner: &Lease,
@@ -261,15 +291,9 @@ pub(crate) fn guard(
     base: FileScope,
 ) -> Result<FileScope> {
     let (spec, binding) = node(db, owner, actor)?;
-    let mut level = crate::execution::live_permission(db, owner)?;
-    if let Some(limit) = spec.get("permission") {
-        level = level.min(serde_json::from_value(limit.clone())?)
-    }
+    let level = level(db, owner, &spec, &binding)?;
     match field(&spec, "type")? {
         "agent" => {
-            level = level.min(serde_json::from_value(
-                binding["agent"]["permission"].clone(),
-            )?);
             if !spec["tools"]
                 .as_array()
                 .is_some_and(|v| v.iter().any(|v| v == tool))

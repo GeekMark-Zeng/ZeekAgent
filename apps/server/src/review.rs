@@ -17,6 +17,8 @@ use zeekagent_verification::{digest, parse_submission, submission_schema};
 mod configured;
 mod journal;
 mod prompt;
+mod workflow;
+pub(crate) use workflow::review as workflow;
 #[cfg(test)]
 pub(crate) mod tests;
 

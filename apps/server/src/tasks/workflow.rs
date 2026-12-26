@@ -1,17 +1,25 @@
 //! Execute a frozen workflow using the same checked provider and tool brokers
 //! as the primary run. The business checkpoint is saved before dispatch.
 use super::*;
+use crate::review::ReviewHost;
 use zeekagent_model_api::{Completion, Content, Message, OutputFormat, Parameter};
+use zeekagent_storage::verification::Evaluated;
 use zeekagent_storage::workflows::{self, Progress, Work};
 use zeekagent_tools::{Mode, Surface};
 use zeekagent_workflows::{Action, Answer};
 
 async fn agent(
     host: &impl TaskHost,
+    store: &Store,
     owner: Arc<Lease>,
     work: &Work,
     stop: &Cancellation,
 ) -> Result<Answer> {
+    let actor = work.invocation.clone();
+    let current = owner.clone();
+    let read_only = store
+        .read(move |db| workflows::agent_read_only(db, &current, &actor))
+        .await?;
     let available = host.tools(&owner);
     let mut tools = BTreeSet::new();
     for tool in work.spec["tools"].as_array().ok_or_else(invalid)? {
@@ -77,12 +85,23 @@ async fn agent(
             if stop.cancelled() {
                 return Err(invalid());
             }
-            let value = if surface.resolve(tool).is_ok() {
+            let value = if surface.resolve(tool).is_err() {
+                json!({"error":"The supplied action is not available to this node."})
+            } else if read_only
+                && matches!(
+                    tool.name.as_str(),
+                    "write_file" | "edit_file" | "delete_file"
+                )
+            {
+                // A declared operation can be denied by a stricter parent
+                // or an absent write scope. Do not issue an effect permit.
+                json!({"error":"Writing is prohibited by frozen agent."})
+            } else if read_only && tool.name == "stop_process" {
+                json!({"error":"A read-only workflow node cannot stop processes."})
+            } else {
                 let key = format!("{}/tool/{round}/{index}", work.key);
                 host.inspect(owner.clone(), &work.invocation, tool, &key, stop)
                     .await?
-            } else {
-                json!({"error":"The supplied action is not available to this node."})
             };
             let failed = value.get("error").is_some_and(|v| !v.is_null());
             if failed
@@ -107,37 +126,48 @@ async fn agent(
 }
 
 async fn invoke(
-    host: &impl TaskHost,
+    host: &(impl TaskHost + ReviewHost),
+    store: &Store,
     owner: Arc<Lease>,
     work: &Work,
     stop: &Cancellation,
-) -> Result<Option<Answer>> {
+) -> Result<Option<(Answer, Option<Evaluated>)>> {
     match work.step.action {
-        Action::Agent => agent(host, owner, work, stop).await.map(Some),
+        Action::Agent => {
+            let answer = agent(host, store, owner.clone(), work, stop).await?;
+            let review = if let Answer::Output(value) = &answer {
+                crate::review::workflow(host, store, owner, work, value, stop).await?
+            } else {
+                None
+            };
+            Ok(Some((answer, review)))
+        }
         Action::Tool => {
             let input = json!({"name":work.binding["name"],"arguments":work.step.input});
             let result = host
                 .mcp(owner, &work.invocation, &input, &work.key, stop)
                 .await?;
-            Ok(result.map(|mut value| {
-                if value["isError"] == true || value["error"].is_string() {
-                    return Answer::Failed;
-                }
-                let field = ["structuredContent", "structured_content"]
-                    .into_iter()
-                    .find(|name| value.get(*name).is_some());
-                work.check_output(match field {
-                    Some(key) => value[key].take(),
-                    None => value,
+            Ok(result
+                .map(|mut value| {
+                    if value["isError"] == true || value["error"].is_string() {
+                        return Answer::Failed;
+                    }
+                    let field = ["structuredContent", "structured_content"]
+                        .into_iter()
+                        .find(|name| value.get(*name).is_some());
+                    work.check_output(match field {
+                        Some(key) => value[key].take(),
+                        None => value,
+                    })
                 })
-            }))
+                .map(|answer| (answer, None)))
         }
         _ => Err(invalid()),
     }
 }
 
 pub(crate) async fn workflow(
-    host: &impl TaskHost,
+    host: &(impl TaskHost + ReviewHost),
     store: &Store,
     lease: Arc<Lease>,
     cancel: &Cancellation,
@@ -146,7 +176,7 @@ pub(crate) async fn workflow(
 }
 
 pub(crate) async fn workflow_tool(
-    host: &impl TaskHost,
+    host: &(impl TaskHost + ReviewHost),
     store: &Arc<Store>,
     owner: Arc<Lease>,
     parent: &str,
@@ -173,7 +203,7 @@ pub(crate) async fn workflow_tool(
 }
 
 async fn drive_workflow(
-    host: &impl TaskHost,
+    host: &(impl TaskHost + ReviewHost),
     store: &Store,
     lease: Arc<Lease>,
     cancel: &Cancellation,
@@ -194,8 +224,7 @@ async fn drive_workflow(
             Progress::Execute(work) => {
                 let stop = Cancellation::new();
                 let response = {
-                    let task = invoke(host, lease.clone(), &work, &stop);
-                    tokio::pin!(task);
+                    let mut task = Box::pin(invoke(host, store, lease.clone(), &work, &stop));
                     let timeout = work.spec["timeout_seconds"].as_u64();
                     let delay = std::time::Duration::from_secs(timeout.unwrap_or(0));
                     tokio::select! {
@@ -206,18 +235,20 @@ async fn drive_workflow(
                             match task.await{
                                 Err(e) if e.code=="operation_result_unknown"=>return Err(e),
                                 Ok(None)=>None,
-                                _=>Some(Answer::Failed)
+                                _=>Some((Answer::Failed,None))
                             }
                         }
                     }
                 };
-                let Some(answer) = response else {
+                let Some((answer, review)) = response else {
                     return Ok(false);
                 };
                 let req = call(store, "recordWorkflowResult");
                 let owner = lease.clone();
                 store
-                    .write(move |db| workflows::complete(db, &req, &owner, *work, answer))
+                    .write(move |db| {
+                        workflows::complete_reviewed(db, &req, &owner, *work, answer, review)
+                    })
                     .await?;
             }
         }

@@ -288,6 +288,34 @@ async fn a_scoped_worker_reviews_once_and_cannot_copy_its_signed_result_to_main_
 
 struct WorkflowHost<'a>(&'a Store, AtomicUsize);
 
+impl crate::review::ReviewHost for WorkflowHost<'_> {
+    async fn snapshot(&self, _: Arc<Lease>) -> Result<crate::review::Scope> {
+        panic!("A node without a write scope cannot mint a verification assignment.")
+    }
+
+    async fn generate(
+        &self,
+        _: Arc<Lease>,
+        _: &str,
+        _: &ModelRequest,
+        _: &str,
+        _: &Cancellation,
+    ) -> Result<ModelResponse> {
+        panic!("A read-only workflow cannot ask for an unsolicited reviewer.")
+    }
+
+    async fn inspect(
+        &self,
+        _: Arc<Lease>,
+        _: &str,
+        _: &ToolCall,
+        _: &str,
+        _: &Cancellation,
+    ) -> Result<Value> {
+        panic!("A read-only workflow cannot dispatch an unsolicited reviewer.")
+    }
+}
+
 impl TaskHost for WorkflowHost<'_> {
     fn tools(&self, _: &Lease) -> BTreeSet<String> {
         ["read_file", "write_file"]

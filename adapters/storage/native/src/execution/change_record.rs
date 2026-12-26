@@ -380,6 +380,22 @@ pub fn recorded_changes(db: &Connection, run_id: &str) -> Result<Value> {
 }
 
 pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
+    record_for(db, run, None)
+}
+
+pub(crate) fn invocation_changes(
+    db: &Connection,
+    run_id: &str,
+    actors: &[String],
+) -> Result<Value> {
+    record_for(
+        db,
+        &Run::load(db, run_id)?,
+        Some(&serde_json::to_string(actors)?),
+    )
+}
+
+fn record_for(db: &Connection, run: &Run, actors: Option<&str>) -> Result<Value> {
     let mut ledger = Ledger::default();
     let mut unknown = 0_u64;
     let mut active = 0_u64;
@@ -388,6 +404,8 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
             "SELECT o.id FROM zeek_operations o
              WHERE o.run_id=?1
                AND json_extract(o.snapshot_json,'$.execution_context.working_copy_id')=?2
+               AND (?3 IS NULL OR (json_extract(o.snapshot_json,'$.invocation_id')
+                    IN (SELECT value FROM json_each(?3)) AND o.generation=?4))
                AND ((o.status<>'failed' AND (json_extract(o.snapshot_json,'$.normalized_action.tool')
                          IN ('write_file','edit_file','delete_file','apply_publication_file')
                    OR json_array_length(o.snapshot_json,'$.normalized_action.changes')>0))
@@ -396,7 +414,9 @@ pub(super) fn record(db: &Connection, run: &Run) -> Result<Value> {
         )?;
         let mut effects = Vec::new();
         let mut published = HashSet::new();
-        for row in q.query_map([&run.id, copy], |r| r.get::<_, String>(0))? {
+        for row in q.query_map(params![run.id, copy, actors, run.generation], |r| {
+            r.get::<_, String>(0)
+        })? {
             let op = effects::get(db, &row?)?;
             if !eligible(db, &op, copy)?
                 || declined_before_dispatch(db, run, &op)?

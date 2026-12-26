@@ -23,8 +23,14 @@ pub(super) fn actor(db: &Connection, lease: &Lease, id: &str, read_only: bool) -
              AND json_extract(snapshot_json,'$.status')=status AND json_extract(snapshot_json,'$.parent_id') IS parent_id
              AND json_extract(snapshot_json,'$.version')=version"
         )?.exists(params![id,lease.run_id,lease.generation])? {return Err(conflict())}
-    if invocation["agent_ref"] == crate::delegations::pipeline::REVIEWER {
-        crate::delegations::pipeline::review_identity(db, lease, id)?;
+    if invocation["agent_ref"] == crate::delegations::pipeline::REVIEWER
+        || super::workflow::is_reviewer(&invocation)
+    {
+        if super::workflow::is_reviewer(&invocation) {
+            super::workflow::identity(db, lease, id)?;
+        } else {
+            crate::delegations::pipeline::review_identity(db, lease, id)?;
+        }
         return Ok(Actor {
             actor_id: id.into(),
             invocation_id: id.into(),
@@ -267,11 +273,14 @@ pub(super) fn load(
     input: u64,
     rev: u64,
     read_only: bool,
+    reviewer: Option<&str>,
 ) -> Result<Vec<Trusted>> {
     let mut out = vec![];
-    for (seq, id, expected) in identities(db, &lease.run_id, lease.generation, input, rev)? {
+    for (seq, id, expected) in
+        identities(db, &lease.run_id, lease.generation, input, rev, reviewer)?
+    {
         let mut proof = trusted(db, lease, &id, rev, read_only)?;
-        if expected != proof.hash {
+        if expected != proof.hash || reviewer.is_some_and(|id| id != proof.actor.invocation_id) {
             return Err(conflict());
         }
         proof.sequence = seq;
@@ -290,6 +299,7 @@ fn identities(
     generation: i64,
     input: u64,
     rev: u64,
+    reviewer: Option<&str>,
 ) -> Result<Vec<Identity>> {
     let mut query=db.prepare_cached(
         "SELECT v.ordinal,v.operation_id,v.record_digest,
@@ -304,10 +314,21 @@ fn identities(
          LEFT JOIN zeek_effect_permits p ON p.operation_id=o.id AND p.invocation_id=v.invocation_id
             AND p.permission_revision=v.permission_revision
          LEFT JOIN zeek_attempts a ON a.id=p.attempt_id AND a.run_id=v.run_id AND a.invocation_id=p.invocation_id
-         WHERE v.run_id=? AND v.generation=? AND v.input_revision=? AND v.permission_revision=? ORDER BY v.ordinal"
+         WHERE v.run_id=?1 AND v.generation=?2 AND v.input_revision=?3 AND v.permission_revision=?4
+           AND ((?5 IS NOT NULL AND v.invocation_id=?5)
+                OR (?5 IS NULL AND NOT EXISTS (SELECT 1 FROM zeek_invocations i WHERE i.id=v.invocation_id
+                    AND json_extract(i.snapshot_json,'$.agent_ref')=?6)))
+         ORDER BY v.ordinal"
     )?;
     let mut identities = vec![];
-    let mut rows = query.query(params![run, generation, input, rev])?;
+    let mut rows = query.query(params![
+        run,
+        generation,
+        input,
+        rev,
+        reviewer,
+        super::workflow::REVIEWER
+    ])?;
     while let Some(row) = rows.next()? {
         if !row.get::<_, bool>(3)? {
             return Err(conflict());
@@ -328,7 +349,7 @@ pub(super) fn watermark(
     input: u64,
     rev: u64,
 ) -> Result<(String, usize)> {
-    let ids = identities(db, run, generation, input, rev)?;
+    let ids = identities(db, run, generation, input, rev, None)?;
     Ok((digest(&json!(ids)), ids.len()))
 }
 
@@ -376,6 +397,7 @@ pub(super) fn matches_watermark(db: &Connection, doc: &Value) -> Result<bool> {
         scope["generation"].as_i64().ok_or_else(conflict)?,
         doc["input_revision"].as_u64().ok_or_else(conflict)?,
         scope["permission_revision"].as_u64().ok_or_else(conflict)?,
+        None,
     )?;
     let Some(count) = doc.get("evidence_count") else {
         // Older records do not identify the original prefix.

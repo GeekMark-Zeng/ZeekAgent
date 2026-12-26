@@ -226,7 +226,7 @@ fn validation_actor(
     Ok((developer, observer))
 }
 
-fn executable(path: &str) -> bool {
+pub(super) fn executable(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     ![".md", ".rst", ".txt"]
         .iter()
@@ -257,10 +257,25 @@ pub fn prepare(
     lease: &Lease,
     request: &ReviewRequest,
 ) -> Result<FrozenReview> {
+    freeze(db, req, lease, request, None)
+}
+
+pub(super) fn freeze(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    request: &ReviewRequest,
+    workflow: Option<&super::workflow::Assignment>,
+) -> Result<FrozenReview> {
     let (scope, strategy, input) = scope(db, req, lease)?;
-    let only =
-        execution::effective_permission(db, req, lease)? == PermissionLevel::WorkspaceReadonly;
-    let (developer, observer) = validation_actor(db, lease, &request.invocation_id, only)?;
+    let only = execution::effective_permission(db, req, lease)?
+        == PermissionLevel::WorkspaceReadonly
+        || workflow.is_some();
+    let (developer, observer) = if let Some(task) = workflow {
+        task.actors(db, lease, request)?
+    } else {
+        validation_actor(db, lease, &request.invocation_id, only)?
+    };
     execution::verify_current_capture(db, req, effects::Owner::Run(lease), &request.snapshot_id)?;
     crate::delegations::require_published_capture(db, &request.snapshot_id)?;
     let raw: String = db
@@ -271,15 +286,19 @@ pub fn prepare(
         .optional()?
         .ok_or_else(conflict)?;
     let metadata: Value = serde_json::from_str(&raw)?;
-    let originals: BTreeMap<_, _> = original_messages(db, lease)?.into_iter().collect();
     if request.requirements.owner != scope.workspace_id
-        || request.requirements.original != originals
+        || workflow.is_none()
+            && request.requirements.original != original_messages(db, lease)?.into_iter().collect()
         || request.requirements.passages.is_empty()
         || !request.requirements.complete_originals()
     {
         return Err(conflict());
     }
-    let changes = execution::recorded_changes(db, &scope.run_id)?;
+    let changes = if let Some(task) = workflow {
+        execution::invocation_changes(db, &scope.run_id, &task.changes_from)?
+    } else {
+        execution::recorded_changes(db, &scope.run_id)?
+    };
     if changes["active_operations"] != 0 || changes["unknown_operations"] != 0 {
         return Err(Error::outstanding());
     }
@@ -299,9 +318,20 @@ pub fn prepare(
             return Err(conflict());
         }
     }
-    let records = evidence::load(db, lease, input, scope.permission_revision, only)?;
+    let records = evidence::load(
+        db,
+        lease,
+        input,
+        scope.permission_revision,
+        only,
+        workflow.map(|_| request.invocation_id.as_str()),
+    )?;
     let mut failures = BTreeSet::new();
-    let prior = super::current(db, &lease.run_id)?;
+    let prior = if workflow.is_some() {
+        None
+    } else {
+        super::current(db, &lease.run_id)?
+    };
     if let Some(last) = &prior {
         if last["status"] == "failed"
             && last["harness_only"] == false
@@ -313,13 +343,16 @@ pub fn prepare(
             return Err(conflict());
         }
     }
-    let project = super::configured::Checks::select(
+    let mut project = super::configured::Checks::select(
         db,
         lease,
         &changes,
         &request.requirements,
         prior.as_ref(),
     )?;
+    if let Some(task) = workflow {
+        project.restrict_tools(&task.tools);
+    }
     if observer.role == Role::FinalReviewer {
         // The extra reader owns only the developer's admitted frozen inputs.
         // Recheck them before asking and again when committing its findings.
@@ -358,6 +391,11 @@ pub fn prepare(
         metadata["manifest"]
     ]));
     let key = project.bind(key);
+    let key = if let Some(task) = workflow {
+        digest(&json!(["workflow-review/1", task.binding, key]))
+    } else {
+        key
+    };
     let mut review = FrozenReview {
         project,
         abbreviate: super::abbreviations(lease),
@@ -399,9 +437,10 @@ pub fn required_for_run(db: &Connection, req: &Call, lease: &Lease) -> Result<Re
         .collect::<Result<BTreeSet<_>>>()?;
     let executable = keys.iter().any(|path| executable(path));
     let process=db.prepare_cached(
-        "SELECT 1 FROM zeek_verification_evidence WHERE run_id=? AND generation=? AND input_revision=?
-         AND process_id IS NOT NULL LIMIT 1"
-    )?.exists(params![lease.run_id,lease.generation,input_revision(db,&lease.run_id)?])?;
+        "SELECT 1 FROM zeek_verification_evidence v WHERE run_id=? AND generation=? AND input_revision=?
+         AND process_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM zeek_invocations i WHERE i.id=v.invocation_id
+             AND json_extract(i.snapshot_json,'$.agent_ref')=?) LIMIT 1"
+    )?.exists(params![lease.run_id,lease.generation,input_revision(db,&lease.run_id)?,super::workflow::REVIEWER])?;
     let needs = executable
         || process
         || original_messages(db, lease)?
