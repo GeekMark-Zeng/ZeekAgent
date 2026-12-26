@@ -10,12 +10,63 @@ import { CoreClient } from "../../../apps/desktop/transport/http";
 import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import {
   record,
+  records,
   text,
   number,
   type RecordValue,
 } from "../../../packages/client-core/records";
 
+// Use the model's actual tool catalog and receipts. A named review cannot be
+// completed by returning a canned chat answer without any observations.
+type Inspection = { path: string; quote: string };
+
+function inspectionCall(input: RecordValue, { path, quote }: Inspection) {
+  const messages = records(input.messages);
+  const offered = records(input.tools).map((tool) =>
+    text(record(tool.function).name),
+  );
+  const action = (name: string, args: RecordValue) => ({
+    index: 0,
+    id: "call_" + name,
+    type: "function",
+    function: { name, arguments: JSON.stringify(args) },
+  });
+  const receipt = (name: string) =>
+    messages.find(
+      (message) =>
+        message.role === "tool" && message.tool_call_id === "call_" + name,
+    );
+  if (receipt("submit_verification")) return;
+  if (!offered.includes("submit_verification")) {
+    if (offered.includes("search_tools") && !receipt("search_tools"))
+      return action("search_tools", {
+        query: "submit_verification",
+        load: true,
+      });
+    return;
+  }
+  const source = receipt("read_file");
+  if (!source && offered.includes("read_file")) {
+    return action("read_file", { path, start_line: 1, max_lines: 1 });
+  }
+  const criterion = JSON.stringify(messages).match(
+    /criterion:[a-f0-9]{64}/,
+  )?.[0];
+  if (criterion && source && JSON.stringify(source.content).includes(quote)) {
+    return action("submit_verification", {
+      observations: [
+        {
+          criterion_id: criterion,
+          finding: quote,
+          citations: [{ path, start_line: 1, quote }],
+        },
+      ],
+    });
+  }
+}
+
 async function modelFixture() {
+  let inspection: Inspection | undefined;
   const requests: RecordValue[] = [];
   const server = createServer(async (req, res) => {
     let body = "";
@@ -51,7 +102,21 @@ async function modelFixture() {
       created: 1789171200,
       model: "studio-model",
     };
-    if (value.stream) {
+    const tool =
+      inspection && !title && !intent
+        ? inspectionCall(value, inspection)
+        : undefined;
+    if (tool) {
+      const delta = { role: "assistant", tool_calls: [tool] };
+      const result = {
+        ...common,
+        object: "chat.completion.chunk",
+        choices: [{ index: 0, delta, finish_reason: "tool_calls" }],
+        usage: { prompt_tokens: 50, completion_tokens: 25, total_tokens: 75 },
+      };
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`data: ${JSON.stringify(result)}\n\ndata: [DONE]\n\n`);
+    } else if (value.stream) {
       res.writeHead(200, { "content-type": "text/event-stream" });
       for (const chunk of title || intent
         ? [content]
@@ -85,6 +150,9 @@ async function modelFixture() {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     requests,
+    inspect: (source: Inspection) => {
+      inspection = source;
+    },
     endpoint: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
     close: () =>
       new Promise<void>((resolve) => {
@@ -212,7 +280,6 @@ export async function coreFixture() {
       "patchServiceSettings",
       {
         default_model_ref: `${provider.id}/studio-model`,
-        pipeline: { enabled: false },
       },
       {},
       number(settings.version),

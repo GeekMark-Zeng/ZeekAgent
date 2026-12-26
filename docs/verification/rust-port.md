@@ -312,3 +312,9 @@ The offline drill bound the retained 22,162-file Python bundle and a 527-file na
 | Roll back | 9.004 s | 4.488 s | 5.628 s |
 
 These are individual observations with different cache and build activity. The third run used a rebuilt package. Eleven configuration checks passed. Twenty of 21 handoff checks passed initially. One old-framework fixture timed out before running the native check and passed alone with the original timeouts.
+
+### Review, recovery and desktop protocol · 2026-12-26
+
+- [Repeated reads and submissions](../../tests/compatibility/test_native_review_refresh.py) preserve a verdict only under the same assignment, permissions, subject, current evidence and admitted review lineage. A failed check or changed observation remains actionable. All 14 HTTP cases and 7 [closing review cases](../../tests/compatibility/test_native_review_closure.py) passed. A Windows debug stack overflow during independent tools was fixed by separating nested futures while retaining cancellation.
+- Restored work requires an unbroken chain of retired owners. The 38 recovery checks passed. A second directory listing now rejects a component introduced during bundle hashing before the source is retired. This check cannot freeze future additions after the last enumeration.
+- The packaged service passed 21 of 23 desktop protocol cases on the first run. Two inspection fixtures had disabled verification and returned a canned response. With real file reads and exact citations on the normal pipeline, all five cases sharing that fixture passed. This run used a loopback model and did not test foreground interaction.

@@ -121,10 +121,14 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       const root = join(core.root, "project");
       await mkdir(root);
       await writeFile(join(root, "note.txt"), "before\n");
+      core.model.inspect({ path: "note.txt", quote: "before" });
       const started = await core.startSession("Review the fixture.");
-      expect(
-        (await core.settled(text(record(started.run).run_id))).status,
-      ).toBe("succeeded");
+      const setup = await core.settled(text(record(started.run).run_id));
+      expect(setup.status, text(setup.reason)).toBe("succeeded");
+      expect(records(setup.phases).find((phase) => phase.phase === "verify")).toMatchObject({
+        status: "completed",
+        details: { reports: { acceptance: { report: { status: "passed" } } } },
+      });
       const copyId = text(record(started.session).working_copy_id);
       const copy = await core.until(
         "getWorkingCopy",

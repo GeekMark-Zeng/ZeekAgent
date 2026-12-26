@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { coreFixture } from "./helpers/desktop-core-fixture";
 import { number, record, records, text } from "../../packages/client-core/records";
@@ -210,12 +212,20 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         number(workflow.version),
       );
       expect(text(version.compiled_graph_digest)).toMatch(/^sha256:/);
+      const project = join(core.root, "project");
+      await mkdir(project);
+      const quote = document.nodes.approve.prompt;
+      await writeFile(join(project, "workflow.json"), JSON.stringify(document));
+      core.model.inspect({ path: "workflow.json", quote });
       const started = await core.startSession(
         "Prepare a workflow protocol check.",
       );
-      expect(
-        (await core.settled(text(record(started.run).run_id))).status,
-      ).toBe("succeeded");
+      const setup = await core.settled(text(record(started.run).run_id));
+      expect(setup.status, text(setup.reason)).toBe("succeeded");
+      expect(records(setup.phases).find((phase) => phase.phase === "verify")).toMatchObject({
+        status: "completed",
+        details: { reports: { acceptance: { report: { status: "passed" } } } },
+      });
       const accepted = await core.call(
         "runWorkflow",
         {
