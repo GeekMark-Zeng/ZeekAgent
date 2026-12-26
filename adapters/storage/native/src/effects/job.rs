@@ -15,6 +15,7 @@ use zeekagent_security::{
 pub(crate) enum Review {
     Pending(String),
     Denied,
+    Reconciled,
     Ready(Box<Permit>),
 }
 
@@ -34,6 +35,62 @@ fn text<'a>(data: &'a Value, name: &str) -> Result<&'a str> {
         .as_str()
         .filter(|s| !s.is_empty())
         .ok_or_else(changed)
+}
+
+/// Only the exact, previously reviewed startup can be reconciled. Human
+/// evidence records a past outcome and cannot confer a live transport.
+pub(super) fn resolve_startup(
+    db: &Connection,
+    operation: &Value,
+    status: &str,
+    result: &Value,
+) -> Result<Value> {
+    let target = &operation["target"];
+    let connection = text(target, "connection_id")?;
+    let operation_id = text(operation, "id")?;
+    let original = db.prepare_cached(
+        "SELECT 1 FROM zeek_operations o JOIN zeek_jobs j ON j.id=o.job_id
+         JOIN zeek_mcp_connections c ON c.job_id=j.id
+         JOIN zeek_approvals a ON a.operation_id=o.id AND a.job_id=j.id
+         WHERE o.id=?1 AND j.id=?2 AND c.id=?3 AND c.server_id=?4 AND c.session_id=?5
+           AND o.logical_key='connect' AND o.status='unknown' AND o.run_id IS NULL AND o.claim_token IS NULL
+           AND j.kind='mcp_connection' AND j.status='recovery_required'
+           AND c.status IN ('failed','disconnected') AND c.id=json_extract(j.payload_json,'$.connection_id')
+           AND a.status='approved' AND a.request_version+2=o.version
+           AND json_extract(a.decision_json,'$.decision')='approve'
+           AND json_extract(a.decision_json,'$.action_digest')=?6
+           AND NOT EXISTS(SELECT 1 FROM zeek_history_jobs WHERE job_id=j.id AND held=1)",
+    )?.exists(params![
+        operation_id,
+        text(operation, "job_id")?,
+        connection,
+        text(target, "server_id")?,
+        text(target, "session_id")?,
+        text(operation, "action_digest")?,
+    ])?;
+    if !original {
+        return Err(changed());
+    }
+    if status == "not_started"
+        && db
+            .prepare_cached("SELECT 1 FROM zeek_mcp_launches WHERE operation_id=?")?
+            .exists([operation_id])?
+    {
+        return Err(conflict("This MCP process already has a recorded launch."));
+    }
+    let expected = if status == "succeeded" {
+        json!({"connection_id":connection,"status":"ready"})
+    } else {
+        Value::Null
+    };
+    if result != &expected {
+        return Err(Error::new(
+            422,
+            "invalid_request",
+            "The MCP startup result does not match the reviewed connection and outcome.",
+        ));
+    }
+    Ok(expected)
 }
 
 pub(crate) fn authority(
@@ -139,6 +196,23 @@ pub(crate) fn review(
             permission_epoch: revision,
         },
     )?;
+    if operation["status"] == "succeeded"
+        && operation["result"] == json!({"connection_id":body["connection_id"],"status":"ready"})
+        && db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_operation_resolutions WHERE operation_id=?
+               AND json_extract(request_json,'$.outcome')='confirmed_succeeded'
+               AND json_extract(request_json,'$.expected_version')+1=?
+               AND json_extract(request_json,'$.action_digest')=?",
+            )?
+            .exists(params![
+                text(&operation, "id")?,
+                operation["version"].as_i64(),
+                text(&operation, "action_digest")?
+            ])?
+    {
+        return Ok(Review::Reconciled);
+    }
     if operation["status"] != "not_started" {
         return Err(Error::outstanding());
     }

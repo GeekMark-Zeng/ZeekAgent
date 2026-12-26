@@ -193,7 +193,14 @@ fn reuse(db: &Connection, row: &Value, revision: i64, context: &Value) -> Result
     let (current,status):(i64,Option<String>)=db.query_row(
         "SELECT c.server_version,j.status FROM zeek_mcp_connections c LEFT JOIN zeek_jobs j ON c.job_id=j.id
             WHERE c.id=?",[field(row,"id")?],|r|Ok((r.get(0)?,r.get(1)?)))?;
-    if matches!(status.as_deref(), Some("recovery_required" | "cancelling")) {
+    if status.as_deref() == Some("recovery_required") {
+        return Err(Error::new(
+            409,
+            "operation_result_unknown",
+            "Reconcile the previous MCP startup before requesting another connection.",
+        ));
+    }
+    if status.as_deref() == Some("cancelling") {
         return Err(Error::outstanding());
     }
     if matches!(

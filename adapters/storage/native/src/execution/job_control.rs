@@ -167,13 +167,14 @@ fn can_retry(db: &Connection, id: &str) -> Result<bool> {
     )?.exists([id])?)
 }
 
-/// An aborted Git operation is deliberately non-retryable. Once every
-/// effect has been reconciled, close its job and release the workspace in
-/// the very same transaction. Abort never manufactures a success receipt.
-pub(crate) fn reconcile_git_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
+/// An aborted write or startup is non-retryable. After every effect is
+/// reconciled, release the workspace or session connection in the same
+/// transaction. Abort never manufactures a success receipt.
+pub(crate) fn reconcile_aborted_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
     transaction(db, req)?;
     let mut row = record(db, id)?;
-    if row.snapshot["kind"] != "git" || row.snapshot["status"] != "recovery_required"
+    if !matches!(row.snapshot["kind"].as_str(), Some("git" | "mcp_connection"))
+        || row.snapshot["status"] != "recovery_required"
         || !db.prepare_cached(
             "SELECT 1 FROM zeek_operations o JOIN zeek_operation_resolutions r ON r.operation_id=o.id
               WHERE o.job_id=?1 AND o.status='failed' AND json_extract(r.request_json,'$.outcome')='abort'

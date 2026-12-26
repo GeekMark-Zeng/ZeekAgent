@@ -159,6 +159,9 @@ fn result(db: &Connection, req: &Call, op: &Value, status: &str) -> Result<Value
     if op["normalized_action"]["kind"] == "mcp_round" && status == "succeeded" {
         return mcp::result(db, req, op);
     }
+    if op["normalized_action"]["kind"] == "mcp_connection" {
+        return super::job::resolve_startup(db, op, status, &req.body["result"]);
+    }
     // An interrupted native proposal may already have mutated a repository,
     // removed part of a tree or consumed a search credit. A note can close
     // the incident, but cannot mint a receipt or reinstate a spent permit.
@@ -270,10 +273,12 @@ pub(super) fn resolve(db: &Connection, req: &Call) -> Result<Reply> {
     if let Some(pending) = pending {
         pending.finish(db, req, &updated)?;
     }
-    if updated["normalized_action"]["kind"] == "git"
-        && let Some(job) = updated["job_id"].as_str()
+    if matches!(
+        updated["normalized_action"]["kind"].as_str(),
+        Some("git" | "mcp_connection")
+    ) && let Some(job) = updated["job_id"].as_str()
     {
-        crate::execution::reconcile_git_job(db, req, job)?;
+        crate::execution::reconcile_aborted_job(db, req, job)?;
     }
     if let Some(run) = updated["run_id"].as_str() {
         let scope = db.query_row(

@@ -322,13 +322,29 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
     let job = lease.clone();
     let review = store
         .write(move |db| {
-            approved(db, &req, &job)?;
+            let mut row = approved(db, &req, &job)?;
             match effects::job::review(db, &req, &job, proposed)? {
                 effects::job::Review::Pending(id) => {
                     execution::wait_job_approval(db, &req, &job, &[id])?;
                     Ok(None)
                 }
                 effects::job::Review::Denied => Err(forbidden()),
+                effects::job::Review::Reconciled => {
+                    // A past success has no surviving channel. The next
+                    // connection must own a new reviewed startup operation.
+                    if !matches!(row["status"].as_str(), Some("disconnected" | "failed")) {
+                        return Err(conflict());
+                    }
+                    next(&req, &mut row)?;
+                    row["status"] = json!("disconnected");
+                    row["last_error"] = Value::Null;
+                    row["protocol_version"] = Value::Null;
+                    save(db, &req, version(&job.payload["server"])?, &row, None)?;
+                    let receipt = json!({"kind":"mcp_connection","connection_id":row["id"],
+                        "status":"disconnected"});
+                    execution::complete_job(db, &req, &job, "succeeded", receipt, vec![])?;
+                    Ok(None)
+                }
                 effects::job::Review::Ready(permit) => {
                     Ok(Some((permit, credential(db, &job.payload["server"])?)))
                 }
