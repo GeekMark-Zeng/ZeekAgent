@@ -242,25 +242,7 @@ pub(in super::super) async fn prepare(store: &Store, job: &JobLease) -> Result<P
         cwd: field(scope, "cwd")?.to_string(),
         arguments,
     };
-    let inputs = if scope["snapshot"].is_null() {
-        Inputs {
-            schema_version: 1,
-            ..Default::default()
-        }
-    } else {
-        let root = store.directory().to_owned();
-        let manifest = scope["snapshot"]["manifest"].clone();
-        tokio::task::spawn_blocking(move || {
-            let digest = field(&manifest, "digest")?;
-            let size = manifest["byte_length"].as_u64().ok_or_else(forbidden)?;
-            let bytes = artifacts::load_blob(&root, digest, size, 64 * 1024 * 1024)?;
-            let mut inputs: Inputs = serde_json::from_slice(&bytes)?;
-            inputs.directories.sort();
-            Ok::<_, Error>(inputs)
-        })
-        .await
-        .map_err(|_| Error::unavailable())??
-    };
+    let inputs = binding::inputs(store, &scope["snapshot"]).await?;
     inputs
         .validate(&plan.settings, &plan.cwd)
         .map_err(failure)?;

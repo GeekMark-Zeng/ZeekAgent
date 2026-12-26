@@ -206,7 +206,7 @@ async fn worker(store: &Store) -> Result<Value> {
         .await
 }
 
-async fn create_session(store: &Store) -> Result<String> {
+async fn create_session(store: &Store, workspace: Option<String>) -> Result<String> {
     let mut provider = Call::new("createProvider");
     provider.body = json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{
         "name":"fixture","protocol":"openai_chat","base_url":"http://127.0.0.1:1/v1",
@@ -215,7 +215,7 @@ async fn create_session(store: &Store) -> Result<String> {
     let key = RequestKey::new("POST", "/providers", "provider", &provider)?;
     providers::dispatch(store, provider, Some(key)).await?;
     let mut req = Call::new("createSessionFromMessage");
-    req.body = json!({"workspace_id":null,"execution_mode":"isolated","permission_level":"workspace_full",
+    req.body = json!({"workspace_id":workspace,"execution_mode":"isolated","permission_level":"workspace_full",
         "model_ref":"fixture/controlled","harness_mode":"standard",
         "input":{"content_blocks":[{"type":"text","text":"Use the private snapshot."}]}});
     let key = RequestKey::new("POST", "/sessions", "session", &req)?;
@@ -228,6 +228,44 @@ async fn create_session(store: &Store) -> Result<String> {
     Ok(field(&response.body["session"], "id")?.into())
 }
 
+async fn captured_session(store: &Store, temp: &std::path::Path) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let root = temp.join("project");
+    std::fs::create_dir_all(root.join(".zeek")).unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+    let mut req = Call::new("createWorkspace");
+    req.body = json!({"root_path":root});
+    let key = RequestKey::new("POST", "/workspaces", "workspace", &req)?;
+    let workspace = store
+        .mutate(req, key, conversations::prepare, conversations::handle)
+        .await?
+        .body;
+    let session = create_session(store, Some(field(&workspace, "id")?.to_owned())).await?;
+    let req = runtime::request(store);
+    let (task, target) = store
+        .write(move |db| {
+            let task = execution::claim_job(db, &req, "capture", &["working_copy"])?.unwrap();
+            let target = execution::copy_target(db, &req, &task)?;
+            Ok((task, target))
+        })
+        .await?;
+    let bytes = b"snapshot";
+    let digest = |content: &[u8]| format!("sha256:{}", hex::encode(Sha256::digest(content)));
+    let manifest = json!({"schema_version":1,"directories":["src"],"files":[{
+        "path":"src/input","byte_length":bytes.len(),"executable":false,"digest":digest(bytes)
+    }]});
+    let identity = digest(&serde_json::to_vec(&manifest)?);
+    let mut sink = execution::prepare_copy(store, target, manifest, &identity)?;
+    sink.file("src/input", bytes)?;
+    let copy = sink.finish()?;
+    let req = runtime::request(store);
+    store
+        .write(move |db| execution::complete_copy(db, &req, &task, &copy))
+        .await?;
+    std::fs::write(root.join("src/input"), b"host-only bytes").unwrap();
+    Ok(session)
+}
+
 #[derive(PartialEq)]
 enum Scenario {
     Close,
@@ -237,6 +275,7 @@ enum Scenario {
     Revoked,
     PrivateAllowed,
     PrivateDenied,
+    Snapshot,
 }
 
 async fn control_observed(peer: &Peer, expected: &str) {
@@ -256,11 +295,23 @@ async fn control_observed(peer: &Peer, expected: &str) {
     .expect("The control message did not reach the synthetic guard");
 }
 
-async fn exercise(store: &Store, peer: Peer, scenario: Scenario) -> Result<()> {
-    let session = create_session(store).await?;
+async fn exercise(
+    store: &Store,
+    peer: Peer,
+    scenario: Scenario,
+    temp: &std::path::Path,
+) -> Result<()> {
+    let session = if scenario == Scenario::Snapshot {
+        captured_session(store, temp).await?
+    } else {
+        create_session(store, None).await?
+    };
     let mut req = Call::new("createMcpServer");
     req.body = json!({"enabled":true,"name":"sample","write_scope":{"scope":"user"},
         "connection":{"transport":"stdio","execution_mode":"isolated","command":"/fixture/tool"}});
+    if scenario == Scenario::Snapshot {
+        req.body["connection"]["cwd"] = json!("/workspace/src");
+    }
     let listener = if matches!(scenario, Scenario::PrivateAllowed | Scenario::PrivateDenied) {
         let endpoint = tokio::net::TcpListener::bind(("127.0.0.1", 0))
             .await
@@ -412,7 +463,18 @@ async fn exercise(store: &Store, peer: Peer, scenario: Scenario) -> Result<()> {
     let log = peer.0.lock().unwrap();
     assert_eq!(log.calls, ["server/discover", "tools/list"]);
     assert!(log.requests.last().unwrap().starts_with("DELETE "));
-    assert_eq!(log.control[0], "READY");
+    if scenario == Scenario::Snapshot {
+        let expected = [
+            format!("D {}", hex::encode("src")),
+            format!("F false 8 {}", hex::encode("src/input")),
+            format!("B {}", hex::encode("snapshot")),
+            "READY".to_owned(),
+        ];
+        assert_eq!(&log.control[..4], &expected);
+        assert!(log.fixture["HostConfig"]["Binds"].is_null());
+    } else {
+        assert_eq!(log.control[0], "READY");
+    }
     Ok(())
 }
 
@@ -432,7 +494,7 @@ async fn run(scenario: Scenario) {
     let result = ENGINE
         .scope(
             Engine::with_connector(Arc::new(peer.clone())),
-            exercise(&store, peer, scenario),
+            exercise(&store, peer, scenario, temp.path()),
         )
         .await;
     store.shutdown().await.unwrap();
@@ -472,4 +534,9 @@ async fn private_egress_reaches_only_the_reviewed_loopback_endpoint() {
 #[tokio::test]
 async fn private_egress_is_denied_when_the_review_does_not_cover_private_addresses() {
     run(Scenario::PrivateDenied).await
+}
+
+#[tokio::test]
+async fn isolated_cwd_and_input_bytes_belong_to_the_reviewed_snapshot() {
+    run(Scenario::Snapshot).await
 }

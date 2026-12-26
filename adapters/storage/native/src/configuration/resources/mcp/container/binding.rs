@@ -1,10 +1,10 @@
 //! Admission reads the user sandbox selection outside the writer. A
 //! workspace, server or tool cannot provide a runtime or a mount path.
 use super::*;
-use crate::{configuration, configuration::document, execution};
-use zeekagent_mcp::container::Settings;
+use crate::{artifacts, configuration, configuration::document, execution};
+use zeekagent_mcp::container::{Inputs, Settings};
 
-pub(in super::super) async fn source(store: &Store, mode: &Value) -> Result<Value> {
+async fn source(store: &Store, mode: &Value) -> Result<Value> {
     if mode != "isolated" {
         return Ok(Value::Null);
     }
@@ -13,6 +13,71 @@ pub(in super::super) async fn source(store: &Store, mode: &Value) -> Result<Valu
         .remove("")
         .ok_or_else(conflict)?;
     Ok(json!({"digest":source.digest,"sandbox":source.doc["settings"]["sandbox"]}))
+}
+
+pub(super) async fn inputs(store: &Store, snapshot: &Value) -> Result<Inputs> {
+    if snapshot.is_null() {
+        return Ok(Inputs {
+            schema_version: 1,
+            ..Default::default()
+        });
+    }
+    let root = store.directory().to_owned();
+    let manifest = snapshot["manifest"].clone();
+    tokio::task::spawn_blocking(move || {
+        let digest = field(&manifest, "digest")?;
+        let size = manifest["byte_length"].as_u64().ok_or_else(forbidden)?;
+        let bytes = artifacts::load_blob(&root, digest, size, 64 * 1024 * 1024)?;
+        let mut inputs: Inputs = serde_json::from_slice(&bytes)?;
+        inputs.directories.sort();
+        Ok(inputs)
+    })
+    .await
+    .map_err(|_| Error::unavailable())?
+}
+
+/// Directory existence belongs to the approved input snapshot. A live
+/// directory created after that snapshot must not satisfy a startup request.
+pub(in super::super) async fn selection(
+    store: &Store,
+    mode: &Value,
+    session: &str,
+    server: &str,
+) -> Result<Value> {
+    let mut selected = source(store, mode).await?;
+    if selected["sandbox"]["enabled"] != true {
+        return Ok(selected);
+    }
+    let session = session.to_owned();
+    let server = server.to_owned();
+    let scope = store
+        .read(move |db| {
+            let workspace = connections::session_workspace(db, &session, true)?;
+            let server = active(db, workspace.as_deref(), &server)?;
+            let config = &server["connection"];
+            if config["transport"] != "stdio" || config["execution_mode"] != "isolated" {
+                return Ok(None);
+            }
+            let cwd = cwd(config)?;
+            if cwd == "/workspace" {
+                return Ok(None);
+            }
+            let ctx = connections::context(db, &server, &session, &json!({"mode":"isolated"}))?;
+            let snapshot = copy(db, &session, workspace.as_deref(), &ctx)?;
+            Ok(Some((cwd, snapshot)))
+        })
+        .await?;
+    if let Some((cwd, snapshot)) = scope {
+        let manifest = inputs(store, &snapshot).await?;
+        let relative = cwd.strip_prefix("/workspace/").ok_or_else(forbidden)?;
+        if !manifest.directories.iter().any(|path| path == relative) {
+            return Err(invalid(
+                "Choose an existing directory in the isolated MCP snapshot.",
+            ));
+        }
+        selected["directory"] = json!({"cwd":cwd,"snapshot":snapshot});
+    }
+    Ok(selected)
 }
 
 fn settings(source: &Value) -> Result<Option<Settings>> {
@@ -147,7 +212,14 @@ pub(in super::super) fn admit(
         return Err(conflict());
     }
     if let Some(configured) = settings(selected)? {
-        return plan(db, server, session, workspace, ctx, &configured);
+        let proposed = plan(db, server, session, workspace, ctx, &configured)?;
+        if proposed["cwd"] != "/workspace"
+            && selected["directory"]
+                != json!({"cwd":proposed["cwd"],"snapshot":proposed["snapshot"]})
+        {
+            return Err(conflict());
+        }
+        return Ok(proposed);
     }
     if required(config, workspace) {
         return Err(unavailable());

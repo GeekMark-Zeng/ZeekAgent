@@ -152,6 +152,17 @@ def startup(client, target, session):
     return queued, resource(client, "/approvals/" + review)
 
 
+@pytest.mark.parametrize("unbound", [False, True])
+def test_a_missing_directory_in_the_approved_copy_cannot_queue_a_startup(tmp_path, unbound):
+    with isolated(tmp_path, unbound=unbound) as (client, session):
+        configure(tmp_path / "profile")
+        if not unbound:
+            (tmp_path / "workspace" / "created-later").mkdir()
+        target = declare(client, command="/usr/bin/tool", cwd="/workspace/created-later")
+        assert connect(client, target, session).status_code == 422
+        assert resource(client, target)["items"] == []
+
+
 @pytest.mark.parametrize("unbound", [True, False])
 def test_the_review_binds_the_image_private_snapshot_and_only_declared_targets(tmp_path, unbound):
     with isolated(tmp_path, unbound=unbound) as (client, session):

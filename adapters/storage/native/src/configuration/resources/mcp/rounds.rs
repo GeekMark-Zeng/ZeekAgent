@@ -254,7 +254,7 @@ pub async fn execute(
 ) -> Result<Progress> {
     let req = Arc::new(req);
     let request = req.clone();
-    let (task, revision, prepared) = store
+    let (task, revision, prepared, startup) = store
         .read(move |db| {
             let mut t = task;
             require_actor(db, &request, &t)?;
@@ -273,11 +273,13 @@ pub async fn execute(
             let history = History::load(db, &t.lease, &t.key, &t.actor)?;
             let name = &t.request.name;
             let args = &t.request.arguments;
+            let mut startup = None;
             let prepared = match tools::ready_mcp(db, &t.lease, name, args)? {
                 Some(tool) => Some((tool, history)),
                 None if history.parent.is_none() && revision.is_none() => {
                     let mut bindings = discovery::disconnected(db, &t.lease, Some(name))?;
                     let binding = bindings.pop().ok_or_else(forbidden)?;
+                    startup = Some(field(&binding.server, "id")?.to_owned());
                     if !zeekagent_mcp::accepts_arguments(&binding.tool["input_schema"], args)
                         .map_err(failure)?
                     {
@@ -289,7 +291,7 @@ pub async fn execute(
                 }
                 None => return Err(forbidden()),
             };
-            Ok((Arc::new(t), revision, prepared))
+            Ok((Arc::new(t), revision, prepared, startup))
         })
         .await?;
     let Some((tool, history)) = prepared else {
@@ -297,8 +299,13 @@ pub async fn execute(
         if stop.cancelled() {
             return Err(forbidden());
         }
-        let selected =
-            container::source(store, &task.lease.configuration["execution_mode"]).await?;
+        let selected = container::selection(
+            store,
+            &task.lease.configuration["execution_mode"],
+            &task.lease.session_id,
+            startup.as_deref().ok_or_else(forbidden)?,
+        )
+        .await?;
         return Ok(Progress::Startup(Startup(task, selected)));
     };
     let mut state = None;

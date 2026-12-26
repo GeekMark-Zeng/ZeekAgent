@@ -5,7 +5,7 @@ mod binding;
 mod launch;
 #[cfg(test)]
 mod tests;
-pub(super) use binding::{admit, refresh_binding, source, verify};
+pub(super) use binding::{admit, refresh_binding, selection, verify};
 pub(super) use launch::{launch, prepare, proposal, recover};
 
 fn engine() -> zeekagent_mcp::container::Engine {

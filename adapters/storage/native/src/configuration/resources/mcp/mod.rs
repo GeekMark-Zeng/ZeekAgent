@@ -264,8 +264,13 @@ pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) 
         .await?;
     refresh(store, owner.as_deref(), None, "mcp").await?;
     if create {
-        req.prepared["mcp_sandbox"] =
-            container::source(store, &req.body["execution_context"]["mode"]).await?;
+        req.prepared["mcp_sandbox"] = container::selection(
+            store,
+            &req.body["execution_context"]["mode"],
+            field(&req.body, "session_id")?,
+            &id,
+        )
+        .await?;
     }
     let read = req.operation.starts_with("list");
     let action = move |db: &Connection| {
