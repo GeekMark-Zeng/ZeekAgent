@@ -451,3 +451,15 @@ The [Windows test](../../tests/benchmarks/test_native_endurance.py) completed 40
 | 40, idle | 115.99 | 92.80 | 56.39 | 91.50 | 14.15 | 219 | 41 |
 
 The counters overlap. The first process held 6.48 MiB more heap allocations and committed 30.05 MiB more heap space at the end than at the first observation. The second held 5.72 MiB more and committed 20.05 MiB more. SQLite and allocated memory both fell after round 35. There was no sustained rise in handles or threads. The data support tracking retained capacity separately from allocations. They cannot establish the absence of a leak. The [historical Python run](stability.md) retained the same process across the service restart and included unrelated load. Its 638.25 seconds are context only. The separate 24-hour replay remains deferred.
+
+<a id="model-route"></a>
+
+### Model discovery on the Windows package · 2026-12-26
+
+| Observation | Evidence |
+| --- | --- |
+| Before the fix | Studio saved the OpenAI connection. Discovery returned no catalog after 21.08 seconds. The native client had disabled implicit proxies and the provider gate rejected every explicit route. A direct, unauthenticated check timed out after 20.02 seconds. The same endpoint through the configured route returned HTTP 401 in 1.24 seconds with no credentials. |
+| After the fix | With the same isolated profile, Studio loaded 95 candidates in 2.33 seconds, including the exact `gpt-6.1-terra` model. Only discovery ran at this point. The previous unknown result is retained separately. |
+| Route policy | [Provider routes](../../adapters/network/native/src/provider.rs) use the host environment or [manual Windows settings](../../adapters/network/system/src/lib.rs). The route is bound to the endpoint, rechecked before key resolution and admission, and pinned across pages. No redirect, automatic retry, certificate override or workspace-supplied proxy. Loopback stays direct. A proven pre-connect discovery failure is distinct from an unconfirmed inference. |
+
+The `b02af7d` package has installer, manifest and server SHA-256 prefixes `b8e61ba37d29`, `43588fe4d27c` and `73edf17a1c73`. All 243 operations matched. Five packaging checks, 44 packaged API cases and a portable launch with 20 local completions passed. The [model transport tests](../../adapters/models/native/tests/transport/routing.rs) include a route change between pages. The earlier candidate also passed three opt-in browser lifecycle tests including loss of the desktop owner and eight [bundled Node tests](../../apps/server/src/runtime/workspace/inputs/bundled_node.rs) covering nested modules, hard links and file boundaries.
