@@ -124,6 +124,73 @@ fn record_package_test(plan: &Plan, process: &mut ProcessReceipt, method: &str) 
     };
 }
 
+fn folder_receipt() -> (Plan, Facts, Value) {
+    let (plan, mut facts, mut report) =
+        package_evidence(PACKAGE, "The saved record survives a CLI restart.");
+    let process = &mut facts.processes[0];
+    process.input_paths = vec!["pkg".into()];
+    record_package_test(&plan, process, "test_cli.Cases.test_reopen");
+    facts
+        .action_digests
+        .insert(process.operation_id.clone(), process.action_digest());
+    report["dependency_paths"] = json!(["pkg"]);
+    report["acceptance_items"][0]["dependency_paths"] = json!(["pkg"]);
+    (plan, facts, report)
+}
+
+#[test]
+fn directory_dependency_binds_only_the_files_in_the_actual_frozen_input() {
+    let (plan, facts, proposal) = folder_receipt();
+    let result = assess(&plan, &facts, proposal.clone()).unwrap();
+    assert_eq!(result.status, Status::Passed, "{:?}", result.reasons());
+    let expected = json!(["pkg/__main__.py", "pkg/store.py", "pkg/tests/test_cli.py"]);
+    assert_eq!(result.original_report["dependency_paths"], expected);
+    assert_eq!(
+        result.original_report["acceptance_items"][0]["dependency_paths"],
+        expected
+    );
+    let exact = assess_explicit(&plan, &facts, result.original_report.clone()).unwrap();
+    assert_eq!(exact.version, result.version);
+    assert_ne!(
+        assess_explicit(&plan, &facts, proposal).unwrap().status,
+        Status::Passed
+    );
+}
+
+#[test]
+fn directory_dependency_cannot_hide_a_revoked_or_changed_leaf() {
+    let (mut plan, facts, proposal) = folder_receipt();
+    plan.readable.remove("pkg/store.py");
+    assert_ne!(
+        assess(&plan, &facts, proposal.clone()).unwrap().status,
+        Status::Passed
+    );
+    plan.readable.insert("pkg/store.py".into());
+    plan.snapshot
+        .manifest
+        .files
+        .insert("pkg/store.py".into(), FileVersion::new(b"changed", false));
+    assert_ne!(
+        assess(&plan, &facts, proposal).unwrap().status,
+        Status::Passed
+    );
+}
+
+#[test]
+fn directory_dependency_does_not_infer_a_parent_from_individual_file_receipts() {
+    let (plan, mut facts, proposal) = folder_receipt();
+    let process = &mut facts.processes[0];
+    process.input_paths = vec!["pkg/__main__.py".into(), "pkg/tests/test_cli.py".into()];
+    record_package_test(&plan, process, "test_cli.Cases.test_reopen");
+    facts
+        .action_digests
+        .insert(process.operation_id.clone(), process.action_digest());
+    assert_ne!(
+        assess(&plan, &facts, proposal).unwrap().status,
+        Status::Passed
+    );
+}
+
 fn package_restart(source: &str, adjust: impl FnOnce(&mut ProcessReceipt)) -> Assessment {
     let (plan, mut facts, report) =
         package_evidence(source, "The saved record survives a CLI restart.");

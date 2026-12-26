@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 mod configured;
+mod dependencies;
 pub use configured::ProjectCommand;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Serialize)]
@@ -673,7 +674,7 @@ pub fn assess(plan: &Plan, facts: &Facts, report: Value) -> Result<Assessment> {
                     })
             })
     });
-    let report = if needs_index {
+    let mut report = if needs_index {
         let catalog = crate::AssertionCatalog::observe(plan, facts, true);
         let report = if plan.isolated
             && plan.requires_process
@@ -687,6 +688,7 @@ pub fn assess(plan: &Plan, facts: &Facts, report: Value) -> Result<Assessment> {
     } else {
         report
     };
+    dependencies::bind(plan, facts, &mut report);
     assess_explicit(plan, facts, report)
 }
 
