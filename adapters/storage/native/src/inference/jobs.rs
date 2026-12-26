@@ -118,6 +118,9 @@ pub(super) fn message(error: &RequestError) -> &'static str {
         _ if error.outcome == Outcome::Unknown => {
             "Model request outcome unknown. Reconcile it before retrying."
         }
+        Failure::DiscoveryConnection => {
+            "Could not connect to the model provider. Check the endpoint and network settings."
+        }
         Failure::Http(401 | 403) => "The provider rejected this credential or model permission.",
         Failure::Http(429) => "The provider is rate limiting this request.",
         Failure::Http(404) => "The configured endpoint or model was not found.",

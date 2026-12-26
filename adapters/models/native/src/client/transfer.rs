@@ -314,7 +314,15 @@ impl<A: Authority> Client<A> {
         let response = tokio::select! {
             biased;
             _=cancel.wait()=>return Err(RequestError::new(Outcome::Unknown,Failure::Cancelled)),
-            response=client.execute(request)=>response.map_err(|e|RequestError::new(Outcome::Unknown,network(e)))?,
+            response=client.execute(request)=>response.map_err(|error| {
+                // Only the connector can prove this catalog page was never sent.
+                // A deadline, cancellation or lost response alone cannot.
+                if access.purpose == Purpose::Discovery && method == "GET" && error.is_connect() {
+                    RequestError::before(Failure::DiscoveryConnection)
+                } else {
+                    RequestError::new(Outcome::Unknown, network(error))
+                }
+            })?,
         };
         let request_id = id(&response);
         if !response.status().is_success() {

@@ -222,6 +222,7 @@ pub enum Failure {
     Authority(Denied),
     Encoding,
     Network,
+    DiscoveryConnection,
     Timeout,
     Cancelled,
     Redirect,
