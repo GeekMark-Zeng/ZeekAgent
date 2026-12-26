@@ -344,3 +344,48 @@ fn another_writable_name_for_an_imported_python_module_prevents_sealing() {
     assert!(service::prepare(e.request()).is_err());
     assert!(!e.marker().exists());
 }
+
+#[cfg(windows)]
+#[test]
+fn a_component_added_after_enumeration_cannot_escape_the_release_check() {
+    let (e, _, new) = install();
+    let first = new.join("MXC-LICENSE.md");
+    let extra = new.join("browser_sdk/late.cjs");
+    // Give the traversal an ordinary later leaf to hash. Detect the exact
+    // transition from enumeration to content verification by share mode.
+    fs::File::create(new.join("wxc-exec.exe"))
+        .unwrap()
+        .set_len(16 * 1024 * 1024)
+        .unwrap();
+    attest(&new, "wxc-exec.exe");
+    let pinned = || match fs::OpenOptions::new().write(true).open(&first) {
+        Ok(_) => false,
+        Err(err) if err.raw_os_error() == Some(32) => true,
+        Err(err) => panic!("The synthetic file was not writable: {err}"),
+    };
+    assert!(!pinned());
+    // A transient probe may itself prevent a pin. Retry only when no pin
+    // or mutation was observed and the old owner remains unaffected.
+    for _ in 0..8 {
+        let result = std::thread::scope(|scope| {
+            let checking = scope.spawn(|| service::prepare(e.request()));
+            while !checking.is_finished() {
+                if pinned() {
+                    fs::write(&extra, b"new component").unwrap();
+                    assert!(pinned(), "The insertion did not occur during verification.");
+                    break;
+                }
+                std::thread::yield_now();
+            }
+            checking.join().unwrap()
+        });
+        if extra.exists() {
+            assert!(result.is_err(), "An unlisted component was accepted.");
+            assert!(!e.marker().exists());
+            assert!(service::status(&e.case.target).is_err());
+            return;
+        }
+        assert!(result.is_err() && !e.marker().exists());
+    }
+    panic!("The inventory never acquired the first synthetic leaf.");
+}

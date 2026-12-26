@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
+    ffi::OsString,
     fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
@@ -132,12 +133,43 @@ fn receipt(root: &Path, role: Role, pins: &mut Vec<File>) -> Result<(String, Val
     Ok((hash(raw), doc))
 }
 
-fn paths(root: &Path, inventory: &mut files::Inventory<'_>) -> Result<BTreeMap<String, PathBuf>> {
+/// A pinned directory can still receive new children. Compare the exact
+/// names and types once after hashing while the directory and file handles
+/// are still held. This needs no second reads of any file contents.
+struct Listing {
+    directory: PathBuf,
+    entries: HashMap<OsString, fs::FileType>,
+}
+
+impl Listing {
+    fn confirm(mut self) -> Result<()> {
+        #[cfg(not(windows))]
+        package::location(&self.directory, false)?;
+        for entry in fs::read_dir(&self.directory).map_err(|_| changed())? {
+            let entry = entry.map_err(|_| changed())?;
+            let ty = entry.file_type().map_err(|_| changed())?;
+            if self.entries.remove(&entry.file_name()) != Some(ty) {
+                return Err(changed());
+            }
+        }
+        if !self.entries.is_empty() {
+            return Err(changed());
+        }
+        Ok(())
+    }
+}
+
+fn paths(
+    root: &Path,
+    inventory: &mut files::Inventory<'_>,
+    listings: &mut Vec<Listing>,
+) -> Result<BTreeMap<String, PathBuf>> {
     let mut pending = vec![root.to_owned()];
     let mut names = BTreeSet::new();
     let mut result = BTreeMap::new();
     while let Some(directory) = pending.pop() {
         inventory.directory(&directory)?;
+        let mut entries = HashMap::new();
         for entry in fs::read_dir(&directory).map_err(|_| changed())? {
             let entry = entry.map_err(|_| changed())?;
             let path = entry.path();
@@ -152,6 +184,7 @@ fn paths(root: &Path, inventory: &mut files::Inventory<'_>) -> Result<BTreeMap<S
                 return Err(changed());
             }
             let ty = entry.file_type().map_err(|_| changed())?;
+            entries.insert(entry.file_name(), ty);
             if ty.is_dir() {
                 pending.push(path);
             } else if ty.is_file() {
@@ -162,6 +195,7 @@ fn paths(root: &Path, inventory: &mut files::Inventory<'_>) -> Result<BTreeMap<S
                 return Err(changed());
             }
         }
+        listings.push(Listing { directory, entries });
     }
     Ok(result)
 }
@@ -202,7 +236,8 @@ fn inventory(
     pins: &mut Vec<File>,
 ) -> Result<(BTreeMap<String, Entry>, BTreeSet<String>)> {
     let mut inventory = files::Inventory::start(root, pins)?;
-    let files = paths(root, &mut inventory)?;
+    let mut listings = Vec::new();
+    let files = paths(root, &mut inventory, &mut listings)?;
     let mut content = BTreeMap::new();
     let mut caches = BTreeSet::new();
     for (name, path) in &files {
@@ -228,6 +263,9 @@ fn inventory(
             content.insert(name.clone(), row);
         }
         inventory.retain(file);
+    }
+    for listing in listings.into_iter().rev() {
+        listing.confirm()?;
     }
     let required = if role == Role::Legacy { OLD } else { NEW };
     if required
