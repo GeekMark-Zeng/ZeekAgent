@@ -65,6 +65,8 @@ class Bridge:
         self.rounds = []
         self.messages = []
         self.tool = None
+        self.arguments = {"record": "sample"}
+        self.on_use = None
         self.next = elicitation()
         self.suspend_at = None
         self.modern = False
@@ -87,7 +89,9 @@ class Bridge:
             if any(m.get("tool_call_id") == "discover" for m in body["messages"]):
                 return response("Unavailable in this session.")
             return response(tool="search_tools", name="discover", query=self.tool["id"], load=True)
-        return response(tool=self.tool["id"], name="ping", record="sample")
+        if self.on_use:
+            self.on_use()
+        return response(tool=self.tool["id"], name="ping", **self.arguments)
 
     def mcp(self, method, path, message):
         assert method == "POST" and path == "/v1"
@@ -247,7 +251,9 @@ class Bridge:
 
 
 @contextmanager
-def sample(tmp_path, suspend_at=None, *, unbound=False, permission="workspace_full"):
+def sample(
+    tmp_path, suspend_at=None, *, unbound=False, permission="workspace_full", workspace_server=False
+):
     bridge = Bridge()
     bridge.suspend_at = suspend_at
     root = None if unbound else tmp_path / "workspace"
@@ -276,7 +282,11 @@ def sample(tmp_path, suspend_at=None, *, unbound=False, permission="workspace_fu
             {
                 "name": "offline",
                 "enabled": True,
-                "write_scope": {"scope": "user"},
+                "write_scope": (
+                    {"scope": "workspace", "workspace_id": first["session"]["workspace_id"]}
+                    if workspace_server
+                    else {"scope": "user"}
+                ),
                 "connection": {
                     "transport": "streamable_http",
                     "url": mcp,
@@ -706,6 +716,8 @@ def test_unbound_remote_tool_cannot_escape_the_approved_session_or_readonly_limi
         unbound=True,
         permission="workspace_readonly" if same_session else "workspace_full",
     ) as b:
+        before = b.wire.copy()
+        (original,) = resource(b.client, b.server + "/connections")["items"]
         if same_session:
             action = post(
                 b.client,
@@ -725,7 +737,21 @@ def test_unbound_remote_tool_cannot_escape_the_approved_session_or_readonly_limi
             )
         path = "/runs/" + action["run_id"] if same_session else run_path(action)
         assert resource(b.client, path, FINAL)["status"] == "succeeded"
-        assert b.rounds == [] and not can_see_tool(b, b.tool["id"])
+        assert b.rounds == [] and b.wire == before
+        connections = resource(b.client, b.server + "/connections")["items"]
+        assert original in connections
+        if same_session:
+            assert connections == [original] and not can_see_tool(b, b.tool["id"])
+        else:
+            assert can_see_tool(b, b.tool["id"])
+            session = action["session"]["id"]
+            (pending,) = [c for c in connections if c["session_id"] == session]
+            assert pending["id"] != original["id"] and pending["job_id"] != original["job_id"]
+            job = resource(b.client, "/jobs/" + pending["job_id"], FINAL)
+            assert job["status"] == "waiting_approval"
+            (review,) = job["approval_ids"]
+            assert resource(b.client, "/approvals/" + review)["job_id"] == pending["job_id"]
+            assert b.wire == before
 
 
 def test_unbound_mode_never_launches_a_local_mcp_process(tmp_path):

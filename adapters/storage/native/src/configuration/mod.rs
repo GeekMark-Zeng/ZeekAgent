@@ -16,7 +16,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) use files::{Change, Scope};
 pub(crate) use history::{import_history, relocate_profile, verify_user_catalog};
-pub(crate) use resources::McpSessions;
 pub(crate) use resources::attach;
 pub use resources::install_address;
 #[cfg(windows)]
@@ -30,6 +29,7 @@ pub(crate) use resources::request_close_session;
 pub(crate) use resources::transfer::{export_workspace, import_workspace, preview_import};
 pub use resources::watch_mcp;
 pub use resources::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
+pub(crate) use resources::{McpSessions, freeze_mcp_catalog, refresh_mcp_catalog};
 pub use resources::{
     allowed_tools, bind_agent, bind_mcp, bind_template, refresh_resources, selected_skills, skills,
     use_skill, verify_selection,

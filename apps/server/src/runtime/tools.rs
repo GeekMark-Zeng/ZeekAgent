@@ -140,6 +140,12 @@ impl Runs {
             return self.observe(frame, proposal, result).await;
         }
         let result = match request {
+            Err(zeekagent_tools::Invalid::Arguments) if proposal.name.starts_with("mcp_tool_") => {
+                Observation::error(
+                    &proposal.name,
+                    "The MCP arguments do not satisfy the frozen schema.",
+                )
+            }
             Err(e) => Observation::error("unavailable", &e.to_string()),
             Ok(Request { name, arguments }) => match name.as_str() {
                 #[cfg(windows)]
@@ -507,28 +513,36 @@ impl Runs {
     ) -> Result<Option<Frame>> {
         let req = call(&self.store, "publishToolResult");
         self.store
-            .write(move |db| {
-                let mut spec = AttemptSpec::tool(&frame.invocation, &frame.cursor.tool_key());
-                // A redirected request can already have a closed dispatch
-                // attempt. Its local message must not emit a second verdict.
-                if !result.value["operation_id"].is_string() {
-                    spec = spec.for_call(&proposal.call_id, &proposal.name);
-                }
-                let registration = execution::begin_attempt(db, &req, &frame.owner, &spec)?;
-                if !registration.created {
-                    return Err(Error::outstanding());
-                }
-                publish(
-                    db,
-                    &req,
-                    frame,
-                    &proposal,
-                    id(&registration.snapshot)?,
-                    result,
-                )
-            })
+            .write(move |db| observe(db, &req, frame, &proposal, result))
             .await
     }
+}
+
+pub(super) fn observe(
+    db: &Connection,
+    req: &Call,
+    frame: Frame,
+    proposal: &ToolCall,
+    result: Observation,
+) -> Result<Option<Frame>> {
+    let mut spec = AttemptSpec::tool(&frame.invocation, &frame.cursor.tool_key());
+    // A redirected request can already have a closed dispatch
+    // attempt. Its local message must not emit a second verdict.
+    if !result.value["operation_id"].is_string() {
+        spec = spec.for_call(&proposal.call_id, &proposal.name);
+    }
+    let registration = execution::begin_attempt(db, req, &frame.owner, &spec)?;
+    if !registration.created {
+        return Err(Error::outstanding());
+    }
+    publish(
+        db,
+        req,
+        frame,
+        proposal,
+        id(&registration.snapshot)?,
+        result,
+    )
 }
 
 pub(super) fn publish(

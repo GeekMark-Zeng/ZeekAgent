@@ -5,6 +5,8 @@ use rusqlite::{OptionalExtension, params};
 use zeekagent_mcp::{Definition, Servers};
 mod catalogue;
 mod connections;
+mod discovery;
+pub(crate) use discovery::freeze_mcp_catalog;
 pub(super) mod oauth;
 pub(in crate::configuration) use oauth::recover as recover_oauth;
 pub mod rounds;

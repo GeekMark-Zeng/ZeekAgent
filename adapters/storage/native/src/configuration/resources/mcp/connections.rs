@@ -213,19 +213,28 @@ fn reuse(db: &Connection, row: &Value, revision: i64, context: &Value) -> Result
 
 pub(super) fn create(db: &Connection, req: &Call, server: &Value) -> Result<Reply> {
     let session = field(&req.body, "session_id")?;
-    let ctx = context(db, server, session, &req.body["execution_context"])?;
+    let row = request(db, req, server, session, &req.body["execution_context"])?;
+    let id = field(server, "id")?;
+    let v = version(&row)?;
+    Ok(Reply::json(201, row).version(v).location(format!(
+        "/api/v1/mcp-servers/{id}/connections?session_id={session}"
+    )))
+}
+
+pub(super) fn request(
+    db: &Connection,
+    req: &Call,
+    server: &Value,
+    session: &str,
+    execution_context: &Value,
+) -> Result<Value> {
+    let ctx = context(db, server, session, execution_context)?;
     let workspace = session_workspace(db, session, true)?;
     let id = field(server, "id")?;
     let previous = get(db, id, session)?;
-    let reply = |row: Value| -> Result<Reply> {
-        let v = version(&row)?;
-        Ok(Reply::json(201, row).version(v).location(format!(
-            "/api/v1/mcp-servers/{id}/connections?session_id={session}"
-        )))
-    };
     let mut row = if let Some(mut row) = previous {
         if reuse(db, &row, version(server)?, &ctx)? {
-            return reply(row);
+            return Ok(row);
         }
         execution::cancel_connection_job(db, req, session, field(&row, "id")?)?;
         next(req, &mut row)?;
@@ -260,7 +269,7 @@ pub(super) fn create(db: &Connection, req: &Call, server: &Value) -> Result<Repl
     row["last_error"] = Value::Null;
     validation::check("McpConnection", &row)?;
     save(db, req, version(server)?, &row, None)?;
-    reply(row)
+    Ok(row)
 }
 
 pub(super) fn close(db: &Connection, req: &Call, server: &Value) -> Result<Reply> {

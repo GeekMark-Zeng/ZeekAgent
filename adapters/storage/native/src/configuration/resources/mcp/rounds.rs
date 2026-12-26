@@ -104,7 +104,42 @@ pub struct Task {
 pub enum Progress {
     Pending,
     Denied(String),
+    Startup(Startup),
     Received(Box<Receipt>),
+}
+
+pub struct Startup(Arc<Task>);
+
+impl Startup {
+    /// The caller commits this job and the local error observation together.
+    /// An interrupted tool step must never turn into an implicit call on retry.
+    pub fn enqueue(self, db: &Connection, req: &Call) -> Result<String> {
+        let task = self.0;
+        let lease = &task.lease;
+        require_actor(db, req, &task)?;
+        if pending_inputs(db, lease)?
+            || effects::registered(db, Owner::Run(lease), &task.key)?.is_some()
+        {
+            return Ok("The MCP request requires a new review.".into());
+        }
+        if lease.workspace_id.is_some() {
+            crate::delegations::guard_keyed(db, lease, &task.actor, &task.request.name, &task.key)?;
+        }
+        let mut matches = discovery::disconnected(db, lease, Some(&task.request.name))?;
+        let Some(binding) = matches.pop() else {
+            return Ok("The frozen MCP tool or server changed. Start a new turn.".into());
+        };
+        if !matches.is_empty() {
+            return Err(conflict());
+        }
+        let context = json!({"mode":lease.configuration["execution_mode"]});
+        let row = connections::request(db, req, &binding.server, &lease.session_id, &context)?;
+        let job = field(&row, "job_id")?;
+        Ok(format!(
+            "MCP is not connected for this session. Review startup job {job} at /api/v1/jobs/{job}. \
+             Retry the tool only after the job succeeds."
+        ))
+    }
 }
 
 enum Body {
@@ -179,7 +214,7 @@ fn answer(db: &Connection, lease: &Lease, op: &Value, form: &Value) -> Result<Op
     Ok(Some(item["input"].clone()))
 }
 
-fn scoped(db: &Connection, req: &Call, task: &Task) -> Result<McpInvocation> {
+fn require_actor(db: &Connection, req: &Call, task: &Task) -> Result<()> {
     execution::validate_lease(db, req, &task.lease)?;
     let actor = execution::get_invocation(db, &task.actor)?;
     if actor["kind"] != "main_agent"
@@ -190,6 +225,11 @@ fn scoped(db: &Connection, req: &Call, task: &Task) -> Result<McpInvocation> {
     {
         return Err(forbidden());
     }
+    Ok(())
+}
+
+fn scoped(db: &Connection, req: &Call, task: &Task) -> Result<McpInvocation> {
+    require_actor(db, req, task)?;
     tools::prepare_mcp(db, &task.lease, &task.request.name, &task.request.arguments)
 }
 
@@ -209,12 +249,37 @@ pub async fn execute(
     let task = Arc::new(task);
     let t = task.clone();
     let request = req.clone();
-    let (tool, history) = store
+    let prepared = store
         .read(move |db| {
-            let tool = scoped(db, &request, &t)?;
-            Ok((tool, History::load(db, &t.lease, &t.key, &t.actor)?))
+            require_actor(db, &request, &t)?;
+            let history = History::load(db, &t.lease, &t.key, &t.actor)?;
+            let name = &t.request.name;
+            let args = &t.request.arguments;
+            match tools::ready_mcp(db, &t.lease, name, args)? {
+                Some(tool) => Ok(Some((tool, history))),
+                None if history.parent.is_none() => {
+                    let mut bindings = discovery::disconnected(db, &t.lease, Some(name))?;
+                    let binding = bindings.pop().ok_or_else(forbidden)?;
+                    if !zeekagent_mcp::accepts_arguments(&binding.tool["input_schema"], args)
+                        .map_err(failure)?
+                    {
+                        return Err(invalid(
+                            "The MCP arguments do not satisfy the frozen schema.",
+                        ));
+                    }
+                    Ok(None)
+                }
+                None => Err(forbidden()),
+            }
         })
         .await?;
+    let Some((tool, history)) = prepared else {
+        refresh(store, task.lease.workspace_id.as_deref(), None, "mcp").await?;
+        if stop.cancelled() {
+            return Err(forbidden());
+        }
+        return Ok(Progress::Startup(Startup(task)));
+    };
     let mut state = None;
     let mut response = None;
     if let Some(previous) = &history.previous {

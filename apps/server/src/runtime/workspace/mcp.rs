@@ -66,6 +66,16 @@ impl Runs {
         let req = call(&self.store, "dispatchMcpRound");
         match mcp_rounds::execute(&self.store, req, task, stop).await? {
             Progress::Pending => Ok(None),
+            Progress::Startup(startup) => {
+                let req = call(&self.store, "requestMcpConnection");
+                self.store
+                    .write(move |db| {
+                        let reason = startup.enqueue(db, &req)?;
+                        let result = Observation::error(&name, &reason);
+                        tools::observe(db, &req, frame, &proposal, result)
+                    })
+                    .await
+            }
             Progress::Denied(reason) => {
                 self.observe(frame, proposal, Observation::error(&name, &reason))
                     .await

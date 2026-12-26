@@ -283,6 +283,9 @@ fn configuration(
         "harness":harness
     });
     crate::verification::configured::templates::freeze(conn, &mut configuration)?;
+    if req.operation != "runWorkflowTurn" {
+        crate::configuration::freeze_mcp_catalog(conn, &mut configuration)?;
+    }
     crate::inference::run::freeze_fallbacks(conn, workspace, &selected, &mut configuration)?;
     Ok((configuration, Some(selected)))
 }

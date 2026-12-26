@@ -72,6 +72,11 @@ pub fn model_schema(schema: &Value) -> Result<Value> {
     checked_schema(schema, true)
 }
 
+/// Validate an approved catalog entry without opening a transport.
+pub fn accepts_arguments(schema: &Value, arguments: &Value) -> Result<bool> {
+    Ok(validator(schema, true)?.is_valid(arguments))
+}
+
 fn checked_schema(schema: &Value, object_only: bool) -> Result<Value> {
     if !schema.is_object() || object_only && schema["type"] != "object" || !local(schema, 0) {
         return Err(Error::Protocol);

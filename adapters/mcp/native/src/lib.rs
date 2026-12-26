@@ -8,7 +8,7 @@ pub mod oauth;
 mod protocol;
 pub use definition::{Definition, Servers, parse, reference, render};
 pub use http::{PreparedHttp, references};
-pub use protocol::{Channel, Pending, Session, model_schema, terminal};
+pub use protocol::{Channel, Pending, Session, accepts_arguments, model_schema, terminal};
 
 pub const LIMIT: usize = 4 * 1024 * 1024;
 

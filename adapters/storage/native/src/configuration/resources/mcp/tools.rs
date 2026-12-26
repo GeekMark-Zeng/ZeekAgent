@@ -78,10 +78,7 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
     while let Some(row) = rows.next()? {
         let name: String = row.get(0)?;
         let tool: Value = serde_json::from_str(&row.get::<_, String>(1)?)?;
-        if !allowed.contains("mcp:*")
-            && !allowed.contains(&name)
-            && !allowed.contains(field(&tool, "qualified_name")?)
-        {
+        if !discovery::permits(&allowed, &tool)? {
             continue;
         }
         let connection: Value = serde_json::from_str(&row.get::<_, String>(2)?)?;
@@ -104,6 +101,10 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
             || tool["id"] != name
             || tool["server_id"] != server_id
             || tool["catalog_digest"] != catalog
+            // A user can connect and enable a new tool in this session while
+            // the run is queued. An existing frozen choice cannot be replaced.
+            || lease.configuration["mcp_catalog"].get(&name).is_some()
+                && !discovery::pinned(&lease.configuration, server, &tool)?
         {
             continue;
         }
@@ -140,13 +141,19 @@ fn candidates(db: &Connection, lease: &Lease, needle: Option<&str>) -> Result<Ve
 
 pub fn mcp_extensions(db: &Connection, lease: &Lease) -> Result<Extensions> {
     let mut set = Extensions::default();
-    for item in candidates(db, lease, None)? {
-        let schema = zeekagent_mcp::model_schema(&item.tool["input_schema"]).map_err(failure)?;
-        let name = field(&item.tool, "id")?.to_owned();
+    let ready = candidates(db, lease, None)?
+        .into_iter()
+        .map(|entry| entry.tool);
+    let disconnected = discovery::disconnected(db, lease, None)?
+        .into_iter()
+        .map(|entry| entry.tool);
+    for tool in ready.chain(disconnected) {
+        let schema = zeekagent_mcp::model_schema(&tool["input_schema"]).map_err(failure)?;
+        let name = field(&tool, "id")?.to_owned();
         let description = format!(
             "{}: {}",
-            field(&item.tool, "qualified_name")?,
-            item.tool["description"].as_str().unwrap_or("")
+            field(&tool, "qualified_name")?,
+            tool["description"].as_str().unwrap_or("")
         );
         set.add(ToolDefinition {
             name,
@@ -165,11 +172,22 @@ pub fn prepare_mcp(
     name: &str,
     args: &Value,
 ) -> Result<McpInvocation> {
+    ready_mcp(db, lease, name, args)?.ok_or_else(forbidden)
+}
+
+pub(super) fn ready_mcp(
+    db: &Connection,
+    lease: &Lease,
+    name: &str,
+    args: &Value,
+) -> Result<Option<McpInvocation>> {
     if !args.is_object() {
         return Err(invalid("Expected MCP arguments."));
     }
     let mut matched = candidates(db, lease, Some(name))?;
-    let row = matched.pop().ok_or_else(forbidden)?;
+    let Some(row) = matched.pop() else {
+        return Ok(None);
+    };
     if !matched.is_empty() {
         return Err(conflict());
     }
@@ -188,7 +206,7 @@ pub fn prepare_mcp(
             .try_into()
             .map_err(|_| conflict())?,
     };
-    Ok(McpInvocation {
+    Ok(Some(McpInvocation {
         proposal,
         target: row.target,
         arguments: args.clone(),
@@ -197,7 +215,7 @@ pub fn prepare_mcp(
         read_only: false,
         reusable: false,
         timeout_seconds: row.timeout,
-    })
+    }))
 }
 
 async fn check(

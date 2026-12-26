@@ -12,7 +12,6 @@ mod skills;
 pub(super) mod transfer;
 
 pub(super) use agents::identity as agent_identity;
-pub(crate) use mcp::McpSessions;
 pub use mcp::bind_mcp;
 pub use mcp::install_address;
 #[cfg(windows)]
@@ -21,6 +20,7 @@ pub(crate) use mcp::request_close_session;
 pub use mcp::rounds as mcp_rounds;
 pub use mcp::watch_mcp;
 pub use mcp::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
+pub(crate) use mcp::{McpSessions, freeze_mcp_catalog};
 pub(super) use mcp::{prune as prune_mcp, recover as recover_mcp};
 pub(crate) use selection::attach;
 pub use selection::{allowed_tools, selected_skills, use_skill, verify_selection};
@@ -337,6 +337,26 @@ pub async fn refresh_resources(
     super::refresh(store, workspace_id).await?;
     refresh(store, workspace_id, user_home, "agent").await?;
     refresh(store, workspace_id, user_home, "skill").await
+}
+
+/// An unseen workspace declaration can mask a user's approved server.
+/// Profiles with no approved tools need no MCP files to admit a conversation.
+pub(crate) async fn refresh_mcp_catalog(store: &Store, workspace: Option<&str>) -> Result<()> {
+    let owner = workspace.map(str::to_owned);
+    let approved = store
+        .read(move |db| {
+            Ok(db.prepare_cached(
+                "SELECT 1 FROM zeek_mcp_tools t JOIN zeek_config_resources r ON t.server_id=r.id
+                 WHERE r.owner IN ('',?) AND r.version=t.server_version AND t.deleted=0
+                   AND json_extract(t.snapshot_json,'$.enabled')=1
+                   AND json_extract(t.snapshot_json,'$.catalog_approved')=1",
+            )?.exists([owner])?)
+        })
+        .await?;
+    if approved {
+        refresh(store, workspace, None, "mcp").await?;
+    }
+    Ok(())
 }
 
 pub fn bind_agent(db: &Connection, workspace: Option<&str>, reference: &str) -> Result<Value> {

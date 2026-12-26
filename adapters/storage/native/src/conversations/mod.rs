@@ -136,6 +136,7 @@ pub async fn refresh_for_admission(
         Err(value) => Ok(Err(value)),
         Ok((request, key, workspace)) => {
             crate::configuration::refresh_resources(store, workspace.as_deref(), None).await?;
+            crate::configuration::refresh_mcp_catalog(store, workspace.as_deref()).await?;
             Ok(Ok((request, key)))
         }
     }
