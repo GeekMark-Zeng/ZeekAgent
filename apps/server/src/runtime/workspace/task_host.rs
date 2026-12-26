@@ -78,10 +78,9 @@ impl TaskHost for Runs {
             "web_search",
             "run_browser",
         ] {
-            if tool == "run_validation" && !self.executable()
+            if !self.local_tool(lease, tool)
                 || tool == "web_search"
                     && lease.configuration["search_binding"]["configured"] != true
-                || tool == "run_browser" && self.browser.available().is_err()
             {
                 continue;
             }

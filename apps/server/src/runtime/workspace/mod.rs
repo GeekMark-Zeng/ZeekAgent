@@ -219,6 +219,19 @@ impl Job {
 }
 
 impl Runs {
+    fn local_tool(&self, lease: &Lease, name: &str) -> bool {
+        match name {
+            "run_validation" => {
+                lease.configuration["execution_mode"] == "trusted_local" && self.executable()
+            }
+            "run_browser" => {
+                lease.configuration["execution_mode"] == "trusted_local"
+                    && self.browser.available().is_ok()
+            }
+            _ => true,
+        }
+    }
+
     pub(super) async fn workspace(
         &self,
         frame: Frame,
@@ -281,6 +294,14 @@ impl Runs {
         remote: Option<String>,
     ) -> Result<Progress> {
         let name = request.name.clone();
+        if matches!(name.as_str(), "run_validation" | "run_browser")
+            && job.owner.configuration["execution_mode"] != "trusted_local"
+        {
+            return Ok(Progress::Skip(Observation::error(
+                &name,
+                "Local verification cannot run in a container-only session.",
+            )));
+        }
         if name == "run_shell" && job.owner.configuration["execution_mode"] != "trusted_local" {
             return Ok(Progress::Skip(Observation::error(
                 &name,

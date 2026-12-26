@@ -26,9 +26,7 @@ impl ReviewHost for Runs {
             "run_validation",
             "run_browser",
         ] {
-            if name == "run_validation" && !self.executable()
-                || name == "run_browser" && self.browser.available().is_err()
-            {
+            if !self.local_tool(lease, name) {
                 continue;
             }
             if permitted

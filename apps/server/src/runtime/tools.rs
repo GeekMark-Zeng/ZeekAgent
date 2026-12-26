@@ -29,8 +29,9 @@ impl Runs {
     pub(super) async fn access(&self, frame: &Frame) -> Result<Access> {
         let owner = frame.owner.clone();
         let req = call(&self.store, "checkToolAccess");
+        let local = owner.configuration["execution_mode"] == "trusted_local";
         let browser =
-            zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
+            local && zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
         #[cfg(windows)]
         let (command, python) = if owner.workspace_id.is_some() {
             let programs = self.programs().await?;
@@ -75,7 +76,7 @@ impl Runs {
                     memory:permission>=zeekagent_security::PermissionLevel::WorkspaceFull,
                     review: workspace,
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
-                    validation: command,
+                    validation: local && command,
                     command,python,
                     single: owner.configuration["harness"]["mode"] == "sim",
                     workspace,

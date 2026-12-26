@@ -33,3 +33,21 @@ def test_no_container_never_falls_back_to_a_workspace_command(tmp_path):
             for body in case.requests
             for item in _tool_messages(body)
         )
+
+
+def test_no_host_validation_in_a_container_only_session(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "sample.js").write_text("console.log('unexpected validation')", encoding="utf-8")
+    args = {"program": "node", "argv": ["sample.js"], "input_paths": ["sample.js"]}
+    with requested(
+        tmp_path, "run_validation", args, harness="standard", execution_mode="isolated"
+    ) as case:
+        resource(case.client, case.path, FINAL)
+        ops = resource(case.client, case.path + "/operations")["items"]
+        assert all(op["normalized_action"].get("adapter") != "run_validation" for op in ops)
+        assert not any(
+            tool["function"]["name"] == "run_validation"
+            for req in case.requests
+            for tool in req.get("tools", [])
+        )
