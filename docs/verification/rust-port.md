@@ -9,6 +9,16 @@ reviewed: 2026-12-26
 
 **The live service has not switched.** These results distinguish candidate components, the legacy baseline and end-to-end release checks. The candidate uses separate data and never mirrors outbound requests.
 
+## Release status · 2026-12-26
+
+| Gate | Evidence and next step |
+| --- | --- |
+| Windows candidate | [Build and compatibility](#windows-gate) · 243 matching operations, old conversations and diffs opened in the application. |
+| Service load | [Same-host pairs](#paired-gate) · 39.20 s to 5.03 s median. [Restart](#restart-gate) · 400/400 completed. |
+| Desktop latency | 20/20 orders completed. At 32 Hz, expansion P95 of 61.7 ms exceeded the 60 ms limit. No exception was applied. |
+| External environments | A clean Windows installation, trusted Azure CLI identity, supported live provider paths, and a linked guard with a real Linux engine still need evidence. Apple Foundation and SpendGuard have separate platform requirements. |
+| Production data | No live activation. Keep the matching old runtime, the original profile, and recovery materials. Any future switch starts with a new consistent export, never this rehearsal copy. |
+
 ## A · Baseline and four prototypes
 
 The reference client and service are at `0da4f39`. Commit `916cacd` freezes the [compatibility inventory](../../evals/scenarios/core-service-v1.json) and instruments the load test. Commit `7d84a2b` introduces six Rust modules. The environment used Windows x64, Rust 1.100.0, Python 3.12.16, Electron 45.7.0 and isolated test directories. Of the 909 legacy Python test files, 801 imported product modules directly. File triage is for planning only and supplies no pass rate.
@@ -390,3 +400,54 @@ The archived profile passed a second foreground check with the `561e8a3b853a` pa
 Access to the 8.1 GB inactive profile took 77.7 seconds before the reader announced readiness. This path verifies the complete projection, files, canonical entity stream, graph, SQLite integrity and foreign keys. It runs before opening the review listener, outside ordinary conversation reads. The [stream encoder](../../adapters/storage/native/src/history/stream.rs) now borrows strings and reuses its buffer across 8,892,661 fragments. With the same archive receipt, one `verify-profile` pair went from 82.427 to 72.162 seconds, with peak working sets of 80,429,056 and 80,662,528 bytes. This single pair cannot separate cache effects. Twelve checks covered corrupt data, missing ownership, reimport and read-only views.
 
 Two production renderers in [the mixed workload](../../tests/benchmarks/native_studio_workload.py) completed 20 read-only orders after five simultaneous calls were released. There were 24 trusted clicks while a 481-message conversation and 80,000-line diff were open. At the reported 32 Hz the median idle frame was 31.3 ms. The original two-frame measurement gave 61.5 ms P95 for expansion, **above 60 ms**, and 61.6 ms for details against 100 ms. Click handling took 6 ms P95, the measured task HTTP calls 1.62 ms P95. There were no long frames. Event Timing measured 96 ms P95 to the next paint. No display setting or timeout was changed.
+
+<a id="windows-gate"></a>
+
+### Final Windows validation for the CLI and history changes · 2026-12-26
+
+For commit `69ea221`, the SHA-256 prefixes are `bf0457bbb922` for the installer, `49ae1cde4691` for the manifest and `e94e41bd5100` for the server. The [inventory](../../evals/scenarios/core-service-v1.json) matched all 243 operations. The package tests, standalone probe, paired upgrade and rollback passed again. The original synthetic profile and cold backup retained their digests.
+
+| What was checked | Result |
+| --- | --- |
+| Foreground desktop | Using a new isolated profile, the service checked the sealed copy in 79.1 seconds during other tests. The `sundial-1220c` assignment opened the correct conversation, seven checkpoints and the `sundial.py` diff. The saved **11 passed and 8 blocked** remained intact. Returning to the goal and exiting worked. |
+| Windows development | Seven host and browser checks passed. Two launcher checks first spent their 45-second window rebuilding Rust. After preparing the runtime, the ordinary and debug launches both passed in a combined 6.62 seconds with the same deadline. The release rebuild itself took 97 seconds. |
+| [Package CLI](../../core/verification/native/tests/cli_entry.rs) | Bind an unambiguous entry, including a package main and an unchanged named script. A second candidate, a renamed interpreter or a different launch cannot prove the entry. Repeating a method via package import and test discovery counts once. |
+| [Keyed retries](../../tests/compatibility/test_native_retry_bindings.py) | A scripted local model and a real Windows execution broker ran seven named methods for a stateful counter. There were seven method-bound launch records. One independent review passed without a repair. Tests change the stored total and check decisions and side effects separately after success and refusal. The old meeting-room coverage and measurement replays still passed their original assertions. |
+| Affected checks | 72/72 across 12 suites, including the counter, sealed browser projects, five workspaces, review closure, workflow acceptance and benchmark reuse. The source policy, command witness and API checks used isolated fixtures. No inference was billed. |
+
+Repeating the mixed workload closed 20/20 orders. At 32 Hz the median idle frame was 31.2 ms, task HTTP P95 was 1.85 ms, content appeared in the DOM at 35.7 ms P95 and details reached the second frame at 61.8 ms P95. The expansion P95 of **61.7 ms remains over the 60 ms target**. The pointer is dispatched immediately after the preceding frame. Both observations require two animation frames. The fixed ceiling needs another run on a suitable display. The 24 event timing samples gave 88 ms P95 to the next paint and zero long frames.
+
+<a id="paired-gate"></a>
+
+### Final paired run on the same host
+
+The `49ae1cde4691` package and baseline each reached 84/84 in the same six-slot sequence with no timeout or change to concurrency. Every run consumed 142 local calls and completed two independent objectives. The earlier comparison above uses the same measurement boundaries.
+
+| Order | Service | s | Writer P95 ms | Claim P95 ms | Peak MiB | Released MiB | Service + browser peak MiB | With driver peak MiB | With driver settled MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1-N | Rust | 5.24 | 121.10 | 44.05 | 115.55 | 104.43 | 1704.78 | 1909.66 | 624.16 |
+| 2-L | Python | 39.20 | 814.16 | 1062.53 | 418.49 | 348.09 | 2010.73 | 2010.73 | 689.88 |
+| 3-L | Python | 39.39 | 766.00 | 1040.29 | 401.51 | 343.91 | 1334.85 | 1334.85 | 681.90 |
+| 4-N | Rust | 5.03 | 125.26 | 55.89 | 114.36 | 108.86 | 1680.65 | 1885.62 | 628.73 |
+| 5-N | Rust | 4.91 | 111.48 | 47.27 | 115.85 | 112.55 | 1678.64 | 1882.40 | 633.07 |
+| 6-L | Python | 38.30 | 739.99 | 870.30 | 390.42 | 342.22 | 2041.63 | 2041.63 | 680.36 |
+| Median | Python | 39.20 | 766.00 | 1040.29 | 401.51 | 343.91 | 2010.73 | 2010.73 | 681.90 |
+| Median | Rust | 5.03 | 121.10 | 47.27 | 115.55 | 108.86 | 1680.65 | 1885.62 | 628.73 |
+
+Medians of elapsed time and claim P95 decreased 87.2% and 95.5%. Queue P95 compares two different populations. Legacy lock acquisitions numbered 3877, 3882, 3877. Native writer jobs numbered 1031 per run. Including the driver, sampled working set fell 6.2% at peak and fell 7.8% at 295–315 ms after the work finished. Native and legacy tree sample counts were 89–95 and 774–799 with maximum gaps of 255.15 and 288.5 ms. Peaks varied across runs. No inference on model service cost or latency follows from local timing.
+
+<a id="restart-gate"></a>
+
+### Forty rounds with one process restart
+
+The [Windows test](../../tests/benchmarks/test_native_endurance.py) completed 400/400 orders. Its 40 timed rounds totaled 111.88 s. The two tests, including a separate screenshot receipt check, took 127.67 s. The 1,653 local requests included 13 simulated rate limits. Replaying the last request after restarting the service at round 20 returned the same objective and issued zero new requests. Both idle periods stayed quiet. Both clean exits passed integrity and foreign key checks, with no browser processes left over.
+
+| Round | Working set MiB | Private commit MiB | Default heap in use MiB | Heap committed MiB | SQLite MiB | Handles | Threads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 97.44 | 72.66 | 49.24 | 67.48 | 10.01 | 222 | 44 |
+| 20, idle | 127.48 | 102.89 | 55.72 | 97.53 | 13.51 | 222 | 41 |
+| 21, new process | 100.94 | 76.40 | 50.67 | 71.45 | 11.81 | 220 | 43 |
+| 35 | 112.80 | 90.74 | 58.22 | 88.95 | 16.44 | 223 | 41 |
+| 40, idle | 115.99 | 92.80 | 56.39 | 91.50 | 14.15 | 219 | 41 |
+
+The counters overlap. The first process held 6.48 MiB more heap allocations and committed 30.05 MiB more heap space at the end than at the first observation. The second held 5.72 MiB more and committed 20.05 MiB more. SQLite and allocated memory both fell after round 35. There was no sustained rise in handles or threads. The data support tracking retained capacity separately from allocations. They cannot establish the absence of a leak. The [historical Python run](stability.md) retained the same process across the service restart and included unrelated load. Its 638.25 seconds are context only. The separate 24-hour replay remains deferred.

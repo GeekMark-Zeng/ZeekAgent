@@ -16,6 +16,8 @@ npm run desktop:dev
 
 Setup runs the client's locked install and Electron setup. It replaces the installed client dependencies. Run it once on checkout or after dependency changes. The first build downloads the locked Node and Cargo dependencies. The assembled runtime includes the native service, supervisor, browser worker, exit monitor, CLI, offline migration tool and browser SDK.
 
+Allow for a Rust rebuild after changing the service. The launcher finishes this step before opening Electron. To time window startup separately, close Studio and run `npm run prepare:sidecar` first. Unchanged builds reuse the verified runtime. A rebuild may take longer than the desktop test's 45-second launch window.
+
 ~~~mermaid
 flowchart LR
   A[Root npm script] --> B[tooling/development]

@@ -16,6 +16,8 @@ npm run desktop:dev
 
 安装命令按客户端锁文件重新安装依赖并准备 Electron，会替换已安装的客户端依赖。首次检出或依赖更新后运行一次。首次构建需要联网下载锁定的 Node 和 Cargo 依赖。内置运行时包含原生服务、服务监管进程、浏览器工作进程、退出监视器、命令行工具、离线迁移工具和浏览器 SDK。
 
+服务端代码有改动时，启动器会在打开 Electron 前重新编译 Rust。单独测窗口启动速度时，请先关闭 Studio，运行 `npm run prepare:sidecar`。输入未变化时会复用已校验的运行时。重新编译可能超过桌面测试的 45 秒窗口启动时限。
+
 ~~~mermaid
 flowchart LR
   A[根目录命令] --> B[tooling/development]
