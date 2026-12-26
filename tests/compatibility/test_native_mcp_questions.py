@@ -158,7 +158,7 @@ class Bridge:
             {
                 "decision": "approve",
                 "grant_scope": "none",
-                "expected_version": ticket["version"],
+                "expected_version": ticket["request_version"],
                 "action_digest": ticket["action_digest"],
             },
             status=200,

@@ -166,6 +166,36 @@ def test_only_confirmed_nonexecution_can_retry_and_it_needs_another_review(tmp_p
         assert not b.rounds
 
 
+def test_renewed_startup_requires_distinct_approval_and_request_versions(tmp_path, monkeypatch):
+    with interrupted(tmp_path, monkeypatch) as (b, job, op):
+        before = b.wire.copy()
+        result = reconcile(b, op, "confirmed_not_executed").raise_for_status().json()
+        assert resume(b, job).status_code == 202
+        waiting = resource(b.client, "/jobs/" + job["id"], FINAL)
+        assert waiting["status"] == "waiting_approval"
+        (review,) = waiting["approval_ids"]
+        path = "/approvals/" + review
+        ticket = resource(b.client, path)
+        assert ticket["operation_id"] == op["id"]
+        assert ticket["request_version"] == result["version"] != ticket["version"]
+        for version in (ticket["version"], ticket["request_version"]):
+            error = post(
+                b.client,
+                path + "/decisions",
+                {
+                    "decision": "approve",
+                    "grant_scope": "none",
+                    "expected_version": version,
+                    "action_digest": ticket["action_digest"],
+                },
+                headers={"If-Match": f'"{version}"'},
+                status=412,
+            )
+            assert error["error"]["code"] == "version_conflict"
+            assert resource(b.client, path) == ticket
+            assert b.wire == before
+
+
 def test_aborting_startup_releases_the_server_but_cannot_resume_the_spent_job(
     tmp_path, monkeypatch
 ):
