@@ -94,11 +94,13 @@ fn usage(db: &Connection, id: &str) -> Result<Value> {
                'details',json_extract(d.value,'$.details')))
             FROM json_each(c.snapshot_json,'$.diagnostics') d
             WHERE json_extract(d.value,'$.code') IN
-             ('context_token_estimate','working_context','project_brief','context_compressed'))
+             ('context_token_estimate','working_context','project_brief','context_compressed')),
+           x.system_tokens, x.tool_tokens, x.conversation_tokens
          FROM zeek_attempts a JOIN zeek_invocations i ON i.id=a.invocation_id AND i.run_id=a.run_id
           LEFT JOIN zeek_usage_records u ON u.attempt_id=a.id AND u.run_id=a.run_id AND u.invocation_id=i.id
           LEFT JOIN zeek_contexts c ON c.attempt_id=a.id AND c.invocation_id=i.id
            AND c.session_id=(SELECT session_id FROM zeek_runs WHERE id=?1)
+          LEFT JOIN zeek_context_costs x ON x.context_id=c.id
          WHERE a.run_id=?1 AND a.kind='model' ORDER BY a.ordinal"
     )?;
     let mut rows = stmt.query([id])?;
@@ -120,7 +122,23 @@ fn usage(db: &Connection, id: &str) -> Result<Value> {
                 .map(|entry| &entry["details"])
                 .unwrap_or(&Value::Null)
         };
-        let estimate = lookup("context_token_estimate");
+        let recorded = lookup("context_token_estimate");
+        // Native captures store estimates alongside the envelope. Historical
+        // diagnostics remain the source for fields not recorded separately.
+        let mut native;
+        let estimate = if let Some(system) = row.get::<_, Option<u64>>(3)? {
+            native = recorded
+                .as_object()
+                .cloned()
+                .map(Value::Object)
+                .unwrap_or_else(|| json!({}));
+            native["system_tokens"] = json!(system);
+            native["tool_tokens"] = json!(row.get::<_, u64>(4)?);
+            native["conversation_tokens"] = json!(row.get::<_, u64>(5)?);
+            &native
+        } else {
+            recorded
+        };
         let activity = activity(estimate);
         overall.observe(&COUNTS, &usage)?;
         estimates.observe(&ESTIMATES, estimate)?;

@@ -26,7 +26,7 @@ async fn partial_counts_and_context_estimates_remain_separate_from_exact_usage()
             for (key,input) in [("first",Some(0)),("second",None)]{
                 let attempt=execution::begin_attempt(db,req,&lease,&AttemptSpec::model(&actor,key,"fixture/model"))?;
                 let id=attempt.snapshot["id"].as_str().unwrap();
-                let ctx=json!({"diagnostics":[
+                let ctx=json!({"id":key,"version":1,"diagnostics":[
                     {"code":"context_token_estimate","details":{"activity":"implementation","tool_tokens":4}},
                     {"code":"working_context","details":{"archived":2,"last_action":"archive","private":"do not emit"}},
                     {"code":"context_compressed","details":{"input_tokens_before":50,"input_tokens_after":21}}
@@ -49,6 +49,53 @@ async fn partial_counts_and_context_estimates_remain_separate_from_exact_usage()
             Ok(())
         }).await
     }).await
+}
+
+#[tokio::test]
+async fn inspected_run_reports_estimates_from_its_own_native_capture() {
+    use zeekagent_models::{Message, ModelRequest};
+    use zeekagent_storage::{context::Capture, inference::run};
+
+    setup(async |svc| {
+        svc.start("Native estimates", None, false).await?;
+        let lease = svc.lease().await?;
+        svc.write(move |db, req| {
+            let actor = actor(db, req, &lease)?;
+            let request = ModelRequest::chat(vec![
+                Message::System("Keep the response brief.".into()),
+                Message::user("Read and describe the log."),
+            ]);
+            let model = run::run_binding(db, &lease)?;
+            let attempt = execution::begin_attempt(
+                db,
+                req,
+                &lease,
+                &AttemptSpec::model(&actor, "native", "fixture/model"),
+            )?;
+            let id = attempt.snapshot["id"].as_str().unwrap();
+            Capture::new(&request)?.record(db, req, &lease, &actor, id, &model)?;
+            let measured =
+                json!({"input_tokens":117,"output_tokens":6,"estimated":false,"source":"provider"});
+            execution::finish_attempt(db, req, &lease, id, "succeeded", Some(measured), None)?;
+            let report = execution::handle(db, &read(&lease.run_id, "getRunMetrics"))?.body;
+            let latest = &report["latest_input"];
+            assert!(
+                latest["system_tokens"].as_u64().is_some_and(|n| n > 0),
+                "{latest}"
+            );
+            assert!(
+                latest["conversation_tokens"]
+                    .as_u64()
+                    .is_some_and(|n| n > 0)
+            );
+            assert_eq!(latest["tool_tokens"], 0);
+            assert_eq!(report["input_estimates"], *latest);
+            assert_eq!(report["usage"]["input_tokens"], 117);
+            Ok(())
+        })
+        .await
+    })
+    .await
 }
 
 #[tokio::test]
