@@ -55,6 +55,7 @@ impl AssertionCatalog {
                 String::new()
             };
             let mut methods = BTreeSet::new();
+            let mut sources = BTreeMap::<&str, Vec<&str>>::new();
             let mut steps = vec![];
             let mut aliases = BTreeSet::new();
             match &proof.proof {
@@ -81,6 +82,7 @@ impl AssertionCatalog {
                         }
                         methods.insert(name);
                         if !abbreviate {
+                            sources.entry(path).or_default().push(name);
                             continue;
                         }
                         if catalog.aliases.len() < MAX_OFFERS {
@@ -108,7 +110,17 @@ impl AssertionCatalog {
                     }
                 }
             }
+            let receipt_only = methods.is_empty() && steps.is_empty();
             let mut row = json!({"process_id":id,"inputs":record.input_paths,"tests":methods,"browser_steps":steps});
+            if !sources.is_empty() {
+                row["test_sources"] = json!(sources);
+            }
+            if receipt_only {
+                row["receipt_only"] = json!(true);
+                row["reason"] = json!(
+                    "Supporting output only. Cite a named assertion from an executed test file or browser step."
+                );
+            }
             if !aliases.is_empty() {
                 row["assertion_refs"] = json!(aliases);
             }

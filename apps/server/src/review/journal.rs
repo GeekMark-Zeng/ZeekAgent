@@ -10,6 +10,8 @@ pub(super) struct Journal<'a> {
     pub invocation: String,
     cancel: &'a Cancellation,
     context: String,
+    original: &'a Materialized,
+    origin: offers::Origin<'a>,
     next: u64,
     repeated: BTreeMap<String, usize>,
 }
@@ -23,16 +25,18 @@ impl<'a> Journal<'a> {
     pub fn new(
         store: &'a Store,
         lease: Arc<Lease>,
-        actor: String,
-        context: String,
+        original: &'a Materialized,
+        origin: offers::Origin<'a>,
         cancel: &'a Cancellation,
     ) -> Self {
         Self {
             store,
             lease,
-            invocation: actor,
+            invocation: original.plan().observer.invocation_id.clone(),
             cancel,
-            context,
+            context: context(original),
+            original,
+            origin,
             next: 0,
             repeated: BTreeMap::new(),
         }
@@ -197,7 +201,7 @@ impl<'a> Journal<'a> {
         let response = match resume {
             Resume::Recorded(reply) => reply,
             Resume::Begin(slot) => {
-                let result = match surface.resolve(tool) {
+                let mut result = match surface.resolve(tool) {
                     Ok(_) => {
                         host.inspect(
                             self.lease.clone(),
@@ -212,6 +216,25 @@ impl<'a> Journal<'a> {
                         json!({"error":"This check is unavailable in the read-only assignment."})
                     }
                 };
+                // Persist the offer alongside this exact step. A resumed reviewer
+                // must not see assertions from later checks as earlier evidence.
+                if project.is_none()
+                    && matches!(tool.name.as_str(), "run_validation" | "run_browser")
+                    && result.get("error").is_none()
+                    && let Some(process) = result["process_id"].as_str()
+                    && let Ok(Some(offer)) = self
+                        .origin
+                        .observe(
+                            self.store,
+                            self.lease.clone(),
+                            self.original,
+                            process,
+                            &self.context,
+                        )
+                        .await
+                {
+                    result["verification"] = offer;
+                }
                 self.settle(slot, json!({"result":result})).await?
             }
         };

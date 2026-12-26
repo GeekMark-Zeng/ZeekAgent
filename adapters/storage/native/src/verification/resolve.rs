@@ -282,6 +282,11 @@ impl Materialized {
         Ok(Some(decision))
     }
 
+    /// The initial read boundary for a follow-up projection within this review.
+    pub fn frozen_request(&self) -> &ReviewRequest {
+        &self.request
+    }
+
     pub fn abbreviations_allowed(&self) -> bool {
         self.abbreviate
     }

@@ -16,6 +16,7 @@ use zeekagent_tools::{Mode, Surface};
 use zeekagent_verification::{digest, parse_submission, submission_schema};
 mod configured;
 mod journal;
+mod offers;
 mod prompt;
 mod workflow;
 pub(crate) use workflow::review as workflow;
@@ -154,12 +155,16 @@ async fn ask(
     host: &impl ReviewHost,
     store: &Store,
     lease: Arc<Lease>,
-    actor: &str,
     view: &Materialized,
     cancel: &Cancellation,
 ) -> Result<Value> {
-    let mut journal =
-        journal::Journal::new(store, lease.clone(), actor.into(), context(view), cancel);
+    let mut journal = journal::Journal::new(
+        store,
+        lease.clone(),
+        view,
+        offers::Origin::Workspace,
+        cancel,
+    );
     let checks = configured::commands(host, &lease, view, &mut journal).await?;
     if view.project_only() {
         return Ok(Value::Null);
@@ -201,13 +206,8 @@ pub(crate) async fn module(
         .collect::<BTreeSet<_>>();
     let tools = Surface::new(Mode::Standard, available.clone(), available)
         .with_tool_timeout(lease.configuration["limits"]["tool_timeout_seconds"].as_u64());
-    let mut journal = journal::Journal::new(
-        store,
-        lease,
-        work.invocation().into(),
-        context(view),
-        cancel,
-    );
+    let mut journal =
+        journal::Journal::new(store, lease, view, offers::Origin::Module(work), cancel);
     if let Some(selected) = work.command() {
         if let Some(args) = selected.as_object() {
             let tool = ToolCall {
@@ -282,7 +282,7 @@ async fn independent(
     }
     let review = resolve(host, store, lease.clone(), actor).await?;
     let expected = context(&review);
-    let submitted = ask(host, store, lease.clone(), actor, &review, cancel).await?;
+    let submitted = ask(host, store, lease.clone(), &review, cancel).await?;
     drop(review);
     if cancel.cancelled() {
         return Err(invalid());

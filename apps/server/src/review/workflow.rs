@@ -45,8 +45,8 @@ async fn ask(
     let mut journal = journal::Journal::new(
         store,
         lease.clone(),
-        task.invocation().into(),
-        context(view),
+        view,
+        offers::Origin::Workflow(task),
         cancel,
     );
     let checks = configured::commands(host, &lease, view, &mut journal).await?;
