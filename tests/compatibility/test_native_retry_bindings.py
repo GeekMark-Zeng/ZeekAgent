@@ -209,17 +209,24 @@ def test_review_uses_the_same_keyed_launch_requirements_as_the_final_verdict(tmp
     assert (project / TEST).read_bytes() == SUITE.encode()
 
 
-@pytest.mark.parametrize("stage", ["first_handoff", "after_repair", "new_package"])
+@pytest.mark.parametrize("stage", ["first_handoff", "after_repair", "new_package", "tests_only"])
 def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
-    delayed = stage != "first_handoff"
+    delayed = stage in {"after_repair", "new_package"}
     script = "counter/launch.py"
     entry = ENTRY if stage == "new_package" else script
     suite = SUITE.replace("__main__.py", entry.split("/")[-1])
     project = tmp_path / "project"
     (project / TEST).parent.mkdir(parents=True)
-    (project / TEST).write_bytes(suite.encode())
+    request = REQUEST
     incomplete = "raise SystemExit(1)\n"
     sources = {script: incomplete if delayed else SOURCES[ENTRY], LIBRARY: SOURCES[LIBRARY]}
+    if stage == "tests_only":
+        request = "Test the existing idempotent Python CLI that rejects changes under the same key."
+        for path, source in sources.items():
+            (project / path).write_bytes(source.encode())
+        sources = {TEST: suite}
+    else:
+        (project / TEST).write_bytes(suite.encode())
     repaired = []
     observed = []
     reviews = []
@@ -299,8 +306,12 @@ def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
 
     with local_model(route(exchange)) as (url, _), native_client(tmp_path / "profile") as client:
         provider(client, url, tools=True)
-        session = begin(client, REQUEST, project, permission_level="workspace_full")
+        session = begin(client, request, project, permission_level="workspace_full")
         run = resource(client, run_path(session), FINAL, seconds=24)
+    if stage == "tests_only":
+        assert (project / script).read_bytes() == SOURCES[ENTRY].encode()
+        assert (project / LIBRARY).read_bytes() == SOURCES[LIBRARY].encode()
+        assert (project / TEST).read_bytes() == suite.encode()
     assert len(observed) == 1 and observed[0]["exit_code"] == 0
     if delayed:
         assert reviews[0].get("entry") is None
