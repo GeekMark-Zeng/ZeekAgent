@@ -4,11 +4,25 @@ use sha2::{Digest, Sha256};
 use zeekagent_context::{View, estimate};
 use zeekagent_models::{Binding, Content, Message, ModelRequest, Parameter};
 
+/// Supplied by the job that builds the input. Never infer a billing category
+/// from message text or from model-generated calls.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Activity {
+    Intent,
+    Implementation,
+    Repair,
+    Verification,
+    Delivery,
+    Agent,
+}
+
 /// Frame the actual projection, including tool definitions and image bytes.
 /// A durable context contains references and a digest, never another copy
 /// of the provider request, generated answers or opaque continuations.
 pub struct Capture {
     summary_digest: Option<String>,
+    estimate: Value,
     messages: Vec<Value>,
     memory: Vec<Value>,
     digest: String,
@@ -49,6 +63,7 @@ impl Capture {
         let mut hash = Sha256::new();
         push(&mut hash, b"zeek.native-input/1");
         let mut history = 0u64;
+        let mut results = 0u64;
         let mut system = 0u64;
         let mut tools = 0u64;
         for msg in &request.messages {
@@ -74,6 +89,7 @@ impl Capture {
                     content,
                     failed,
                 } => {
+                    results = results.saturating_add(n);
                     hash.update([3, u8::from(*failed)]);
                     push(&mut hash, call_id.as_bytes());
                     parts(&mut hash, content);
@@ -109,8 +125,26 @@ impl Capture {
             let size = tool.name.len() + tool.description.len() + schema.len();
             tools = tools.saturating_add((size as u64).div_ceil(3) + 12);
         }
+        // Collect only the public names, never arguments, schemas or contents.
+        // Tool results are a subset of session messages, not an extra charge.
+        let names = request
+            .tools
+            .iter()
+            .map(|tool| tool.name.as_str())
+            .collect::<Vec<_>>();
+        let estimate = json!({
+            "code":"context_token_estimate","severity":"info",
+            "message":"Local input estimate. Message totals include tool results.",
+            "details":{
+                "message_tokens":system.saturating_add(history),"system_tokens":system,
+                "conversation_tokens":history,"tool_result_tokens":results,"tool_tokens":tools,
+                "tool_names":names,"tools_parameter_present":!request.tools.is_empty(),
+                "accounting_scope":"observed_request_estimate_not_provider_usage"
+            }
+        });
         Ok(Self {
             summary_digest: None,
+            estimate,
             messages: Vec::new(),
             memory: Vec::new(),
             digest: format!("sha256:{:x}", hash.finalize()),
@@ -137,6 +171,11 @@ impl Capture {
         self.summary_digest = view.summary_digest.clone();
         self
     }
+    pub fn with_activity(mut self, activity: Activity) -> Self {
+        self.estimate["details"]["activity"] = json!(activity);
+        self
+    }
+
     pub fn with_memory(mut self, items: Vec<Value>) -> Self {
         self.memory = items;
         self
@@ -166,12 +205,18 @@ impl Capture {
             .system
             .saturating_add(self.tools)
             .saturating_add(self.history);
+        let mut diagnostics = vec![self.estimate];
+        if let Some(expected) = &self.summary_digest {
+            summaries::validate(db, &lease.session_id, epoch, expected)?;
+            diagnostics.push(json!({"code":"context_summary_reused","severity":"info",
+                "message":"Verified historical summaries were included as quoted conversation history."}));
+        }
         let mut context = json!({"id":id,"version":v,"session_id":lease.session_id,"context_epoch":epoch,
           "created_at":req.now,"updated_at":req.now,"invocation_id":actor,"attempt_id":attempt,
           "model_ref":model,"context_window_tokens":profile.context_window_tokens,
           "reasoning_effort":profile.reasoning_effort,"max_output_tokens":profile.max_output_tokens,
           "max_input_tokens":profile.input_capacity(profile.max_output_tokens),
-          "kind":"observed","estimated_input_tokens":raw,"input_digest":self.digest,"diagnostics":[],
+          "kind":"observed","estimated_input_tokens":raw,"input_digest":self.digest,"diagnostics":diagnostics,
           "usage":{"estimated":true,"source":"local_estimate","input_tokens":raw},
           "message_ids":self.messages.iter().map(|s|&s["id"]).collect::<Vec<_>>(),"message_sources":self.messages,
           "memory_ids":self.memory.iter().map(|s|&s["id"]).collect::<Vec<_>>(),"memory_sources":self.memory,
@@ -188,11 +233,6 @@ impl Capture {
                     .filter_map(|s| s["name"].as_str())
                     .collect::<Vec<_>>()
             );
-        }
-        if let Some(expected) = &self.summary_digest {
-            summaries::validate(db, &lease.session_id, epoch, expected)?;
-            context["diagnostics"] = json!([{"code":"context_summary_reused","severity":"info",
-                "message":"Verified historical summaries were included as quoted conversation history."}]);
         }
         db.execute("INSERT INTO zeek_contexts(id,version,session_id,invocation_id,attempt_id,context_epoch,snapshot_json)
             VALUES(?,?,?,?,?,?,?)",params![id,v,lease.session_id,actor,attempt,epoch,context.to_string()])?;

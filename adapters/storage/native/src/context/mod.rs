@@ -12,7 +12,7 @@ mod sources;
 pub(crate) use sources::frontier;
 pub(crate) mod summaries;
 mod window;
-pub use capture::Capture;
+pub use capture::{Activity, Capture};
 
 pub(crate) const SCHEMA: &str = include_str!("schema.sql");
 pub const PROJECTED: &[&str] = &["getSessionContextWindow", "compressContext"];

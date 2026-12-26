@@ -4,6 +4,7 @@ use super::*;
 use crate::tasks::TaskHost;
 use std::collections::BTreeSet;
 use zeekagent_model_api::{ModelRequest, ModelResponse};
+use zeekagent_storage::context::Activity;
 use zeekagent_tools::{Mode, Surface};
 
 impl TaskHost for Runs {
@@ -113,7 +114,13 @@ impl TaskHost for Runs {
         key: &str,
         cancel: &Cancellation,
     ) -> Result<ModelResponse> {
-        self.actor_model(lease, invocation, request, key, cancel)
+        // Only the internal task-scope admission uses this operation namespace.
+        let activity = if key.starts_with("scope/") {
+            Activity::Intent
+        } else {
+            Activity::Agent
+        };
+        self.actor_model(lease, invocation, request, key, activity, cancel)
             .await
     }
     async fn inspect(

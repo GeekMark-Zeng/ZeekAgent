@@ -4,6 +4,7 @@ use super::*;
 use crate::review::{ReviewHost, Scope};
 use std::collections::BTreeSet;
 use zeekagent_model_api::{Message, ModelRequest, ModelResponse};
+use zeekagent_storage::context::Activity;
 use zeekagent_tools::{Mode, Surface};
 
 impl ReviewHost for Runs {
@@ -60,8 +61,15 @@ impl ReviewHost for Runs {
         key: &str,
         cancel: &Cancellation,
     ) -> Result<ModelResponse> {
-        self.actor_model(owner, invocation, request, key, cancel)
-            .await
+        self.actor_model(
+            owner,
+            invocation,
+            request,
+            key,
+            Activity::Verification,
+            cancel,
+        )
+        .await
     }
 
     async fn inspect(
@@ -106,6 +114,7 @@ impl Runs {
         invocation: &str,
         request: &ModelRequest,
         key: &str,
+        activity: Activity,
         cancel: &Cancellation,
     ) -> Result<ModelResponse> {
         let _slot = self
@@ -126,7 +135,7 @@ impl Runs {
             .collect::<Vec<_>>();
         let actor = invocation.to_string();
         let req = call(&self.store, "admitChildModel");
-        let observed = zeekagent_storage::context::Capture::new(request)?;
+        let observed = zeekagent_storage::context::Capture::new(request)?.with_activity(activity);
         let record = key.to_owned();
         let (prepared, continuations) = self
             .store

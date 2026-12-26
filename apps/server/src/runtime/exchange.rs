@@ -3,6 +3,7 @@ use execution::Delta;
 use inference::run::{self, Reply};
 use tokio::sync::mpsc;
 use zeekagent_model_api::ModelEvent;
+use zeekagent_storage::context::Activity;
 
 struct FailedResponse {
     owner: Arc<Lease>,
@@ -268,7 +269,15 @@ impl Runs {
             }
             let req = call(&self.store, "prepareGeneration");
             let selected = fallback.take();
+            let activity = if frame.cursor.repair.is_some() {
+                Activity::Repair
+            } else if frame.cursor.reviewed.is_some() {
+                Activity::Delivery
+            } else {
+                Activity::Implementation
+            };
             let observed = zeekagent_storage::context::Capture::new(&input.request)?
+                .with_activity(activity)
                 .sources(&view.view, &input.source_ids)?
                 .with_summaries(view)
                 .with_memory(recall.references.clone());
