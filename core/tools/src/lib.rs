@@ -192,6 +192,7 @@ impl Extensions {
     }
 }
 
+#[derive(Clone)]
 pub struct Request {
     pub name: String,
     pub arguments: Value,
@@ -330,6 +331,16 @@ impl Surface {
                     .filter_map(|(k, v)| self.selected.contains(k).then_some(v))
                     .collect();
                 tool.description="Choose validation for an offline frozen test with input_paths. Workspace commands require explicit target workspace.".into();
+                // The compact alias uses direct argv throughout. Literal shell
+                // syntax belongs to the standard tool, not to validation.
+                if name == "run_shell" {
+                    for keyword in ["oneOf", "if", "then"] {
+                        tool.parameters.remove(keyword);
+                    }
+                    let props = tool.parameters["properties"].as_object_mut().unwrap();
+                    props.remove("command");
+                    props.remove("shell");
+                }
                 tool.parameters["properties"]["target"] = json!({"type":"string","enum":modes});
                 tool.parameters["required"] = match modes.as_slice() {
                     ["workspace"] => json!(["program", "argv", "target"]),
@@ -408,6 +419,12 @@ impl Surface {
                         }
                         "run_validation"
                     } else if target == "workspace" {
+                        if args.get("command").is_some()
+                            || args.get("shell").is_some()
+                            || !args["argv"].is_array()
+                        {
+                            return Err(Invalid::Arguments);
+                        }
                         "run_shell"
                     } else {
                         return Err(Invalid::Selector);

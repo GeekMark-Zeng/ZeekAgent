@@ -3,6 +3,7 @@ pub use atomic::remove_cutover_guard;
 mod files;
 pub mod git;
 mod guard;
+mod host;
 mod job;
 mod launch;
 mod observe;
@@ -45,6 +46,8 @@ struct Image {
     binary: Target,
     sha256: [u8; 32],
     installation: Option<Target>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tools: Vec<host::ScriptTool>,
 }
 
 struct Backend {
@@ -126,6 +129,7 @@ impl Sandbox {
                     binary,
                     sha256,
                     installation,
+                    tools: vec![],
                 },
             );
         }
@@ -141,6 +145,7 @@ impl Sandbox {
                         binary,
                         sha256,
                         installation: None,
+                        tools: vec![],
                     },
                 );
             } else if programs.is_empty() {
@@ -220,35 +225,69 @@ impl Workspace {
         Ok(self)
     }
 
+    fn image<'a>(
+        &'a self,
+        request: &CommandRequest,
+        script: Option<&'a host::Script>,
+    ) -> Result<&'a Image> {
+        match script {
+            Some(script) => Ok(&script.image),
+            None => self
+                .backend
+                .programs
+                .get(&request.program)
+                .ok_or(Error::Invalid("Unregistered program.")),
+        }
+    }
+
     fn capture(&self, request: &CommandRequest, pins: &mut Pins) -> Result<Scope> {
+        self.capture_command(request, self.image(request, None)?, false, pins)
+    }
+
+    fn capture_command(
+        &self,
+        request: &CommandRequest,
+        image: &Image,
+        host: bool,
+        pins: &mut Pins,
+    ) -> Result<Scope> {
         let workspace = pins.directory(&self.root.path)?;
-        let cwd = pins.directory(&paths::inside(&workspace.path, &request.cwd)?)?;
+        let cwd = if host && request.cwd.is_absolute() {
+            pins.directory(&paths::absolute(&request.cwd)?)?
+        } else {
+            pins.directory(&paths::inside(&workspace.path, &request.cwd)?)?
+        };
         let denied = self
             .denied
             .iter()
             .map(|p| pins.directory(&p.path))
             .collect::<Result<Vec<_>>>()?;
-        if workspace != self.root || denied != self.denied || !cwd.path.starts_with(&workspace.path)
+        if workspace != self.root
+            || denied != self.denied
+            || (!host && !cwd.path.starts_with(&workspace.path))
         {
             return Err(Error::Denied(Denial::Changed));
         }
-        let image = self
-            .backend
-            .programs
-            .get(&request.program)
-            .ok_or(Error::Invalid("Unregistered program."))?;
         if denied.iter().any(|p| {
             cwd.path.starts_with(&p.path)
                 || image.binary.path.starts_with(&p.path)
+                || image
+                    .tools
+                    .iter()
+                    .any(|tool| overlaps(&tool.readable, &p.path))
                 || image
                     .installation
                     .as_ref()
                     .is_some_and(|t| overlaps(&t.path, &p.path))
                 || overlaps(&self.backend.windows.path, &p.path)
         }) || image
-            .installation
-            .as_ref()
-            .is_some_and(|t| overlaps(&t.path, &workspace.path))
+            .tools
+            .iter()
+            .any(|tool| overlaps(&tool.readable, &workspace.path))
+            || image
+                .installation
+                .as_ref()
+                .is_some_and(|t| overlaps(&t.path, &workspace.path))
         {
             return Err(Error::Invalid(
                 "The execution boundary overlaps a protected source.",
@@ -264,16 +303,51 @@ impl Workspace {
     /// The caller supplies the real worktree or its authorized snapshot. Discovery and
     /// input closure must take place before registering this directory with the adapter.
     pub fn prepare(&self, request: CommandRequest) -> Result<PreparedCommand> {
+        self.prepare_command(request, None, false)
+    }
+
+    /// Host and script launches are reserved for a reviewed, unrestricted
+    /// workspace command. They cannot be used to execute a validation.
+    pub fn prepare_shell(
+        &self,
+        request: CommandRequest,
+        script: bool,
+        host: bool,
+    ) -> Result<PreparedCommand> {
+        if request.access != Access::WorkspaceWrite {
+            return Err(Error::FileScope);
+        }
+        let image = script
+            .then(|| host::Script::open(&self.backend, &request.program))
+            .transpose()?;
+        self.prepare_command(request, image, host)
+    }
+
+    fn prepare_command(
+        &self,
+        request: CommandRequest,
+        script: Option<host::Script>,
+        host: bool,
+    ) -> Result<PreparedCommand> {
         if !(1..=u32::MAX as u128 - 5000).contains(&request.timeout.as_millis())
             || request.output_limit == 0
         {
             return Err(Error::Invalid("Invalid command timeout or output limit."));
         }
-        let scope = self.capture(&request, &mut Pins::default())?;
-        let image = &self.backend.programs[&request.program];
-        let line = policy::command(&image.binary.path, &request.arguments)?;
+        let image = self.image(&request, script.as_ref())?;
+        let scope = self.capture_command(&request, image, host, &mut Pins::default())?;
+        let line = match &script {
+            Some(script) => script.line(&request)?,
+            None => policy::command(&image.binary.path, &request.arguments)?,
+        };
         let fixed = serde_json::to_vec(&(
-            "workspace-command-v2",
+            if host {
+                "approved-host-v1"
+            } else if script.is_some() {
+                "workspace-script-v1"
+            } else {
+                "workspace-command-v2"
+            },
             policy::MXC_SHA256,
             policy::NODE_STARTUP,
             &self.backend.windows,
@@ -296,13 +370,22 @@ impl Workspace {
                 "run_shell"
             }
             .into(),
-            effect: Effect::WorkspaceCommand { read_only },
-            targets: Targets::AllInside,
-            high_risk: false,
+            effect: if host {
+                Effect::Shell { read_only: false }
+            } else {
+                Effect::WorkspaceCommand { read_only }
+            },
+            targets: if host {
+                Targets::IncludesExternal
+            } else {
+                Targets::AllInside
+            },
+            high_risk: host,
             fingerprint: Sha256::digest(fixed).into(),
         };
         Ok(PreparedCommand {
             snapshot: None,
+            script,
             workspace: self.clone(),
             scope,
             line,
@@ -315,6 +398,7 @@ impl Workspace {
 /// A prepared command is immutable and grants no permission by itself.
 pub struct PreparedCommand {
     snapshot: Option<FrozenInputs>,
+    script: Option<host::Script>,
     workspace: Workspace,
     scope: Scope,
     line: String,
@@ -325,6 +409,15 @@ pub struct PreparedCommand {
 impl PreparedCommand {
     pub fn action(&self) -> &ProposedAction {
         &self.proposed
+    }
+
+    /// Approval text comes from the same pinned image and directory as launch.
+    pub fn host_paths(&self) -> Result<(&Path, &Path)> {
+        if !matches!(self.proposed.effect, Effect::Shell { .. }) {
+            return Err(Error::FileScope);
+        }
+        let image = self.workspace.image(&self.request, self.script.as_ref())?;
+        Ok((&image.binary.path, &self.scope.cwd.path))
     }
 
     /// Execute on a blocking worker. The owner must durably reserve the operation first.
@@ -345,14 +438,27 @@ impl PreparedCommand {
             snapshot.check_owner(grant.binding(), &self.proposed.tool)?;
         }
         let mut pins = Pins::default();
-        if self.workspace.capture(&self.request, &mut pins)? != self.scope {
+        let image = self.workspace.image(&self.request, self.script.as_ref())?;
+        let host = matches!(self.proposed.effect, Effect::Shell { .. });
+        if self
+            .workspace
+            .capture_command(&self.request, image, host, &mut pins)?
+            != self.scope
+        {
             return Err(Error::Denied(Denial::Changed));
         }
         let backend = &self.workspace.backend;
-        let image = &backend.programs[&self.request.program];
-        let file =
-            policy::PolicyFile::create(backend, image, &self.scope, &self.request, &self.line)?;
-        let process = policy::launch(backend, &file.filename)?;
+        let _scratch;
+        let _policy;
+        let process = if host {
+            let (process, scratch) = host::launch(backend, image, &self.scope, &self.line)?;
+            _scratch = scratch;
+            process
+        } else {
+            _policy =
+                policy::PolicyFile::create(backend, image, &self.scope, &self.request, &self.line)?;
+            policy::launch(backend, &_policy.filename)?
+        };
         let binding = grant.binding();
         let launch = LaunchRecord {
             workspace_id: binding.workspace_id.clone(),

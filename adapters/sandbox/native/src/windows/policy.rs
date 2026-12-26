@@ -138,7 +138,7 @@ pub(super) fn probe(backend: &Backend) -> Result<()> {
     Ok(())
 }
 
-fn environment(
+pub(super) fn environment(
     windows: &Path,
     program: &Image,
     scratch: &Path,
@@ -151,6 +151,13 @@ fn environment(
     if let Some(location) = &program.installation {
         let parent = unicode(program.binary.path.parent().ok_or(Error::Unsupported)?)?;
         if parent.contains(';') || !program.binary.path.starts_with(&location.path) {
+            return Err(Error::Invalid("Invalid registered toolchain path."));
+        }
+        path = format!("{parent};{path}");
+    }
+    for tool in program.tools.iter().rev() {
+        let parent = unicode(&tool.directory)?;
+        if parent.contains(';') {
             return Err(Error::Invalid("Invalid registered toolchain path."));
         }
         path = format!("{parent};{path}");
@@ -264,6 +271,7 @@ impl PolicyFile {
         let read_only = request.access == Access::ReadOnly;
         let mut writable = vec![&scratch];
         let mut readable = vec![&backend.windows.path];
+        readable.extend(image.tools.iter().map(|tool| &tool.readable));
         if read_only {
             readable.push(root);
         } else {

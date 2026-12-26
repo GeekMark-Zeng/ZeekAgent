@@ -283,6 +283,36 @@ impl Runs {
                 Err(e) => Err(e),
             };
         }
+        let (review, request) = if name == "run_shell"
+            && effects::host::requested(&request.arguments)
+        {
+            if job.read_only || job.suite_source.is_some() {
+                return Ok(Progress::Skip(Observation::error(
+                    &name,
+                    "A reviewer cannot request host access.",
+                )));
+            }
+            let owner = job.owner.clone();
+            let actor = job.invocation.clone();
+            let key = job.key.clone();
+            let req = call(&self.store, "prepareHostCommand");
+            let call = self
+                .store
+                .read(move |db| effects::host::preflight(db, &req, &owner, &actor, &key, &request))
+                .await;
+            match call {
+                Ok(review) => {
+                    let current = review.request().clone();
+                    (Some(review), current)
+                }
+                Err(e) if matches!(e.status, 400 | 403 | 404 | 409 | 412 | 422) => {
+                    return Ok(Progress::Skip(Observation::error(&name, &e.message)));
+                }
+                Err(e) => return Err(e),
+            }
+        } else {
+            (None, request)
+        };
         let target = match job.target(&self.store, &name).await {
             Ok(target) => target,
             Err(error) if matches!(error.status, 400 | 403 | 404 | 422) => {
@@ -308,7 +338,7 @@ impl Runs {
             }
             Err(e) => return Err(e),
         };
-        self.execute_plan(job, plan, cancel, None).await
+        self.execute_plan(job, plan, cancel, review).await
     }
 
     async fn execute_plan(

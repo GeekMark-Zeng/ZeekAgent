@@ -1,5 +1,5 @@
 //! Resolve a prepared adapter request to a single-use grant under a live run lease.
-use super::{Owner, Plan, approvals, conflict, database_generation, external, start};
+use super::{Owner, Plan, approvals, conflict, database_generation, external, host, start};
 use crate::{
     Call, Error, Result,
     execution::{self, AttemptSpec, Lease},
@@ -109,10 +109,13 @@ fn issue(
     if execution::permission_revision(db, &lease.session_id)? != revision {
         return Err(changed());
     }
-    // The session's workspace_full setting prompts for an external file.
-    // Its hard ceiling is full only for a separately checked main-agent
-    // target. Read-only sessions and narrower roles never enter this path.
-    let limit = if file && automatic == PermissionLevel::WorkspaceFull {
+    let host = host::recorded(op);
+    if host {
+        host::current(db, lease, op)?;
+    }
+    // A separately checked main-agent request can prompt for one external
+    // effect. This never raises the automatic session or mandate permission.
+    let limit = if (file || host) && automatic == PermissionLevel::WorkspaceFull {
         PermissionLevel::Full
     } else {
         automatic
@@ -296,6 +299,7 @@ fn admit_inner(
         &dispatch.target,
         dispatch.key,
     )?;
+    let host = host::validate(&dispatch, review, &scope)?;
     let read_only = dispatch.read_only || actor["kind"] == "command_check";
     let native = format!("sha256:{}", hex::encode(p.fingerprint));
     let tool = match p.tool.as_str() {
@@ -305,6 +309,9 @@ fn admit_inner(
     let mut action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
         "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only,
         "scope_digest":super::digest(&json!(scope))?});
+    if host {
+        host::describe(&mut action, &dispatch.target)?;
+    }
     if let Some(kind) = external_kind {
         action["kind"] = json!(kind);
     }

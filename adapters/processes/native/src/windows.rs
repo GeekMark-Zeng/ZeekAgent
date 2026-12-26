@@ -150,6 +150,28 @@ impl Executor {
         Ok(Prepared(Box::new(kind)))
     }
 
+    /// A command can address the whole working copy. Scoped roles use
+    /// a separately verified snapshot and cannot request this entry point.
+    pub fn prepare_shell(
+        &self,
+        tree: &Worktree,
+        request: CommandRequest,
+        script: bool,
+        host: bool,
+    ) -> Result<Prepared> {
+        if tree.scope != FileScope::default() || request.access != Access::WorkspaceWrite {
+            return Err(Error::FileScope);
+        }
+        let command = self
+            .backend
+            .as_ref()
+            .ok_or(Error::Unsupported)?
+            .workspace(&tree.workspace_id, &tree.root, &tree.denied)?
+            .require_identity(tree.identity)?
+            .prepare_shell(request, script, host)?;
+        Ok(Prepared(Box::new(Kind::Command(command))))
+    }
+
     pub fn prepare(&self, tree: &Worktree, request: Request) -> Result<Prepared> {
         let backend = || self.backend.as_ref().ok_or(Error::Unsupported);
         let inner = match request {
@@ -180,23 +202,20 @@ impl Executor {
                 tree.files()?;
                 Kind::Command(inputs.prepare_validation(backend()?, command)?)
             }
-            Request::Workspace(command) => {
-                // A whole-worktree command cannot enforce per-file restrictions.
-                // Explicitly scoped commands use a private copy with checked publication.
-                if tree.scope != FileScope::default() || command.access != Access::WorkspaceWrite {
-                    return Err(Error::FileScope);
-                }
-                let workspace = backend()?
-                    .workspace(&tree.workspace_id, &tree.root, &tree.denied)?
-                    .require_identity(tree.identity)?;
-                Kind::Command(workspace.prepare(command)?)
-            }
+            Request::Workspace(command) => return self.prepare_shell(tree, command, false, false),
         };
         Ok(Prepared(Box::new(inner)))
     }
 }
 
 impl Prepared {
+    pub fn host_paths(&self) -> Result<(&std::path::Path, &std::path::Path)> {
+        match &*self.0 {
+            Kind::Command(plan) => plan.host_paths(),
+            _ => Err(Error::FileScope),
+        }
+    }
+
     pub fn action(&self) -> &ProposedAction {
         match &*self.0 {
             Kind::Read(plan) => plan.action(),

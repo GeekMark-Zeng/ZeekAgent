@@ -72,9 +72,26 @@ impl Finished {
 fn command(req: &Request, access: CommandAccess) -> native::Result<CommandRequest> {
     let bad = || native::Error::Invalid("Invalid program or arguments.");
     let args = &req.arguments;
+    let (program, arguments) = if let Some(body) = args["command"].as_str() {
+        if req.name != "run_shell" || args["program"].is_string() {
+            return Err(bad());
+        }
+        let shell = match args["shell"].as_str().unwrap_or("default") {
+            "default" | "powershell" => "powershell",
+            "cmd" => "cmd",
+            _ => return Err(bad()),
+        };
+        (shell.to_owned(), vec![body.to_owned()])
+    } else {
+        let args_list = args.get("argv").cloned().unwrap_or_else(|| json!([]));
+        (
+            args["program"].as_str().ok_or_else(bad)?.to_owned(),
+            serde_json::from_value(args_list).map_err(|_| bad())?,
+        )
+    };
     Ok(CommandRequest {
-        program: args["program"].as_str().ok_or_else(bad)?.into(),
-        arguments: serde_json::from_value(args["argv"].clone()).map_err(|_| bad())?,
+        program,
+        arguments,
         cwd: args["cwd"].as_str().unwrap_or(".").into(),
         access,
         timeout: Duration::from_secs(args["timeout_seconds"].as_u64().ok_or_else(bad)?),
@@ -306,7 +323,25 @@ impl Runs {
                     files::translate(&request, path).map_err(message)?
                 }
             };
-            let plan = executor.prepare(&target.tree, raw).map_err(message)?;
+            let plan = match raw {
+                native::Request::Workspace(command) => {
+                    let host = effects::host::requested(&request.arguments);
+                    let script = request.arguments["command"].is_string();
+                    location["program"] = json!(&command.program);
+                    location["cwd"] = json!(&command.cwd);
+                    let prepared = executor
+                        .prepare_shell(&target.tree, command, script, host)
+                        .map_err(message)?;
+                    if host {
+                        let (program, cwd) = prepared.host_paths().map_err(message)?;
+                        location["resolved_program"] = serde_json::to_value(program)?;
+                        location["resolved_cwd"] = serde_json::to_value(cwd)?;
+                    }
+                    Ok(prepared)
+                }
+                _ => executor.prepare(&target.tree, raw),
+            }
+            .map_err(message)?;
             Ok::<_, Error>(Prepared {
                 plan: Engine::Native(plan),
                 request,

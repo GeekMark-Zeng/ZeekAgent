@@ -10,6 +10,7 @@ pub use edits::{ReviewedCall, explain_edit};
 mod catalog;
 pub mod external;
 mod files;
+pub mod host;
 pub(crate) mod job;
 mod ledger;
 pub(crate) mod mcp;

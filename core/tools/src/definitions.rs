@@ -17,6 +17,13 @@ pub(super) fn catalog() -> Vec<Entry> {
     });
     let mut shell = command.clone();
     shell["write_paths"] = json!({"type":"array","items":path,"uniqueItems":true});
+    shell["argv"]["maxItems"] = json!(256);
+    shell["command"] = json!({"type":"string","minLength":1,"maxLength":32768,"pattern":r"\S"});
+    shell["shell"] = json!({"type":"string","enum":["default","powershell","cmd"]});
+    shell["sandbox_permissions"] = json!({"type":"string","enum":["use_default","require_escalated"],
+        "description":"A host command requires a separate one-time review and a justification."});
+    shell["justification"] =
+        json!({"type":"string","minLength":1,"maxLength":2000,"pattern":r"\S"});
     let edit = json!({
         "type":"object","properties":{"old_text":{"type":"string","minLength":1},
         "new_text":text,"replace_all":flag},"additionalProperties":false,"required":["old_text","new_text"]
@@ -127,11 +134,17 @@ pub(super) fn catalog() -> Vec<Entry> {
             },
             &["program", "argv", "input_paths"],
         ),
-        Entry::new(
+        Entry::from_schema(
             "run_shell",
-            "Run an authorized program with explicit arguments in this workspace.",
-            shell,
-            &["program", "argv"],
+            "Use program with argv, or a literal command (PowerShell by default). Runs in workspace isolation unless separately approved.",
+            json!({"type":"object","properties":shell,"additionalProperties":false,
+                "oneOf":[
+                    {"required":["program"],"not":{"required":["command"]},"properties":{"shell":{"const":"default"}}},
+                    {"required":["command"],"not":{"required":["program"]},"properties":{"argv":{"maxItems":0}}}
+                ],
+                "if":{"required":["sandbox_permissions"],"properties":{"sandbox_permissions":{"const":"require_escalated"}}},
+                "then":{"required":["justification"]}
+            }),
         ),
         Entry::new(
             "run_browser",
