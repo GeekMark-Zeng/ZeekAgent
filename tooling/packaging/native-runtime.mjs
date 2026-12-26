@@ -95,8 +95,8 @@ function licenseText(pkg) {
   return header.join("\n");
 }
 
-function notices(root, stage) {
-  const meta = JSON.parse(
+function dependencyGraph(root) {
+  return JSON.parse(
     checked(root, "cargo", [
       "metadata",
       "--locked",
@@ -107,6 +107,28 @@ function notices(root, stage) {
       target,
     ]),
   );
+}
+
+function profileNotice(root) {
+  const folder = join(root, "resources/providers/model-profiles");
+  const sources = ["langchain-openai", "langchain-anthropic"].map((name) => {
+    const entry = JSON.parse(readFileSync(join(folder, name + ".json"), "utf8"));
+    if (entry.package !== name || !/^\d+\.\d+\.\d+$/.test(entry.version))
+      throw new Error("Invalid profile reference origin.");
+    return entry.package + " " + entry.version;
+  });
+  const text = readFileSync(join(folder, "LICENSE"), "utf8");
+  if (!text.startsWith("MIT License") || !text.includes("LangChain, Inc."))
+    throw new Error("The profile reference notice is unavailable.");
+  return [
+    "Model profile data",
+    ...sources,
+    "Derived from https://github.com/sst/models.dev",
+    text,
+  ].join("\n");
+}
+
+export function writeNativeNotices(root, stage, meta) {
   const nodes = new Map(meta.resolve.nodes.map((node) => [node.id, node]));
   const closure = new Set();
   function visit(id) {
@@ -127,6 +149,7 @@ function notices(root, stage) {
     .map(licenseText);
   if (!sections.length)
     throw new Error("The native dependency inventory is empty.");
+  sections.push(profileNotice(root));
   writeFileSync(join(stage, "RUST-NOTICES.txt"), sections.join("\n\n") + "\n");
 }
 
@@ -181,7 +204,7 @@ export function prepareNative(root, stage) {
   }
   copyFileSync(broker, join(stage, "wxc-exec.exe"));
   copyFileSync(join(mxc, "LICENSE.md"), join(stage, "MXC-LICENSE.md"));
-  notices(root, stage);
+  writeNativeNotices(root, stage, dependencyGraph(root));
   const contract = JSON.parse(
     readFileSync(join(root, "contracts/api/openapi/openapi.json"), "utf8"),
   );

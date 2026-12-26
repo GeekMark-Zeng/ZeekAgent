@@ -2,6 +2,8 @@
 //! No discovered entry becomes executable until the user creates a concrete profile.
 use std::collections::{BTreeMap, BTreeSet};
 
+mod reference;
+
 use serde_json::{Value, json};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
@@ -124,6 +126,12 @@ fn created_at(value: &Value) -> Option<String> {
     parsed.format(&Rfc3339).ok()
 }
 
+fn positive(value: &Value) -> Option<u64> {
+    value
+        .as_u64()
+        .filter(|n| (1..=9_007_199_254_740_991).contains(n))
+}
+
 fn observe(def: &ProviderDefinition, row: &Value) -> Option<Value> {
     let route = def.route();
     let name = match route.protocol {
@@ -144,10 +152,6 @@ fn observe(def: &ProviderDefinition, row: &Value) -> Option<Value> {
         Some("chatmistralai") => Some("max_context_length"),
         Some("chatopenrouter") => Some("context_length"),
         _ => None,
-    };
-    let positive = |v: &Value| {
-        v.as_u64()
-            .filter(|n| (1..=9_007_199_254_740_991).contains(n))
     };
     if let Some(n) = capacity.and_then(|key| positive(&row[key])) {
         item["context_window_tokens"] = json!(n);
@@ -238,6 +242,7 @@ fn observe(def: &ProviderDefinition, row: &Value) -> Option<Value> {
     if !fields.is_empty() {
         item["metadata_sources"] = json!([{"kind":"provider","label":"Provider model API","version":null,"fields":fields}]);
     }
+    reference::enrich(def, name, &mut item);
     Some(item)
 }
 
