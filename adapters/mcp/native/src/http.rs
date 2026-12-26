@@ -177,7 +177,8 @@ impl PreparedHttp {
             client,
             target,
             legacy: self.legacy,
-            events,
+            incoming: events.map(Incoming::open),
+            events: None,
             reply: None,
             protocol: None,
             session: None,
@@ -227,6 +228,7 @@ struct Http {
     target: Url,
     legacy: bool,
     events: Option<Events>,
+    incoming: Option<Incoming>,
     reply: Option<Value>,
     protocol: Option<&'static str>,
     session: Option<HeaderValue>,
@@ -336,6 +338,59 @@ impl Channel for Http {
     fn discover_first(&self) -> bool {
         !self.legacy
     }
+    fn background(&self) -> bool {
+        self.incoming.is_some()
+    }
+    fn try_receive(&mut self) -> Result<Option<Value>> {
+        let Some(subscription) = self.incoming.as_mut() else {
+            return Ok(None);
+        };
+        match subscription.queue.try_recv() {
+            Ok(value) => value.map(Some),
+            Err(tokio::sync::mpsc::error::TryRecvError::Empty) => Ok(None),
+            Err(_) => Err(Error::Transport),
+        }
+    }
+    fn watch(&mut self) -> Pending<'_, ()> {
+        Box::pin(async move {
+            if self.legacy || self.session.is_none() {
+                return Ok(());
+            }
+            let response = self
+                .bind(self.client.get(self.target.clone()))
+                .header(header::ACCEPT, "text/event-stream")
+                .send()
+                .await
+                .map_err(|_| Error::Transport)?;
+            if response.status() == StatusCode::METHOD_NOT_ALLOWED {
+                return Ok(());
+            }
+            if response.status() != StatusCode::OK
+                || media(&response) != "text/event-stream"
+                || response.headers().get_all("mcp-session-id").iter().count() > 1
+                || response
+                    .headers()
+                    .get("mcp-session-id")
+                    .is_some_and(|id| Some(id) != self.session.as_ref())
+            {
+                return Err(Error::Protocol);
+            }
+            self.incoming = Some(Incoming::open(Events::new(response)));
+            Ok(())
+        })
+    }
+    fn listen(&mut self, request: Value) -> Pending<'_, Value> {
+        Box::pin(async move {
+            if self.legacy || self.incoming.is_some() || self.protocol != Some(MODERN) {
+                return Err(Error::Protocol);
+            }
+            self.post(request).await?;
+            let mut stream = self.events.take().ok_or(Error::Protocol)?;
+            let ack = stream.message().await?;
+            self.incoming = Some(Incoming::open(stream));
+            Ok(ack)
+        })
+    }
     fn rotate_bearer(&mut self, token: &str) -> Result<()> {
         if self.target.scheme() != "https" || token.is_empty() {
             return Err(Error::Authority);
@@ -354,15 +409,20 @@ impl Channel for Http {
     }
     fn receive(&mut self) -> Pending<'_, Value> {
         Box::pin(async move {
+            if self.legacy {
+                let subscription = self.incoming.as_mut().ok_or(Error::Transport)?;
+                return subscription.queue.recv().await.ok_or(Error::Transport)?;
+            }
             if let Some(value) = self.reply.take() {
                 return Ok(value);
             }
-            let (name, text) = self.events.as_mut().ok_or(Error::Protocol)?.next().await?;
-            if !matches!(name.as_str(), "" | "message") {
-                return Err(Error::Protocol);
-            }
-            let value = zeekagent_domain::strict_json(&text).map_err(|_| Error::Protocol)?;
-            if !self.legacy && value.get("method").is_none() {
+            let value = self
+                .events
+                .as_mut()
+                .ok_or(Error::Protocol)?
+                .message()
+                .await?;
+            if value.get("method").is_none() {
                 self.events = None
             }
             Ok(value)
@@ -370,6 +430,7 @@ impl Channel for Http {
     }
     fn close(&mut self) -> Pending<'_, ()> {
         Box::pin(async move {
+            self.incoming = None;
             if !self.legacy && self.session.is_some() {
                 let response = self
                     .bind(self.client.delete(self.target.clone()))
@@ -392,6 +453,35 @@ impl Channel for Http {
     }
 }
 
+/// A single owned reader keeps split SSE lines intact while the session
+/// handles another request. A full queue applies transport backpressure.
+struct Incoming {
+    queue: tokio::sync::mpsc::Receiver<Result<Value>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Incoming {
+    fn open(mut stream: Events) -> Self {
+        let (sink, queue) = tokio::sync::mpsc::channel(4);
+        let task = tokio::spawn(async move {
+            loop {
+                let value = stream.message().await;
+                let done = value.is_err();
+                if sink.send(value).await.is_err() || done {
+                    return;
+                }
+            }
+        });
+        Self { queue, task }
+    }
+}
+
+impl Drop for Incoming {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
 struct Events {
     stream: Response,
     bytes: Vec<u8>,
@@ -401,6 +491,13 @@ struct Events {
 }
 
 impl Events {
+    async fn message(&mut self) -> Result<Value> {
+        let (name, text) = self.next().await?;
+        if !matches!(name.as_str(), "" | "message") {
+            return Err(Error::Protocol);
+        }
+        zeekagent_domain::strict_json(&text).map_err(|_| Error::Protocol)
+    }
     fn new(stream: Response) -> Self {
         Self {
             stream,

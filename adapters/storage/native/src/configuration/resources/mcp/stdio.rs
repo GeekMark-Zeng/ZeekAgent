@@ -37,6 +37,18 @@ impl Channel for Transport {
     fn discover_first(&self) -> bool {
         true
     }
+    fn background(&self) -> bool {
+        true
+    }
+    fn try_receive(&mut self) -> zeekagent_mcp::Result<Option<Value>> {
+        let Some(bytes) = self.0.poll().map_err(|_| zeekagent_mcp::Error::Transport)? else {
+            return Ok(None);
+        };
+        let line = std::str::from_utf8(&bytes).map_err(|_| zeekagent_mcp::Error::Protocol)?;
+        zeekagent_domain::strict_json(line)
+            .map(Some)
+            .map_err(|_| zeekagent_mcp::Error::Protocol)
+    }
     fn abort(&mut self) -> Pending<'_, ()> {
         Box::pin(async move {
             self.0
@@ -67,11 +79,8 @@ impl Channel for Transport {
     fn receive(&mut self) -> Pending<'_, Value> {
         Box::pin(async move {
             loop {
-                if let Some(bytes) = self.0.poll().map_err(|_| zeekagent_mcp::Error::Transport)? {
-                    let line =
-                        std::str::from_utf8(&bytes).map_err(|_| zeekagent_mcp::Error::Protocol)?;
-                    return zeekagent_domain::strict_json(line)
-                        .map_err(|_| zeekagent_mcp::Error::Protocol);
+                if let Some(value) = self.try_receive()? {
+                    return Ok(value);
                 }
                 tokio::time::sleep(Duration::from_millis(4)).await;
             }

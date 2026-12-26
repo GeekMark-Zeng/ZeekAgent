@@ -144,6 +144,7 @@ struct Scenario {
     control: Vec<String>,
     tool: Vec<Value>,
     proxy: bool,
+    idle: bool,
 }
 #[derive(Default, Clone)]
 struct Fake(Arc<Mutex<Scenario>>);
@@ -203,6 +204,17 @@ impl Fake {
             let guard = path.contains("/attach?");
             if guard {
                 frame(&mut io, &json!({"guard":1})).await?;
+            } else if self.0.lock().unwrap().idle {
+                let notice =
+                    b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n";
+                let output = io.get_mut();
+                output.write_all(&[1, 0, 0]).await?;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                output.write_u8(0).await?;
+                output.write_u32(notice.len() as u32).await?;
+                output.write_all(&notice[..8]).await?;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                output.write_all(&notice[8..]).await?;
             }
             loop {
                 let mut line = String::new();
@@ -364,4 +376,31 @@ async fn the_synthetic_engine_materializes_only_verified_inputs_and_rechecks_the
             .count(),
         1
     );
+}
+
+#[tokio::test]
+async fn idle_stdio_preserves_split_frame_headers_and_payloads_without_a_request() {
+    let fake = Fake::default();
+    fake.0.lock().unwrap().idle = true;
+    let engine = Engine::with_connector(Arc::new(fake.clone()));
+    let policy = Arc::new(Policy(AtomicBool::new(true)));
+    let inputs = Inputs {
+        schema_version: 1,
+        ..Default::default()
+    };
+    let env = Zeroizing::new(vec!["LABEL=only-for-the-child".into()]);
+    let mut tool = engine.start(plan(), inputs, env, policy).await.unwrap();
+    let notice = tokio::time::timeout(Duration::from_secs(1), async {
+        loop {
+            if let Some(value) = tool.try_receive().unwrap() {
+                return value;
+            }
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(notice["method"], "notifications/tools/list_changed");
+    assert!(fake.0.lock().unwrap().tool.is_empty());
+    tool.abort().await.unwrap();
 }

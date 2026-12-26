@@ -100,6 +100,9 @@ impl Session {
         }
         self.protocol = MODERN;
         self.channel.negotiated(MODERN);
+        if result["capabilities"]["tools"]["listChanged"] == true {
+            self.subscribe().await?;
+        }
         Ok(true)
     }
 }

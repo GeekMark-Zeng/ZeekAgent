@@ -239,6 +239,7 @@ impl Engine {
         }
         Ok(Stream {
             socket: response.socket,
+            frame: vec![],
             stderr: LIMIT,
             bytes: vec![],
             offset: 0,
@@ -250,6 +251,7 @@ impl Engine {
 /// messages may cross frame boundaries, and stderr is never model input.
 pub(super) struct Stream {
     socket: Wire,
+    frame: Vec<u8>,
     stderr: usize,
     bytes: Vec<u8>,
     offset: usize,
@@ -282,6 +284,26 @@ impl Stream {
         self.socket.get_mut().flush().await.map_err(transport)
     }
 
+    pub(super) fn try_read(&mut self) -> Result<Option<Value>> {
+        use futures_util::FutureExt;
+        self.read().now_or_never().transpose()
+    }
+
+    /// Polling an idle channel can stop at any byte. Keep partial headers
+    /// and payloads in the channel instead of the temporary read future.
+    async fn fill(&mut self, size: usize) -> Result<()> {
+        while self.frame.len() < size {
+            let data = self.socket.fill_buf().await.map_err(transport)?;
+            if data.is_empty() {
+                return Err(Error::Transport);
+            }
+            let count = data.len().min(size - self.frame.len());
+            self.frame.extend_from_slice(&data[..count]);
+            self.socket.consume(count);
+        }
+        Ok(())
+    }
+
     pub(super) async fn read(&mut self) -> Result<Value> {
         loop {
             if let Some(pos) = self.bytes[self.offset..].iter().position(|b| *b == b'\n') {
@@ -299,34 +321,21 @@ impl Stream {
                 return Err(Error::Limit);
             }
             self.offset = self.bytes.len();
-            let mut frame = [0u8; 8];
-            self.socket
-                .read_exact(&mut frame)
-                .await
-                .map_err(transport)?;
-            if !matches!(frame[0], 1 | 2) || frame[1..4] != [0, 0, 0] {
+            self.fill(8).await?;
+            if !matches!(self.frame[0], 1 | 2) || self.frame[1..4] != [0, 0, 0] {
                 return Err(Error::Protocol);
             }
-            let length = u32::from_be_bytes(frame[4..].try_into().unwrap()) as usize;
+            let length = u32::from_be_bytes(self.frame[4..8].try_into().unwrap()) as usize;
             if length == 0 || length > LIMIT {
                 return Err(Error::Limit);
             }
-            if frame[0] == 2 {
+            self.fill(8 + length).await?;
+            if self.frame[0] == 2 {
                 self.stderr = self.stderr.checked_sub(length).ok_or(Error::Limit)?;
-                let mut sink = tokio::io::sink();
-                let used = tokio::io::copy(&mut (&mut self.socket).take(length as u64), &mut sink)
-                    .await
-                    .map_err(transport)?;
-                if used != length as u64 {
-                    return Err(Error::Transport);
-                }
             } else {
-                self.bytes.resize(self.offset + length, 0);
-                self.socket
-                    .read_exact(&mut self.bytes[self.offset..])
-                    .await
-                    .map_err(transport)?;
+                self.bytes.extend_from_slice(&self.frame[8..]);
             }
+            self.frame.clear();
         }
     }
 }

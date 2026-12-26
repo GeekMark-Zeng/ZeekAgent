@@ -263,6 +263,15 @@ impl Drop for Transport {
 }
 
 impl Channel for Transport {
+    fn background(&self) -> bool {
+        true
+    }
+    fn try_receive(&mut self) -> Result<Option<Value>> {
+        if !self.available() {
+            return Err(Error::Authority);
+        }
+        self.tool.try_read()
+    }
     fn available(&self) -> bool {
         !self.monitor.is_finished()
     }

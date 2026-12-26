@@ -90,7 +90,9 @@ impl Owner {
             let owner = self.clone();
             store.read(move |db| owner.current(db)).await?;
         }
-        if !client.refresh().await.map_err(failure)? {
+        if !client.process_notices().await.map_err(failure)?
+            || !client.refresh().await.map_err(failure)?
+        {
             return Ok(());
         }
         let tools = client.tools().to_vec();

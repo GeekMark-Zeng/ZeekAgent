@@ -3,6 +3,7 @@
 use super::{Error, LIMIT, Result, digest, elicitation};
 use serde_json::{Value, json};
 pub(super) mod discovery;
+mod notifications;
 use discovery::MODERN;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -25,6 +26,21 @@ pub trait Channel: Send {
     }
     fn send(&mut self, request: Value) -> Pending<'_, ()>;
     fn receive(&mut self) -> Pending<'_, Value>;
+    fn background(&self) -> bool {
+        false
+    }
+    fn try_receive(&mut self) -> Result<Option<Value>> {
+        Ok(None)
+    }
+    fn watch(&mut self) -> Pending<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn listen(&mut self, request: Value) -> Pending<'_, Value> {
+        Box::pin(async move {
+            self.send(request).await?;
+            self.receive().await
+        })
+    }
     fn negotiated(&mut self, _protocol: &'static str) {}
     fn close(&mut self) -> Pending<'_, ()> {
         Box::pin(async { Ok(()) })
@@ -49,6 +65,7 @@ pub struct Session {
     protocol: &'static str,
     sequence: u64,
     changed: bool,
+    notices: notifications::Notices,
     tools: Vec<Value>,
     digest: String,
     schema: BTreeMap<String, Validator>,
@@ -157,6 +174,7 @@ impl Session {
             protocol: VERSIONS[0],
             sequence: 0,
             changed: true,
+            notices: notifications::Notices::default(),
             tools: vec![],
             digest: String::new(),
             schema: BTreeMap::new(),
@@ -189,6 +207,9 @@ impl Session {
             .channel
             .send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
             .await?;
+        if answer["capabilities"]["tools"]["listChanged"] == true {
+            session.channel.watch().await?;
+        }
         session.refresh().await?;
         Ok(session)
     }
@@ -216,6 +237,7 @@ impl Session {
     }
 
     async fn signal(&mut self, value: &Value) -> Result<()> {
+        self.notices.validate(value)?;
         let Some(method) = value["method"].as_str() else {
             return Err(Error::Protocol);
         };
@@ -283,6 +305,7 @@ impl Session {
     }
 
     pub async fn refresh(&mut self) -> Result<bool> {
+        self.process_notices().await?;
         self.changed = false;
         let mut definitions = BTreeMap::new();
         let mut cursors = BTreeSet::new();

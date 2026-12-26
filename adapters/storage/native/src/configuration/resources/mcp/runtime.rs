@@ -45,6 +45,7 @@ pub fn install_mcp_sandbox(store: &Store, sandbox: zeekagent_sandbox::Sandbox) -
 pub(super) struct Live {
     installing: std::sync::atomic::AtomicBool,
     isolated: bool,
+    listening: bool,
     pub(super) timeout_seconds: u64,
     pub(super) job: String,
     pub(super) closing: Cancellation,
@@ -108,33 +109,42 @@ pub async fn watch_mcp(
 ) -> Result<()> {
     let mut changes = store.subscribe();
     let mut readers = tokio::task::JoinSet::new();
+    let mut lease = tokio::time::interval(Duration::from_secs(2));
+    lease.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         if *shutdown.borrow() {
             return Ok(());
         }
-        let (idle, leased) = {
+        let (idle, leased, listening) = {
             let live = store.mcp.0.lock().map_err(|_| conflict())?;
-            (live.is_empty(), live.values().any(|item| item.isolated))
+            (
+                live.is_empty(),
+                live.values().any(|item| item.isolated),
+                live.values().any(|item| item.listening),
+            )
         };
-        tokio::select! {
+        let inspect = tokio::select! {
             biased;
-            done=shutdown.changed()=>{if done.is_err()||*shutdown.borrow(){return Ok(())}}
-            _=store.mcp.1.notified()=>{},
-            _=tokio::time::sleep(Duration::from_secs(2)),if leased=>{},
-            event=changes.changed(),if !idle=>{if event.is_err(){return Ok(())}}
+            done=shutdown.changed()=>{if done.is_err()||*shutdown.borrow(){return Ok(())} true},
+            _=store.mcp.1.notified()=>true,
+            _=lease.tick(),if leased=>true,
+            event=changes.changed(),if !idle=>{if event.is_err(){return Ok(())} true},
+            _=tokio::time::sleep(Duration::from_millis(150)),if listening=>false,
+        };
+        if inspect {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            if *shutdown.borrow() {
+                return Ok(());
+            }
+            prune(&store, None).await?;
         }
-        tokio::time::sleep(Duration::from_millis(150)).await;
-        if *shutdown.borrow() {
-            return Ok(());
-        }
-        prune(&store, None).await?;
         while readers.try_join_next().is_some() {}
         let live = store.mcp.0.lock().map_err(|_| conflict())?;
         for (id, actor) in live.iter() {
             if !actor.installing.load(std::sync::atomic::Ordering::Acquire)
                 && !actor.closing.cancelled()
-                && let Ok(channel) = actor.channel.clone().try_lock_owned()
-                && channel.changed()
+                && let Ok(mut channel) = actor.channel.clone().try_lock_owned()
+                && channel.pending_notice()
             {
                 readers.spawn(notifications::observe(
                     store.clone(),
@@ -493,6 +503,7 @@ async fn execute(store: &Store, lease: &JobLease, stop: &Cancellation) -> Result
     let tools = client.tools().to_owned();
     let live = Arc::new(Live {
         isolated,
+        listening: client.background(),
         timeout_seconds: timeout,
         installing: true.into(),
         channel: Arc::new(tokio::sync::Mutex::new(client)),
