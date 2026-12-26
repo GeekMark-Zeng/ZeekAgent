@@ -1,6 +1,7 @@
 """An idle catalog stream belongs to the connection approved for this session."""
 
 import json
+import os
 import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -293,3 +294,63 @@ def test_a_revoked_legacy_target_cannot_receive_another_control_message(tmp_path
         cancel_legacy_call(b)
         assert not b.cancelled_requests and b.methods == previous
         assert b.streams == 1 and len(b.rounds) == 1
+
+
+@pytest.mark.skipif(
+    os.environ.get("ZEEK_NATIVE_WINDOWS") != "1", reason="Requires the Windows broker."
+)
+def test_a_windows_readonly_stdio_subscription_receives_an_idle_catalog_change(tmp_path):
+    from tests.compatibility.test_native_mcp_container import declare, isolated, startup
+
+    server = r"""
+const fs = require("fs");
+const send = value => process.stdout.write(JSON.stringify({jsonrpc:"2.0", ...value}) + "\n");
+let subscription;
+let expanded = false;
+require("readline").createInterface({input:process.stdin}).on("line", raw => {
+    const {method, id, params} = JSON.parse(raw);
+    if (method === "server/discover") {
+        send({id, result:{
+            supportedVersions:["2026-07-28"],
+            capabilities:{tools:{listChanged:true}},
+            resultType:"complete"
+        }});
+    } else if (method === "subscriptions/listen") {
+        subscription = {"io.modelcontextprotocol/subscriptionId":id};
+        send({
+            method:"notifications/subscriptions/acknowledged",
+            params:{_meta:subscription,notifications:params.notifications}
+        });
+        const poll = setInterval(() => {
+            if (fs.existsSync("catalog-change")) {
+                clearInterval(poll);
+                expanded = true;
+                send({method:"notifications/tools/list_changed",params:{_meta:subscription}});
+            }
+        }, 40);
+    } else if (method === "tools/list" && subscription) {
+        const names = expanded ? ["ping", "added"] : ["ping"];
+        send({id, result:{tools:names.map(name => ({name, inputSchema:{type:"object"}}))}});
+    } else {
+        process.exit(2);
+    }
+});
+"""
+    with isolated(tmp_path) as (client, session):
+        target = declare(client, command="node", args=["-e", server])
+        request, review = startup(client, target, session)
+        b = Bridge()
+        b.client, b.session, b.server = client, session, target.removesuffix("/connections")
+        b.approve(review["id"])
+        job = resource(client, "/jobs/" + request["job_id"], FINAL, seconds=20)
+        assert job["status"] == "succeeded", job["diagnostics"]
+        (b.tool,) = resource(client, b.server + "/tools")["items"]
+        b.enable(True)
+        (before,) = connections(b)
+        (tmp_path / "workspace" / "catalog-change").write_text("refresh", encoding="ascii")
+        after = wait_for(b, lambda row: row["version"] > before["version"])
+        assert after["version"] > before["version"] and after["status"] == "ready"
+        assert after["job_id"] == before["job_id"]
+        tools = resource(client, b.server + "/tools")["items"]
+        assert {item["name"] for item in tools} == {"ping", "added"}
+        assert all(not item["catalog_approved"] and not item["enabled"] for item in tools)
