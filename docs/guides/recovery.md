@@ -155,7 +155,22 @@ Once active, open an old task with a retained browser report to check its screen
 | `held` after a write or external effect | Preserve both histories and reconcile the new work. After review, run `& $migrate cutover-resume @pair` on the same native profile. Keep both services stopped while evidence is missing. |
 | Complete observation | `& $migrate cutover-complete @pair` permanently closes automatic rollback. The old writer remains fenced and program updates can resume. Both Studio and standalone services still verify the original directory identity and guard at restart. Keep both intact. |
 
-`npm run prepare:sidecar` checks the default and currently selected isolated profiles before replacing binaries. After an interruption, keep `core-runtime.swap` and rerun the command with Studio closed. Preserve user backups and unrecognized copies. Remove only known obsolete staging copies once verification is complete and recovery no longer depends on them.
+`npm run prepare:sidecar` checks the default and currently selected isolated profiles and the reservations beside the runtime before replacing binaries. During observation, keep both complete packages and every registered repair build outside your workspaces. A standalone development program reserves only its file. After an interruption, keep `core-runtime.swap` and rerun the command with Studio closed. Preserve user backups and unrecognized copies. Remove only known obsolete staging copies once verification is complete and recovery no longer depends on them.
+
+### Migrate again after rollback
+
+If the original service resumed work, stop it cleanly. Repeat the steps above to prepare a current cold copy, assets and complete transfer package. Keep the previous backup, cutover record and retired candidate. New work must come from the same legacy database in its original directory. The tool checks the generation, event position, workspace identities and current backup. Stop if a recovery marker or unfinished restore remains, an identity changed or any required material is unavailable.
+
+On Windows, use `cutover-status` to confirm that the previous registration is `retired` with both `first_write` and `first_effect` unset. If rollback was interrupted, keep both services stopped and retry `cutover-rollback` with the previous binding first. The legacy writer guard and that binding's program reservations must all have been released. Keep `$candidate` set to the original `core-dev.native` or `core.native`. Use the **current** cold copy, transfer package and independently saved manifest digest for `$copy`, `$package` and `$manifest`.
+
+~~~powershell
+$previous = Read-Host 'Saved retired binding_sha256'
+& $migrate cutover-archive --target $candidate --binding-sha256 $previous `
+  --backup-copy $copy --package $package --manifest-sha256 $manifest
+if ($LASTEXITCODE -ne 0) { throw 'Archive verification failed' }
+~~~
+
+Confirm `archived` and check both digests. The entire retired candidate now resides in the adjacent `core-dev.retired\<previous binding digest>` or `core.retired\<previous binding digest>`. Existing archives remain intact. Keep this folder outside all projects. If the response is lost, keep the services stopped and repeat the same command before starting another import. After confirming the archive, run `import` with the current package and repeat review, preparation, verification and activation. The new candidate will have a new review digest and binding. Preserve the earlier directories and backups. Never move or replace an active profile by hand.
 
 ### Approve a repair build during observation
 
@@ -253,5 +268,18 @@ $review = Read-Host 'Verified final review_sha256'
 ~~~
 
 Keep each retired directory and its `restore.pending.json` marker intact. Until the new marker is installed, the original owner retains the work. If activation was interrupted after installing the marker and the candidate is still in review, keep both sides stopped and repeat exactly the same activation. Never remove a marker to reopen a retired writer. After confirming `activated`, start the service against the recovered directory. The Studio profile selection does not change automatically.
+
+### Open an activated recovery in Studio
+
+Keep predecessor services stopped. Use a verified native server and the actual activated recovery directory. Confirm that the retained `native.sqlite3` is present in `$restored`, then start a standalone service.
+
+~~~powershell
+if (!(Test-Path -LiteralPath (Join-Path $restored 'native.sqlite3') -PathType Leaf)) {
+  throw 'The activated database is missing'
+}
+& $server --data-dir $restored --host 127.0.0.1 --port 0
+~~~
+
+Take `endpoint` from this launch's `STUDIO_CORE_READY` output. Use a second terminal to check `/readyz` and `/api/v1/health` at that address as described in [Run CoreService separately](core-service.md). In the Studio connection window, select the external service and enter that loopback address. Verify your workspaces, sessions and checkpoints. External connections lack built-in browser pairing and local adapter inspection. After closing Studio, press Ctrl+C in the service terminal. Check the new endpoint each time you restart.
 
 Before taking ownership, the service checks the full inventory and digests of each retired native profile and any original Studio writer guard. Later starts verify every required guard and check the identity, size, last write time and pending SQLite journals of each retired native database. Early reviews without the file stamp require a full inventory check on each start. A missing or changed predecessor blocks startup. The quick check cannot detect every edit that preserves metadata. Retain the separate authenticated backups.

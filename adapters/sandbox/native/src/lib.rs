@@ -26,9 +26,9 @@ pub use windows::{
     ContainerSeal, ContentHit, DirectoryEntry, DirectoryPin, ExternalTarget, FileRead, FileResult,
     Files, FrozenInputs, ManifestEntry, Mutation, PreparedCommand, PreparedMutation,
     PreparedPreview, PreparedRead, PreparedRemoval, PreparedSearch, PreparedSnapshot,
-    PreparedStdio, PreviewResult, PublishedFile, Sandbox, ScopedCommand, SearchQuery, SearchResult,
-    SnapshotManifest, StdioSession, Workspace, WorkspaceIdentity, capture_git_package, git,
-    remove_cutover_guard, remove_runtime_reservation,
+    PreparedStdio, PreviewResult, PublishedFile, RetiredCandidate, Sandbox, ScopedCommand,
+    SearchQuery, SearchResult, SnapshotManifest, StdioSession, Workspace, WorkspaceIdentity,
+    capture_git_package, git, remove_cutover_guard, remove_runtime_reservation,
 };
 
 /// Registered by the trusted host. An executable alone gives no read access to sibling files.

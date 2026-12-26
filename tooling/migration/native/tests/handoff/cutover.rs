@@ -1,5 +1,8 @@
 use super::*;
 use zeekagent_storage::{Call, history::cutover as service};
+#[cfg(windows)]
+#[path = "cutover/archive.rs"]
+mod archive;
 #[path = "cutover/intake.rs"]
 mod intake;
 #[path = "cutover/ownership.rs"]

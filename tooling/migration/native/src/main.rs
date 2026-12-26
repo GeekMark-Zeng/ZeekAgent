@@ -126,6 +126,18 @@ enum Command {
     CutoverActivate(Bound),
     /// Retire the candidate and release the old writer only if unchanged.
     CutoverRollback(Bound),
+    /// Preserve an already retired Studio candidate before a fresh, separately verified import.
+    #[cfg(windows)]
+    CutoverArchive {
+        #[command(flatten)]
+        binding: Bound,
+        #[arg(long)]
+        backup_copy: PathBuf,
+        #[arg(long)]
+        package: PathBuf,
+        #[arg(long)]
+        manifest_sha256: String,
+    },
     /// Reopen only the same native recovery path after a blocked rollback.
     CutoverResume(Bound),
     /// Approve a repair build for the same native data after a write. Keep the writer on hold.
@@ -361,6 +373,20 @@ fn execute(command: Command) -> Result<Value, Error> {
             cutover::rollback(&binding.target, &binding.binding_sha256)
                 .map_err(stage("cutover_rollback"))
         }
+        #[cfg(windows)]
+        Command::CutoverArchive {
+            binding,
+            backup_copy,
+            package,
+            manifest_sha256,
+        } => cutover::archive(cutover::Archive {
+            target: &binding.target,
+            binding_sha256: &binding.binding_sha256,
+            backup_copy: &backup_copy,
+            package: &package,
+            manifest_sha256: &manifest_sha256,
+        })
+        .map_err(stage("cutover_archive")),
         Command::CutoverResume(binding) => {
             cutover::resume(&binding.target, &binding.binding_sha256)
                 .map_err(stage("cutover_resume"))

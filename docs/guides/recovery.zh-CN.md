@@ -155,7 +155,22 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 | 因新写入或外部效果进入 `held` | 保留两代数据并逐项核对新增工作。核验后用 `& $migrate cutover-resume @pair` 继续同一原生库。无法确认时保持两端停服。 |
 | 正式结束观察 | `& $migrate cutover-complete @pair` 永久关闭自动回退，旧写入者继续停用。此后可以更新程序。Studio 和独立外部服务重启时仍会核对原目录身份和停用标记，必须保留两者。 |
 
-`npm run prepare:sidecar` 会在替换前检查默认目录和当前指定的隔离目录。替换中断时保留 `core-runtime.swap`，停服后重跑装配命令。保留用户备份和不明副本，只有全部核验通过且不再依赖回退时才清理明确废弃的临时副本。
+`npm run prepare:sidecar` 会在替换前检查默认目录、当前指定的隔离目录和程序包旁的占用标记。观察期内，请保留两端完整程序包和所有已登记的修复版，避免把这些位置选作工作区。单独绑定的开发程序只保留对应文件。替换中断时保留 `core-runtime.swap`，停服后重跑装配命令。保留用户备份和不明副本，只有全部核验通过且不再依赖回退时才清理明确废弃的临时副本。
+
+### 回退后再次迁移
+
+若原服务已恢复使用，先正常停服，按[准备旧库和导入包](#准备旧库和导入包)重新制作当前冷备、附件副本和完整导出包。保留前次冷备、切换登记和已退役候选库。新内容须来自原目录内同一份旧数据库。工具会核对代次、事件位置、工作区身份和本次冷备。恢复标记、未完成的恢复、来源身份变化或资料不全时，停止迁移。
+
+在 Windows 上用 `cutover-status` 确认前次登记为 `retired`，且 `first_write` 和 `first_effect` 都为空。若回退中断，保持停服，先用前次绑定重试 `cutover-rollback`。旧库停用标记和该次程序占用标记都须已释放。把 `$candidate` 指向原来的 `core-dev.native` 或 `core.native`，把 `$copy`、`$package`、`$manifest` 设为**本次**冷备、导出包和另存的清单摘要。
+
+~~~powershell
+$previous = Read-Host 'Saved retired binding_sha256'
+& $migrate cutover-archive --target $candidate --binding-sha256 $previous `
+  --backup-copy $copy --package $package --manifest-sha256 $manifest
+if ($LASTEXITCODE -ne 0) { throw 'Archive verification failed' }
+~~~
+
+确认返回 `archived`，并核对两项摘要。程序把整份退役候选保存在同级的 `core-dev.retired\<前次绑定摘要>` 或 `core.retired\<前次绑定摘要>`。已有归档不会被覆盖。归档目录不可用作项目。若响应丢失，在开始下次导入前保持停服，用相同参数重试。确认归档后，使用本次导出包重新执行 `import`，依次核对、登记、验证和激活。新候选将获得新的复核摘要和绑定。保留所有旧目录和备份，切勿手动替换或移动任何活动库。
 
 ### 观察期内核准修复版
 
@@ -253,5 +268,18 @@ $review = Read-Host 'Verified final review_sha256'
 ~~~
 
 保留各代已停用的目录及其中的 `restore.pending.json` 标记。本次标记安装前，运行仍属于原写入端。若激活在写入标记后中断且候选库仍处于复核阶段，保持双方停服，原样重跑同一条激活命令。切勿删除标记重新启用旧写入端。确认 `activated` 后，用恢复目录启动服务。Studio 不会自动切换所选目录。
+
+### 用 Studio 打开已激活的恢复库
+
+保持前序服务停服，使用已核验的原生服务程序和已激活的实际目录。先确认 `$restored` 含有原样保留的 `native.sqlite3`，再单独启动服务。
+
+~~~powershell
+if (!(Test-Path -LiteralPath (Join-Path $restored 'native.sqlite3') -PathType Leaf)) {
+  throw 'The activated database is missing'
+}
+& $server --data-dir $restored --host 127.0.0.1 --port 0
+~~~
+
+从本次 `STUDIO_CORE_READY` 输出取得 `endpoint`，在第二个终端按[独立服务指南](core-service.zh-CN.md)核对该地址的 `/readyz` 和 `/api/v1/health`。在 Studio 的连接窗口选择外部服务，填入该回环地址，检查工作区、会话和检查点。外部连接不提供内置服务的浏览器配对和本地适配器检查。退出 Studio 后，在服务终端用 Ctrl+C 停服。再次启动时核对新的端点。
 
 接管前会完整核对每一代已停用原生库的文件清单与摘要，并核对旧版 Studio 的写入端停用标记。之后每次启动会核对所有必需标记，快速检查各代已停用原生数据库的身份、大小、最后写入时间和 SQLite 未结日志。早期复核记录若缺少文件标记，每次启动都须核验该代的完整文件清单。前序目录缺失或核验不符时启动将被阻止。快速检查无法发现所有保留元数据的改动，请继续单独保管各代经过认证的备份。

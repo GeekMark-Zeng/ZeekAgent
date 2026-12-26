@@ -53,9 +53,20 @@ pub(super) fn stable_program(executable: &Path) -> Result<()> {
 
 pub(crate) fn claim_service(source: PathBuf) -> Result<Profile> {
     let Some(candidate) = target(&source) else {
+        if legacy(&source).is_some()
+            && plain(&source.with_extension("retired"), true)?
+            && !plain(&source.join("native.sqlite3"), false)?
+        {
+            return Err(incompatible());
+        }
         return Profile::claim(source);
     };
     if !plain(&candidate, true)? {
+        // The old writer owns this slot again. Only an offline import may
+        // fill it after archival, even if both former names are now absent.
+        if plain(&source.with_extension("retired"), true)? {
+            return Err(incompatible());
+        }
         let profile = Profile::claim(source)?;
         if plain(&candidate, true)? {
             return Err(incompatible());

@@ -1,5 +1,5 @@
 mod atomic;
-pub use atomic::{remove_cutover_guard, remove_runtime_reservation};
+pub use atomic::{RetiredCandidate, remove_cutover_guard, remove_runtime_reservation};
 mod files;
 pub mod git;
 mod guard;

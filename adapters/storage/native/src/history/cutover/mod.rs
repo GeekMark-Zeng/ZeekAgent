@@ -2,6 +2,10 @@
 //! changes the owner of an existing service directory. Both binaries, the
 //! independent backup, local directory identities and the old event head
 //! are bound before activation. This module never launches another process.
+#[cfg(windows)]
+mod archive;
+#[cfg(windows)]
+pub use archive::{Archive, archive};
 mod files;
 mod monitor;
 mod repair;

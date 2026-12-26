@@ -1,5 +1,8 @@
 //! Publish or unlink an exact open file. Never delete by a path looked up after a failed rename.
 
+mod archive;
+pub use archive::RetiredCandidate;
+
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::mem::{offset_of, size_of};

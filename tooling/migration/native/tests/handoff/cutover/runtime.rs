@@ -63,7 +63,7 @@ fn stage(root: &Path, old: bool) -> PathBuf {
     dir
 }
 
-fn install() -> (Exercise, PathBuf, PathBuf) {
+pub(super) fn install() -> (Exercise, PathBuf, PathBuf) {
     let mut e = Exercise::layout(Some(("core-dev", "core-dev.native")));
     let root = e.case.source.parent().unwrap();
     let old = stage(root, true);

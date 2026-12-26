@@ -49,7 +49,7 @@ pub(super) struct Resource {
     pub path: PathBuf,
     pub bytes: u64,
     pub sha256: String,
-    identity: Value,
+    pub(super) identity: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle: Option<runtime::Bundle>,
 }

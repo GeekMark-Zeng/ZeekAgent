@@ -82,8 +82,10 @@ fn studio_connection(home: &Path) -> PathBuf {
 const STUDIO: &[&str] = &[
     "core",
     "core.native",
+    "core.retired",
     "core-dev",
     "core-dev.native",
+    "core-dev.retired",
     "electron",
     "electron-dev",
     "tmp/browser-previews/electron",
