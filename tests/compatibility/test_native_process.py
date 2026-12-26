@@ -6,7 +6,7 @@ import pytest
 
 from tests.compatibility.native_service import begin, local_model, native_client, provider, resource
 from tests.compatibility.test_native_acceptance import report, reviewer
-from tests.compatibility.test_native_files import _tool_messages
+from tests.compatibility.test_native_files import _scope_request, _tool_messages
 from tests.compatibility.test_native_runtime import FINAL, response, route, run_path
 
 pytestmark = pytest.mark.skipif(
@@ -62,3 +62,96 @@ class Measurement(unittest.TestCase):
         assert list(project.iterdir()) == [project / "test_totals.py"]
         assert run["status"] == "failed"
         assert report(run)["status"] == "blocked"
+
+
+def script_reviews(tmp_path, task, *, strategy="standard", remeasure=False):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "sample.py").write_text("def cost(i): return i * i\n", encoding="utf-8")
+    (project / "benchmark.py").write_text(
+        """import json, time
+from sample import cost
+start = time.perf_counter()
+work = sum(cost(i) for i in range(10000))
+duration = time.perf_counter() - start
+print(json.dumps({"items": work, "duration": duration, "device": "fixture"}))
+""",
+        encoding="utf-8",
+    )
+    measured, references = [], []
+
+    def inspect(request):
+        if scope := _scope_request(request):
+            return scope
+        observer = reviewer(request)
+        outputs = _tool_messages(request)
+        if not outputs:
+            extra = {}
+            if observer and remeasure:
+                extra["remeasure_process_id"] = measured[0]["process_id"]
+            return response(
+                tool="run_validation" if observer else "run",
+                name="observe" if observer else "measure",
+                program="python",
+                argv=["-B", "benchmark.py"],
+                input_paths=["benchmark.py", "sample.py"],
+                timeout_seconds=60 if observer else 120,
+                **extra,
+            )
+        if observer:
+            references.append(outputs[-1])
+            return response(tool="report_missing_evidence", reason="No test assertion.")
+        measured.append(outputs[-1])
+        return response("The benchmark finished.")
+
+    with local_model(route(inspect)) as (endpoint, _), native_client(tmp_path / "native") as client:
+        provider(client, endpoint, tools=True)
+        first = begin(client, task, project, verification_strategy=strategy)
+        run = resource(client, run_path(first), FINAL, seconds=24)
+        assert measured and references, (run["status"], run.get("reason"))
+        source = measured[0]
+        processes = resource(client, run_path(first) + "/processes")["items"]
+        assert source["new_process_started"] is True and source["exit_code"] == 0
+        assert report(run)["status"] == "blocked"
+        return source, references, processes
+
+
+def test_script_measurement_is_only_a_reference_during_collection(tmp_path):
+    source, references, processes = script_reviews(
+        tmp_path, "Run the benchmark and verify the result."
+    )
+    assert [row["id"] for row in processes] == [source["process_id"]]
+    for observed in references:
+        assert observed.get("reused_measurement") is True, observed
+        assert observed["new_process_started"] is False
+        assert observed["process_id"] == source["process_id"]
+        assert observed["source_operation_id"] == source["operation_id"]
+        assert observed["stdout"] == source["stdout"]
+        assert "stdout_artifact_id" not in observed
+        assert "stderr_artifact_id" not in observed
+
+
+@pytest.mark.parametrize(
+    ("task", "options"),
+    [
+        ("Run the benchmark and verify the result.", {"remeasure": True}),
+        ("Run the benchmark and verify the result.", {"strategy": "goal"}),
+        ("Each reviewer must run this benchmark independently.", {}),
+    ],
+)
+def test_mandatory_script_executions_each_keep_their_own_process(tmp_path, task, options):
+    source, references, processes = script_reviews(tmp_path, task, **options)
+    assert len(processes) == 1 + len(references)
+    for observed in references:
+        assert observed["new_process_started"] is True
+        assert observed["process_id"] != source["process_id"]
+
+
+def test_required_independent_review_needs_its_own_measurement(tmp_path):
+    source, references, processes = script_reviews(
+        tmp_path, "Run the database transaction benchmark and verify the result."
+    )
+    assert references[0].get("reused_measurement") is True
+    assert references[-1]["new_process_started"] is True
+    assert references[-1]["process_id"] != source["process_id"]
+    assert len(processes) == 2

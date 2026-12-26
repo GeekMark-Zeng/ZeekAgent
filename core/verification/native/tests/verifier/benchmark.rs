@@ -16,6 +16,258 @@ fn select(
     )
 }
 
+const SCRIPT: &str = r#"import json
+import time
+from order import save
+
+def main():
+    started = time.perf_counter()
+    completed = sum(save(i) for i in range(800))
+    duration = time.perf_counter() - started
+    print(json.dumps({"count": completed, "latency": duration, "machine": "test"}))
+
+if __name__ == "__main__":
+    main()
+"#;
+
+fn script_sample(source: &str, stdout: &str) -> (Plan, Facts, Value) {
+    let (mut plan, mut facts, _) = execution();
+    let script = "bench/throughput.py";
+    plan.snapshot.manifest.directories.insert("bench".into());
+    for (path, code) in [
+        ("bench/order.py", "def save(i): return True\n"),
+        (script, source),
+    ] {
+        plan.snapshot
+            .manifest
+            .files
+            .insert(path.into(), FileVersion::new(code.as_bytes(), false));
+        facts.sources.insert(path.into(), code.into());
+        plan.readable.insert(path.into());
+    }
+    let process = &mut facts.processes[0];
+    process.input_paths = vec![script.into(), "bench/order.py".into()];
+    process.arguments = json!({
+        "program":"python", "argv":["-B","throughput.py"], "cwd":"bench",
+        "input_paths":process.input_paths,"timeout_seconds":120
+    });
+    process.command_digest = digest(&process.arguments);
+    process.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&process.input_paths)
+        .unwrap()
+        .digest();
+    process.capture_digest = digest(&json!([
+        "closed-capture/1",
+        plan.snapshot.capture_digest,
+        process.input_paths
+    ]));
+    process.elapsed_ms = Some(23_125);
+    process.output = ExecutionOutput::Command {
+        stdout: stdout.into(),
+        stdout_digest: bytes_digest(stdout.as_bytes()),
+        stderr: String::new(),
+        stderr_digest: bytes_digest(b""),
+        launch_refs: Default::default(),
+        complete: true,
+    };
+    facts.reusable.insert(process.process_id.clone());
+    facts
+        .current_views
+        .insert(process.operation_id.clone(), process.capture_digest.clone());
+    facts
+        .action_digests
+        .insert(process.operation_id.clone(), process.action_digest());
+    let mut requested = process.arguments.clone();
+    requested["timeout_seconds"] = json!(60);
+    review(&mut plan, &mut facts, Role::Reviewer);
+    (plan, facts, requested)
+}
+
+const METRICS: &str = "{\"count\":800,\"latency\":22.99,\"machine\":\"test\"}\n";
+
+#[test]
+fn a_read_only_collector_can_reference_a_closed_script_measurement() {
+    let (plan, facts, request) = script_sample(SCRIPT, METRICS);
+    let sample = select(&plan, &facts, &request, None).expect("the original process is reusable");
+    assert_eq!(sample.process_id, "p1");
+    assert_eq!(
+        sample.validation_snapshot_digest,
+        facts.processes[0].input_digest
+    );
+    assert!(sample.reused_measurement && !sample.new_process_started);
+}
+
+#[test]
+fn script_reuse_never_gives_the_collector_a_named_assertion() {
+    let (plan, facts, request) = script_sample(SCRIPT, METRICS);
+    let sample = select(&plan, &facts, &request, None).unwrap();
+    let catalog = AssertionCatalog::observe(&plan, &facts, true).available();
+    assert_eq!(catalog.as_array().unwrap().len(), 1);
+    assert_eq!(catalog[0]["process_id"], sample.process_id);
+    assert_eq!(catalog[0]["tests"], json!([]));
+    assert!(catalog[0]["assertion_refs"].is_null());
+}
+
+#[test]
+fn explicit_remeasurement_of_a_script_never_substitutes_an_old_process() {
+    let (plan, facts, request) = script_sample(SCRIPT, METRICS);
+    for id in ["p1", "other"] {
+        assert!(select(&plan, &facts, &request, Some(id)).is_none());
+    }
+}
+
+#[test]
+fn original_fresh_execution_instructions_override_a_matching_measurement() {
+    for text in [
+        "Rerun this benchmark after measuring it.",
+        "Repeat the performance tests.",
+        "Each reviewer must run this script independently.",
+        "Measure the benchmark three times.",
+        "\u{8bf7}\u{91cd}\u{65b0}\u{6267}\u{884c}\u{57fa}\u{51c6}\u{6d4b}\u{8bd5}\u{3002}",
+        "\u{91cd}\u{590d}\u{6027}\u{80fd}\u{6d4b}\u{8bd5}\u{5e76}\u{6bd4}\u{8f83}\u{7ed3}\u{679c}\u{3002}",
+        "\u{4efb}\u{4f55}\u{590d}\u{6838}\u{90fd}\u{5fc5}\u{987b}\u{81ea}\u{884c}\u{6267}\u{884c}\u{3002}",
+        "\u{6bcf}\u{8f6e}\u{6838}\u{5bf9}\u{90fd}\u{8981}\u{81ea}\u{5df1}\u{8fd0}\u{884c}\u{811a}\u{672c}\u{3002}",
+        "\u{4e0d}\u{8981}\u{590d}\u{7528}\u{4e4b}\u{524d}\u{7684}\u{6d4b}\u{91cf}\u{7ed3}\u{679c}\u{3002}",
+    ] {
+        let (mut plan, facts, request) = script_sample(SCRIPT, METRICS);
+        plan.original.insert("message".into(), text.into());
+        plan.passages[0].text = text.into();
+        plan.passages[0].end = text.chars().count();
+        plan.criteria[0].requirement = text.into();
+        plan.criteria[0].id = plan.passages[0].criterion_id();
+        plan.validate().unwrap();
+        assert!(select(&plan, &facts, &request, None).is_none(), "{text}");
+    }
+}
+
+#[test]
+fn clock_calls_do_not_turn_a_literal_report_into_a_measurement() {
+    let source = SCRIPT.replace(
+        "completed, \"latency\": duration",
+        "800, \"latency\": 22.99",
+    );
+    let (plan, facts, request) = script_sample(&source, METRICS);
+    assert!(select(&plan, &facts, &request, None).is_none());
+}
+
+#[test]
+fn script_collection_requires_independent_read_only_access_to_the_developers_process() {
+    let (plan, facts, request) = script_sample(SCRIPT, METRICS);
+    let mut changed = plan.clone();
+    changed.observer.read_only = false;
+    assert!(select(&changed, &facts, &request, None).is_none());
+    changed = plan.clone();
+    changed.observer.invocation_id = plan.developer.invocation_id.clone();
+    assert!(select(&changed, &facts, &request, None).is_none());
+    changed = plan.clone();
+    changed.readable.remove("bench/order.py");
+    assert!(select(&changed, &facts, &request, None).is_none());
+    let mut missing = facts.clone();
+    missing.reusable.clear();
+    assert!(select(&plan, &missing, &request, None).is_none());
+    missing = facts.clone();
+    missing.authorized.clear();
+    assert!(select(&plan, &missing, &request, None).is_none());
+}
+
+#[test]
+fn a_script_cannot_replace_a_goal_or_a_final_review() {
+    let (mut plan, facts, request) = script_sample(SCRIPT, METRICS);
+    plan.strategy = Strategy::Goal;
+    assert!(select(&plan, &facts, &request, None).is_none());
+    plan.strategy = Strategy::Standard;
+    plan.observer.role = Role::FinalReviewer;
+    assert!(select(&plan, &facts, &request, None).is_none());
+}
+
+#[test]
+fn new_failed_or_unconfirmed_measurements_keep_the_older_result_out_of_use() {
+    let (plan, facts, request) = script_sample(SCRIPT, METRICS);
+    for exit in [Some(1), None] {
+        let mut latest = facts.clone();
+        let mut newer = latest.processes[0].clone();
+        newer.actor = plan.observer.clone();
+        newer.sequence += 1;
+        newer.process_id = "p2".into();
+        newer.operation_id = "op2".into();
+        newer.exit_code = exit;
+        newer.completed = exit.is_some();
+        latest.processes.push(newer);
+        assert!(select(&plan, &latest, &request, None).is_none());
+    }
+}
+
+#[test]
+fn a_script_requires_the_same_scope_closed_files_policy_and_deadline() {
+    let (plan, facts, request) = script_sample(SCRIPT, METRICS);
+    let mut stale = plan.clone();
+    stale.scope.generation += 1;
+    assert!(select(&stale, &facts, &request, None).is_none());
+    stale = plan.clone();
+    stale.scope.permission_revision += 1;
+    assert!(select(&stale, &facts, &request, None).is_none());
+    stale = plan.clone();
+    stale.snapshot.policy_digest = bytes_digest(b"changed");
+    assert!(select(&stale, &facts, &request, None).is_none());
+    stale = plan.clone();
+    stale
+        .snapshot
+        .manifest
+        .files
+        .insert("bench/order.py".into(), FileVersion::new(b"edited", false));
+    assert!(select(&stale, &facts, &request, None).is_none());
+    let mut different = request.clone();
+    different["cwd"] = json!("other");
+    assert!(select(&plan, &facts, &different, None).is_none());
+    different = request.clone();
+    different["timeout_seconds"] = json!(23);
+    assert!(select(&plan, &facts, &different, None).is_none());
+}
+
+#[test]
+fn a_special_name_or_json_report_alone_is_not_a_measurement() {
+    for source in [
+        "print('{\"count\":800,\"latency\":22.99}')".into(),
+        SCRIPT.replace("time.perf_counter()", "0"),
+        SCRIPT.replace("json.dumps", "str"),
+        format!("import unittest\n{SCRIPT}"),
+        format!("{SCRIPT}\ndef test_save(): pass\n"),
+    ] {
+        let (plan, facts, request) = script_sample(&source, METRICS);
+        assert!(select(&plan, &facts, &request, None).is_none(), "{source}");
+    }
+}
+
+#[test]
+fn only_an_intact_single_measurement_record_can_be_referenced() {
+    for stdout in [
+        "{}",
+        "{\"a\":1,\"a\":2,\"b\":3}",
+        "{\"a\":3",
+        "2\n",
+        "ok\n{}\n",
+        "{\"a\":\"b\"}",
+    ] {
+        let (plan, facts, request) = script_sample(SCRIPT, stdout);
+        assert!(select(&plan, &facts, &request, None).is_none(), "{stdout}");
+    }
+    let (plan, mut facts, request) = script_sample(SCRIPT, METRICS);
+    if let ExecutionOutput::Command { complete, .. } = &mut facts.processes[0].output {
+        *complete = false;
+    }
+    assert!(select(&plan, &facts, &request, None).is_none());
+    if let ExecutionOutput::Command {
+        complete, stdout, ..
+    } = &mut facts.processes[0].output
+    {
+        *complete = true;
+        *stdout = "{\"x\":3,\"y\":4}".into();
+    }
+    assert!(select(&plan, &facts, &request, None).is_none());
+}
+
 #[test]
 fn reuse_retains_the_original_process_for_a_stricter_timeout() {
     let (plan, facts, _) = execution();

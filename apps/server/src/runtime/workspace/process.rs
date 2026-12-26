@@ -103,6 +103,37 @@ fn message(item: native::Error) -> Error {
     Error::new(422, "invalid_request", &reason(&item))
 }
 
+// The journal reserves a single step for an admitted read-only reviewer.
+// Configured checks, harness repairs and missing-evidence runs need their
+// own execution. A read-only flag by itself grants no access to prior output.
+fn may_reference_measurement(
+    db: &Connection,
+    owner: &Lease,
+    actor: &str,
+    key: &str,
+    ordinary_review: bool,
+) -> Result<bool> {
+    let Some(ordinal) = key
+        .strip_prefix(&format!("verify/{actor}/"))
+        .and_then(|number| number.parse::<i64>().ok())
+    else {
+        return Ok(false);
+    };
+    Ok(db.prepare_cached(
+        "SELECT 1 FROM zeek_verification_admissions a
+         JOIN zeek_verification_steps s ON s.invocation_id=a.invocation_id
+         JOIN zeek_verification_reviews v ON v.id=a.source_id AND v.run_id=a.run_id
+              AND v.generation=a.generation AND v.input_revision=a.input_revision
+         WHERE a.run_id=?1 AND a.generation=?2 AND a.invocation_id=?3
+           AND (a.action='collect_references' OR (?8 AND a.action='independent_review'))
+           AND s.ordinal=?4 AND s.claim_token=?5
+           AND s.reply_json IS NULL AND v.permission_revision=?6 AND v.working_copy_id=?7
+           AND a.input_revision=(SELECT count(*) FROM zeek_run_inputs WHERE run_id=?1 AND status='applied')
+           AND NOT EXISTS (SELECT 1 FROM zeek_run_inputs WHERE run_id=?1 AND status='pending')"
+    )?.exists(rusqlite::params![owner.run_id,owner.generation,actor,ordinal,owner.token,
+        execution::permission_revision(db,&owner.session_id)?,owner.working_copy_id,ordinary_review])?)
+}
+
 impl Runs {
     pub(super) async fn prepare_local(
         &self,
@@ -257,8 +288,8 @@ impl Runs {
                         .as_object_mut()
                         .ok_or_else(invalid)?
                         .remove("remeasure_process_id");
-                    if !job.read_only
-                        && actor.candidate.is_none()
+                    if actor.candidate.is_none()
+                        && (!job.read_only || remeasure.is_none())
                         && let Some(reused) = self
                             .reuse(
                                 job,
@@ -369,9 +400,23 @@ impl Runs {
             return Ok(None);
         }
         let owner = job.owner.clone();
-        let has_prior=self.store.read(move|db|Ok(db.prepare_cached(
-            "SELECT 1 FROM zeek_verification_evidence WHERE run_id=? AND generation=? AND process_id IS NOT NULL LIMIT 1"
-        )?.exists(rusqlite::params![owner.run_id,owner.generation])?)).await?;
+        let collector = job.read_only;
+        let actor = job.invocation.clone();
+        let key = job.key.clone();
+        let has_prior = self
+            .store
+            .read(move |db| {
+                if collector && !may_reference_measurement(db, &owner, &actor, &key, true)? {
+                    return Ok(false);
+                }
+                Ok(db
+                    .prepare_cached(
+                        "SELECT 1 FROM zeek_verification_evidence
+                 WHERE run_id=? AND generation=? AND process_id IS NOT NULL LIMIT 1",
+                    )?
+                    .exists(rusqlite::params![owner.run_id, owner.generation])?)
+            })
+            .await?;
         if !has_prior {
             return Ok(None);
         }
@@ -409,26 +454,56 @@ impl Runs {
             })
             .await?;
         let view = frozen.inspect(&self.store).await?;
+        if collector && (view.project_fingerprint().is_some() || view.blocked_project_review()) {
+            return Ok(None);
+        }
         let Some(m) = view.measurement(&request.arguments, paths, remeasure) else {
             return Ok(None);
         };
-        if m.validation_snapshot_digest != capture.files.digest() {
+        if m.validation_snapshot_digest != capture.files.digest() || cancel.cancelled() {
             return Ok(None);
         }
         let id = m.process_id.clone();
         let owner = job.owner.clone();
+        let developer = view.plan().developer.invocation_id.clone();
+        let ordinary_review = !view.plan().independent_required();
+        let actor = job.invocation.clone();
+        let key = job.key.clone();
         let checked = call(&self.store, "reuseMeasurement");
-        let mut result=self.store.read(move|db|{
+        let prior=self.store.read(move|db|{
             execution::validate_lease(db,&checked,&owner)?;
+            if collector && !may_reference_measurement(db,&owner,&actor,&key,ordinary_review)? {
+                return Ok(None);
+            }
+            delegations::guard_keyed(db,&owner,&actor,"run_validation",&key)?;
             let raw:String=db.prepare_cached("SELECT o.snapshot_json FROM zeek_processes p JOIN zeek_operations o
                 ON p.operation_id=o.id JOIN zeek_verification_evidence v ON v.operation_id=o.id AND v.process_id=p.id
                 WHERE p.id=? AND o.run_id=? AND o.generation=? AND o.status='succeeded' AND p.status='exited'
-                AND v.permission_revision=? AND v.input_revision=(
+                AND v.invocation_id=? AND v.permission_revision=? AND v.input_revision=(
                     SELECT count(*) FROM zeek_run_inputs i WHERE i.run_id=o.run_id AND i.status='applied'
-                )")?.query_row(rusqlite::params![id,owner.run_id,owner.generation,execution::permission_revision(db,&owner.session_id)?],
+                )")?.query_row(rusqlite::params![id,owner.run_id,owner.generation,developer,
+                    execution::permission_revision(db,&owner.session_id)?],
                     |row|row.get(0))?;
-            Ok(serde_json::from_str::<Value>(&raw)?["result"].take())
+            let operation: Value = serde_json::from_str(&raw)?;
+            let result = &operation["result"];
+            if collector {
+                let stdout = result["stdout"].as_str().ok_or_else(invalid)?;
+                if result["stdout_digest"] != zeekagent_verification::bytes_digest(stdout.as_bytes())
+                    || result["stdout_preview_truncated"] != false
+                    || result["process_id"] != id
+                    || result["manifest_digest"] != m.validation_snapshot_digest {
+                    return Err(invalid());
+                }
+                // No new operation, stream handles or independent test observations.
+                return Ok(Some(json!({"process_id":id, "source_operation_id":operation["id"],
+                    "validation_snapshot_digest":m.validation_snapshot_digest,
+                    "elapsed_ms":result["elapsed_ms"], "stdout":stdout, "stdout_digest":result["stdout_digest"]})));
+            }
+            Ok(Some(result.clone()))
         }).await?;
+        let Some(mut result) = prior else {
+            return Ok(None);
+        };
         result["reused_measurement"] = json!(true);
         result["new_process_started"] = json!(false);
         Ok(Some(result))
