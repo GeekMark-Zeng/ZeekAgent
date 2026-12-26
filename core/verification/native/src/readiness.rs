@@ -43,7 +43,7 @@ impl ReadinessEntry {
 
 impl Plan {
     /// If the launcher is not yet identified, ask for missing checks only
-    /// when every changed Python file is visible to the same developer.
+    /// when every candidate Python file is visible to the same developer.
     pub fn cli_check_readable(&self, allowed: impl Fn(&str) -> bool) -> bool {
         let current = |path: &str| {
             self.readable.contains(path)
@@ -55,7 +55,7 @@ impl Plan {
             None => {
                 self.permits_cli_inference()
                     && self
-                        .changed_paths
+                        .cli_sources()
                         .iter()
                         .filter(|p| p.ends_with(".py"))
                         .all(|p| current(p))

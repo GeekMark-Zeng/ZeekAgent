@@ -87,10 +87,19 @@ fn project(instruction: &str, test: &str) -> (Plan, Facts) {
 }
 
 fn record(plan: &Plan, facts: &mut Facts, method: &str, launches: &[&str]) {
+    record_inputs(plan, facts, method, launches, vec!["store".to_owned()]);
+}
+
+fn record_inputs(
+    plan: &Plan,
+    facts: &mut Facts,
+    method: &str,
+    launches: &[&str],
+    input_paths: Vec<String>,
+) {
     let sequence = facts.processes.len() as u64 + 1;
     let process_id = format!("process{sequence}");
     let operation_id = format!("operation{sequence}");
-    let input_paths = vec!["store".to_owned()];
     let args = json!({"program":"python","argv":["-B","-m","unittest","-v"],
         "cwd":"store","input_paths":input_paths,"timeout_seconds":30});
     let command_digest = digest(&args);
@@ -209,6 +218,49 @@ fn only_an_original_executable_cli_assignment_allows_observation() {
         record(&plan, &mut facts, METHOD, &[ENTRY]);
         assert!(plan.observed_cli_entry(&facts).is_none(), "{task}");
     }
+}
+
+#[test]
+fn a_module_invocation_requires_launch_evidence_without_any_new_program_file() {
+    for task in [
+        "Test the CLI. Invoke it with python -m shop. Check state after restart.",
+        "Run py -m shop and verify state after a restart.",
+    ] {
+        let (mut plan, _) = project(task, ORDERS);
+        plan.changed_paths.clear();
+        assert!(plan.requires_cli_launch(), "{task}");
+    }
+}
+
+#[test]
+fn a_witnessed_existing_entry_can_be_bound_when_only_tests_changed() {
+    let (mut plan, mut facts) = project("Test the existing Python CLI after restart.", ORDERS);
+    plan.changed_paths = [TEST.to_owned()].into();
+    record(&plan, &mut facts, METHOD, &[ENTRY]);
+    assert_eq!(plan.observed_cli_entry(&facts).as_deref(), Some(ENTRY));
+}
+
+#[test]
+fn an_unmodified_documentation_site_does_not_change_the_explicit_cli_test() {
+    let (mut plan, mut facts) = project("Test the existing Python CLI after restart.", ORDERS);
+    plan.changed_paths = [TEST.to_owned(), "store/benchmark.py".to_owned()].into();
+    let manual = "index.html";
+    plan.readable.insert(manual.into());
+    plan.snapshot
+        .manifest
+        .files
+        .insert(manual.into(), FileVersion::new(b"Manual", false));
+    record(&plan, &mut facts, METHOD, &[ENTRY]);
+    assert_eq!(plan.observed_cli_entry(&facts).as_deref(), Some(ENTRY));
+}
+
+#[test]
+fn a_hidden_existing_entry_cannot_be_nominated_by_a_test_receipt() {
+    let (mut plan, mut facts) = project("Test the existing Python CLI after restart.", ORDERS);
+    plan.changed_paths.clear();
+    record(&plan, &mut facts, METHOD, &[ENTRY]);
+    plan.readable.remove(ENTRY);
+    assert!(plan.observed_cli_entry(&facts).is_none());
 }
 
 #[test]
@@ -488,6 +540,58 @@ fn a_later_failed_repetition_invalidates_earlier_launches() {
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     record(&plan, &mut facts, METHOD, &[]);
     facts.processes[1].exit_code = Some(1);
+    assert!(plan.observed_cli_entry(&facts).is_none());
+}
+
+fn removed_input() -> (Plan, Facts) {
+    let (mut plan, mut facts) = project(REQUEST, ORDERS);
+    let old = "store/archived.py";
+    let source = "flags = False\n";
+    let version = FileVersion::new(source.as_bytes(), false);
+    plan.snapshot
+        .manifest
+        .files
+        .insert(old.into(), version.clone());
+    plan.readable.insert(old.into());
+    facts.sources.insert(old.into(), source.into());
+    plan.observer = reviewer();
+    let inputs = [old, ENTRY, TEST].into_iter().map(String::from).collect();
+    record_inputs(&plan, &mut facts, METHOD, &[ENTRY], inputs);
+    facts.reusable.insert(facts.processes[0].process_id.clone());
+    plan.observer = plan.developer.clone();
+    plan.previous_versions.insert(old.into(), version.digest);
+    plan.changed_paths.insert(old.into());
+    plan.snapshot.manifest.files.remove(old);
+    plan.readable.remove(old);
+    facts.sources.remove(old);
+    record(&plan, &mut facts, METHOD, &[ENTRY]);
+    (plan, facts)
+}
+
+#[test]
+fn an_explicitly_removed_input_is_retired_only_by_a_new_matching_developer_launch() {
+    let (plan, facts) = removed_input();
+    assert_eq!(plan.observed_cli_entry(&facts).as_deref(), Some(ENTRY));
+}
+
+#[test]
+fn an_unexplained_missing_file_still_blocks_a_new_nomination() {
+    let (mut plan, facts) = removed_input();
+    plan.previous_versions.clear();
+    assert!(plan.observed_cli_entry(&facts).is_none());
+}
+
+#[test]
+fn a_missing_input_does_not_excuse_an_unauthorized_receipt() {
+    let (plan, mut facts) = removed_input();
+    facts.authorized.remove(&facts.processes[0].operation_id);
+    assert!(plan.observed_cli_entry(&facts).is_none());
+}
+
+#[test]
+fn a_deleted_file_does_not_turn_an_older_launch_into_a_refresh() {
+    let (plan, mut facts) = removed_input();
+    facts.processes[0].sequence = 3;
     assert!(plan.observed_cli_entry(&facts).is_none());
 }
 

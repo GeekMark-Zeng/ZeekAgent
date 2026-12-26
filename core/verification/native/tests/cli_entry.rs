@@ -79,6 +79,81 @@ fn a_named_existing_cli_is_not_replaced_by_the_only_changed_helper() {
 }
 
 #[test]
+fn a_named_or_excluded_cli_never_defaults_to_an_unrelated_script() {
+    for task in [
+        "Test the Python CLI called inventory.",
+        "Build a library with no Python CLI.",
+        "Implement a library without a command-line program.",
+    ] {
+        assert_eq!(entry(task, &["helper.py"]), None, "{task}");
+    }
+}
+
+#[test]
+fn a_changed_script_cannot_replace_an_explicit_python_module() {
+    for command in [
+        "py -m shop",
+        "py.exe -3.12 -B -m shop.orders",
+        "python -X utf8 -m shop",
+    ] {
+        let task =
+            format!("Test the Python CLI invoked by {command} and verify state after a restart.");
+        for changed in [
+            &["helper.py", "test_helper.py"],
+            &["pkg/__main__.py", "pkg/store.py"],
+        ] {
+            assert_eq!(entry(&task, changed), None, "{command}");
+        }
+    }
+}
+
+#[test]
+fn explicit_entry_paths_are_preserved_even_when_only_tests_change() {
+    let task = "Test the Python CLI in store/checkout.py after restart.";
+    let files = ["other/checkout.py", "store/test_checkout.py"];
+    assert_eq!(entry(task, &files).as_deref(), Some("store/checkout.py"));
+}
+
+#[test]
+fn an_invalid_location_never_falls_back_to_a_bare_local_filename() {
+    for target in [
+        "../checkout.py",
+        "store/../checkout.py",
+        "/checkout.py",
+        "store/__init__.py",
+    ] {
+        let task = format!("Test the Python CLI in {target} after restart.");
+        assert_eq!(entry(&task, &["checkout.py"]), None, "{task}");
+    }
+}
+
+#[test]
+fn helper_modules_do_not_replace_the_business_program() {
+    for tool in ["unittest", "compileall", "py_compile", "pytest"] {
+        let text = format!("Build a CLI named book.py. Run python -m {tool}.");
+        assert_eq!(
+            entry(&text, &["book.py"]).as_deref(),
+            Some("book.py"),
+            "{tool}"
+        );
+    }
+}
+
+#[test]
+fn supplementary_measurements_do_not_choose_a_program_for_an_existing_project() {
+    for extra in ["benchmark.py", "tmp_helper.py", "probe.py"] {
+        let task = "Test the existing Python CLI after restart.";
+        assert_eq!(entry(task, &[extra, "test_store.py"]), None, "{extra}");
+    }
+}
+
+#[test]
+fn a_test_runner_does_not_override_the_static_cli_assignment() {
+    let task = "Build the CLI and run python -B -m unittest.";
+    assert_eq!(entry(task, &["order.py"]).as_deref(), Some("order.py"));
+}
+
+#[test]
 fn multiple_named_entries_cannot_be_resolved_by_a_single_changed_file() {
     assert_eq!(
         entry("Run CLI book.py and CLI cancel.py together.", &["book.py"]),

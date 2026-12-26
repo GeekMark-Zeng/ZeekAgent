@@ -1,6 +1,10 @@
 use super::*;
 
 fn restart_using_library(requirement: &str, other: &str) -> Item {
+    check_restart(requirement, other, &[ENTRY, other])
+}
+
+fn check_restart(requirement: &str, other: &str, changed: &[&str]) -> Item {
     let (mut plan, mut facts, mut report) = execution();
     plan.cli_entry = None;
     plan.original.insert("message".into(), requirement.into());
@@ -10,7 +14,7 @@ fn restart_using_library(requirement: &str, other: &str) -> Item {
     plan.criteria[0].id = id.clone();
     plan.criteria[0].requirement = requirement.into();
     plan.criteria[0].persistent = true;
-    plan.changed_paths = [ENTRY.to_owned(), other.to_owned()].into();
+    plan.changed_paths = changed.iter().map(|p| (*p).to_owned()).collect();
     plan.readable.insert(other.into());
     if let Some((dir, _)) = other.rsplit_once('/') {
         plan.snapshot.manifest.directories.insert(dir.into());
@@ -27,6 +31,25 @@ fn restart_using_library(requirement: &str, other: &str) -> Item {
 }
 
 const CLI_RESTART: &str = "Build a CLI that preserves the saved order after a restart.";
+
+#[test]
+fn testing_an_existing_python_cli_still_requires_a_restart_in_the_actual_program() {
+    let task = "Test the existing Python CLI and verify the saved order after a restart.";
+    for changes in [&[][..], &[TEST]] {
+        let checked = check_restart(task, "library.py", changes);
+        assert!(checked.issues.contains(&Issue::Launch), "{checked:?}");
+    }
+}
+
+#[test]
+fn unchanged_python_helpers_do_not_turn_a_different_runtime_into_a_python_cli() {
+    let task = "Test the Node CLI with Python tests and verify the saved order after a restart.";
+    assert!(
+        !check_restart(task, "library.py", &[TEST])
+            .issues
+            .contains(&Issue::Launch)
+    );
+}
 
 #[test]
 fn a_library_check_cannot_prove_restart_when_cli_modules_have_not_been_disambiguated() {

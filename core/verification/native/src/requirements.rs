@@ -394,7 +394,10 @@ impl Requirements {
     /// Select from the original assignment and frozen changes only. A CLI
     /// witness must never substitute for browser evidence on a mixed project.
     pub fn select_entry(&mut self, changed: &BTreeSet<String>) {
-        if !self.requires_process || self.cli_entry.is_some() {
+        if !self.requires_process
+            || self.cli_entry.is_some()
+            || changed.iter().any(|p| web_source(p))
+        {
             return;
         }
         if let Entry::Assigned(path) = entry(&self.original, changed) {
@@ -409,9 +412,36 @@ enum Entry<'a> {
     Excluded,
 }
 
+fn module_command(text: &str) -> bool {
+    // A module command fixes the entry even with a quoted Windows launcher,
+    // a version selector, or interpreter options before -m.
+    static MODULE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r#"(?i)(?:^|[^a-z0-9_])py(?:thon)?w?(?:\d+(?:\.\d+)*t?)?(?:\.exe)?["'\x60]?\s+"#,
+            r"(?:-(?:(?:X|W|-check-hash-based-pycs)\s+)?\S+\s+)*?",
+            r#"-[bEiIOPqRsSuvx]*m\s*["'\x60]?([\w.]+)"#
+        ))
+        .unwrap()
+    });
+    MODULE.captures_iter(text).any(|m| {
+        !matches!(
+            m[1].trim_end_matches('.'),
+            "unittest" | "pytest" | "compileall" | "py_compile"
+        )
+    })
+}
+
 fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<String>) -> Entry<'a> {
+    static SPECIFIED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)\b(?:cli|command[- ]line (?:tool|program|utility))\s+(?:named|called)\b|",
+            r"\u547d\u4ee4\u884c(?:\u7a0b\u5e8f|\u5de5\u5177|\u811a\u672c)?\s*",
+            r"(?:\u547d\u540d\u4e3a|\u540d\u4e3a|\u5165\u53e3\u4e3a)"
+        ))
+        .unwrap()
+    });
     static CLI: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165")
+        Regex::new(r"(?i)(?:\bpython\s+)?(?:\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165)")
             .unwrap()
     });
     static PYTHON: LazyLock<Regex> =
@@ -427,8 +457,8 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
     };
     let named = entries.first().copied();
     if entries.len() > 1
+        || original.values().any(|text| module_command(text))
         || original.values().any(|text| requests_ui(text, named))
-        || changed.iter().any(|path| web_source(path))
     {
         return Entry::Excluded;
     }
@@ -439,12 +469,19 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
             .iter()
             .filter(|path| path.rsplit('/').next() == Some(name));
         let entry = matching.next().map_or(name, String::as_str);
-        if matching.next().is_none() && product_source(entry) && name != "__init__.py" {
+        if matching.next().is_none()
+            && crate::path(entry)
+            && product_source(entry)
+            && entry.rsplit('/').next() != Some("__init__.py")
+        {
             return Entry::Assigned(entry);
         }
         return Entry::Excluded;
     }
-    if !original.values().any(|text| CLI.is_match(text))
+    if original.values().any(|text| SPECIFIED.is_match(text))
+        || !original
+            .values()
+            .any(|text| requested(&instruction_text(text), &CLI))
         || original.values().any(|text| PYTHON.is_match(text))
     {
         return Entry::Excluded;
@@ -452,7 +489,7 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
     let candidates = changed
         .iter()
         .map(String::as_str)
-        .filter(|path| product_source(path))
+        .filter(|path| implicit_source(path))
         .collect::<Vec<_>>();
     // An initializer identifies a package boundary but is not an entry point.
     if let [entry] = candidates.as_slice()
@@ -489,6 +526,26 @@ fn web_source(path: &str) -> bool {
             "html" | "htm" | "jsx" | "tsx" | "vue" | "svelte"
         )
     })
+}
+
+// Names can only exclude a transient or measurement script. They cannot
+// nominate an entry or make a test count as a launch.
+fn auxiliary(path: &str) -> bool {
+    path.split('/').any(|part| {
+        let stem = part.strip_suffix(".py").unwrap_or(part).replace('-', "_");
+        part.starts_with('.')
+            || crate::benchmark_name(&stem)
+            || stem.split('_').any(|word| {
+                matches!(
+                    word.to_ascii_lowercase().as_str(),
+                    "tmp" | "temp" | "temporary" | "scratch" | "probe" | "probes" | "pycache"
+                )
+            })
+    })
+}
+
+fn implicit_source(path: &str) -> bool {
+    product_source(path) && !auxiliary(path)
 }
 
 fn product_source(path: &str) -> bool {
@@ -540,10 +597,10 @@ fn named_entries(text: &str) -> impl Iterator<Item = Option<&str>> {
     static NAMED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?i)(?:(?:^|[^a-z0-9_])(?:cli|command[- ]line (?:tool|program|utility))",
-            r"\s+(?:(?:in|named)\s+)?|",
+            r"\s+(?:(?:in|named|called)\s+)?|",
             r"\u547d\u4ee4\u884c(?:\u7a0b\u5e8f|\u5de5\u5177|\u811a\u672c)?",
             r"(?:\s*(?:\u547d\u540d\u4e3a|\u540d\u4e3a|\u5165\u53e3\u4e3a)\s*|\s+))",
-            r#"[\x60'"\u201c\u300c]?([\p{Han}a-z0-9_-]+\.py)"#
+            r#"[\x60'"\u201c\u300c]?((?:[\p{Han}a-z0-9_-]+/)*[\p{Han}a-z0-9_-]+\.py)"#
         ))
         .unwrap()
     });

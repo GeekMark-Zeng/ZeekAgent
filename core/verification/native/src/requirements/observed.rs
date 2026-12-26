@@ -1,5 +1,5 @@
 //! Resolve otherwise ambiguous CLI assignments from authenticated observations.
-use super::{Entry, entry, instruction_text, product_source, requested};
+use super::{Entry, auxiliary, entry, implicit_source, instruction_text, requested};
 use crate::{
     ExecutionOutput, Facts, Issue, Kind, Plan, TestIndex, Viewport, benchmark_name,
     command::{launch_reference, python_arguments},
@@ -7,12 +7,20 @@ use crate::{
     receipts::{Index, Proof},
 };
 use regex::Regex;
-use std::sync::LazyLock;
+use std::{collections::BTreeSet, sync::LazyLock};
 
 fn requires_launch(plan: &Plan) -> bool {
     static CLI: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)(?:\bpython\s+)?(?:\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c)")
             .unwrap()
+    });
+    static PYTHON_CLI: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)(?:\bpython(?:3(?:\.\d+)?)?[\s-]+(?:cli|command[ -]line)\b|",
+            r"python(?:3(?:\.\d+)?)?\s*\u547d\u4ee4\u884c|",
+            r"\b(?:cli|command[ -]line (?:tool|program|utility))\s+(?:(?:written|built) )?in python\b)"
+        ))
+        .unwrap()
     });
     static GRAPHICAL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
@@ -21,9 +29,9 @@ fn requires_launch(plan: &Plan) -> bool {
         ))
         .unwrap()
     });
+    let has_product_change = plan.changed_paths.iter().any(|p| implicit_source(p));
     plan.requires_process
         && plan.isolated
-        && plan.changed_paths.iter().any(|p| product_source(p))
         && !plan.changed_paths.iter().any(|p| super::web_source(p))
         && !plan.coverage.iter().any(|rule| rule.browser_required)
         && !plan.criteria.iter().any(|rule| {
@@ -37,24 +45,14 @@ fn requires_launch(plan: &Plan) -> bool {
             super::requests_ui(text, None) || requested(&instruction_text(text), &GRAPHICAL)
         })
         && plan.passages.iter().any(|passage| {
-            passage.requires_execution && requested(&instruction_text(&passage.text), &CLI)
+            if !passage.requires_execution {
+                return false;
+            }
+            let text = instruction_text(&passage.text);
+            super::module_command(&passage.text)
+                || requested(&text, &PYTHON_CLI)
+                || (has_product_change && requested(&text, &CLI))
         })
-}
-
-// Names can only exclude a transient or measurement script. They cannot
-// nominate an entry or make a test count as a launch.
-fn auxiliary(path: &str) -> bool {
-    path.split('/').any(|part| {
-        let stem = part.strip_suffix(".py").unwrap_or(part).replace('-', "_");
-        part.starts_with('.')
-            || benchmark_name(&stem)
-            || stem.split('_').any(|word| {
-                matches!(
-                    word.to_ascii_lowercase().as_str(),
-                    "tmp" | "temp" | "temporary" | "scratch" | "probe" | "probes" | "pycache"
-                )
-            })
-    })
 }
 
 impl Plan {
@@ -64,43 +62,76 @@ impl Plan {
         self.cli_entry.is_some() || requires_launch(self)
     }
 
-    /// Only unnamed, otherwise ambiguous CLI projects can use a recorded
-    /// launcher to resolve the assignment. A supplied module stays explicit.
+    /// Existing programs need the same launch evidence even if only tests
+    /// changed. The visible set never extends a grant or nominates a file.
+    pub(crate) fn cli_sources(&self) -> &BTreeSet<String> {
+        if self.changed_paths.iter().any(|p| implicit_source(p)) {
+            &self.changed_paths
+        } else {
+            &self.readable
+        }
+    }
+
+    fn launch_candidates(&self) -> Option<Entry<'_>> {
+        if self.cli_entry.is_some()
+            || (self.observer != self.developer && !self.observer.independent_of(&self.developer))
+            || !requires_launch(self)
+        {
+            return None;
+        }
+        let candidates = self.cli_sources();
+        match entry(&self.original, candidates) {
+            Entry::Multiple => Some(Entry::Multiple),
+            // A conventional or explicit entry in the changed set should
+            // already have been selected. Do not replace it by observation.
+            Entry::Assigned(path)
+                if !self.changed_paths.iter().any(|p| implicit_source(p))
+                    && candidates.contains(path) =>
+            {
+                Some(Entry::Assigned(path))
+            }
+            _ => None,
+        }
+    }
+
     pub fn permits_cli_inference(&self) -> bool {
-        static SPECIFIED: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(concat!(
-                r"(?i)\b(?:cli|command[- ]line (?:tool|program|utility))\s+(?:named|called)\b|",
-                r"\u547d\u4ee4\u884c(?:\u7a0b\u5e8f|\u5de5\u5177|\u811a\u672c)?\s*",
-                r"(?:\u547d\u540d\u4e3a|\u540d\u4e3a|\u5165\u53e3\u4e3a)"
-            ))
-            .unwrap()
-        });
-        // A module command fixes the entry even with a quoted Windows launcher,
-        // a version selector, or interpreter options before -m.
-        static MODULE: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(concat!(
-                r#"(?i)(?:^|[^a-z0-9_])py(?:thon)?w?(?:\d+(?:\.\d+)*t?)?(?:\.exe)?["'\x60]?\s+"#,
-                r"(?:-(?:(?:X|W|-check-hash-based-pycs)\s+)?\S+\s+)*?",
-                r#"-[bEiIOPqRsSuvx]*m\s*["'\x60]?([\w.]+)"#
-            ))
-            .unwrap()
-        });
-        self.cli_entry.is_none()
-            && (self.observer == self.developer || self.observer.independent_of(&self.developer))
-            && requires_launch(self)
-            && matches!(entry(&self.original, &self.changed_paths), Entry::Multiple)
-            && !self.original.values().any(|text| {
-                SPECIFIED.is_match(text)
-                    || MODULE
-                        .captures_iter(text)
-                        .any(|m| m[1].trim_end_matches('.') != "unittest")
-            })
+        self.launch_candidates().is_some()
+    }
+
+    /// Bound the cost of inspecting a launch and recheck all surviving
+    /// inputs. A verified deletion may explain an obsolete input list, but
+    /// only the unmodified list goes to the authoritative receipt index.
+    fn launch_inputs(&self, inputs: &[String]) -> Option<crate::Manifest> {
+        let current = &self.snapshot.manifest;
+        if let Some(view) = current.project(inputs) {
+            return Some(view);
+        }
+        if inputs.iter().collect::<BTreeSet<_>>().len() != inputs.len() {
+            return None;
+        }
+        let removed = self.removed_files();
+        let remaining = inputs
+            .iter()
+            .filter(|path| !removed.contains_key(path.as_str()))
+            .cloned()
+            .collect::<Vec<_>>();
+        let view = current.project(&remaining)?;
+        view.files
+            .keys()
+            .all(|path| self.readable.contains(path))
+            .then_some(view)
     }
 
     /// A candidate does not grant coverage. After the caller freezes it, every
     /// actual observation must still pass the normal per-criterion gates.
     pub fn observed_cli_entry(&self, facts: &Facts) -> Option<String> {
-        if !self.permits_cli_inference() || !facts.unresolved_failures.is_empty() {
+        let candidates = self.launch_candidates()?;
+        let allowed = self.cli_sources();
+        let selected_path = match candidates {
+            Entry::Assigned(path) => Some(path),
+            _ => None,
+        };
+        if !facts.unresolved_failures.is_empty() {
             return None;
         }
         self.validate().ok()?;
@@ -132,7 +163,7 @@ impl Plan {
                 return None;
             }
             bytes = bytes.checked_sub(stdout.len())?.checked_sub(stderr.len())?;
-            let closed = self.snapshot.manifest.project(&process.input_paths)?;
+            let closed = self.launch_inputs(&process.input_paths)?;
             for path in closed.files.keys().filter(|p| p.ends_with(".py")) {
                 bytes = bytes.checked_sub(facts.sources.get(path).map_or(0, String::len))?;
             }
@@ -153,9 +184,8 @@ impl Plan {
             let valid = match index.get(&process.process_id) {
                 Ok(proof) => proof,
                 // Inputs is emitted only after ownership, authorization and
-                // environment checks. Projection above already proved the paths
-                // still exist. A different input digest can retire this old
-                // observation only after a fresh, valid developer run. All
+                // environment checks. A different digest or a verified removal
+                // can retire an observation only after a fresh developer run. All
                 // current launches (including a reviewer's) must still agree.
                 Err(Issue::Inputs)
                     if process.successful()
@@ -187,10 +217,11 @@ impl Plan {
                 .files
                 .keys()
                 .filter(|path| {
-                    self.changed_paths.contains(*path)
-                        && product_source(path)
+                    allowed.contains(*path)
+                        && self.readable.contains(*path)
+                        && selected_path.is_none_or(|expected| *path == expected)
+                        && implicit_source(path)
                         && path.rsplit('/').next() != Some("__init__.py")
-                        && !auxiliary(path)
                 })
                 .collect::<Vec<_>>();
             let mut observed = Vec::new();
@@ -215,7 +246,7 @@ impl Plan {
                 }
             }
             // Every launch must identify the same file. An unaccounted-for
-            // child could be a different entry outside the changed modules.
+            // child could be a different entry outside the authorized candidates.
             if observed.len() != references.len() {
                 return None;
             }
