@@ -138,28 +138,7 @@ impl Policy {
                 return Err(forbidden());
             }
             binding::verify(db,body)?;
-            let mut user=Scope::load(db,&profile,None,false)?;
-            user.pin_identity()?;
-            let raw=user.read("config.yaml")?.ok_or_else(forbidden)?;
-            let doc=yaml::parse(&raw)?;
-            if json!(Settings::parse(&doc["settings"]["sandbox"]).map_err(failure)?)!=body["container"]["settings"]{
-                return Err(forbidden());
-            }
-            let mut source=user;
-            let name=field(server,"name")?;
-            if let Some(workspace)=job.workspace_id.as_deref(){
-                let project=Scope::load(db,&profile,Some(workspace),true)?;
-                if server["source"]["scope_id"]==workspace{
-                    source=project;
-                }else if super::super::read(&project)?.1.contains_key(name){
-                    return Err(forbidden());
-                }
-            }
-            let entry=super::super::read(&source)?.1.remove(name).ok_or_else(forbidden)?;
-            if !entry.enabled || entry.digest(name).map_err(failure)?!=server["source"]["digest"]{
-                return Err(forbidden());
-            }
-            Ok(())
+            binding::verify_sources(db,&profile,body)
         }).await
     }
 }

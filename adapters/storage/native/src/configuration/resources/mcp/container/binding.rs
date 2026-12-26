@@ -60,14 +60,18 @@ pub(in super::super) async fn selection(
             }
             let cwd = cwd(config)?;
             if cwd == "/workspace" {
-                return Ok(None);
+                return Ok(Some((workspace, None)));
             }
             let ctx = connections::context(db, &server, &session, &json!({"mode":"isolated"}))?;
             let snapshot = copy(db, &session, workspace.as_deref(), &ctx)?;
-            Ok(Some((cwd, snapshot)))
+            Ok(Some((workspace, Some((cwd, snapshot)))))
         })
         .await?;
-    if let Some((cwd, snapshot)) = scope {
+    let Some((workspace, directory)) = scope else {
+        return Ok(selected);
+    };
+    refresh(store, workspace.as_deref(), None, "agent").await?;
+    if let Some((cwd, snapshot)) = directory {
         let manifest = inputs(store, &snapshot).await?;
         let relative = cwd.strip_prefix("/workspace/").ok_or_else(forbidden)?;
         if !manifest.directories.iter().any(|path| path == relative) {
@@ -78,6 +82,50 @@ pub(in super::super) async fn selection(
         selected["directory"] = json!({"cwd":cwd,"snapshot":snapshot});
     }
     Ok(selected)
+}
+
+/// A live connection has a read view only. Apply on-disk deltas in memory
+/// so an agent override can revoke access without another API request.
+pub(super) fn verify_sources(db: &Connection, profile: &Path, body: &Value) -> Result<()> {
+    let server = &body["server"];
+    let workspace = body["workspace_id"].as_str();
+    let mut user = Scope::load(db, profile, None, false)?;
+    user.pin_identity()?;
+    let raw = user.read("config.yaml")?.ok_or_else(forbidden)?;
+    let doc = yaml::parse(&raw)?;
+    if json!(Settings::parse(&doc["settings"]["sandbox"]).map_err(failure)?)
+        != body["container"]["settings"]
+    {
+        return Err(forbidden());
+    }
+    let mut scopes = vec![user.clone()];
+    let mut source = user;
+    let name = field(server, "name")?;
+    if let Some(workspace) = workspace {
+        let project = Scope::load(db, profile, Some(workspace), true)?;
+        scopes.push(project.clone());
+        if server["source"]["scope_id"] == workspace {
+            source = project;
+        } else if super::super::read(&project)?.1.contains_key(name) {
+            return Err(forbidden());
+        }
+    }
+    let entry = super::super::read(&source)?
+        .1
+        .remove(name)
+        .ok_or_else(forbidden)?;
+    if !entry.enabled || entry.digest(name).map_err(failure)? != server["source"]["digest"] {
+        return Err(forbidden());
+    }
+    let mut current = catalog::load(db, "agent", workspace)?;
+    for change in discover(&mut scopes, None, "agent", current.clone())? {
+        current.insert(change.id().to_owned(), change);
+    }
+    let agent = agents::bind(&current, "zeekagent", "main")?;
+    if digest(&agent)? != body["container"]["agent"]["digest"] {
+        return Err(forbidden());
+    }
+    Ok(())
 }
 
 fn settings(source: &Value) -> Result<Option<Settings>> {

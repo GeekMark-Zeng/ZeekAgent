@@ -163,6 +163,29 @@ def test_a_missing_directory_in_the_approved_copy_cannot_queue_a_startup(tmp_pat
         assert resource(client, target)["items"] == []
 
 
+@pytest.mark.parametrize("scope", ["user", "workspace"])
+def test_a_readonly_agent_override_on_disk_prevents_a_writable_review(tmp_path, scope):
+    with isolated(tmp_path) as (client, session):
+        configure(tmp_path / "profile")
+        target = declare(client, workspace_access="workspace_full")
+        root = tmp_path / "profile" if scope == "user" else tmp_path / "workspace" / ".zeek"
+        directory = root / "agents"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "zeekagent.yaml").write_text(
+            json.dumps(
+                {
+                    "name": "zeekagent",
+                    "type": "main",
+                    "extends": "builtin",
+                    "permission": "workspace_readonly",
+                }
+            ),
+            encoding="utf-8",
+        )
+        assert connect(client, target, session).status_code == 403
+        assert resource(client, target)["items"] == []
+
+
 @pytest.mark.parametrize("unbound", [True, False])
 def test_the_review_binds_the_image_private_snapshot_and_only_declared_targets(tmp_path, unbound):
     with isolated(tmp_path, unbound=unbound) as (client, session):

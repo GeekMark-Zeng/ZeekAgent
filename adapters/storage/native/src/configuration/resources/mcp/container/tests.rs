@@ -273,6 +273,7 @@ enum Scenario {
     Replaced,
     OwnershipLost,
     Revoked,
+    AgentRevoked,
     PrivateAllowed,
     PrivateDenied,
     Snapshot,
@@ -311,6 +312,9 @@ async fn exercise(
         "connection":{"transport":"stdio","execution_mode":"isolated","command":"/fixture/tool"}});
     if scenario == Scenario::Snapshot {
         req.body["connection"]["cwd"] = json!("/workspace/src");
+    }
+    if scenario == Scenario::AgentRevoked {
+        req.body["connection"]["workspace_access"] = json!("workspace_full");
     }
     let listener = if matches!(scenario, Scenario::PrivateAllowed | Scenario::PrivateDenied) {
         let endpoint = tokio::net::TcpListener::bind(("127.0.0.1", 0))
@@ -409,8 +413,21 @@ async fn exercise(
     if scenario == Scenario::Replaced {
         store.mcp.shutdown();
         configuration::startup(store).await?;
-    } else if matches!(scenario, Scenario::Revoked | Scenario::OwnershipLost) {
-        std::fs::write(store.directory().join("config.yaml"), "settings: {}\n").unwrap();
+    } else if matches!(
+        scenario,
+        Scenario::Revoked | Scenario::OwnershipLost | Scenario::AgentRevoked
+    ) {
+        if scenario == Scenario::AgentRevoked {
+            let directory = store.directory().join("agents");
+            std::fs::create_dir_all(&directory).unwrap();
+            std::fs::write(
+                directory.join("zeekagent.yaml"),
+                json!({"name":"zeekagent","type":"main","extends":"builtin","permission":"workspace_readonly"})
+                    .to_string(),
+            ).unwrap();
+        } else {
+            std::fs::write(store.directory().join("config.yaml"), "settings: {}\n").unwrap();
+        }
         let until = tokio::time::Instant::now() + std::time::Duration::from_secs(6);
         loop {
             runtime::prune(store, None).await?;
@@ -442,7 +459,7 @@ async fn exercise(
         );
         return Ok(());
     }
-    if scenario == Scenario::Revoked {
+    if matches!(scenario, Scenario::Revoked | Scenario::AgentRevoked) {
         assert_eq!(current["items"][0]["status"], "disconnected");
         assert!(
             peer.0
@@ -539,4 +556,9 @@ async fn private_egress_is_denied_when_the_review_does_not_cover_private_address
 #[tokio::test]
 async fn isolated_cwd_and_input_bytes_belong_to_the_reviewed_snapshot() {
     run(Scenario::Snapshot).await
+}
+
+#[tokio::test]
+async fn a_read_only_agent_override_on_disk_revokes_the_writable_channel() {
+    run(Scenario::AgentRevoked).await
 }
