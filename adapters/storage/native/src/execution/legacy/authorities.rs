@@ -6,7 +6,7 @@ use crate::{
     conversations::{self, admission},
     providers,
 };
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use zeekagent_security::PermissionLevel;
 
@@ -61,7 +61,43 @@ fn level(input: &Value) -> Result<PermissionLevel> {
     serde_json::from_value(input.clone()).map_err(|_| refused())
 }
 
-fn narrow(session: &Value, old: &Value, config: &mut Value) -> Result<Value> {
+/// The original standard agent used the previous engine's prompt and tool
+/// catalog. Only the adjacent, built-in replacement may translate these two
+/// fields. The immutable source must match the original revision exactly.
+fn replaced_builtin(db: &Connection, original: &Value, active: &Value) -> Result<bool> {
+    let source = &original["source"];
+    if source["scope"] != "builtin"
+        || source["qualified_name"] != "builtin:zeekagent"
+        || !source["scope_id"].is_null()
+        || source["writable"] != false
+        || !source["path"].is_null()
+        || active["source"]["qualified_name"] != source["qualified_name"]
+        || original["version"].as_u64().and_then(|v| v.checked_add(1)) != active["version"].as_u64()
+        || conversations::digest(&original["definition"])? != source["digest"]
+        || conversations::digest(&active["definition"])? != active["source"]["digest"]
+    {
+        return Ok(false);
+    }
+    let saved: Option<String> = db.prepare_cached(
+        "SELECT v.snapshot_json FROM zeek_resource_versions v JOIN zeek_config_resources c ON c.id=v.id
+         WHERE v.id=? AND v.version=? AND v.deleted=0 AND v.blocked=0
+           AND c.kind='agent' AND c.layer='builtin' AND c.name='zeekagent' AND c.owner=''
+           AND c.version=v.version+1 AND c.deleted=0 AND c.blocked=0"
+    )?.query_row(params![original["id"].as_str(), original["version"].as_i64()], |r| r.get(0)).optional()?;
+    let Some(saved) = saved else {
+        return Ok(false);
+    };
+    let row: Value = serde_json::from_str(&saved)?;
+    let mut expected = active["definition"].clone();
+    expected["system_prompt"] = original["definition"]["system_prompt"].clone();
+    expected["tools"] = original["definition"]["tools"].clone();
+    Ok(row["source"] == *source
+        && row["definition"] == original["definition"]
+        && row["enabled"] == true
+        && expected == original["definition"])
+}
+
+fn narrow(db: &Connection, session: &Value, old: &Value, config: &mut Value) -> Result<Value> {
     let permitted = &old["tool_permissions"];
     let original = &old["agent_binding"];
     let active = &config["agent_binding"];
@@ -69,6 +105,7 @@ fn narrow(session: &Value, old: &Value, config: &mut Value) -> Result<Value> {
         || original["source"]["scope"] != active["source"]["scope"]
         || original["source"]["scope_id"] != active["source"]["scope_id"]
         || original["definition"] != active["definition"]
+            && !replaced_builtin(db, original, active)?
         || !permitted["parent"].is_null()
         || permitted["agent"]["permission"] != original["definition"]["permission"]
     {
@@ -86,6 +123,9 @@ fn narrow(session: &Value, old: &Value, config: &mut Value) -> Result<Value> {
         .as_array()
         .ok_or_else(refused)?;
     let current = active["effective_tools"].as_array().ok_or_else(refused)?;
+    let declared = original["definition"]["tools"]
+        .as_array()
+        .ok_or_else(refused)?;
     let session_tools = match &permitted["session"]["allowed_tools"] {
         Value::Null => None,
         Value::Array(a) => Some(a),
@@ -96,7 +136,10 @@ fn narrow(session: &Value, old: &Value, config: &mut Value) -> Result<Value> {
         if !name.is_string() {
             return Err(refused());
         }
-        if current.contains(name) && session_tools.is_none_or(|subset| subset.contains(name)) {
+        if declared.contains(name)
+            && current.contains(name)
+            && session_tools.is_none_or(|subset| subset.contains(name))
+        {
             effective.push(name);
         }
     }
@@ -142,7 +185,7 @@ pub(super) fn rebuild(db: &Connection, req: &Call, run: &Run, source: &Value) ->
     let mut prepared =
         admission::prepare(db, &call).map_err(|e| e.details(json!({"check":"turn_binding"})))?;
     let mut config = prepared["config"].take();
-    let permission_tools = narrow(&session, old, &mut config)?;
+    let permission_tools = narrow(db, &session, old, &mut config)?;
     let id = field(old, "development_id")?;
     let dev = conversations::current(db, "development", id)
         .map_err(|_| refused().details(json!({"check":"development"})))?;
@@ -308,7 +351,7 @@ pub(crate) fn restrict_replay(
         ceiling["allowed_tools"].clone()
     } else {
         model(db, run.workspace.as_deref(), previous)?;
-        narrow(&current, previous, frozen)?
+        narrow(db, &current, previous, frozen)?
     };
     let expected = if legacy && previous["harness"].is_null() {
         original_harness(db, field(previous, "development_id")?, session)?

@@ -68,7 +68,7 @@ fn managed(owner: Option<&str>) -> &'static str {
     }
 }
 
-fn public_path(path: &Path) -> Result<String> {
+pub(super) fn public_path(path: &Path) -> Result<String> {
     let raw = path.to_str().ok_or_else(forbidden)?;
     #[cfg(windows)]
     let raw = raw.strip_prefix(r"\\?\").unwrap_or(raw);
@@ -136,6 +136,20 @@ pub(super) fn initialize(db: &Connection) -> Result<()> {
             entry.prepare(None, &req.now)?;
             entry.publish(db, &req)?;
         }
+    }
+    Ok(())
+}
+
+/// Project the same built-in revision that live discovery would publish.
+/// Keep the previous catalog row in the immutable version history so a
+/// reviewed continuation can verify its original actor before switching.
+pub(super) fn import_builtin_agent(db: &Connection) -> Result<()> {
+    let mut active = agents::builtin()?;
+    let records = catalog::load(db, "agent", None)?;
+    let prior = records.get(active.id()).ok_or_else(conflict)?;
+    let req = Call::new("initBuiltinResources");
+    if prior.active() && active.prepare(Some(prior), &req.now)? {
+        active.publish(db, &req)?;
     }
     Ok(())
 }

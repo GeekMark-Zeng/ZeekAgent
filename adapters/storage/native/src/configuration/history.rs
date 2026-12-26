@@ -59,7 +59,7 @@ pub(crate) fn relocate_profile(db: &Connection, profile: &Path) -> Result<()> {
         };
         let path = directory.join(relative);
         db.execute("UPDATE zeek_config_resources SET snapshot_json=json_set(snapshot_json,'$.source.path',?)
-            WHERE id=?",params![path.to_str().ok_or_else(bad)?,id])?;
+            WHERE id=?",params![resources::public_path(&path)?,id])?;
     }
     let mut query =
         db.prepare_cached("SELECT scope,layer_json,view_json FROM zeek_configuration_sources")?;
@@ -444,7 +444,9 @@ fn resource_catalog(db: &Connection, profile: &Path, issues: &mut BTreeSet<Strin
                 }
                 raw.to_owned()
             };
-            snapshot["source"]["path"] = json!(root.join(&expected));
+            // Use the same display path as live discovery. A different
+            // Windows prefix alone must not supersede the recovered actor.
+            snapshot["source"]["path"] = json!(resources::public_path(&root.join(&expected))?);
             relative = Some(expected);
         }
         let blocked = kind == "mcp" || scope == "plugin" || scope == "user_common";
@@ -689,6 +691,7 @@ pub(crate) fn import_history(db: &Connection, root: &Path) -> Result<Vec<String>
     uncached_user_models(db, root, &mut issues)?;
     views(db)?;
     resource_catalog(db, root, &mut issues)?;
+    resources::import_builtin_agent(db)?;
     resources::installations::history::project(db, root, &mut issues)?;
     Ok(issues.into_iter().collect())
 }

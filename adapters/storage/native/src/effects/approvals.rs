@@ -267,6 +267,9 @@ pub(super) fn decide(db: &Connection, req: &Call) -> Result<Reply> {
         super::edits::validate(&doc, &req.body)?;
     }
     if !matches!(decision, "approve" | "reject" | "edit")
+        || !doc["allowed_decisions"]
+            .as_array()
+            .is_some_and(|choices| choices.iter().any(|item| item == decision))
         || decision != "edit" && !req.body["edited_args"].is_null()
         || !allowed.contains(&json!(scope))
         || (scope != "none" && (decision != "approve" || doc["high_risk"] == true))

@@ -78,12 +78,20 @@ async def _interrupt_probe(app, client, *, with_operation: bool) -> None:
 
 
 async def capture(
-    root: Path, *, answer: bool = True, finished: bool = False, state: str = ""
+    root: Path,
+    *,
+    answer: bool = True,
+    finished: bool = False,
+    state: str = "",
+    endpoint: str | None = None,
 ) -> Path:
     prune = state == "pruned"
     pre_harness = state in {"pre-harness", "pre-harness-paused"}
     metadata = state in {"metadata", "pre-harness"}
     fragments = state == "fragments"
+    withdrawn = state == "withdrawn_approval"
+    if withdrawn:
+        state = "waiting_approval"
     if state == "pre-harness-paused":
         state = "paused"
     interrupted = state in {"probe", "probe-operation", "probe-workspace", "probe-pin"}
@@ -94,6 +102,8 @@ async def capture(
     profile.mkdir()
     project = root / "project"
     definition = binding("openai_chat").provider.model_dump(mode="json")
+    if endpoint:
+        definition["base_url"] = endpoint
     model = definition["model_profiles"][0]
     model["context_window_tokens"] = 32768 + model["max_output_tokens"]
     configuration = {
@@ -240,6 +250,24 @@ async def capture(
                 assert (project / "note.txt").read_text("utf-8") == NOTE
             if state == "waiting_approval":
                 assert "No permission yet." not in json.dumps(probe.requests)
+                if withdrawn:
+                    (approval,) = run["pending_approval_ids"]
+                    cancelled = await client.post(
+                        f"/api/v1/runs/{run['id']}/cancel",
+                        headers={"If-Match": f'"{run["version"]}"', "Idempotency-Key": "retire"},
+                        json={
+                            "expected_version": run["version"],
+                            "expected_generation": run["generation"],
+                        },
+                    )
+                    assert cancelled.status_code == 202
+                    await wait_status(client, run["id"], {"cancelled"})
+                    old = (
+                        (await client.get("/api/v1/approvals/" + approval))
+                        .raise_for_status()
+                        .json()
+                    )
+                    assert old["status"] == "superseded"
             # Simulate shutdown with an admitted input that no worker has claimed yet.
             if answer and expected == "waiting_input":
                 app.state.runs.claim = AsyncMock(return_value=None)
