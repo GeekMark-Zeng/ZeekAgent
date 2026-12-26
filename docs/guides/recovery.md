@@ -213,15 +213,26 @@ $restored = Read-Host 'New inactive profile directory'
 
 Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. Restoration leaves the original entry unchanged. With an empty `blockers` list, verify that the original service is stopped and that credentials, settings and permissions match before running `activate --target <restored> --review-sha256 <digest>` on the independent copy.
 
+If the report lists `incomplete_cutover`, the backup was taken before observation ended. The copy remains available for read-only review even if all runs had finished. Resolve the original cutover first. If the native service becomes the permanent owner, take another backup after `cutover-complete`.
+
 ### Continue a verified native run
 
-Keep both services stopped. Only a new backup from a standalone native profile can transfer unfinished runs. Its original directory, database identity, contents, workspace identities and permissions must still match. Earlier backups, migrated profiles and previously restored copies cannot authorize this transfer. If the original is missing or has advanced, retain the candidate for read-only inspection. Preserve any new input on the original.
+Keep every service in the recovery chain stopped. Use a fresh protected backup from the current native writer. Its original directory, database identity, contents, workspace identities and permissions must still match. If the source is missing or has advanced, retain the candidate for read-only inspection and preserve any new input on the source.
+
+| Source | When unfinished work can transfer |
+| --- | --- |
+| Standalone native profile | The backup contains a verifiable source identity. A backup predating this protection remains available for inspection. |
+| Studio profile migrated from the legacy service | Complete observation with `cutover-complete` first. Only native runs created under the verified generation qualify. Keep the original `core-dev` and `core-dev.native` pair or its installed equivalent. Runs still owned by the legacy framework require the original historical review. |
+| Activated native restore | Take a new backup of the **currently active physical directory**. An earlier handoff must still have its original identities, sealed files and writer guards. An independent restore of a finished native history may transfer eligible new work after activation. |
+| Pending cutover, inactive restore, or missing evidence of prior ownership | Keep the candidate offline. Complete the original review or reconcile the missing evidence before making a fresh backup. |
+
+For another handoff, use the immediate source as `$active` and append `.recovered` once more for `$restored`. For example, a recovery from `core-dev.native.recovered` uses `core-dev.native.recovered.recovered`. Every predecessor stays retired. The tool derives those fixed neighboring directories from the physical path. It cannot authorize a detached copy of a migrated history if the original handoff chain cannot be established.
 
 | Eligible checkpoint | After activation |
 | --- | --- |
 | Paused before the next model step | Explicitly continue from the new checkpoint. |
 | One unanswered `ask_user` call | Answer the existing question once. |
-| One pending approval for an undispatched first `web_fetch` hop | Make a new one-time decision. An earlier version or reusable grant cannot approve it. |
+| One pending approval for an undispatched first `web_fetch` hop | Each transfer renews the pending approval version. Make a new one-time decision. An earlier version or reusable grant cannot approve it. |
 
 Keep unfinished jobs, unknown effects, unconfirmed model requests, complex delegations and other unsupported boundaries in review. Never replay a tool or provider call to resolve uncertainty. For each eligible run, confirm the session, run and current review digest separately. Each successful step returns a new digest and leaves the run idle.
 
@@ -241,6 +252,6 @@ $review = Read-Host 'Verified final review_sha256'
 & $migrate activate --source $active --target $restored --review-sha256 $review
 ~~~
 
-Keep the retired directory and its `restore.pending.json` marker intact. If activation was interrupted after installing the marker and the candidate is still in review, repeat exactly the same activation. A mismatch blocks startup. After confirming `activated`, start the service against the recovered directory. The Studio profile selection does not change automatically. Keep the original service stopped.
+Keep each retired directory and its `restore.pending.json` marker intact. Until the new marker is installed, the original owner retains the work. If activation was interrupted after installing the marker and the candidate is still in review, keep both sides stopped and repeat exactly the same activation. Never remove a marker to reopen a retired writer. After confirming `activated`, start the service against the recovered directory. The Studio profile selection does not change automatically.
 
-Before taking ownership, the service checks the full original file inventory and its digests. Later starts use a quick change check on the retired database's identity, size, last write time and pending SQLite journals. This check cannot detect every edit that preserves metadata. Retain the separate authenticated backup.
+Before taking ownership, the service checks the full inventory and digests of each retired native profile and any original Studio writer guard. Later starts verify every required guard and check the identity, size, last write time and pending SQLite journals of each retired native database. Early reviews without the file stamp require a full inventory check on each start. A missing or changed predecessor blocks startup. The quick check cannot detect every edit that preserves metadata. Retain the separate authenticated backups.

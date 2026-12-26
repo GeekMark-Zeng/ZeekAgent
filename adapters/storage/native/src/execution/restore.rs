@@ -21,6 +21,7 @@ fn authority(db: &Connection, run: &Run) -> Result<()> {
     let session = conversations::current(db, "session", &run.session)?;
     let conflicts = db.prepare_cached(
         "SELECT 1 FROM zeek_run_continuations WHERE run_id=?1
+         UNION ALL SELECT 1 FROM zeek_history_runs WHERE run_id=?1
          UNION ALL SELECT 1 FROM zeek_messages WHERE turn_id=?2 AND status='streaming'
          UNION ALL SELECT 1 FROM zeek_invocations WHERE run_id=?1 AND (parent_id IS NOT NULL
              OR generation<>?3) AND status NOT IN ('succeeded','failed','cancelled')
@@ -126,7 +127,13 @@ fn question(db: &Connection, run: &Run, cursor: &Cursor) -> Result<()> {
     Ok(())
 }
 
-fn approval(db: &Connection, run: &Run, cursor: &Cursor, renew: Option<&Call>) -> Result<String> {
+fn approval(
+    db: &Connection,
+    run: &Run,
+    cursor: &Cursor,
+    renew: Option<&Call>,
+    version: i64,
+) -> Result<String> {
     let proposal = proposal(db, run, cursor)?;
     // Only a single direct fetch can be matched without re-opening any
     // workspace path, loading search credentials or replaying a redirect.
@@ -175,7 +182,6 @@ fn approval(db: &Connection, run: &Run, cursor: &Cursor, renew: Option<&Call>) -
            AND NOT EXISTS (SELECT 1 FROM zeek_effect_permits WHERE operation_id=zeek_operations.id)
            AND NOT EXISTS (SELECT 1 FROM zeek_operation_resolutions WHERE operation_id=zeek_operations.id)",
     )?.exists(params![operation, key])?;
-    let version = if renew.is_some() { 1 } else { 2 };
     if !untouched
         || op["invocation_id"] != cursor.actor()
         || op["action_digest"] != expected
@@ -183,6 +189,7 @@ fn approval(db: &Connection, run: &Run, cursor: &Cursor, renew: Option<&Call>) -
         || !op["result"].is_null()
         || op["version"] != 1
         || item["version"] != version
+        || version > 1 && item["allowed_grant_scopes"] != json!(["none"])
         || op["execution_context"]["mode"] != run.config["execution_mode"]
         || op["execution_context"]["working_copy_id"] != json!(run.copy)
         || !op["execution_context"]["candidate_task_id"].is_null()
@@ -202,7 +209,7 @@ fn approval(db: &Connection, run: &Run, cursor: &Cursor, renew: Option<&Call>) -
         return Err(invalid());
     }
     if let Some(req) = renew {
-        item["version"] = json!(version + 1);
+        item["version"] = json!(version.checked_add(1).ok_or_else(invalid)?);
         item["updated_at"] = json!(req.now);
         item["allowed_grant_scopes"] = json!(["none"]);
         if db.execute(
@@ -225,6 +232,7 @@ fn inspect(
     saved: &Value,
     epoch: &str,
     renew: Option<&Call>,
+    version: i64,
 ) -> Result<Option<String>> {
     authority(db, run)?;
     recovery::require_boundary(db, run, saved)?;
@@ -288,10 +296,38 @@ fn inspect(
             Ok(None)
         }
         (Status::WaitingApproval, Step::Tools, false, true, 1) => {
-            approval(db, run, &cursor, renew).map(Some)
+            approval(db, run, &cursor, renew, version).map(Some)
         }
         _ => Err(invalid()),
     }
+}
+
+fn renewed_version(item: &Value) -> Result<i64> {
+    match item.get("approval_version") {
+        // The original handoff format could only produce version two.
+        None => Ok(2),
+        Some(v) => v.as_i64().filter(|v| *v >= 2).ok_or_else(invalid),
+    }
+}
+
+fn prior_version(receipts: &[Value], run: &Run, saved: &Value) -> Result<i64> {
+    let Some(current) = run.snapshot["pending_approval_ids"][0].as_str() else {
+        return Ok(1);
+    };
+    let mut matching = receipts
+        .iter()
+        .filter(|item| item["approval_id"] == current);
+    let Some(item) = matching.next() else {
+        return Ok(1);
+    };
+    if matching.next().is_some()
+        || item["run_id"] != run.id
+        || item["session_id"] != run.session
+        || item["checkpoint_digest"] != saved["digest"]
+    {
+        return Err(invalid());
+    }
+    renewed_version(item)
 }
 
 pub(crate) fn prepare(
@@ -300,6 +336,7 @@ pub(crate) fn prepare(
     prior: &str,
     session: &str,
     id: &str,
+    receipts: &[Value],
 ) -> Result<Value> {
     super::transaction(db, req)?;
     let run = Run::load(db, id)?;
@@ -307,15 +344,18 @@ pub(crate) fn prepare(
         return Err(invalid());
     }
     let saved = checkpoints::confirmed(db, &run)?;
-    let approval_id = inspect(db, &run, &saved, prior, Some(req))?;
+    let version = prior_version(receipts, &run, &saved)?;
+    let approval_id = inspect(db, &run, &saved, prior, Some(req), version)?;
     let fresh = checkpoints::publish(db, req, run, saved["state"].clone())?;
     if fresh["parent"]["digest"] != saved["digest"] || fresh["epoch"] != req.epoch {
         return Err(invalid());
     }
-    Ok(
-        json!({"session_id":session,"run_id":id,"source_digest":saved["digest"],
-        "checkpoint_digest":fresh["digest"],"approval_id":approval_id}),
-    )
+    let mut item = json!({"session_id":session,"run_id":id,"source_digest":saved["digest"],
+        "checkpoint_digest":fresh["digest"],"approval_id":approval_id});
+    if approval_id.is_some() {
+        item["approval_version"] = json!(version.checked_add(1).ok_or_else(invalid)?);
+    }
+    Ok(item)
 }
 
 pub(crate) fn verify(db: &Connection, item: &Value, prior: &str, current: &str) -> Result<()> {
@@ -334,7 +374,15 @@ pub(crate) fn verify(db: &Connection, item: &Value, prior: &str, current: &str) 
         || parent["permission_revision"] != saved["permission_revision"]
         || parent["journal_digest"] != saved["journal_digest"]
         || parent["state"] != saved["state"]
-        || item["approval_id"] != json!(inspect(db, &run, &saved, current, None)?)
+        || item["approval_id"]
+            != json!(inspect(
+                db,
+                &run,
+                &saved,
+                current,
+                None,
+                renewed_version(item)?
+            )?)
     {
         return Err(invalid());
     }

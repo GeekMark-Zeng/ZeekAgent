@@ -108,8 +108,11 @@ class Transfer:
 
 
 @contextmanager
-def frozen(tmp_path, status="waiting_input", *, sessions=1, project=None):
+def frozen(tmp_path, status="waiting_input", *, sessions=1, project=None, source=None):
     sample = Transfer(tmp_path)
+    if source is not None:
+        sample.source = source
+        sample.target = source.with_name(source.name + ".recovered")
 
     def respond(body):
         if scope := _scope_request(body):
@@ -473,7 +476,7 @@ def test_an_open_original_cannot_be_retired_while_a_service_owns_it(tmp_path):
             assert sample.command("status", "--target", sample.target)["stage"] == "review"
 
 
-def test_a_restored_owner_cannot_authorize_another_pending_writer(tmp_path):
+def test_a_missing_ancestor_fence_cannot_authorize_another_pending_writer(tmp_path):
     with frozen(tmp_path) as sample:
         sample.prepare()
         sample.activate()
@@ -483,11 +486,15 @@ def test_a_restored_owner_cannot_authorize_another_pending_writer(tmp_path):
         other.backup = tmp_path / "second-backup"
         other.before = sample.before
         other.copy()
+        guard = sample.source / "restore.pending.json"
+        preserved = tmp_path / "preserved.json"
+        guard.rename(preserved)
         other.prepare(rejected=True)
         assert (
             other.command("verify-profile", *other.options(), "--views")["views"]["sessions"] == 1
         )
         other.activate(rejected=True)
+        preserved.rename(guard)
         with native_client(sample.target) as client:
             assert resource(client, sample.path)["status"] == "waiting_input"
             assert len(sample.requests) == 1

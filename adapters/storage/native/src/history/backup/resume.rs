@@ -14,6 +14,7 @@ use rusqlite::{Connection, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use super::{DATABASE, Header};
+mod lineage;
 
 fn denied() -> crate::Error {
     stage("backup_ownership")(invalid())
@@ -56,37 +57,45 @@ fn pin_source(root: &Path, origin: &Value) -> Result<File> {
     Ok(file)
 }
 
-// No inherited pair, independent restored copy or legacy transfer may
-// authorize an additional writer. Older sealed headers remain readable.
-pub(super) fn provenance(db: &Connection, root: &Path) -> Result<Option<String>> {
+// Only a fully activated generation can participate. An in-progress
+// cutover can still be backed up for inspection without signing a handoff.
+pub(super) fn provenance(db: &Connection, root: &Path) -> Result<(Option<String>, Vec<File>)> {
     if !db
         .prepare_cached(
             "SELECT 1 FROM zeek_runs WHERE status IN ('paused','waiting_input','waiting_approval')",
         )?
         .exists([])?
-        || db
-            .prepare_cached(
-                "SELECT 1 FROM zeek_cutover UNION ALL SELECT 1 FROM zeek_backup_review
-         UNION ALL SELECT 1 FROM zeek_history_transfer LIMIT 1",
-            )?
-            .exists([])?
+        || !cutover::transferable(db)?
     {
-        return Ok(None);
+        return Ok((None, Vec::new()));
     }
+    let pins = lineage::pin(db, root, true)?;
     let file = super::regular(&root.join(DATABASE))?;
-    identity(root, root, &file).map(Some)
+    Ok((Some(identity(root, root, &file)?), pins))
 }
 
-pub(super) fn origin(header: &Header, root: &Path, target: &Path) -> Result<Option<Value>> {
+pub(super) fn origin(
+    db: &Connection,
+    header: &Header,
+    root: &Path,
+    target: &Path,
+) -> Result<Option<Value>> {
     let Some(source) = &header.source_identity else {
         return Ok(None);
     };
     let file = super::regular(&root.join("candidate.sqlite"))?;
-    Ok(Some(json!({
+    let mut origin = json!({
         "source_identity":source, "source_epoch":header.epoch,
         "source_contents":hash(serde_json::to_vec(&header.files)?),
         "target_identity":identity(root,target,&file)?, "prepared":[]
-    })))
+    });
+    // The old review is still present in the authenticated database. Save
+    // its retired owners before the new review replaces the old row.
+    let inherited = lineage::predecessors(db)?;
+    if !inherited.is_empty() {
+        origin["ancestors"] = Value::Array(inherited);
+    }
+    Ok(Some(origin))
 }
 
 fn parent(target: &Path) -> Result<PathBuf> {
@@ -124,13 +133,13 @@ fn guard(report: &Value) -> Result<String> {
     ]))?))
 }
 
-pub(in crate::history) fn protected_root(db: &Connection) -> Result<Option<PathBuf>> {
+pub(in crate::history) fn protected_roots(db: &Connection) -> Result<Vec<PathBuf>> {
     let Some(status) = super::marker(db)? else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     let report = &status["review"];
     if report.get("owner_fence").is_none() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     // Use SQLite's actual file location, never the name of a retained
     // resource or a location supplied in the backup.
@@ -138,7 +147,13 @@ pub(in crate::history) fn protected_root(db: &Connection) -> Result<Option<PathB
         .path()
         .and_then(|p| Path::new(p).parent())
         .ok_or_else(denied)?;
-    bind(db, &location(directory, false)?, report).map(Some)
+    let mut root = bind(db, &location(directory, false)?, report)?;
+    let mut roots = vec![root.clone()];
+    for _ in lineage::inherited(report)? {
+        root = parent(&root)?;
+        roots.push(root.clone());
+    }
+    Ok(roots)
 }
 
 pub(super) fn valid_fence(report: &Value, active: bool) -> Result<bool> {
@@ -158,18 +173,12 @@ pub(crate) fn attach(profile: &mut Profile, db: &Connection) -> Result<()> {
         return Ok(());
     };
     let report = &status["review"];
-    let Some(binding) = report.get("owner_fence") else {
+    if report.get("owner_fence").is_none() {
         return Ok(());
-    };
-    let original = bind(db, &profile.root, report)?;
-    let source = pin_source(&original, &report["origin"])?;
-    super::closed(&original)?;
-    profile.switch_pins.push(cutover::fence(
-        &original,
-        binding.as_str().ok_or_else(denied)?,
-        false,
-    )?);
-    profile.switch_pins.push(source);
+    }
+    profile
+        .switch_pins
+        .extend(lineage::pin(db, &profile.root, false)?);
     Ok(())
 }
 
@@ -178,6 +187,8 @@ struct Source {
     _lock: File,
     file: File,
     _marker: Option<File>,
+    _predecessors: Vec<File>,
+    prepared: Vec<Value>,
 }
 
 fn source(
@@ -218,12 +229,32 @@ fn source(
     {
         return Err(denied());
     }
-    projection::require_disjoint_roots(db, &[&profile.root, &root])?;
+    if lineage::predecessors(&original)? != lineage::inherited(report)? {
+        return Err(denied());
+    }
+    let predecessors = lineage::pin(&original, &root, true)?;
+    let prepared = match super::marker(&original)? {
+        Some(saved) if saved["review"]["owner_fence"].is_string() => {
+            saved["review"]["origin"]["prepared"]
+                .as_array()
+                .ok_or_else(denied)?
+                .clone()
+        }
+        _ => vec![],
+    };
+    let mut protected = protected_roots(&original)?;
+    protected.extend([profile.root.clone(), root.clone()]);
+    projection::require_disjoint_roots(
+        db,
+        &protected.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+    )?;
     Ok(Source {
         directory: root,
         _lock: lock,
         file,
         _marker: marker,
+        _predecessors: predecessors,
+        prepared,
     })
 }
 
@@ -329,7 +360,7 @@ pub fn prepare_backup_resume(
     let mut req = Call::new("prepareNativeResume");
     req.epoch = text(&report, "epoch")?.to_owned();
     let prior = text(&report["origin"], "source_epoch")?;
-    let mut item = execution::restore::prepare(&tx, &req, prior, session, run)
+    let mut item = execution::restore::prepare(&tx, &req, prior, session, run, &owner.prepared)
         .map_err(stage("backup_boundary"))?;
     item["operator_sha256"] = json!(hash(operator));
     item["prior_review_sha256"] = json!(expected);

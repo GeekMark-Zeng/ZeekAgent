@@ -360,6 +360,7 @@ pub fn backup(source: &Path, target: &Path, protection: &BackupKey) -> Result<Va
     })?;
     let files = inventory(&profile.root)?;
     contents(&db, &files)?;
+    let (ownership, _predecessors) = resume::provenance(&db, &profile.root)?;
     let parent = target.parent().ok_or_else(invalid)?;
     free(parent, &files)?;
     let scratch = tempfile::tempdir_in(parent).map_err(io)?;
@@ -370,7 +371,7 @@ pub fn backup(source: &Path, target: &Path, protection: &BackupKey) -> Result<Va
     let key = cipher(&raw)?;
     let header = Header {
         format: FORMAT.into(),
-        source_identity: resume::provenance(&db, &profile.root)?,
+        source_identity: ownership,
         id,
         key_id,
         wrapped,
@@ -495,6 +496,11 @@ pub fn validate_backup(input: &Path, expected: &str, protection: &BackupKey) -> 
 
 fn blockers(db: &Connection) -> Result<BTreeSet<String>> {
     let mut issues = BTreeSet::new();
+    // Restoring a snapshot taken during observation cannot implicitly
+    // close the old writer's rollback window, even with no pending runs.
+    if !super::cutover::transferable(db)? {
+        issues.insert("incomplete_cutover".into());
+    }
     if super::probes::has_pending(db)? {
         issues.insert("unfinished_job".into());
     }
@@ -556,7 +562,7 @@ pub fn restore(
     allowed(&tx, &target)?;
     let epoch = crate::new_id("epoch");
     let issues = blockers(&tx)?;
-    let origin = resume::origin(&header, candidate.path(), &target)?;
+    let origin = resume::origin(&tx, &header, candidate.path(), &target)?;
     if tx.execute(
         "UPDATE native_profile SET epoch=? WHERE epoch=? AND id=1",
         [&epoch, &header.epoch],

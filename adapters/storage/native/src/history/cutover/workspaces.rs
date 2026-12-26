@@ -109,7 +109,7 @@ pub(crate) struct PrivatePaths {
 impl PrivatePaths {
     pub(crate) fn load(db: &Connection) -> Result<Self> {
         let profile = database_directory(db)?;
-        let source = super::super::backup::resume::protected_root(db)?;
+        let sources = super::super::backup::resume::protected_roots(db)?;
         let state = registered(db)?;
         let mut roots = vec![key(profile)];
         let mut homes: BTreeSet<_> = studio_home(profile).into_iter().collect();
@@ -126,7 +126,7 @@ impl PrivatePaths {
                 homes.insert(key(home));
             }
         }
-        if let Some(origin) = &source {
+        for origin in &sources {
             roots.push(key(origin));
             homes.extend(studio_home(origin));
         }
@@ -136,7 +136,7 @@ impl PrivatePaths {
         }
         Ok(Self {
             roots,
-            bound: source.is_some() || state.is_some(),
+            bound: !sources.is_empty() || state.is_some(),
         })
     }
 

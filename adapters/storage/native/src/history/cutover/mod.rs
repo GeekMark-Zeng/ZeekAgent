@@ -227,6 +227,58 @@ pub(super) fn independent(db: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Only an explicitly completed observation can be followed by a transfer
+/// of unfinished native work. A restored copy alone is not that decision.
+pub(super) fn transferable(db: &Connection) -> Result<bool> {
+    let Some(state) = registered(db)? else {
+        return Ok(!db
+            .prepare_cached("SELECT 1 FROM zeek_history_transfer")?
+            .exists([])?);
+    };
+    Ok(matches!(state.phase.as_str(), "active" | "restored")
+        && state.closed
+        && state.transfer_stage == "activated"
+        && db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_cutover_history WHERE reason='observation_complete'",
+            )?
+            .exists([])?)
+}
+
+/// A descendant cannot use a path stored in a transferred database as an
+/// instruction to open an arbitrary directory. Only its fixed Studio sibling
+/// can identify the original Python writer.
+pub(super) fn pin_previous(
+    db: &Connection,
+    root: &Path,
+    original_epoch: &str,
+    offline: bool,
+) -> Result<Vec<std::fs::File>> {
+    if !transferable(db)? {
+        return Err(changed());
+    }
+    let Some(state) = registered(db)? else {
+        return Ok(Vec::new());
+    };
+    let previous = studio::legacy(root).ok_or_else(changed)?;
+    let pair = &state.pair;
+    if pair.native.path != root
+        || pair.legacy.path != previous
+        || pair.target_epoch != original_epoch
+        || profile::plain(&previous.join("native.sqlite3"), false)?
+    {
+        return Err(changed());
+    }
+    pair.native.verify()?;
+    pair.legacy.verify()?;
+    let mut pins = vec![files::marker(&previous, state.programs.owner(), false)?];
+    if offline {
+        pins.push(files::locked(&previous)?);
+        pins.push(pair.original.verify()?);
+    }
+    Ok(pins)
+}
+
 pub(super) fn ready(db: &Connection) -> Result<()> {
     if let Some(state) = registered(db)? {
         if !matches!(state.phase.as_str(), "active" | "restored") {
