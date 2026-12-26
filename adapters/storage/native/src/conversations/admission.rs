@@ -141,6 +141,7 @@ fn configuration(
 ) -> Result<(Value, Option<zeekagent_models::Binding>)> {
     let agent = crate::configuration::bind_agent(conn, workspace, "zeekagent")?;
     let bindings = crate::configuration::attach(conn, workspace, &agent, &req.body["input"])?;
+    let (web, sandbox_digest) = crate::configuration::admission_runtime(conn)?;
     if req.operation == "runWorkflowTurn" && req.prepared["workflow"]["primary_model"].is_null() {
         // Branches, explicit approval and directly bound tools can run without
         // a provider. Keep all workspace, identity and permission ceilings.
@@ -164,7 +165,7 @@ fn configuration(
                "template_bindings":bindings.templates,"settings_revision":global["version"],
                "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
                "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
-               "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+               "memory":global["memory"],"search":global["search"],"web":web,"sandbox_digest":sandbox_digest,
                "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
                "available_harness_modes":global["available_harness_modes"],
                "harness":{"mode":"standard","version":1,"source":"user"}
@@ -272,7 +273,7 @@ fn configuration(
         "extraction_target":extraction,"workflow_tools":workflows,
         "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
         "template_bindings":bindings.templates,
-        "memory":global["memory"],"search":global["search"],"web":zeekagent_network::Limits::default(),
+        "memory":global["memory"],"search":global["search"],"web":web,"sandbox_digest":sandbox_digest,
         "search_binding":crate::effects::web::freeze(conn,workspace,&global["search"])?,
         "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
         "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],

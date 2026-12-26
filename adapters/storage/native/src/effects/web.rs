@@ -97,17 +97,28 @@ pub fn search_enabled(db: &Connection, lease: &Lease) -> Result<bool> {
     Ok(lease.configuration["search_binding"].is_object() && selected(db, lease)?.is_some())
 }
 
-pub fn limits(lease: &Lease) -> Result<Limits> {
-    let default = Limits::default();
-    let Some(raw) = lease.configuration.get("web") else {
-        return Ok(default);
+const ARTIFACT_LIMIT: usize = 16 * 1024 * 1024;
+
+pub(crate) fn configured(raw: Option<&Value>) -> Result<Limits> {
+    let Some(raw) = raw else {
+        return Ok(Limits::default());
     };
-    let frozen: Limits = serde_json::from_value(raw.clone()).map_err(|_| forbidden())?;
-    Ok(Limits {
-        max_response_bytes: frozen.max_response_bytes.min(default.max_response_bytes),
-        preview_chars: frozen.preview_chars.min(default.preview_chars),
-        max_redirects: frozen.max_redirects.min(default.max_redirects),
-    })
+    let invalid = || {
+        Error::new(
+            422,
+            "invalid_request",
+            "Use positive web response and preview limits and 0 to 10 redirects.",
+        )
+    };
+    let limits: Limits = serde_json::from_value(raw.clone()).map_err(|_| invalid())?;
+    if limits.max_response_bytes == 0 || limits.preview_chars == 0 || limits.max_redirects > 10 {
+        return Err(invalid());
+    }
+    Ok(limits)
+}
+
+pub fn limits(lease: &Lease) -> Result<Limits> {
+    configured(lease.configuration.get("web")).map_err(|_| forbidden())
 }
 
 fn prepared(db: &Connection, lease: &Lease, tool: &str, arguments: &Value) -> Result<Prepared> {
@@ -119,9 +130,16 @@ fn prepared(db: &Connection, lease: &Lease, tool: &str, arguments: &Value) -> Re
     } else {
         None
     };
+    let configured = limits(lease)?;
+    if configured.max_response_bytes > ARTIFACT_LIMIT {
+        return Err(Error::new(
+            422,
+            "invalid_request",
+            "The web response budget exceeds the 16 MiB artifact limit. Lower settings.web.max_response_bytes and start a new turn.",
+        ));
+    }
     let workspace = super::admission::subject(db, lease, tool)?;
-    Prepared::new(&workspace, tool, arguments, limits(lease)?, binding)
-        .map_err(|_| unsafe_response())
+    Prepared::new(&workspace, tool, arguments, configured, binding).map_err(|_| unsafe_response())
 }
 
 fn target(lease: &Lease, plan: &Prepared) -> Value {
@@ -400,7 +418,7 @@ async fn receive(
                 file.name,
                 &file.media,
                 &file.bytes,
-                16 * 1024 * 1024,
+                ARTIFACT_LIMIT as u64,
             )
         })
         .await

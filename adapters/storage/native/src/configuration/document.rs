@@ -15,6 +15,80 @@ const USER: &str = "SettingsPatch";
 const WORKSPACE: &str = "WorkspaceConfigurationPatch";
 const NAME: &str = "config.yaml";
 
+/// Runtime-only configuration belongs to the user source. Never add its
+/// values to the public settings response or to a workspace's inherited view.
+fn runtime(settings: &Value) -> Result<Value> {
+    let web = crate::effects::web::configured(settings.get("web"))?;
+    let sandbox = &settings["sandbox"];
+    let valid = zeekagent_containers::Settings::parse(sandbox).is_ok();
+    Ok(json!({"web":web,"sandbox_digest":digest(sandbox)?,"sandbox":valid.then_some(sandbox)}))
+}
+
+fn user_runtime(db: &Connection) -> Result<Value> {
+    super::unlocked(db, "")?;
+    let raw: Option<String> = db.prepare_cached(
+        "SELECT json_extract(view_json,'$.runtime') FROM zeek_configuration_sources WHERE scope=''"
+    )?.query_row([], |row| row.get(0)).optional()?.flatten();
+    match raw {
+        Some(raw) => Ok(serde_json::from_str(&raw)?),
+        None => runtime(&Value::Null),
+    }
+}
+
+pub(crate) fn admission_runtime(db: &Connection) -> Result<(zeekagent_network::Limits, String)> {
+    let current = user_runtime(db)?;
+    let web = crate::effects::web::configured(current.get("web"))?;
+    let fingerprint = current["sandbox_digest"].as_str().ok_or_else(conflict)?;
+    Ok((web, fingerprint.to_owned()))
+}
+
+/// A recovered legacy snapshot cannot prove the original user declaration.
+/// Only an active native run may select its own unchanged local image.
+pub fn container_settings(
+    db: &Connection,
+    lease: &zeekagent_kernel::Lease,
+) -> Result<zeekagent_containers::Settings> {
+    let frozen = &lease.configuration;
+    let current = user_runtime(db)?;
+    let sandbox = &current["sandbox"];
+    if frozen["format"] != "zeek.native-run/1"
+        || frozen["execution_mode"] != "isolated"
+        || !frozen["historical_boundary"].is_null()
+        || !frozen["replay_preview_id"].is_null()
+        || sandbox["enabled"] != true
+        || current["sandbox_digest"] != digest(sandbox)?
+        || frozen["sandbox_digest"] != current["sandbox_digest"]
+    {
+        return Err(super::forbidden());
+    }
+    crate::execution::live_permission(db, lease)?;
+    let parsed = zeekagent_containers::Settings::parse(sandbox).map_err(|_| super::forbidden())?;
+    parsed.image().map_err(|_| super::forbidden())?;
+    Ok(parsed)
+}
+
+/// For use from a read transaction immediately before a side effect.
+/// The profile must be the Store's own directory, never a request value.
+pub fn container_settings_on_disk(
+    db: &Connection,
+    lease: &zeekagent_kernel::Lease,
+    profile: &Path,
+) -> Result<zeekagent_containers::Settings> {
+    let selected = container_settings(db, lease)?;
+    let mut scope = Scope::load(db, profile, None, false)?;
+    scope.pin_identity()?;
+    let bytes = scope.read(NAME)?.ok_or_else(super::forbidden)?;
+    let revision = Revision::parse(scope, Some(bytes))?;
+    let sandbox = &revision.doc["settings"]["sandbox"];
+    if digest(sandbox)? != lease.configuration["sandbox_digest"]
+        || zeekagent_containers::Settings::parse(sandbox).map_err(|_| super::forbidden())?
+            != selected
+    {
+        return Err(super::forbidden());
+    }
+    Ok(selected)
+}
+
 pub(super) struct Revision {
     pub scope: Scope,
     pub digest: String,
@@ -365,8 +439,11 @@ pub(super) fn publish(
         )?;
         version
     };
-    let view = json!({"version":version,"config_digest":fingerprint,"source_layers":layers,"effective":effective,
+    let mut view = json!({"version":version,"config_digest":fingerprint,"source_layers":layers,"effective":effective,
         "overrides":overrides,"inherited":inherited,"diagnostics":[]});
+    if source.id.is_none() {
+        view["runtime"] = runtime(&revision.doc["settings"])?;
+    }
     db.execute("INSERT INTO zeek_configuration_sources(scope,location_epoch,digest,inherited_digest,layer_json,view_json)
         VALUES(?,?,?,?,?,?) ON CONFLICT(scope) DO UPDATE SET location_epoch=excluded.location_epoch,
         digest=excluded.digest,inherited_digest=excluded.inherited_digest,layer_json=excluded.layer_json,
@@ -413,6 +490,7 @@ pub(super) type Sources = BTreeMap<String, Revision>;
 struct Candidate {
     scope: Scope,
     prior: Option<(i64, String, String)>,
+    backfill: bool,
 }
 
 /// Read hashes outside the writer. An unchanged source never enters the shared
@@ -429,6 +507,9 @@ pub(super) async fn refresh(store: &Store, ids: BTreeSet<String>, force: bool) -
                 targets.push(Candidate {
                     scope,
                     prior: prior(db, &key)?,
+                    backfill: key.is_empty() && db.prepare_cached(
+                        "SELECT 1 FROM zeek_configuration_sources WHERE scope='' AND json_type(view_json,'$.runtime') IS NULL"
+                    )?.exists([])?,
                 });
             }
             Ok(targets)
@@ -438,7 +519,12 @@ pub(super) async fn refresh(store: &Store, ids: BTreeSet<String>, force: bool) -
         let mut result = BTreeMap::new();
         let mut pins = Vec::new();
         let mut inheritance = String::new();
-        for Candidate { mut scope, prior } in candidates {
+        for Candidate {
+            mut scope,
+            prior,
+            backfill,
+        } in candidates
+        {
             if scope.id.is_none() {
                 scope.pin_identity()?;
             }
@@ -448,7 +534,7 @@ pub(super) async fn refresh(store: &Store, ids: BTreeSet<String>, force: bool) -
             if scope.id.is_none() {
                 inheritance = digest;
             }
-            let changed = prior.as_ref() != Some(&state);
+            let changed = prior.as_ref() != Some(&state) || backfill;
             if changed || force {
                 let key = scope.key().to_owned();
                 if changed {
@@ -475,6 +561,16 @@ pub(super) async fn refresh(store: &Store, ids: BTreeSet<String>, force: bool) -
                 revision.scope.verify(db, Path::new(&root), false)?;
                 let current = prior(db, &key)?;
                 if current.as_ref() == Some(&next) {
+                    if key.is_empty() {
+                        // Upgrade the projection of an unchanged source without
+                        // changing its public version or emitting a mutation.
+                        let limits = runtime(&revision.doc["settings"])?;
+                        db.execute(
+                            "UPDATE zeek_configuration_sources SET view_json=json_set(view_json,'$.runtime',json(?))
+                             WHERE scope='' AND json_type(view_json,'$.runtime') IS NULL",
+                            [limits.to_string()],
+                        )?;
+                    }
                     continue;
                 }
                 if current != expected || !key.is_empty() && parent_digest(db)? != next.2 {

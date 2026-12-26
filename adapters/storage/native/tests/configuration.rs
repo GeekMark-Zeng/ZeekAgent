@@ -321,3 +321,117 @@ async fn an_unchanged_initial_settings_projection_is_not_a_new_service_write() {
     })
     .await
 }
+
+async fn isolated_lease(
+    store: &Store,
+    settings: Value,
+) -> Result<zeekagent_storage::execution::Lease> {
+    use zeekagent_storage::execution;
+    let mut file = definition("http://127.0.0.1:1/v1");
+    file["settings"] = settings;
+    fs::write(store.directory().join("config.yaml"), file.to_string()).unwrap();
+    configuration::startup(store).await?;
+    let mut req = Call::new("createSessionFromMessage");
+    req.body = json!({"workspace_id":null,"execution_mode":"isolated","permission_level":"workspace_full",
+        "model_ref":"offline/short","harness_mode":"standard",
+        "input":{"content_blocks":[{"type":"text","text":"Inspect the configured limits."}]}});
+    let key = RequestKey::new("POST", "/sessions", "isolated", &req)?;
+    let (req, key) = conversations::refresh_for_admission(store, req, key)
+        .await?
+        .unwrap();
+    store
+        .mutate(req, key, conversations::prepare, conversations::handle)
+        .await?;
+    let mut req = Call::new("claim");
+    req.epoch = store.epoch().to_owned();
+    store
+        .write(move |db| {
+            Ok(execution::claim(db, &req, "offline", execution::Limits::new(2))?.unwrap())
+        })
+        .await
+}
+
+#[tokio::test]
+async fn a_changed_user_image_cannot_be_substituted_after_isolated_admission() {
+    isolated(async |store, _| {
+        let image = format!("sha256:{}", "a".repeat(64));
+        let sandbox = json!({"enabled":true,"image":image});
+        let lease = isolated_lease(store, json!({"sandbox":sandbox})).await?;
+        assert_eq!(
+            lease.configuration["sandbox_digest"],
+            zeekagent_storage::effects::digest(&sandbox)?
+        );
+        assert!(lease.configuration.get("sandbox").is_none());
+        let first = lease.clone();
+        let approved = store
+            .read(move |db| configuration::container_settings(db, &first))
+            .await?;
+        assert_eq!(approved.image().unwrap(), image);
+        let mut file = definition("http://127.0.0.1:1/v1");
+        file["settings"] =
+            json!({"sandbox":{"enabled":true,"image":format!("sha256:{}","b".repeat(64))}});
+        fs::write(store.directory().join("config.yaml"), file.to_string()).unwrap();
+        configuration::refresh(store, None).await?;
+        let denied = store
+            .read(move |db| configuration::container_settings(db, &lease))
+            .await
+            .unwrap_err();
+        assert_eq!(denied.status, 403);
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn an_existing_projection_recovers_private_limits_without_changing_the_public_version() {
+    isolated(async|store,_|{
+        let lease = isolated_lease(store,json!({"web":{"preview_chars":9000,"max_redirects":8}})).await?;
+        let before = get(store,None).await?;
+        assert!(before.body.get("runtime").is_none() && before.body.get("web").is_none());
+        store.write(|db|{
+            db.execute("UPDATE zeek_configuration_sources SET view_json=json_remove(view_json,'$.runtime') WHERE scope=''",[])?;
+            Ok(())
+        }).await?;
+        configuration::startup(store).await?;
+        let after = get(store,None).await?;
+        assert_eq!(before.body,after.body);
+        let recovered: String = store.read(|db| Ok(db.query_row(
+            "SELECT json_extract(view_json,'$.runtime.web') FROM zeek_configuration_sources WHERE scope=''",
+            [],|row|row.get(0))?)).await?;
+        let web: Value=serde_json::from_str(&recovered)?;
+        assert_eq!(web,lease.configuration["web"]);
+        assert_eq!(web["preview_chars"],9000);
+        assert_eq!(web["max_redirects"],8);
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
+async fn raw_sandbox_edits_are_seen_before_any_database_refresh() {
+    isolated(async |store, _| {
+        let image = format!("sha256:{}", "a".repeat(64));
+        let sandbox = json!({"enabled":true,"image":image});
+        let lease = isolated_lease(store, json!({"sandbox":sandbox})).await?;
+        let profile = store.directory().to_owned();
+        let original = lease.clone();
+        let selected = store
+            .read(move |db| configuration::container_settings_on_disk(db, &original, &profile))
+            .await?;
+        assert_eq!(selected.image().unwrap(), image);
+        let mut file = definition("http://127.0.0.1:1/v1");
+        // Even an explicitly added default changes the approved declaration.
+        file["settings"] = json!({"sandbox":{"enabled":true,"image":image,"uid":1000}});
+        let profile = store.directory().to_owned();
+        fs::write(profile.join("config.yaml"), file.to_string()).unwrap();
+        let err = store
+            .read(move |db| {
+                assert!(configuration::container_settings(db, &lease).is_ok());
+                configuration::container_settings_on_disk(db, &lease, &profile)
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(err.status, 403);
+        Ok(())
+    })
+    .await
+}
