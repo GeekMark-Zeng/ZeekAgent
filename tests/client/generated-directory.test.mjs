@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   mkdirSync,
   copyFileSync,
+  cpSync,
   readFileSync,
   renameSync,
   writeFileSync,
@@ -208,10 +209,10 @@ test(
       return out.stdout;
     };
     try {
+      // A Studio deployment is the complete sealed image, including the
+      // browser SDK. A pair of bare executables cannot be bound as a release.
       for (const directory of [installed, staging]) {
-        mkdirSync(directory);
-        for (const exe of ["zeekagent-server.exe", "zeekagent-migrate.exe"])
-          copyFileSync(join(native, exe), join(directory, exe));
+        cpSync(native, directory, { recursive: true, force: false, errorOnExist: true });
       }
       const command = (...args) =>
         JSON.parse(run(join(staging, "zeekagent-migrate.exe"), [...args, "--target", target]));
