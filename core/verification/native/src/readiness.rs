@@ -6,7 +6,7 @@ use crate::{
     receipts::{Index, Proof},
 };
 use regex::Regex;
-use rustpython_ast::{Constant, Expr, Stmt, UnaryOp};
+use rustpython_ast::{CmpOp, Constant, Expr, Stmt, UnaryOp};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::LazyLock,
@@ -41,6 +41,95 @@ fn assertion(expr: &Expr) -> Option<Check> {
     }
 }
 
+// Recognize only direct exit-code comparisons on a named call result. A
+// nonzero status is useful here only if a later invocation is checked for
+// success. Diagnostics from the failed command cannot supply that second step.
+fn exit_check(stmt: &Stmt) -> Option<(&str, bool)> {
+    let (left, right, op) = match stmt {
+        Stmt::Assert(a) => {
+            let Expr::Compare(c) = a.test.as_ref() else {
+                return None;
+            };
+            let ([op], [value]) = (&c.ops[..], &c.comparators[..]) else {
+                return None;
+            };
+            (c.left.as_ref(), value, *op)
+        }
+        Stmt::Expr(e) => {
+            let Expr::Call(call) = e.value.as_ref() else {
+                return None;
+            };
+            let Expr::Attribute(method) = call.func.as_ref() else {
+                return None;
+            };
+            if cli::name(&method.value) != Some("self") {
+                return None;
+            }
+            let op = match method.attr.as_str() {
+                "assertEqual" => CmpOp::Eq,
+                "assertNotEqual" => CmpOp::NotEq,
+                _ => return None,
+            };
+            (call.args.first()?, call.args.get(1)?, op)
+        }
+        _ => return None,
+    };
+    let (attribute, literal) = match (left, right) {
+        (Expr::Attribute(a), Expr::Constant(c)) | (Expr::Constant(c), Expr::Attribute(a)) => (a, c),
+        _ => return None,
+    };
+    let Constant::Int(number) = &literal.value else {
+        return None;
+    };
+    if attribute.attr.as_str() != "returncode" {
+        return None;
+    }
+    let success = match (op, u32::try_from(number).ok()?) {
+        (CmpOp::Eq, code) => code == 0,
+        (CmpOp::NotEq, 0) => false,
+        _ => return None,
+    };
+    Some((cli::name(&attribute.value)?, success))
+}
+
+#[derive(Default)]
+struct ExitSequence<'a> {
+    calls: BTreeSet<&'a str>,
+    rejected: bool,
+}
+
+impl<'a> ExitSequence<'a> {
+    fn followed(&mut self, stmt: &'a Stmt) -> bool {
+        match stmt {
+            Stmt::Assign(a) => {
+                if let [Expr::Name(target)] = &a.targets[..] {
+                    let name = target.id.as_str();
+                    self.calls.remove(name);
+                    if matches!(a.value.as_ref(), Expr::Call(_)) {
+                        self.calls.insert(name);
+                    }
+                } else {
+                    self.calls.clear();
+                }
+            }
+            Stmt::Assert(_) | Stmt::Expr(_) => {
+                if let Some((name, success)) = exit_check(stmt)
+                    && self.calls.contains(name)
+                {
+                    if success {
+                        return self.rejected;
+                    }
+                    self.rejected = true;
+                    self.calls.clear();
+                }
+            }
+            // No conclusions about aliases, control flow or nested scopes.
+            _ => *self = Self::default(),
+        }
+        false
+    }
+}
+
 #[derive(Default)]
 struct Shape {
     observed: bool,
@@ -50,7 +139,9 @@ struct Shape {
 
 impl Shape {
     fn inspect(&mut self, body: &[Stmt]) {
+        let mut exits = ExitSequence::default();
         for stmt in body {
+            self.followed |= exits.followed(stmt);
             let check = match stmt {
                 Stmt::Return(_) | Stmt::Raise(_) | Stmt::Break(_) | Stmt::Continue(_) => break,
                 Stmt::Expr(e) => assertion(&e.value),

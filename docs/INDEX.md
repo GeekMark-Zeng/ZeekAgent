@@ -26,7 +26,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-22 | 3190e287d30c |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-22 | 6fa79c9e0535 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-22 | 5c047d4a0d19 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-22 | 49c9268ff633 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-26 | 2ad356dbfffb |
 
 ## guides
 

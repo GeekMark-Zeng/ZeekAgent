@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # What counts as verified?
@@ -88,6 +88,8 @@ Minimal mode derives a few test cases from successful Python writes visible in t
 | Date arithmetic, transactions or connection cleanup | Overflow at extremes, commits after exceptions, resource release and the next valid operation |
 
 [Case generation](../../core/verification/native/src/advice/probes.rs) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/storage/native/src/verification/readiness.rs) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
+
+A named test can verify a rejected command by checking its nonzero return code, then running a new command and checking for zero. The [pre-review check](../../core/verification/native/src/readiness.rs) recognizes that sequence in a single executed test body. Inspecting the rejected command's output, rechecking an earlier success or comparing results from different branches cannot supply the later step. This avoids a redundant reminder. Actual acceptance still requires the scoped execution and independent evidence.
 
 ### Expensive measurements
 

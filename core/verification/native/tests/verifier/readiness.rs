@@ -62,6 +62,48 @@ fn a_check_after_a_rejection_in_the_executed_test_needs_no_hint() {
 }
 
 #[test]
+fn executed_process_rejection_then_a_new_success_does_not_repeat_the_developer_turn() {
+    for (reject, success) in [
+        (
+            "self.assertEqual(failed.returncode, 2)",
+            "self.assertEqual(ok.returncode, 0, ok.stderr)",
+        ),
+        (
+            "self.assertNotEqual(0, failed.returncode)",
+            "self.assertEqual(0, ok.returncode)",
+        ),
+        ("assert failed.returncode != 0", "assert ok.returncode == 0"),
+        ("assert 7 == failed.returncode", "assert 0 == ok.returncode"),
+    ] {
+        let script = format!(
+            "failed = self.apply(bad)\n        {reject}\n        self.assertEqual(failed.stdout, '')\n        \
+             self.assertIn('invalid', failed.stderr)\n        ok = self.apply(good)\n        {success}"
+        );
+        let (plan, facts) = observed(&script);
+        assert!(missing_transition(&plan, &facts).is_empty(), "{script}");
+    }
+}
+
+#[test]
+fn error_output_or_a_previous_command_is_not_a_post_failure_observation() {
+    let rejection = "failed = invoke(bad)\n        self.assertEqual(failed.returncode, 2)";
+    for text in [
+        format!("{rejection}\n        self.assertEqual(failed.stdout, '')\n        self.assertIn('error', failed.stderr)"),
+        format!("ok = invoke(good)\n        {rejection}\n        self.assertEqual(ok.returncode, 0)"),
+        format!("{rejection}\n        ok = failed\n        assert ok.returncode == 0"),
+        format!("{rejection}\n        next = invoke(bad)\n        self.assertEqual(next.returncode, 3)"),
+        format!("{rejection}\n        ok = invoke(good)\n        return\n        assert ok.returncode == 0"),
+        format!("{rejection}\n        ok = invoke(good)\n        ok = failed\n        assert ok.returncode == 0"),
+        format!("{rejection}\n        ok = invoke(good)\n        assert ok.returncode == False"),
+        "if flag:\n            failed = invoke(bad)\n            assert failed.returncode == 2\n        \
+         else:\n            ok = invoke(good)\n            assert ok.returncode == 0".to_owned(),
+    ] {
+        let (plan, facts) = observed(&text);
+        assert!(missing_transition(&plan, &facts).contains(TEST), "{text}");
+    }
+}
+
+#[test]
 fn an_unexecuted_or_different_method_cannot_supply_the_followup() {
     let (p, mut f) = observed(concat!(
         "assert not change(bad)\n",
