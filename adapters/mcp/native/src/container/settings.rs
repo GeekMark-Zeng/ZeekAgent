@@ -232,6 +232,11 @@ impl Plan {
     pub(super) fn definition(&self) -> Value {
         let user = self.settings.guard_uid();
         let group = self.settings.gid;
+        let capacity = if self.targets.is_empty() {
+            0
+        } else {
+            self.settings.network_limits.max_connections
+        };
         let mode = if self.read_only { "0750" } else { "0770" };
         let workspace = format!(
             "rw,nosuid,nodev,size={},uid={user},gid={group},mode={mode}",
@@ -245,7 +250,7 @@ impl Plan {
             "Image":self.identity.image,"Labels":self.identity.labels(),
             "User":format!("{user}:{group}"),"WorkingDir":"/","Entrypoint":[GUARD],
             "Cmd":[(self.settings.lease_seconds*1000.0).round().to_string(),
-                self.read_only.to_string(),self.targets.len().to_string()],
+                self.read_only.to_string(),capacity.to_string()],
             "Tty":false,"OpenStdin":true,"StdinOnce":true,
             "AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"NetworkDisabled":true,
             "Healthcheck":{"Test":["NONE"]},
@@ -266,6 +271,7 @@ impl Plan {
         let plan = self.definition();
         if self.identity.verify(actual)? != expected
             || actual["State"]["Running"] != false
+            || !self.targets.is_empty() && config["Labels"]["org.zeekagent.mcp.proxy"] != "1"
             || [
                 "Image",
                 "User",

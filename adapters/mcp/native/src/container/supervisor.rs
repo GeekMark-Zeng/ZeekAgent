@@ -5,7 +5,8 @@ pub(super) async fn populate(
     stream: &mut Stream,
     inputs: &Inputs,
     access: &dyn Access,
-) -> Result<()> {
+    routed: bool,
+) -> Result<Option<u16>> {
     if stream.read().await? != json!({"guard":1}) {
         return Err(Error::Unsupported);
     }
@@ -33,24 +34,53 @@ pub(super) async fn populate(
         }
     }
     stream.control("READY").await?;
-    if stream.read().await? != json!({"ready":true}) {
+    let ready = stream.read().await?;
+    if routed {
+        let port = ready["port"]
+            .as_u64()
+            .and_then(|n| u16::try_from(n).ok())
+            .filter(|n| *n >= 1024)
+            .ok_or(Error::Protocol)?;
+        if ready != json!({"ready":true, "port":port}) {
+            return Err(Error::Protocol);
+        }
+        return Ok(Some(port));
+    }
+    if ready != json!({"ready":true}) {
         return Err(Error::Protocol);
     }
-    Ok(())
+    Ok(None)
 }
 
 pub(super) async fn renew(
     mut control: Stream,
     settings: Settings,
+    targets: Vec<Target>,
     access: Arc<dyn Access>,
 ) -> Result<()> {
     let interval = settings.heartbeat();
+    let mut proxy = (!targets.is_empty())
+        .then(|| proxy::Proxy::new(targets, &settings.network_limits, access.clone()));
+    let tick = if proxy.is_some() {
+        Duration::from_millis(20)
+    } else {
+        interval
+    };
+    let mut last = tokio::time::Instant::now();
     loop {
-        tokio::time::sleep(interval).await;
+        tokio::time::sleep(tick).await;
         tokio::time::timeout(interval, async {
-            access.check().await?;
+            if last.elapsed() >= interval {
+                access.check().await?;
+                last = tokio::time::Instant::now();
+            }
             control.control("PING").await?;
-            if control.read().await? != json!({"alive":true}) {
+            let reply = control.read().await?;
+            if let Some(owner) = &mut proxy {
+                for command in owner.tick(reply)? {
+                    control.control(&command).await?;
+                }
+            } else if reply != json!({"alive":true}) {
                 return Err(Error::Protocol);
             }
             Ok(())

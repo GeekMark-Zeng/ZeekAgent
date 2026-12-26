@@ -36,6 +36,46 @@ pub enum Error {
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Resolve one pre-authorized canonical host and port. Callers must connect
+/// to the returned socket addresses directly, without a second DNS lookup.
+pub async fn resolve_endpoint(
+    host: &str,
+    port: u16,
+    allow_private: bool,
+) -> Result<Vec<std::net::SocketAddr>> {
+    if port == 0 || host.is_empty() || host.len() > 253 {
+        return Err(Error::Target);
+    }
+    let authority = if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        if ip.to_string() != host {
+            return Err(Error::Target);
+        }
+        format!("[{ip}]")
+    } else {
+        if host.split('.').any(|label| {
+            label.is_empty()
+                || label.len() > 63
+                || label.starts_with('-')
+                || label.ends_with('-')
+                || !label
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        }) {
+            return Err(Error::Target);
+        }
+        host.to_owned()
+    };
+    let target = normalize(&format!("http://{authority}:{port}/"))?;
+    let parsed = match target.host().ok_or(Error::Target)? {
+        url::Host::Ipv6(addr) => addr.to_string(),
+        other => other.to_string(),
+    };
+    if parsed != host || target.port_or_known_default() != Some(port) {
+        return Err(Error::Target);
+    }
+    address::resolve(&target, allow_private).await
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Limits {
@@ -301,5 +341,43 @@ impl Connection {
         })
         .await
         .map_err(|_| Error::Protocol)?
+    }
+}
+
+#[cfg(test)]
+mod endpoint_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn endpoints_reject_authority_aliases_and_embedded_url_parts_before_resolution() {
+        for value in [
+            "127.1",
+            "127.0.0.1:80",
+            "user@127.0.0.1",
+            "127.0.0.1/other",
+            "[::1]",
+            "",
+        ] {
+            assert_eq!(resolve_endpoint(value, 80, true).await, Err(Error::Target));
+        }
+    }
+
+    #[tokio::test]
+    async fn loopback_requires_the_private_grant_for_the_same_requested_port() {
+        for ip in ["127.0.0.1", "::1", "::ffff:127.0.0.1"] {
+            assert_eq!(resolve_endpoint(ip, 8192, false).await, Err(Error::Denied));
+            let resolved = resolve_endpoint(ip, 8192, true).await.unwrap();
+            assert_eq!(
+                resolved,
+                [std::net::SocketAddr::new(ip.parse().unwrap(), 8192)]
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn private_grants_cannot_authorize_metadata_or_link_local_addresses() {
+        for ip in ["169.254.169.254", "fe80::1", "::ffff:169.254.169.254"] {
+            assert_eq!(resolve_endpoint(ip, 80, true).await, Err(Error::Denied));
+        }
     }
 }

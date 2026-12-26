@@ -16,20 +16,27 @@ fn main() -> ExitCode {
         time::Duration,
     };
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let [duration, readonly, targets] = args.as_slice() else {
+    let [duration, readonly, capacity] = args.as_slice() else {
         return ExitCode::from(125);
     };
-    let (Ok(ms), Ok(readonly), Ok(targets)) = (
+    let (Ok(ms), Ok(readonly), Ok(capacity)) = (
         duration.parse::<u64>(),
         readonly.parse(),
-        targets.parse::<u8>(),
+        capacity.parse::<u8>(),
     ) else {
         return ExitCode::from(125);
     };
-    if !(5000..=60000).contains(&ms) || targets != 0 {
+    if !(5000..=60000).contains(&ms) || capacity > 64 {
         return ExitCode::from(125);
     }
     let (send, receive) = mpsc::sync_channel(4);
+    let (pulse, heartbeat) = mpsc::sync_channel(1);
+    let lease = Duration::from_millis(ms);
+    // A disconnected owner may also leave an Attach write blocked.
+    std::thread::spawn(move || {
+        while heartbeat.recv_timeout(lease).is_ok() {}
+        std::process::exit(125);
+    });
     std::thread::spawn(move || {
         let mut input = io::stdin().lock();
         loop {
@@ -40,6 +47,7 @@ fn main() -> ExitCode {
             if send.send(line).is_err() {
                 break;
             }
+            let _ = pulse.try_send(());
         }
     });
     // A blocked stdin reader must not delay exit after the lease expires.
@@ -47,8 +55,9 @@ fn main() -> ExitCode {
         &receive,
         io::stdout().lock(),
         Path::new("/workspace"),
-        Duration::from_millis(ms),
+        lease,
         readonly,
+        capacity,
     );
     ExitCode::from(125)
 }

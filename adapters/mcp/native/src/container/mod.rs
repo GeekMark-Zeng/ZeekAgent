@@ -3,6 +3,7 @@
 mod engine;
 #[cfg(test)]
 mod guard;
+mod proxy;
 mod settings;
 mod supervisor;
 #[cfg(test)]
@@ -86,6 +87,9 @@ impl Inputs {
 pub trait Access: Send + Sync {
     fn check(&self) -> Pending<'_, ()>;
     fn read<'a>(&'a self, file: &'a File) -> Pending<'a, Vec<u8>>;
+    fn connect<'a>(&'a self, _target: &'a Target) -> Pending<'a, Box<dyn Pipe>> {
+        Box::pin(async { Err(Error::Unsupported) })
+    }
 }
 
 impl Engine {
@@ -102,7 +106,7 @@ impl Engine {
             || image["Os"] != "linux"
             || config["Labels"]["org.zeekagent.mcp.guard"] != "1"
             || !config["Volumes"].is_null() && config["Volumes"] != json!({})
-            || !plan.targets.is_empty()
+            || !plan.targets.is_empty() && config["Labels"]["org.zeekagent.mcp.proxy"] != "1"
         {
             return Err(Error::Unsupported);
         }
@@ -131,13 +135,26 @@ impl Engine {
         &self,
         plan: Plan,
         inputs: Inputs,
-        secrets: Zeroizing<Vec<String>>,
+        mut secrets: Zeroizing<Vec<String>>,
         access: Arc<dyn Access>,
     ) -> Result<Box<dyn Channel>> {
         plan.validate()?;
         inputs.validate(&plan.settings, &plan.cwd)?;
-        if !plan.targets.is_empty() {
-            return Err(Error::Unsupported);
+        let routed = !plan.targets.is_empty();
+        if routed
+            && secrets.iter().any(|item| {
+                let name = item
+                    .split('=')
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_uppercase();
+                matches!(
+                    name.as_str(),
+                    "HTTP_PROXY" | "HTTPS_PROXY" | "ALL_PROXY" | "NO_PROXY"
+                )
+            })
+        {
+            return Err(Error::Definition);
         }
         access.check().await?;
         let mut cleanup = Cleanup(Some((self.clone(), plan.identity.clone())));
@@ -163,7 +180,21 @@ impl Engine {
         access.check().await?;
         self.request("POST", &format!("{base}/start"), None, 204)
             .await?;
-        supervisor::populate(&mut control, &inputs, access.as_ref()).await?;
+        if let Some(port) =
+            supervisor::populate(&mut control, &inputs, access.as_ref(), routed).await?
+        {
+            for name in [
+                "HTTP_PROXY",
+                "HTTPS_PROXY",
+                "ALL_PROXY",
+                "http_proxy",
+                "https_proxy",
+                "all_proxy",
+            ] {
+                secrets.push(format!("{name}=http://127.0.0.1:{port}"));
+            }
+            secrets.extend(["NO_PROXY=".into(), "no_proxy=".into()]);
+        }
         access.check().await?;
         let mut request = json!({
             "AttachStdin":true,"AttachStdout":true,"AttachStderr":true,"Privileged":false,
@@ -189,7 +220,12 @@ impl Engine {
         let tool = self
             .attach(&format!("/exec/{exec_id}/start"), Some(&body))
             .await?;
-        let monitor = tokio::spawn(supervisor::renew(control, plan.settings, access.clone()));
+        let monitor = tokio::spawn(supervisor::renew(
+            control,
+            plan.settings,
+            plan.targets,
+            access.clone(),
+        ));
         Ok(Box::new(Transport {
             tool,
             access,

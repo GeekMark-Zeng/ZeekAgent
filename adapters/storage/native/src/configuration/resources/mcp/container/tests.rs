@@ -24,6 +24,7 @@ struct Requests {
     calls: Vec<String>,
     control: Vec<String>,
     offline: bool,
+    port: Option<u16>,
 }
 
 #[derive(Clone, Default)]
@@ -75,6 +76,9 @@ impl Peer {
         if route.contains("/attach?") || route.ends_with("/start") && route.contains("/exec/") {
             stream.get_mut().write_all(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: tcp\r\nConnection: Upgrade\r\n\r\n").await?;
             let guard = route.contains("/attach?");
+            let port = self.0.lock().unwrap().port;
+            let mut opened = false;
+            let mut accepted = false;
             if guard {
                 send(&mut stream, json!({"guard":1})).await?;
             }
@@ -85,6 +89,25 @@ impl Peer {
                 }
                 if guard {
                     self.0.lock().unwrap().control.push(line.trim().to_string());
+                    if let Some(port) = port {
+                        if line == "READY\n" {
+                            send(&mut stream, json!({"ready":true,"port":15000})).await?;
+                        } else if line == "OK 1\n" {
+                            accepted = true;
+                        } else if line == "PING\n" {
+                            let events = if !opened {
+                                opened = true;
+                                json!([{"kind":"open","id":1,"host":"127.0.0.1","port":port}])
+                            } else if accepted {
+                                accepted = false;
+                                json!([{"kind":"data","id":1,"data":hex::encode("fixture")}])
+                            } else {
+                                json!([])
+                            };
+                            send(&mut stream, json!({"alive":true,"events":events})).await?;
+                        }
+                        continue;
+                    }
                     if line == "READY\n" {
                         send(&mut stream, json!({"ready":true})).await?;
                     }
@@ -119,10 +142,13 @@ impl Peer {
             } else if route.contains("/images/") {
                 (
                     200,
-                    json!({"Os":"linux","Id":image,"Config":{"Labels":{"org.zeekagent.mcp.guard":"1"}}}),
+                    json!({"Os":"linux","Id":image,"Config":{"Labels":{
+                        "org.zeekagent.mcp.guard":"1","org.zeekagent.mcp.proxy":"1"}}}),
                 )
             } else if route.contains("/create?") {
                 log.fixture = serde_json::from_slice(&data).unwrap();
+                log.fixture["Labels"]["org.zeekagent.mcp.proxy"] = json!("1");
+                assert_eq!(log.fixture["HostConfig"]["NetworkMode"], "none");
                 (201, json!({"Id":ID,"Warnings":[]}))
             } else if route.ends_with("/json") {
                 let name = log.fixture["Labels"]["zeek.environment"].as_str().unwrap();
@@ -133,6 +159,13 @@ impl Peer {
                     "State":{"Running":false},"Mounts":[]}),
                 )
             } else if route.ends_with("/exec") {
+                if log.port.is_some() {
+                    let exec: Value = serde_json::from_slice(&data).unwrap();
+                    let vars = exec["Env"].as_array().unwrap();
+                    assert!(vars.contains(&json!("HTTP_PROXY=http://127.0.0.1:15000")));
+                    assert!(vars.contains(&json!("HTTPS_PROXY=http://127.0.0.1:15000")));
+                    assert!(vars.contains(&json!("NO_PROXY=")));
+                }
                 (201, json!({"Id":JOB}))
             } else {
                 assert!(route.ends_with("/start") || request.starts_with("DELETE "));
@@ -202,6 +235,25 @@ enum Scenario {
     Replaced,
     OwnershipLost,
     Revoked,
+    PrivateAllowed,
+    PrivateDenied,
+}
+
+async fn control_observed(peer: &Peer, expected: &str) {
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while !peer
+            .0
+            .lock()
+            .unwrap()
+            .control
+            .iter()
+            .any(|line| line == expected)
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("The control message did not reach the synthetic guard");
 }
 
 async fn exercise(store: &Store, peer: Peer, scenario: Scenario) -> Result<()> {
@@ -209,6 +261,19 @@ async fn exercise(store: &Store, peer: Peer, scenario: Scenario) -> Result<()> {
     let mut req = Call::new("createMcpServer");
     req.body = json!({"enabled":true,"name":"sample","write_scope":{"scope":"user"},
         "connection":{"transport":"stdio","execution_mode":"isolated","command":"/fixture/tool"}});
+    let listener = if matches!(scenario, Scenario::PrivateAllowed | Scenario::PrivateDenied) {
+        let endpoint = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let port = endpoint.local_addr().unwrap().port();
+        peer.0.lock().unwrap().port = Some(port);
+        req.body["connection"]["network_targets"] = json!([{
+            "host":"127.0.0.1","port":port,"allow_private":scenario == Scenario::PrivateAllowed
+        }]);
+        Some(endpoint)
+    } else {
+        None
+    };
     let key = RequestKey::new("POST", "/mcp-servers", "server", &req)?;
     let server = configuration::dispatch(store, req, Some(key)).await?.body;
     let server_id = field(&server, "id")?;
@@ -228,6 +293,13 @@ async fn exercise(store: &Store, peer: Peer, scenario: Scenario) -> Result<()> {
     let ticket = store
         .read(move |db| Ok(effects::handle(db, &req)?.body))
         .await?;
+    if let Some(server) = &listener {
+        assert_eq!(
+            ticket["target"]["container"]["network_targets"][0],
+            json!({"host":"127.0.0.1","port":server.local_addr().unwrap().port(),
+                "allow_private":scenario == Scenario::PrivateAllowed})
+        );
+    }
     let mut req = Call::new("decideApproval");
     req.epoch = store.epoch().into();
     req.path
@@ -247,6 +319,30 @@ async fn exercise(store: &Store, peer: Peer, scenario: Scenario) -> Result<()> {
         return Ok(());
     }
     assert_eq!(result["status"], "succeeded", "{result}");
+    if let Some(endpoint) = listener {
+        if scenario == Scenario::PrivateAllowed {
+            control_observed(&peer, "OK 1").await;
+            let (mut socket, _) = endpoint.accept().await.unwrap();
+            let mut bytes = [0u8; 7];
+            tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                socket.read_exact(&mut bytes),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(&bytes, b"fixture");
+            socket.write_all(b"answer").await.unwrap();
+            control_observed(&peer, &format!("DATA 1 {}", hex::encode("answer"))).await;
+        } else {
+            control_observed(&peer, "DENY 1").await;
+            assert!(
+                tokio::time::timeout(std::time::Duration::from_millis(50), endpoint.accept())
+                    .await
+                    .is_err()
+            );
+        }
+    }
     let mut req = Call::new("listMcpTools");
     req.path.insert("server_id".into(), server_id.into());
     req.query.insert("session_id".into(), session.clone());
@@ -366,4 +462,14 @@ async fn withdrawing_the_configured_image_revokes_the_live_channel_on_renewal() 
 #[tokio::test]
 async fn loss_of_ownership_marks_one_channel_unknown_without_stopping_the_watcher() {
     run(Scenario::OwnershipLost).await
+}
+
+#[tokio::test]
+async fn private_egress_reaches_only_the_reviewed_loopback_endpoint() {
+    run(Scenario::PrivateAllowed).await
+}
+
+#[tokio::test]
+async fn private_egress_is_denied_when_the_review_does_not_cover_private_addresses() {
+    run(Scenario::PrivateDenied).await
 }

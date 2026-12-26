@@ -6,7 +6,7 @@ use std::sync::Arc;
 use zeekagent_kernel::JobLease;
 use zeekagent_mcp::{
     Channel, Pending,
-    container::{Access, Engine, File, Identity, Inputs, Plan, Settings},
+    container::{Access, Engine, File, Identity, Inputs, Pipe, Plan, Settings, Target},
 };
 use zeekagent_security::{AuthorizedAction, Effect, ProposedAction, Targets};
 use zeroize::Zeroizing;
@@ -183,6 +183,33 @@ impl Access for Policy {
             .await
             .map_err(|_| zeekagent_mcp::Error::Transport)?
             .map_err(|_| zeekagent_mcp::Error::Authority)
+        })
+    }
+    fn connect<'a>(&'a self, target: &'a Target) -> Pending<'a, Box<dyn Pipe>> {
+        Box::pin(async move {
+            use zeekagent_mcp::Error::{Authority, Transport};
+            let approved = &self.job.payload["container"]["network_targets"];
+            let targets: Vec<Target> =
+                serde_json::from_value(approved.clone()).map_err(|_| Authority)?;
+            if !targets.contains(target) {
+                return Err(Authority);
+            }
+            self.check().await?;
+            let addresses = zeekagent_network::resolve_endpoint(
+                &target.host,
+                target.port,
+                target.allow_private,
+            )
+            .await
+            .map_err(|_| Authority)?;
+            for address in addresses {
+                self.check().await?;
+                if let Ok(socket) = tokio::net::TcpStream::connect(address).await {
+                    self.check().await?;
+                    return Ok(Box::new(socket) as Box<dyn Pipe>);
+                }
+            }
+            Err(Transport)
         })
     }
 }

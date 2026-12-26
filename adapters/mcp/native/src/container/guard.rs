@@ -8,6 +8,9 @@ use std::{
     time::Duration,
 };
 
+#[path = "relay.rs"]
+mod relay;
+
 fn invalid() -> io::Error {
     io::Error::from(io::ErrorKind::InvalidData)
 }
@@ -69,6 +72,7 @@ pub fn serve(
     root: &Path,
     lease: Duration,
     readonly: bool,
+    capacity: u8,
 ) -> io::Result<()> {
     let directory_mode = if readonly { 0o750 } else { 0o770 };
     if !fs::symlink_metadata(root)?.is_dir() || fs::read_dir(root)?.next().is_some() {
@@ -127,6 +131,19 @@ pub fn serve(
                 mode(&path, permissions)?;
             }
             _ => return Err(invalid()),
+        }
+    }
+    if capacity > 0 {
+        let mut relay = relay::Relay::new(capacity)?;
+        let ready = format!("{{\"ready\":true,\"port\":{}}}\n", relay.port()?);
+        reply(&mut sink, ready.as_bytes())?;
+        loop {
+            let frame = receive(input, lease)?;
+            if frame == "PING" {
+                reply(&mut sink, relay.poll()?.as_bytes())?;
+            } else {
+                relay.command(&frame)?;
+            }
         }
     }
     reply(&mut sink, b"{\"ready\":true}\n")?;

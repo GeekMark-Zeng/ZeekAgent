@@ -1,4 +1,5 @@
 use super::*;
+mod egress;
 use std::{
     path::PathBuf,
     sync::{
@@ -91,7 +92,14 @@ fn guard_rejects_a_directory_outside_the_empty_input_tree() {
     let root = Scratch::new();
     let (tx, rx) = std::sync::mpsc::channel();
     tx.send(format!("D {}", hex::encode("../outside"))).unwrap();
-    let result = guard::serve(&rx, std::io::sink(), &root.0, Duration::from_secs(1), true);
+    let result = guard::serve(
+        &rx,
+        std::io::sink(),
+        &root.0,
+        Duration::from_secs(1),
+        true,
+        0,
+    );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidData);
 }
 
@@ -107,6 +115,7 @@ fn guard_stops_when_the_owner_keeps_stdin_open_but_fails_to_renew() {
         &root.0,
         Duration::from_millis(25),
         true,
+        0,
     );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
 }
@@ -134,6 +143,7 @@ struct Scenario {
     owner_changed: bool,
     control: Vec<String>,
     tool: Vec<Value>,
+    proxy: bool,
 }
 #[derive(Default, Clone)]
 struct Fake(Arc<Mutex<Scenario>>);
@@ -223,10 +233,11 @@ impl Fake {
             if path == "/info" {
                 (200, json!({"OSType":"linux"}))
             } else if path.starts_with("/images/") {
+                let proxy = if state.proxy { "1" } else { "0" };
                 (
                     200,
                     json!({"Id":format!("sha256:{CONTAINER}"),"Os":"linux",
-                    "Config":{"Labels":{"org.zeekagent.mcp.guard":"1"}}}),
+                    "Config":{"Labels":{"org.zeekagent.mcp.guard":"1","org.zeekagent.mcp.proxy":proxy}}}),
                 )
             } else if path.starts_with("/containers/create?") {
                 assert!(!body.to_string().contains("only-for-the-child"));
@@ -268,6 +279,24 @@ impl Fake {
         );
         io.get_mut().write_all(headers.as_bytes()).await
     }
+}
+
+#[tokio::test]
+async fn requested_egress_requires_the_selected_image_to_supply_the_proxy() {
+    let fake = Fake::default();
+    let engine = Engine::with_connector(Arc::new(fake.clone()));
+    let mut plan = plan();
+    plan.targets.push(Target {
+        host: "example.invalid".into(),
+        port: 443,
+        allow_private: false,
+    });
+    assert_eq!(engine.probe(&plan).await, Err(Error::Unsupported));
+    fake.0.lock().unwrap().proxy = true;
+    assert_eq!(engine.probe(&plan).await, Ok(()));
+    assert_eq!(plan.definition()["HostConfig"]["NetworkMode"], "none");
+    assert_eq!(plan.definition()["Cmd"][2], "10");
+    assert!(fake.0.lock().unwrap().definition.is_none());
 }
 
 #[tokio::test]
