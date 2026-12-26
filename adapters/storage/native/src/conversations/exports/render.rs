@@ -100,6 +100,12 @@ img{{max-width:100%}}section{{margin:2rem 0}}</style></head><body>
             .ok_or_else(Error::unavailable)?
         {
             let content = match block["type"].as_str() {
+                // Historical provider blocks can have inline metadata without
+                // a linked file. Do not expose that metadata as a download.
+                Some(kind @ ("artifact" | "image")) if block["artifact_id"].is_null() => {
+                    let label = if kind == "image" { "Image" } else { "Artifact" };
+                    literal(&format!("{label} omitted: unavailable"), html)
+                }
                 Some("artifact" | "image") => {
                     let id = nonempty(block, "artifact_id")?;
                     let image = block["type"] == "image";
