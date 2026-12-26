@@ -33,7 +33,7 @@ import { app, BaseWindow, WebContentsView } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BrowserHost } from "./apps/desktop/browser/host";
-import { nativeBrowserWorker } from "./apps/desktop/browser/worker-process";
+import { installedBrowserWorker } from "./apps/desktop/browser/worker-process";
 import { browserWorkerSwitch, startBrowserWorker } from "./apps/desktop/browser/worker";
 import { CoreClient } from "./apps/desktop/transport/http";
 
@@ -60,7 +60,7 @@ async function main() {
   studio.setBounds({x:0,y:0,width:1000,height:800});
   await studio.webContents.loadURL("data:text/html,<h1>Owned test window</h1>");
   const owner = Object.assign(window,{studioContents:studio.webContents,studioView:studio});
-  const runtime = worker ? nativeBrowserWorker(worker) : undefined;
+  const runtime = worker ? installedBrowserWorker(worker) : undefined;
   const diagnostics = { record: (name, details) => console.error("test",name,details?.phase,details?.category) };
   phase = "host";
   const host = new BrowserHost(owner,sdk,join(root,"scratch"),diagnostics,runtime);
@@ -189,11 +189,16 @@ async fn launch(
         .stdout(Stdio::null())
         .kill_on_drop(true);
     if worker {
-        let bin = repo.join(if cfg!(debug_assertions) {
-            "target/debug"
-        } else {
-            "target/release"
-        });
+        let bin = std::env::var_os("ZEEK_TEST_NATIVE_RUNTIME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                repo.join(if cfg!(debug_assertions) {
+                    "target/debug"
+                } else {
+                    "target/release"
+                })
+            });
+        assert!(bin.is_absolute(), "A test runtime must be absolute.");
         assert!(
             bin.join("zeekagent-browser-worker.exe").is_file(),
             "Build the native worker first."

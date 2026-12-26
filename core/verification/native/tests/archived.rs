@@ -228,6 +228,8 @@ fn original_meeting_room() {
     let (scope, developer, processes) = records(&data);
     let mut totals = Vec::new();
     let mut no_launch = Vec::new();
+    let mut previous: Option<Manifest> = None;
+    let mut last_review = None;
     for r in list(&data["reviewers"]) {
         let invocation = text(&r["id"]);
         assert!(
@@ -244,6 +246,18 @@ fn original_meeting_room() {
         let frozen = manifest(&data, &snapshot_id);
         assert!(data["files"][&snapshot_id]["digest"] == saved["snapshot"]["digest"]);
         assert_eq!(frozen.files.len(), 4);
+        // Reconstruct the repair interval from the two reviewed manifests.
+        // The report itself is never a source of file names or prior digests.
+        let reviewed = OffsetDateTime::parse(&text(&r["created_at"]), &Rfc3339).unwrap();
+        assert!(last_review.is_none_or(|time| time <= reviewed));
+        last_review = Some(reviewed);
+        let previous_versions: BTreeMap<_, _> = previous
+            .iter()
+            .flat_map(|manifest| &manifest.files)
+            .filter(|(path, version)| frozen.files.get(*path) != Some(*version))
+            .map(|(path, version)| (path.clone(), version.digest.clone()))
+            .collect();
+        previous = Some(frozen.clone());
         let readable = frozen.files.keys().cloned().collect::<BTreeSet<_>>();
         let snapshot = Snapshot {
             snapshot_id,
@@ -272,8 +286,8 @@ fn original_meeting_room() {
             max_repairs: 0,
             snapshot,
             readable,
-            changed_paths: BTreeSet::new(),
-            previous_versions: Default::default(),
+            changed_paths: previous_versions.keys().cloned().collect(),
+            previous_versions,
             original: BTreeMap::new(),
             passages: Vec::new(),
             criteria: serde_json::from_value(check["outcome_requirements"].clone()).unwrap(),
@@ -312,6 +326,14 @@ fn original_meeting_room() {
                     row.issues
                 );
             }
+        }
+        if !plan.previous_versions.is_empty() {
+            let mut incorrect = plan.clone();
+            for before in incorrect.previous_versions.values_mut() {
+                *before = bytes_digest(b"a different previous test version");
+            }
+            let denied = replay_coverage(&incorrect, &facts, report.clone()).unwrap();
+            assert!(denied.passed() < coverage.passed());
         }
         let mut absent = facts.clone();
         for record in &mut absent.processes {
