@@ -353,22 +353,19 @@ pub(crate) async fn review(
     } else {
         initial
     };
-    let mut decision = if let Some(report) = report {
-        conclude(store, lease.clone(), initial, report, false).await?
+    let (view, report, existing) = store
+        .read(move |db| {
+            let prior = initial.checked_submission(db, report.as_ref())?;
+            Ok((initial, report, prior))
+        })
+        .await?;
+    let mut decision = if let Some(previous) = existing {
+        previous
     } else {
-        let (view, existing) = store
-            .read(move |db| {
-                let prior = initial.checked_prior(db)?;
-                Ok((initial, prior))
-            })
-            .await?;
-        if let Some(previous) = existing {
-            previous
-        } else {
-            let pending =
-                prompt::block("A structured decision is still required for this assignment.");
-            conclude(store, lease.clone(), view, pending, false).await?
-        }
+        let proposal = report.unwrap_or_else(|| {
+            prompt::block("A structured decision is still required for this assignment.")
+        });
+        conclude(store, lease.clone(), view, proposal, false).await?
     };
     while matches!(
         decision.next,

@@ -94,6 +94,23 @@ def submitted(tmp_path, *, strategy="standard", confirm="same", status="passed")
             criterion = re.search(r"criterion:[a-f0-9]{64}", str(data["messages"]))
             return propose(criterion.group(0))
         if len(seen) == 2:
+            if confirm == "repeat_submission":
+                criterion = re.search(r"criterion:[a-f0-9]{64}", str(data["messages"]))
+                reply = propose(criterion.group(0))
+                reply["choices"][0]["message"]["tool_calls"][0]["id"] = "recheck"
+                return reply
+            if confirm == "defect":
+                return response(
+                    tool="submit_verification",
+                    name="recheck",
+                    status="failed",
+                    summary="The required signer is not identified.",
+                    findings=["The signer is absent from policy.md."],
+                    affected_paths=[],
+                    dependency_paths=["policy.md"],
+                    process_ids=[],
+                    acceptance_items=[],
+                )
             if confirm == "process":
                 if "run_validation" not in offered:
                     return response(
@@ -128,6 +145,17 @@ def submitted(tmp_path, *, strategy="standard", confirm="same", status="passed")
         run = resource(client, run_path(session), FINAL, seconds=20)
     assert len(checks) == (4 if confirm == "mixed" else 3), (checks, run.get("reason"))
     assert checks[1]["result"]["status"] == status
+    if confirm == "repeat_submission":
+        assert checks[2]["result"] == checks[1]["result"], (
+            checks[1]["action"],
+            checks[2]["action"],
+            run["status"],
+            run.get("reason"),
+        )
+        return run, checks[1]["result"], len(reviews)
+    if confirm == "defect":
+        assert checks[2]["result"]["status"] == "failed"
+        return run, checks[1]["result"], len(reviews)
     if confirm == "process":
         assert checks[2]["exit_code"] == 1
         assert "test_identified_signer" in checks[2]["stderr"]
@@ -178,3 +206,31 @@ def test_a_later_failed_check_cannot_be_treated_as_a_duplicate_observation(tmp_p
     assert run["status"] == "failed", run.get("reason")
     assert report(run)["status"] in {"blocked", "failed"}
     assert report(run)["version"] != decision["version"]
+
+
+@pytest.mark.parametrize(
+    "strategy, status, count",
+    [
+        ("standard", "passed", 0),
+        ("goal", "passed", 1),
+        ("standard", "blocked", 2),
+        ("standard", "failed", 0),
+    ],
+)
+def test_repeating_the_same_verification_retains_the_authorized_conclusion(
+    tmp_path, strategy, status, count
+):
+    run, decision, reviews = submitted(
+        tmp_path, strategy=strategy, confirm="repeat_submission", status=status
+    )
+    assert run["status"] == ("succeeded" if status == "passed" else "failed"), run.get("reason")
+    assert report(run) == decision
+    assert reviews == count
+
+
+def test_a_new_failed_submission_cannot_replay_the_previous_goal_pass(tmp_path):
+    run, decision, reviews = submitted(tmp_path, strategy="goal", confirm="defect")
+    assert run["status"] == "failed", run.get("reason")
+    assert report(run)["status"] == "failed"
+    assert report(run)["version"] != decision["version"]
+    assert reviews == 1

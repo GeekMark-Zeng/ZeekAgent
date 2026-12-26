@@ -65,6 +65,46 @@ fn history(
     Ok((history, compatible))
 }
 
+/// Carry a submission through its own admitted review chain only. Capturing
+/// the identical bytes twice issues different snapshot IDs, so compare the
+/// frozen manifest and the complete authority and assignment instead.
+fn follows_source(db: &Connection, doc: &Value, source: &Value) -> Result<bool> {
+    if !source["submission_digest"].is_string()
+        || ![
+            "run_id",
+            "input_revision",
+            "parent",
+            "requirement_key",
+            "project_policy",
+            "environment_digest",
+            "snapshot_digest",
+            "changes_revision",
+        ]
+        .iter()
+        .all(|key| doc[*key] == source[*key])
+        || !["scope", "capture_digest", "policy_digest"]
+            .iter()
+            .all(|key| doc["attempt"][*key] == source["attempt"][*key])
+    {
+        return Ok(false);
+    }
+    let decision = &source["decision"];
+    Ok(db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_verification_admissions WHERE run_id=? AND generation=?
+         AND input_revision=? AND source_id=? AND invocation_id=? AND action=? AND operation_key=?",
+        )?
+        .exists(params![
+            field(doc, "run_id")?,
+            doc["attempt"]["scope"]["generation"].as_i64(),
+            doc["input_revision"].as_u64(),
+            field(source, "id")?,
+            field(&doc["observed_by"], "invocation_id")?,
+            field(decision, "next")?,
+            field(decision, "operation_key")?
+        ])?)
+}
+
 pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) -> Result<Decision> {
     let plan = &review.plan;
     let result = &review.assessment;
@@ -195,7 +235,7 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         review.revision,
         plan.scope.permission_revision,
     )?;
-    let doc = json!({
+    let mut doc = json!({
         "id":id,"version":revision,"round":round,"run_id":lease.run_id,"input_revision":review.revision,
         "evidence_watermark":watermark,"evidence_count":evidence_count,
         "project_policy":frozen.project.fingerprint,
@@ -213,6 +253,13 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         "decision":decision,"markdown":export,
         "changes_revision":frozen.changes["revision"],"recorded_at":req.now
     });
+    if let Some(submitted) = &review.submission_digest {
+        doc["submission_digest"] = json!(submitted);
+    } else if let Some(previous) = &prior
+        && follows_source(db, &doc, previous)?
+    {
+        doc["submission_digest"] = previous["submission_digest"].clone();
+    }
     let raw = serde_json::to_string(&doc)?;
     if raw.len() > 16 * 1024 * 1024 {
         return Err(Error::new(

@@ -168,6 +168,7 @@ pub struct Evaluated {
     pub(super) request: ReviewRequest,
     pub(super) admission: String,
     pub(super) revision: u64,
+    pub(super) submission_digest: Option<String>,
     pub(super) plan: Plan,
     pub(super) assessment: Assessment,
 }
@@ -240,12 +241,21 @@ impl Materialized {
             "The required command completed successfully on the frozen inputs.",
         )
     }
-    pub fn checked_prior(&self, db: &rusqlite::Connection) -> Result<Option<super::Decision>> {
+
+
+    /// An explicit submission must match the original developer proposal,
+    /// even if an independent worker published the current conclusion.
+    pub fn checked_submission(
+        &self,
+        db: &rusqlite::Connection,
+        report: Option<&Value>,
+    ) -> Result<Option<super::Decision>> {
         let Some(doc) = super::current(db, &self.plan.scope.run_id)? else {
             return Ok(None);
         };
         let snapshot = &self.plan.snapshot;
-        if doc["project_policy"] != json!(self.project.fingerprint)
+        if report.is_some_and(|value| doc["submission_digest"] != digest(value))
+            || doc["project_policy"] != json!(self.project.fingerprint)
             || doc["attempt"]["scope"] != json!(self.plan.scope)
             || doc["parent"] != json!(self.plan.developer)
             || doc["snapshot_digest"] != snapshot.manifest.digest()
@@ -304,6 +314,8 @@ impl Materialized {
     }
 
     pub fn evaluate(self, report: Value) -> Result<Evaluated> {
+        let submission_digest =
+            (self.plan.observer == self.plan.developer).then(|| digest(&report));
         let check = if self.abbreviate {
             verify::assess
         } else {
@@ -322,6 +334,7 @@ impl Materialized {
             request: self.request,
             admission: self.key,
             revision: self.revision,
+            submission_digest,
             plan: self.plan,
             assessment,
         })
