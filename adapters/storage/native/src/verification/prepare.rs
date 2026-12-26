@@ -213,6 +213,31 @@ fn validation_actor(
     Ok((developer, observer))
 }
 
+fn executable(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    ![".md", ".rst", ".txt"]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+}
+
+pub(super) fn closing_allowed(lease: &Lease, changes: &Value) -> bool {
+    let config = &lease.configuration;
+    config["task_scope_required"] != false
+        && [
+            "workflow",
+            "workflow_parent",
+            "replay_preview_id",
+            "historical_boundary",
+        ]
+        .iter()
+        .all(|key| config[*key].is_null())
+        && changes["files"].as_array().is_some_and(|files| {
+            files
+                .iter()
+                .any(|entry| entry["path"].as_str().is_some_and(executable))
+        })
+}
+
 pub fn prepare(
     db: &Connection,
     req: &Call,
@@ -282,6 +307,26 @@ pub fn prepare(
         &request.requirements,
         prior.as_ref(),
     )?;
+    if observer.role == Role::FinalReviewer {
+        // The extra reader owns only the developer's admitted frozen inputs.
+        // Recheck them before asking and again when committing its findings.
+        let source = prior.as_ref().ok_or_else(conflict)?;
+        if strategy != Strategy::Standard
+            || !request.requirements.automatic
+            || !closing_allowed(lease, &changes)
+            || project.fingerprint.is_some()
+            || source["decision"]["next"] != "final_read_only_review"
+            || source["attempt"]["scope"] != json!(scope)
+            || source["attempt"]["actor"] != json!(developer)
+            || source["snapshot_digest"] != metadata["manifest"]["digest"]
+            || source["changes_revision"] != changes["revision"]
+            || source["attempt"]["policy_digest"] != request.policy_digest
+            || source["attempt"]["capture_digest"] != request.capture_digest
+            || source["environment_digest"] != request.environment_digest
+        {
+            return Err(conflict());
+        }
+    }
     let keys = records
         .iter()
         .map(|p| (&p.hash, p.sequence))
@@ -339,11 +384,7 @@ pub fn required_for_run(db: &Connection, req: &Call, lease: &Lease) -> Result<Re
         .iter()
         .map(|v| field(v, "path").map(String::from))
         .collect::<Result<BTreeSet<_>>>()?;
-    let executable = keys.iter().any(|path| {
-        ![".md", ".rst", ".txt"]
-            .iter()
-            .any(|suffix| path.to_ascii_lowercase().ends_with(suffix))
-    });
+    let executable = keys.iter().any(|path| executable(path));
     let process=db.prepare_cached(
         "SELECT 1 FROM zeek_verification_evidence WHERE run_id=? AND generation=? AND input_revision=?
          AND process_id IS NOT NULL LIMIT 1"

@@ -115,10 +115,13 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
     if result.status == Status::Passed {
         return next(Next::Complete);
     }
+    if closing || plan.observer.role == Role::FinalReviewer {
+        return next(Next::Preserve);
+    }
     let attempted = history.read_only_followups.contains(&identity);
     if result.status == Status::Failed {
         if result.harness_only {
-            return next(if attempted {
+            return next(if attempted || distinct.len() >= 2 {
                 Next::Preserve
             } else {
                 Next::CorrectHarness
@@ -133,7 +136,41 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
         }
         return next(Next::Preserve);
     }
-    let unbound = reasons.contains(&Issue::Original);
+    // Reference collection and missing checks use ordinary reviewers too.
+    // An empty delivery report alone never establishes an assigned source gap.
+    if distinct.len() >= 2 {
+        let unbound = reasons.contains(&Issue::Original)
+            && result.source_bindings.iter().any(|binding| {
+                (binding.observations.is_empty()
+                    && result.original_report["status"] == "passed"
+                    && result
+                        .items
+                        .iter()
+                        .any(|item| item.status == Status::Passed))
+                    || result.original_report["acceptance_items"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|item| {
+                            item["status"] == "blocked"
+                                && item["criterion_id"] == binding.criterion_id
+                        })
+            });
+        let eligible = distinct.len() == 2
+            && !repeated
+            && !attempted
+            && plan.observer.role == Role::Developer
+            && plan.strategy == Strategy::Standard
+            && plan.isolated
+            && plan.automatic
+            && plan.scope.development_id.is_some()
+            && ((plan.independent_required() && !independent_current) || unbound);
+        return next(if eligible {
+            Next::FinalReadOnlyReview
+        } else {
+            Next::Preserve
+        });
+    }
     let citations = reasons.iter().any(|issue| {
         matches!(
             issue,
@@ -165,7 +202,7 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
     {
         return next(Next::CheckMissing);
     }
-    if !plan.isolated || !plan.automatic || closing || repeated {
+    if !plan.isolated || !plan.automatic || repeated {
         return next(Next::Preserve);
     }
     if plan.strategy == Strategy::Goal {
@@ -175,20 +212,5 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
             Next::Preserve
         });
     }
-    if distinct.len() < 2 {
-        return next(if !repeated {
-            Next::IndependentReview
-        } else {
-            Next::Preserve
-        });
-    }
-    // A final ordinary review is a separate, read-only admission on the same
-    // run. Goal cannot use it and an existing independent decision stands.
-    if distinct.len() == 2
-        && plan.scope.development_id.is_some()
-        && ((plan.independent_required() && !independent_current) || unbound)
-    {
-        return next(Next::FinalReadOnlyReview);
-    }
-    next(Next::Preserve)
+    next(Next::IndependentReview)
 }

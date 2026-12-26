@@ -18,8 +18,14 @@ fn checked(raw: String, hash: String) -> Result<Value> {
     Ok(row)
 }
 
-fn history(db: &Connection, lease: &Lease, revision: u64) -> Result<ReviewHistory> {
+fn history(
+    db: &Connection,
+    lease: &Lease,
+    revision: u64,
+    source: &Value,
+) -> Result<(ReviewHistory, bool)> {
     let mut history = ReviewHistory::default();
+    let mut compatible = source["project_policy"].is_null();
     let mut query=db.prepare_cached(
         "SELECT v.document_json,v.document_digest FROM zeek_verification_reviews v
          JOIN zeek_invocations i ON v.invocation_id=i.id AND i.run_id=v.run_id AND i.generation=v.generation
@@ -32,6 +38,14 @@ fn history(db: &Connection, lease: &Lease, revision: u64) -> Result<ReviewHistor
     })? {
         let (raw, digest) = row?;
         let doc = checked(raw, digest)?;
+        compatible &= [
+            "parent",
+            "requirement_key",
+            "environment_digest",
+            "project_policy",
+        ]
+        .iter()
+        .all(|key| doc[*key] == source[*key]);
         history
             .attempts
             .push(serde_json::from_value(doc["attempt"].clone())?);
@@ -48,7 +62,7 @@ fn history(db: &Connection, lease: &Lease, revision: u64) -> Result<ReviewHistor
             history.read_only_followups.insert(key);
         }
     }
-    Ok(history)
+    Ok((history, compatible))
 }
 
 pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) -> Result<Decision> {
@@ -73,7 +87,12 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     {
         return Ok(serde_json::from_value(doc["decision"].clone())?);
     }
-    let mut histories = history(db, lease, review.revision)?;
+    let requirements = digest(&json!(review.request.requirements));
+    let source = json!({
+        "parent":plan.developer,"requirement_key":requirements,
+        "environment_digest":plan.snapshot.environment_digest,"project_policy":frozen.project.fingerprint,
+    });
+    let (mut histories, compatible) = history(db, lease, review.revision, &source)?;
     let repairs = super::effective::Repairs::load(db, lease)?;
     histories.repairs = repairs.spent;
     let mut decision = decide_review(plan, result, &histories);
@@ -100,34 +119,42 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         capture_digest: snap.capture_digest.clone(),
         evidence_version: result.evidence_version.clone(),
     };
-    if result.status != Status::Passed && actor.role != Role::Developer {
-        // Include this actual reviewer when counting distinct independent
-        // invocations. Never allocate a third ordinary review on this result.
-        let mut completed = histories.clone();
-        completed.attempts.push(attempt.clone());
-        let attempts = completed
+    if matches!(
+        decision.next,
+        Next::IndependentReview
+            | Next::FinalReadOnlyReview
+            | Next::CorrectHarness
+            | Next::CollectReferences
+            | Next::CheckMissing
+    ) {
+        // Charge every completed reviewer, even if a policy change now
+        // prevents that reviewer from qualifying as a closing source.
+        let attempts = histories
             .attempts
             .iter()
-            .map(|a| &a.actor.invocation_id)
+            .map(|a| &a.actor)
+            .chain(std::iter::once(actor))
+            .filter(|a| a.role != Role::Developer)
+            .map(|a| &a.invocation_id)
             .collect::<std::collections::BTreeSet<_>>()
             .len();
-        let exhausted = actor.role == Role::FinalReviewer
-            || attempts >= 2
-            || plan.strategy == zeekagent_verification::Strategy::Goal
-                && matches!(
-                    decision.next,
-                    Next::IndependentReview | Next::FinalReadOnlyReview
-                );
-        if exhausted
-            && matches!(
-                decision.next,
-                Next::IndependentReview
-                    | Next::FinalReadOnlyReview
-                    | Next::CorrectHarness
-                    | Next::CollectReferences
-                    | Next::CheckMissing
-            )
-        {
+        let allowed = if decision.next == Next::FinalReadOnlyReview {
+            compatible
+                && attempts == 2
+                && repairs.automatic
+                && super::prepare::closing_allowed(lease, &frozen.changes)
+        } else {
+            attempts < 2
+                && actor.role != Role::FinalReviewer
+                && !histories
+                    .attempts
+                    .iter()
+                    .any(|a| a.actor.role == Role::FinalReviewer)
+                && !(actor.role != Role::Developer
+                    && plan.strategy == zeekagent_verification::Strategy::Goal
+                    && decision.next == Next::IndependentReview)
+        };
+        if !allowed {
             decision.next = Next::Preserve;
         }
     }
@@ -173,7 +200,7 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
         "evidence_watermark":watermark,
         "project_policy":frozen.project.fingerprint,
         "project_checks":frozen.project.selected,
-        "requirement_key":digest(&json!(review.request.requirements)),
+        "requirement_key":requirements,
         "regression_obligations":plan.regression_obligations(),
         "requirements":review.request.requirements,
         "attempt":attempt,"observed_by":actor,"parent":plan.developer,
@@ -385,7 +412,7 @@ pub fn review_admission(
             created: false,
         });
     }
-    let attempts = history(db, lease, input)?;
+    let (attempts, compatible) = history(db, lease, input, &doc)?;
     let ordinary = attempts
         .attempts
         .iter()
@@ -396,7 +423,7 @@ pub fn review_admission(
         .attempts
         .iter()
         .any(|a| a.actor.role == Role::FinalReviewer)
-        || closing && ordinary.len() != 2
+        || closing && (ordinary.len() != 2 || !compatible)
         || !closing && ordinary.len() >= 2
     {
         return Err(conflict());
