@@ -42,6 +42,7 @@ impl TaskHost for Runs {
         };
         match self.dispatch(job, tool, cancel).await? {
             Progress::Pending => Ok(None),
+            Progress::Background(_) => Err(invalid()),
             Progress::Skip(out) => Ok(Some(out.value)),
             Progress::Finished(receipt) => {
                 let req = call(&self.store, "commitMcpNode");

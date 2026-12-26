@@ -17,6 +17,8 @@ pub(super) fn catalog() -> Vec<Entry> {
     });
     let mut shell = command.clone();
     shell["write_paths"] = json!({"type":"array","items":path,"uniqueItems":true});
+    shell["background"] = json!({"type":"boolean",
+        "description":"Return a process ID while the command runs. Wait with get_process. The workspace stays reserved until exit."});
     shell["argv"]["maxItems"] = json!(256);
     shell["command"] = json!({"type":"string","minLength":1,"maxLength":32768,"pattern":r"\S"});
     shell["shell"] = json!({"type":"string","enum":["default","powershell","cmd"]});

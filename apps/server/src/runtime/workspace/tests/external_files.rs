@@ -204,7 +204,13 @@ async fn deliver(host: &Runs, case: Interrupted) -> Result<()> {
     let frame = resume(host, &case).await?;
     let original = request(&case.proposal);
     let next = host
-        .workspace(frame, case.proposal, original, &Cancellation::new())
+        .workspace(
+            frame,
+            case.proposal,
+            original,
+            &Cancellation::new(),
+            &mut Background::inactive(),
+        )
         .await?
         .ok_or_else(invalid)?;
     assert_eq!(next.cursor.step(), Step::Model);

@@ -97,6 +97,7 @@ impl Runs {
         access: &Access,
         proposal: ToolCall,
         stop: &Cancellation,
+        #[cfg(windows)] background: &mut workspace::Background,
     ) -> Result<Option<Frame>> {
         if stop.cancelled() {
             return Err(invalid());
@@ -120,6 +121,23 @@ impl Runs {
         }
         let surface = access.tools(&frame.cursor);
         let request = frame.cursor.resolve_tool(&surface, &proposal);
+        #[cfg(windows)]
+        if background.check()?
+            && let Ok(action) = &request
+        {
+            match action.name.as_str() {
+                "get_process" | "stop_process" | "search_tools" => {}
+                "write_file" | "edit_file" | "delete_file" | "delete_directory" | "run_shell"
+                | "git_commit" | "git_push" | "git_pull" | "start_agent_task" => {
+                    let error = Observation::error(
+                        &action.name,
+                        "An active process is still using this workspace. Wait with get_process before changing files.",
+                    );
+                    return self.observe(frame, proposal, error).await;
+                }
+                _ => background.drain().await?,
+            }
+        }
         #[cfg(windows)]
         if proposal.name.starts_with("mcp_tool_") {
             frame = self.mcp_input_boundary(frame).await?;
@@ -422,7 +440,13 @@ impl Runs {
                 | "git_push" | "write_file" | "edit_file" | "delete_file" | "delete_directory"
                 | "run_validation" | "run_shell" | "run_browser" | "web_fetch" | "web_search" => {
                     return self
-                        .workspace(frame, proposal, Request { name, arguments }, stop)
+                        .workspace(
+                            frame,
+                            proposal,
+                            Request { name, arguments },
+                            stop,
+                            background,
+                        )
                         .await;
                 }
                 _ => return Err(invalid()),
@@ -440,7 +464,13 @@ impl Runs {
         stop: &Cancellation,
     ) -> Result<Observation> {
         match effects::process_tool(&self.store, owner, invocation, name, args, stop).await {
-            Ok(value) => Ok(Observation::success(name, value)),
+            Ok(value) => {
+                // An in-process decision does not pass through HTTP control notifications.
+                if name == "stop_process" {
+                    self.process_controls.send_replace(());
+                }
+                Ok(Observation::success(name, value))
+            }
             Err(e) if matches!(e.status, 403 | 404 | 409 | 412 | 422) => Ok(Observation::error(
                 name,
                 "The process is unavailable to this invocation.",
@@ -547,13 +577,68 @@ pub(super) fn observe(
     )
 }
 
+pub(super) fn finish(
+    db: &Connection,
+    req: &Call,
+    owner: &Lease,
+    attempt: &str,
+    result: &Observation,
+) -> Result<()> {
+    let diagnostic = result.failed.then(|| {
+        json!({"code":"tool_failed","severity":"error","details":{},
+        "message":result.value["error"].as_str().unwrap_or("The tool did not complete.")})
+    });
+    execution::finish_attempt(
+        db,
+        req,
+        owner,
+        attempt,
+        if result.failed { "failed" } else { "succeeded" },
+        None,
+        diagnostic,
+    )?;
+    Ok(())
+}
+
 pub(super) fn publish(
+    db: &Connection,
+    req: &Call,
+    frame: Frame,
+    proposal: &ToolCall,
+    attempt: &str,
+    result: Observation,
+) -> Result<Option<Frame>> {
+    record_result(db, req, frame, proposal, attempt, result, false)
+}
+
+#[cfg(windows)]
+pub(super) fn publish_start(
+    db: &Connection,
+    req: &Call,
+    frame: Frame,
+    proposal: &ToolCall,
+    attempt: &str,
+    value: Value,
+) -> Result<Option<Frame>> {
+    record_result(
+        db,
+        req,
+        frame,
+        proposal,
+        attempt,
+        Observation::success("run_shell", value),
+        true,
+    )
+}
+
+fn record_result(
     db: &Connection,
     req: &Call,
     mut frame: Frame,
     proposal: &ToolCall,
     attempt: &str,
     result: Observation,
+    starting: bool,
 ) -> Result<Option<Frame>> {
     let hash = effects::digest(&result.value)?;
     let is_answer = frame.cursor.step() == Step::AwaitAnswer;
@@ -575,20 +660,10 @@ pub(super) fn publish(
         .cursor
         .settled(proposal, &result.name, result.failed, &hash)
         .map_err(|_| invalid())?;
-    let diagnostic = result.failed.then(|| {
-        json!({"code":"tool_failed","severity":"error","details":{},
-        "message":result.value["error"].as_str().unwrap_or("The tool did not complete.")})
-    });
-    execution::finish_attempt(
-        db,
-        req,
-        &frame.owner,
-        attempt,
-        if result.failed { "failed" } else { "succeeded" },
-        None,
-        diagnostic,
-    )?;
-    if journal::cancelling(db, &frame.owner)? {
+    if !starting {
+        finish(db, req, &frame.owner, attempt, &result)?;
+    }
+    if !starting && journal::cancelling(db, &frame.owner)? {
         execution::finish_invocation(
             db,
             req,
@@ -622,7 +697,7 @@ pub(super) fn publish(
         vec![json!({
             "type":"tool_result","tool_call_id":proposal.call_id,"tool_name":proposal.name,"text":result.value.to_string(),
             "data":{"failed":result.failed,"tool":result.name,"operation_id":result.value["operation_id"],
-                    "status":if result.failed {"error"}else{"success"},"native_tool_result":browser}
+                    "status":if starting {"starting"}else if result.failed {"error"}else{"success"},"native_tool_result":browser}
         })],
     )?;
     if frame.cursor.calls_remaining() == 0 {

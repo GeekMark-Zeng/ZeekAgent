@@ -30,6 +30,7 @@ pub(crate) struct Runs {
     models: Arc<Semaphore>,
     limits: Limits,
     changes: watch::Receiver<u64>,
+    process_controls: watch::Sender<()>,
     browser: BrowserHost,
     #[cfg(windows)]
     programs: tokio::sync::OnceCell<workspace::Programs>,
@@ -77,6 +78,7 @@ impl Runs {
             models,
             limits,
             changes,
+            process_controls: watch::channel(()).0,
             browser,
             #[cfg(windows)]
             programs: Default::default(),
@@ -136,13 +138,27 @@ impl Runs {
         self.advance(frame, stop).await
     }
 
-    async fn advance(&self, mut frame: Frame, stop: &Cancellation) -> Result<()> {
+    #[cfg(not(windows))]
+    async fn advance(&self, frame: Frame, stop: &Cancellation) -> Result<()> {
+        self.turn(frame, stop).await
+    }
+
+    async fn turn(
+        &self,
+        mut frame: Frame,
+        stop: &Cancellation,
+        #[cfg(windows)] mut background: workspace::Background,
+    ) -> Result<()> {
         let mut advice = AdviceCache::default();
         loop {
             if stop.cancelled() {
                 return Err(invalid());
             }
+            #[cfg(windows)]
+            background.check()?;
             if matches!(frame.cursor.step(), Step::Review | Step::Complete) {
+                #[cfg(windows)]
+                background.drain().await?;
                 match journal::deliver(self, frame, stop).await? {
                     Some(next) => {
                         frame = next;
@@ -163,13 +179,29 @@ impl Runs {
             }
             let access = self.access(&frame).await?;
             let next = if frame.cursor.step() == Step::Model {
-                self.generate(frame, &view, &access, &mut advice, stop)
-                    .await?
+                self.generate(
+                    frame,
+                    &view,
+                    &access,
+                    &mut advice,
+                    stop,
+                    #[cfg(windows)]
+                    &mut background,
+                )
+                .await?
             } else {
                 let tool = view.pending.first().ok_or_else(invalid)?.clone();
                 frame.cursor.verify(&tool).map_err(|_| invalid())?;
-                self.execute_tool(frame, &mut view, &access, tool, stop)
-                    .await?
+                self.execute_tool(
+                    frame,
+                    &mut view,
+                    &access,
+                    tool,
+                    stop,
+                    #[cfg(windows)]
+                    &mut background,
+                )
+                .await?
             };
             let Some(current) = next else { return Ok(()) };
             frame = current;

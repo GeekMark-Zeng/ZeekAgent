@@ -265,3 +265,14 @@ pub fn stopping(db: &Connection, lease: &Lease, op: &str) -> Result<bool> {
         .optional()?;
     Ok(status.is_some_and(|s| s != "running" && s != "starting"))
 }
+
+pub fn running_command(db: &Connection, lease: &Lease, actor: &str) -> Result<bool> {
+    Ok(db.prepare_cached(
+        "SELECT 1 FROM zeek_effect_permits p
+         JOIN zeek_operations o ON o.id=p.operation_id
+         JOIN zeek_processes child ON child.operation_id=o.id AND child.run_id=o.run_id
+         WHERE o.run_id=?1 AND o.generation=?2 AND o.status='running' AND o.claim_token=?3
+           AND p.invocation_id=?4 AND json_extract(o.snapshot_json,'$.normalized_action.adapter')='run_shell'
+           AND json_extract(o.snapshot_json,'$.normalized_action.arguments.background')=1"
+    )?.exists(rusqlite::params![lease.run_id,lease.generation,lease.token,actor])?)
+}

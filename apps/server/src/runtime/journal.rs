@@ -153,6 +153,12 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
 }
 
 pub fn boundary(db: &Connection, req: &Call, frame: &mut Frame) -> Result<bool> {
+    // Registering a background command may advance the dialogue, but never
+    // steering, verification or delivery. Keep new user input queued until
+    // the issuing worker has committed the exit and final capture.
+    if effects::processes::running_command(db, &frame.owner, &frame.invocation)? {
+        return Ok(false);
+    }
     if db
         .prepare_cached("SELECT 1 FROM zeek_run_inputs WHERE run_id=? AND status='pending'")?
         .exists([&frame.owner.run_id])?

@@ -436,6 +436,7 @@ impl Runs {
 
     pub(super) async fn watch_process(&self, owner: Arc<Lease>, op: String) {
         let mut signals = self.changes.clone();
+        let mut internal = self.process_controls.subscribe();
         loop {
             signals.borrow_and_update();
             let id = op.clone();
@@ -452,7 +453,11 @@ impl Runs {
             {
                 return;
             }
-            if signals.changed().await.is_err() {
+            let change = tokio::select! {
+                external = signals.changed() => external,
+                local = internal.changed() => local,
+            };
+            if change.is_err() {
                 return;
             }
         }
@@ -471,7 +476,11 @@ impl Live {
                 self.store
                     .write(move |db| processes::launch(db, &req, &owner, &op, &pid, &data)),
             )
-            .map_err(io::Error::other)
+            .map_err(io::Error::other)?;
+        if let Some(notice) = &self.notice {
+            notice.notify_one();
+        }
+        Ok(())
     }
 
     pub(super) fn output(

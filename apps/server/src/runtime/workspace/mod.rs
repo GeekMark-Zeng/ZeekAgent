@@ -1,5 +1,7 @@
 //! All native file and command work goes through one dispatch path. The
 //! database writer holds no filesystem handles and never waits for a child.
+mod background;
+pub(super) use background::Background;
 mod browser;
 mod external;
 mod files;
@@ -49,6 +51,7 @@ struct Live {
     owner: Arc<Lease>,
     operation: String,
     process: String,
+    notice: Option<Arc<tokio::sync::Notify>>,
 }
 
 struct Prepared {
@@ -99,6 +102,7 @@ struct Receipt {
 enum Progress {
     Skip(Observation),
     Pending,
+    Background(Box<background::Launch>),
     Finished(Receipt),
 }
 
@@ -220,6 +224,7 @@ impl Runs {
         tool: ToolCall,
         request: Request,
         stop: &Cancellation,
+        background: &mut Background,
     ) -> Result<Option<Frame>> {
         let job = Job {
             owner: frame.owner.clone(),
@@ -236,6 +241,7 @@ impl Runs {
         match self.dispatch(job, request, stop).await? {
             Progress::Pending => Ok(None),
             Progress::Skip(value) => self.observe(frame, tool, value).await,
+            Progress::Background(work) => background.launch(&self.store, frame, tool, *work).await,
             Progress::Finished(receipt) => {
                 let req = call(&self.store, "settleWorkspaceAction");
                 self.store
@@ -349,6 +355,18 @@ impl Runs {
         review: Option<effects::ReviewedCall>,
     ) -> Result<Progress> {
         let name = plan.request.name.clone();
+        let background = name == "run_shell" && plan.request.arguments["background"] == true;
+        if background
+            && (job.public_call.is_none()
+                || job.read_only
+                || job.suite_source.is_some()
+                || plan.request.arguments.get("write_paths").is_some())
+        {
+            return Ok(Progress::Skip(Observation::error(
+                &name,
+                "This execution requires a foreground command.",
+            )));
+        }
         let req = call(&self.store, "admitWorkspaceAction");
         let args = match &plan.plan {
             Engine::Mcp(item) => item.arguments.clone(),
@@ -425,6 +443,7 @@ impl Runs {
             owner,
             operation: operation.clone(),
             process: zeekagent_storage::new_id("process"),
+            notice: None,
         };
         let attempt = permit.attempt_id.clone();
         let result = match plan {
@@ -449,6 +468,13 @@ impl Runs {
             Engine::Browser(active) => self.browser_task(live, *active, permit, cancel).await,
             Engine::Git(active) => self.git_task(live, *active, permit, cancel).await,
             Engine::Directory(active) => self.remove_directory(live, *active, permit, cancel).await,
+            Engine::Native(item) if background => {
+                return Ok(Progress::Background(Box::new(background::Launch {
+                    live,
+                    item,
+                    permit,
+                })));
+            }
             Engine::Native(item) => self.native_task(live, item, permit, cancel, &name).await,
         };
         Ok(Progress::Finished(Receipt {
@@ -558,7 +584,9 @@ impl Runs {
                             inputs::Stage::After(live.operation),
                             None,
                             false,
-                            cancel,
+                            // The command has exited. Its bounded, read-only settlement
+                            // must finish even when that exit was requested by cancellation.
+                            &Cancellation::new(),
                         )
                         .await?;
                     result["before_snapshot_id"] = json!(initial);

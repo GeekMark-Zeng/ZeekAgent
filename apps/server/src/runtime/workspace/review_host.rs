@@ -208,7 +208,7 @@ impl Runs {
         };
         match self.dispatch(job, request, cancel).await? {
             Progress::Skip(result) => Ok(result.value),
-            Progress::Pending => Err(invalid()),
+            Progress::Pending | Progress::Background(_) => Err(invalid()),
             Progress::Finished(receipt) => {
                 let req = call(&self.store, "confirmChildAction");
                 let settled = self

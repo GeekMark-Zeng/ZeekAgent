@@ -67,6 +67,7 @@ async fn finish(host: &Runs, owner: Arc<Lease>, out: Progress) -> Result<Observa
     let receipt = match out {
         Progress::Skip(response) => panic!("Skipped: {}", response.value),
         Progress::Pending => panic!("Unexpected second authorization"),
+        Progress::Background(_) => panic!("Repository actions cannot spawn background work"),
         Progress::Finished(receipt) => receipt,
     };
     let req = call(&host.store, "result");

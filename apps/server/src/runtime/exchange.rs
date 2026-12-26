@@ -4,6 +4,44 @@ use inference::run::{self, Reply};
 use tokio::sync::mpsc;
 use zeekagent_model_api::ModelEvent;
 
+struct FailedResponse {
+    owner: Arc<Lease>,
+    invocation: String,
+    reason: String,
+    unknown: bool,
+}
+
+impl FailedResponse {
+    fn finish(self, db: &Connection, req: &Call) -> Result<()> {
+        let (status, outcome) = if self.unknown {
+            ("recovery_required", Outcome::RecoveryRequired)
+        } else if journal::cancelling(db, &self.owner)? {
+            ("cancelled", Outcome::Cancelled)
+        } else {
+            ("failed", Outcome::Failed)
+        };
+        execution::finish_invocation(
+            db,
+            req,
+            &self.owner,
+            &self.invocation,
+            status,
+            Some(&self.reason),
+            None,
+        )?;
+        execution::apply(
+            db,
+            req,
+            &self.owner,
+            Action::Finish {
+                outcome,
+                reason: Some(self.reason),
+            },
+        )?;
+        Ok(())
+    }
+}
+
 async fn project_stream(
     store: &Store,
     attempt: &str,
@@ -57,6 +95,7 @@ impl Runs {
         access: &Access,
         advice: &mut AdviceCache,
         stop: &Cancellation,
+        #[cfg(windows)] background: &mut workspace::Background,
     ) -> Result<Option<Frame>> {
         let config = &frame.owner.configuration;
         let owner = frame.owner.clone();
@@ -287,7 +326,8 @@ impl Runs {
             break (pending, stream, attempt);
         };
         let req = call(&self.store, "completeGeneration");
-        self.store
+        let (next, deferred) = self
+            .store
             .write(move |db| {
                 let response = pending.settle(db, &req)?;
                 let owner = &frame.owner;
@@ -327,7 +367,7 @@ impl Runs {
                                     journal::boundary(db, &req, &mut frame)?;
                                 }
                                 journal::save(db, &req, &frame)?;
-                                return Ok(Some(frame));
+                                return Ok((Some(frame), None));
                             }
                             db.execute_batch(
                                 "ROLLBACK TO assistant_output; RELEASE assistant_output",
@@ -350,33 +390,32 @@ impl Runs {
                         if cancelled { "superseded" } else { "failed" },
                     )?;
                 }
-                let (status, outcome) = if unknown {
-                    ("recovery_required", Outcome::RecoveryRequired)
-                } else if cancelled {
-                    ("cancelled", Outcome::Cancelled)
-                } else {
-                    ("failed", Outcome::Failed)
+                // Settle the received response in this transaction. Lasting
+                // processes must release their own attempts before we close
+                // the invocation, without rolling back the provider receipt.
+                let pending = effects::processes::running_command(db, owner, &frame.invocation)?;
+                let failure = FailedResponse {
+                    owner: frame.owner,
+                    invocation: frame.invocation,
+                    reason,
+                    unknown,
                 };
-                execution::finish_invocation(
-                    db,
-                    &req,
-                    owner,
-                    &frame.invocation,
-                    status,
-                    Some(&reason),
-                    None,
-                )?;
-                execution::apply(
-                    db,
-                    &req,
-                    owner,
-                    Action::Finish {
-                        outcome,
-                        reason: Some(reason),
-                    },
-                )?;
-                Ok(None)
+                if pending {
+                    return Ok((None, Some(failure)));
+                }
+                failure.finish(db, &req)?;
+                Ok((None, None))
             })
-            .await
+            .await?;
+        if let Some(failure) = deferred {
+            #[cfg(windows)]
+            {
+                background.abort();
+                background.drain().await?;
+            }
+            let req = call(&self.store, "finishStoppedGeneration");
+            self.store.write(move |db| failure.finish(db, &req)).await?;
+        }
+        Ok(next)
     }
 }

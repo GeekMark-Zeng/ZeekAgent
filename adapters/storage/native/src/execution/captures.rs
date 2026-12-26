@@ -105,8 +105,39 @@ pub fn capture_target(
     owner: Owner<'_>,
     stage: CaptureStage<'_>,
 ) -> Result<CopyTarget> {
-    owner.validate(db, req, false)?;
+    let closing = matches!((owner, stage), (Owner::Run(_), CaptureStage::After(_)));
+    owner.validate(db, req, closing)?;
     let permission = match owner {
+        Owner::Run(lease) if closing => {
+            let run = crate::execution::runs::Run::leased(db, req, lease)?;
+            run.validate_binding(db)?;
+            if run.status == crate::execution::Status::Cancelling {
+                let CaptureStage::After(operation) = stage else {
+                    return Err(mismatch());
+                };
+                // Only finish the exact command whose owned process tree
+                // has already returned a receipt. No new action is authorized.
+                if !db
+                    .prepare_cached(
+                        "SELECT 1 FROM zeek_processes p
+                     JOIN zeek_launches l ON l.process_id=p.id AND l.receipt_json IS NOT NULL
+                     JOIN zeek_operations o ON o.id=p.operation_id AND o.run_id=p.run_id
+                     WHERE p.run_id=?1 AND o.id=?2 AND o.generation=?3 AND o.claim_token=?4
+                       AND o.status='running' AND p.status='exited'
+                       AND json_extract(o.snapshot_json,'$.normalized_action.adapter')='run_shell'",
+                    )?
+                    .exists(params![
+                        lease.run_id,
+                        operation,
+                        lease.generation,
+                        lease.token
+                    ])?
+                {
+                    return Err(mismatch());
+                }
+            }
+            Some(run.permission)
+        }
         Owner::Run(lease) => Some(effective_permission(db, req, lease)?),
         Owner::Job(job)
             if matches!(job.kind.as_str(), "working_copy" | "fork")
