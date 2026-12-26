@@ -189,7 +189,8 @@ pub fn begin_tool(
     if db.is_autocommit() || key.trim().is_empty() || key.len() > 1024 {
         return Err(invalid());
     }
-    if execution::effective_permission(db, req, lease)? < PermissionLevel::WorkspaceFull {
+    let (permission, steered) = execution::proposal_access(db, req, lease)?;
+    if permission < PermissionLevel::WorkspaceFull {
         return Err(forbidden());
     }
     ensure_fields(args, &["workflow_id", "input"])?;
@@ -247,7 +248,8 @@ pub fn begin_tool(
         }
         return Ok(None);
     }
-    if delegations::unsettled(db, &lease.run_id, lease.generation)?
+    if steered
+        || delegations::unsettled(db, &lease.run_id, lease.generation)?
         || delegations::constraints(db, lease)?.pending()
     {
         return Err(conflict());

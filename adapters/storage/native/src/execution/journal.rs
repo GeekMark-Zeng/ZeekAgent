@@ -241,6 +241,38 @@ pub fn finish_invocation(
     )?.exists([&run.id,id])? {
         return Err(conflict("An invocation must settle its own attempts and children before closing."));
     }
+    if row["kind"] == "workflow"
+        && row["parent_id"].is_string()
+        && status == "succeeded"
+        && details.get("artifact_ids").is_some()
+    {
+        // Only the producer's completed output can populate the invocation
+        // attachment list. Never promote arbitrary structured model data.
+        let op = crate::effects::registered(
+            db,
+            crate::effects::Owner::Run(lease),
+            &format!("workflow/output/{id}"),
+        )?
+        .ok_or_else(mismatch)?;
+        let output = field(&op["result"], "artifact_id")?;
+        let artifact = crate::artifacts::get_for_session(db, output, &lease.session_id)?;
+        let origin = &artifact["origin"];
+        if op["status"] != "succeeded"
+            || op["generation"] != lease.generation
+            || op["invocation_id"] != id
+            || op["normalized_action"]["tool"] != "workflow_output"
+            || op["normalized_action"]["version_id"] != details["workflow_version_id"]
+            || details["invocation_id"] != id
+            || details["artifact_ids"] != json!([output])
+            || artifact["status"] != "ready"
+            || origin["kind"] != "workflow"
+            || origin["operation_id"] != op["id"]
+            || origin["invocation_id"] != id
+        {
+            return Err(mismatch());
+        }
+        row["artifact_ids"] = json!([output]);
+    }
     let version = row["version"].as_i64().ok_or_else(mismatch)?;
     row["version"] = json!(version.checked_add(1).ok_or_else(mismatch)?);
     row["updated_at"] = json!(req.now);

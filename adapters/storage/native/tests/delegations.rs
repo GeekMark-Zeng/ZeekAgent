@@ -496,6 +496,41 @@ async fn controls_never_grant_a_duplicate_windows_leaf() {
 }
 
 #[tokio::test]
+async fn controls_keep_prior_receipts_but_do_not_assign_more_work_after_steering() {
+    run(async |trial| {
+        let args = json!(contract("first.txt"));
+        let issued = trial
+            .instruction("start_agent_task", "existing", args.clone())
+            .await?;
+        let mut change = command(&trial.store, "submitRunInput");
+        change
+            .path
+            .insert("run_id".into(), trial.lease.run_id.clone());
+        change.body = json!({"kind":"steer","expected_generation":trial.lease.generation,
+            "input":{"content_blocks":[{"type":"text","text":"No new tasks."}]}});
+        trial
+            .apply(move |db, req, lease| {
+                change.version = execution::validate_lease(db, req, lease)?["version"].as_i64();
+                execution::handle(db, &change)?;
+                Ok(())
+            })
+            .await?;
+        assert_eq!(
+            trial
+                .instruction("start_agent_task", "existing", args)
+                .await?,
+            issued
+        );
+        let other = trial
+            .instruction("start_agent_task", "new", json!(contract("second.txt")))
+            .await;
+        assert_eq!(other.unwrap_err().status, 409);
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
 async fn controls_message_receipt_is_committed_with_the_child_state() {
     run(async |trial| {
         let child = trial.begin_child().await?;

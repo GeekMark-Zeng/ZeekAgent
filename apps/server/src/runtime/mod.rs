@@ -177,8 +177,12 @@ impl Runs {
             if frame.cursor.calls_remaining() != view.pending.len() {
                 return Err(invalid());
             }
-            let access = self.access(&frame).await?;
-            let next = if frame.cursor.step() == Step::Model {
+            let (access, steered) = self.access(&frame).await?;
+            let next = if steered && frame.cursor.step() != Step::AwaitAnswer {
+                #[cfg(windows)]
+                background.drain().await?;
+                self.apply_steering(frame, view.pending).await?
+            } else if frame.cursor.step() == Step::Model {
                 self.generate(
                     frame,
                     &view,

@@ -244,6 +244,16 @@ pub(crate) fn admit_mcp_round(
     admit_inner(db, req, lease, dispatch, Some(round), None)
 }
 
+/// Recheck after preparation, in the transaction that can issue a permit.
+/// Receipt settlement deliberately uses its existing ownership checks.
+fn require_current_input(db: &Connection, req: &Call, lease: &Lease) -> Result<()> {
+    let (_, steered) = execution::proposal_access(db, req, lease)?;
+    if steered {
+        return Err(conflict("A newer user input superseded this proposal."));
+    }
+    Ok(())
+}
+
 fn admit_inner(
     db: &Connection,
     req: &Call,
@@ -253,7 +263,7 @@ fn admit_inner(
     review: Option<&super::ReviewedCall>,
 ) -> Result<Admission> {
     let owner = Owner::Run(lease);
-    owner.validate(db, req, false)?;
+    require_current_input(db, req, lease)?;
     let p = dispatch.proposal;
     // A session label cannot turn a Windows workspace grant into a container
     // permit. Check the executor independently of the model's tool selection.

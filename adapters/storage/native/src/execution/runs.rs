@@ -593,3 +593,56 @@ pub fn effective_permission(db: &Connection, req: &Call, lease: &Lease) -> Resul
     run.current_authority(db)?;
     Ok(run.permission)
 }
+
+/// A user answer belongs to an existing question. Steering invalidates
+/// unstarted proposals, without revoking an already owned receipt.
+pub fn proposal_access(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+) -> Result<(PermissionLevel, bool)> {
+    let run = Run::leased(db, req, lease)?;
+    run.current_authority(db)?;
+    let pending = run.snapshot["pending_input_ids"]
+        .as_array()
+        .ok_or_else(malformed)?;
+    let steered = !pending.is_empty()
+        && super::inputs::pending(db, &run)?.iter().any(|input| {
+            input["kind"] == "steer" && input["expected_generation"] == run.generation
+        });
+    Ok((run.permission, steered))
+}
+
+/// A suspended step or reconciled receipt must still reach its owner. This
+/// selects the existing delivery path only. Each handler validates the exact
+/// request and its seal, and new permits still require current user input.
+pub fn continuing_proposal(db: &Connection, lease: &Lease, actor: &str, key: &str) -> Result<bool> {
+    use crate::effects::{self, Owner};
+    if db.prepare_cached(
+        "SELECT 1 FROM zeek_workflow_runs WHERE run_id=?1 AND generation=?2 AND inline_seal IS NOT NULL
+           AND json_extract(control_json,'$.inline.parent')=?3 AND json_extract(control_json,'$.inline.key')=?4
+         UNION ALL SELECT 1 FROM zeek_workflow_receipts
+           WHERE run_id=?1 AND generation=?2 AND parent_id=?3 AND actor_key=?4"
+    )?.exists(params![lease.run_id, lease.generation, actor, key])? {
+        return Ok(true);
+    }
+    let edit = effects::edits::replacement(db, &lease.run_id, lease.generation, actor, key, None)?;
+    let key = edit.as_ref().map_or(key, |edit| edit.key.as_str());
+    let Some(op) = effects::registered(db, Owner::Run(lease), key)? else {
+        return Ok(false);
+    };
+    if op["generation"] != lease.generation || op["invocation_id"] != actor {
+        return Ok(false);
+    }
+    match op["normalized_action"]["kind"].as_str() {
+        Some("external_file") if op["status"] == "succeeded" => Ok(db
+            .prepare_cached("SELECT 1 FROM zeek_operation_resolutions WHERE operation_id=?")?
+            .exists([op["id"].as_str()])?),
+        Some("mcp_tool") => Ok(effects::mcp::History::load(db, lease, key, actor)?
+            .previous
+            .is_some_and(|round| {
+                round["result"]["reconciled"] == true && round["result"]["input_required"] == false
+            })),
+        _ => Ok(false),
+    }
+}

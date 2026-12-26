@@ -16,8 +16,8 @@ impl Command<'_> {
         digest(&json!([self.parent, self.name, self.arguments]))
     }
 
-    fn authorize(&self, db: &Connection, req: &Call, lease: &Lease) -> Result<()> {
-        execution::validate_lease(db, req, lease)?;
+    fn authorize(&self, db: &Connection, req: &Call, lease: &Lease) -> Result<bool> {
+        let (_, steered) = execution::proposal_access(db, req, lease)?;
         if self.name == "publish_module_delivery"
             && execution::get_invocation(db, self.parent)?["kind"] == "subagent"
         {
@@ -29,7 +29,7 @@ impl Command<'_> {
             {
                 return Err(forbidden());
             }
-            return Ok(());
+            return Ok(steered);
         }
         if !(zeekagent_tools::COORDINATION.contains(&self.name)
             || zeekagent_tools::MODULE_TOOLS.contains(&self.name))
@@ -40,7 +40,7 @@ impl Command<'_> {
         {
             return Err(forbidden());
         }
-        Ok(())
+        Ok(steered)
     }
 }
 
@@ -50,7 +50,7 @@ pub fn prior(
     lease: &Lease,
     command: &Command<'_>,
 ) -> Result<Option<Value>> {
-    command.authorize(db, req, lease)?;
+    let steered = command.authorize(db, req, lease)?;
     let row: Option<(String, String)> = db
         .prepare_cached(
             "SELECT request_digest,response_json FROM zeek_delegation_commands
@@ -70,6 +70,7 @@ pub fn prior(
             "idempotency_conflict",
             "The task command has different inputs.",
         )),
+        None if steered => Err(conflict()),
         None => Ok(None),
     }
 }

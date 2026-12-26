@@ -150,6 +150,34 @@ async fn rejection_resumes_without_issuing_execution_authority() {
 }
 
 #[tokio::test]
+async fn steering_after_worker_reacquisition_fences_a_prepared_permit() {
+    setup(async |svc| {
+        let (id, approval) = waiting(svc, true).await?;
+        decide(svc, &approval, "approve", "none").await?;
+        let lease = svc.lease().await?;
+        let change = svc.command_for(
+            &lease.run,
+            "submitRunInput",
+            json!({"kind":"steer","input":{"content_blocks":[{"type":"text","text":"Change the scope."}]}}),
+        );
+        svc.post(change, "new-scope").await?;
+        svc.write(move |db, req| {
+            let error = attempt(db, req, &lease, &id, "round-1", true, 3)
+                .err()
+                .expect("No permit may be issued after steering");
+            assert_eq!(error.status, 409);
+            assert_eq!(
+                effects::get(db, approval["operation_id"].as_str().unwrap())?["status"],
+                "not_started"
+            );
+            Ok(())
+        })
+        .await
+    })
+    .await
+}
+
+#[tokio::test]
 async fn once_is_bound_to_a_single_exact_operation_after_reacquisition() {
     setup(async |svc| {
         let (id, approval) = waiting(svc, true).await?;

@@ -65,7 +65,9 @@ pub use journal::{
     finish_invocation, get_attempt, get_invocation,
 };
 pub use queue::{claim, has_ready, record_disposition};
-pub use runs::{effective_permission, live_permission, validate_lease};
+pub use runs::{
+    continuing_proposal, effective_permission, live_permission, proposal_access, validate_lease,
+};
 pub(crate) use runs::{managed_source, owns_receipt};
 pub use streams::{
     Delta, append_delta, append_deltas, complete_assistant, finish_message, publish_message,

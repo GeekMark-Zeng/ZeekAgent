@@ -23,12 +23,25 @@ impl Observation {
             failed: true,
         }
     }
+
+    fn superseded(proposal: &ToolCall) -> Self {
+        Self {
+            name: "superseded".into(),
+            value: json!({
+                "error":"A newer user input superseded this proposal. No action was taken.",
+                "tool_call_id":proposal.call_id
+            }),
+            failed: true,
+        }
+    }
 }
 
 impl Runs {
-    pub(super) async fn access(&self, frame: &Frame) -> Result<Access> {
+    pub(super) async fn access(&self, frame: &Frame) -> Result<(Access, bool)> {
         let owner = frame.owner.clone();
         let req = call(&self.store, "checkToolAccess");
+        let pending = (frame.cursor.step() == Step::Tools)
+            .then(|| (frame.invocation.clone(), frame.cursor.tool_key()));
         let local = owner.configuration["execution_mode"] == "trusted_local";
         let browser =
             local && zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
@@ -49,7 +62,10 @@ impl Runs {
         let (command, python) = (false, false);
         self.store
             .read(move |db| {
-                let permission = execution::effective_permission(db, &req, &owner)?;
+                let (permission, mut steered) = execution::proposal_access(db, &req, &owner)?;
+                if steered && let Some((actor, key)) = &pending {
+                    steered = !execution::continuing_proposal(db, &owner, actor, key)?;
+                }
                 let workspace = cfg!(windows)
                     && owner.workspace_id.is_some()
                     && owner.working_copy_id.is_some();
@@ -63,7 +79,7 @@ impl Runs {
                 }
                 let disabled=owner.configuration["harness"].get("disabled").cloned()
                     .map(serde_json::from_value).transpose().map_err(|_|invalid())?.unwrap_or_default();
-                Ok(Access {
+                Ok((Access {
                     disabled,git,worktree,
                     web:cfg!(windows),
                     search:cfg!(windows)&&effects::web::search_enabled(db,&owner)?,
@@ -86,7 +102,33 @@ impl Runs {
                         && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
                     artifact: true,
 
-                })
+                }, steered))
+            })
+            .await
+    }
+
+    /// Preserve one response per proposed call before projecting the next
+    /// user message. No operation, approval or verification is issued here.
+    pub(super) async fn apply_steering(
+        &self,
+        mut frame: Frame,
+        proposals: Vec<ToolCall>,
+    ) -> Result<Option<Frame>> {
+        let req = call(&self.store, "supersedeProposals");
+        self.store
+            .write(move |db| {
+                if proposals.is_empty() {
+                    journal::boundary(db, &req, &mut frame)?;
+                    journal::save(db, &req, &frame)?;
+                }
+                for proposal in proposals {
+                    let result = Observation::superseded(&proposal);
+                    let Some(next) = observe(db, &req, frame, &proposal, result)? else {
+                        return Ok(None);
+                    };
+                    frame = next;
+                }
+                Ok(Some(frame))
             })
             .await
     }
@@ -269,7 +311,13 @@ impl Runs {
                     let result = self
                         .store
                         .write(move |db| {
-                            execution::validate_lease(db, &req, &owner)?;
+                            if execution::proposal_access(db, &req, &owner)?.1 {
+                                return Err(Error::new(
+                                    409,
+                                    "dependency_conflict",
+                                    "A newer user input superseded this proposal.",
+                                ));
+                            }
                             match tag.as_str() {
                                 "report_to_coordinator" => zeekagent_storage::hyper::submit_report(
                                     db, &req, &owner, &actor, &key, &arguments,
@@ -303,10 +351,6 @@ impl Runs {
                 },
                 "ask_user" if answer => Observation::success(&name, json!({"answered":true})),
                 "ask_user" if single => {
-                    frame
-                        .cursor
-                        .wait_for_user(&proposal)
-                        .map_err(|_| invalid())?;
                     let req = call(&self.store, "askUser");
                     let prompt = arguments["prompt"].as_str().ok_or_else(invalid)?.to_owned();
                     // Suggestions are examples, so a typed answer remains valid. A
@@ -333,8 +377,17 @@ impl Runs {
                             },
                         },
                     });
-                    self.store
+                    return self
+                        .store
                         .write(move |db| {
+                            if execution::proposal_access(db, &req, &frame.owner)?.1 {
+                                let result = Observation::superseded(&proposal);
+                                return observe(db, &req, frame, &proposal, result);
+                            }
+                            frame
+                                .cursor
+                                .wait_for_user(&proposal)
+                                .map_err(|_| invalid())?;
                             journal::save(db, &req, &frame)?;
                             execution::apply(
                                 db,
@@ -346,10 +399,9 @@ impl Runs {
                                     reason: "The assistant needs your input.".into(),
                                 },
                             )?;
-                            Ok(())
+                            Ok(None)
                         })
-                        .await?;
-                    return Ok(None);
+                        .await;
                 }
                 "ask_user" => Observation::error(&name, "Ask a question in its own model turn."),
                 #[cfg(windows)]
