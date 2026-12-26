@@ -4,6 +4,7 @@ use crate::{Error, Result};
 use rusqlite::Connection;
 mod admission;
 mod approvals;
+pub(crate) mod edits;
 pub(crate) use approvals::active as active_grant;
 mod catalog;
 mod files;

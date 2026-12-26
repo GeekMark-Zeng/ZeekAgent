@@ -175,7 +175,21 @@ pub fn registered(db: &Connection, owner: Owner<'_>, key: &str) -> Result<Option
 }
 
 pub fn register(db: &Connection, req: &Call, owner: Owner<'_>, p: Plan<'_>) -> Result<Value> {
+    proposal(db, req, owner, p, None)
+}
+
+pub(super) fn proposal(
+    db: &Connection,
+    req: &Call,
+    owner: Owner<'_>,
+    mut p: Plan<'_>,
+    revision: Option<&super::edits::Revision>,
+) -> Result<Value> {
     owner.validate(db, req, false)?;
+    if let Some(edit) = revision {
+        edit.verify(&p)?;
+        p.action["edited_from_approval_id"] = json!(edit.approval);
+    }
     if p.key.trim().is_empty()
         || p.key.len() > 1024
         || !p.action.is_object()
@@ -201,6 +215,7 @@ pub fn register(db: &Connection, req: &Call, owner: Owner<'_>, p: Plan<'_>) -> R
     if let Some(prior) = registered(db, owner, p.key)? {
         if prior["generation"] != json!(owner.generation())
             || prior["invocation_id"] != json!(p.invocation)
+            || prior["edited_from_approval_id"].as_str() != revision.map(|r| r.approval.as_str())
             || prior["action_digest"] != fingerprint
             || prior["normalized_action"] != p.action
             || prior["target"] != p.target
@@ -214,19 +229,23 @@ pub fn register(db: &Connection, req: &Call, owner: Owner<'_>, p: Plan<'_>) -> R
         return Ok(prior);
     }
     let id = new_id("operation");
+    let version = revision.map_or(1, |edit| edit.request_version);
     let mut row = json!({
-        "id":id,"created_at":req.now,"updated_at":req.now,"version":1,"status":"not_started",
+        "id":id,"created_at":req.now,"updated_at":req.now,"version":version,"status":"not_started",
         "job_id":owner.job(),"run_id":owner.run(),"generation":owner.generation(),"invocation_id":p.invocation,
         "action_digest":fingerprint,"normalized_action":p.action,"target":p.target,"execution_context":p.context,
         "result":null
     });
+    if let Some(edit) = revision {
+        row["edited_from_approval_id"] = json!(edit.approval);
+    }
     if p.permission_epoch != 0 {
         row["permission_epoch"] = json!(p.permission_epoch);
     }
     db.prepare_cached(
         "INSERT INTO zeek_operations(id,version,created_at,updated_at,owner_key,logical_key,
-        run_id,job_id,generation,status,snapshot_json) VALUES(?1,1,?2,?2,?3,?4,?5,?6,?7,'not_started',?8)"
-    )?.execute(params![id,req.now,owner.key(),p.key,owner.run(),owner.job(),owner.generation(),row.to_string()])?;
+        run_id,job_id,generation,status,snapshot_json) VALUES(?1,?9,?2,?2,?3,?4,?5,?6,?7,'not_started',?8)"
+    )?.execute(params![id,req.now,owner.key(),p.key,owner.run(),owner.job(),owner.generation(),row.to_string(),version])?;
     Ok(row)
 }
 

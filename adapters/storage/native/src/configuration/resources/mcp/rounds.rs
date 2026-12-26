@@ -246,18 +246,29 @@ pub async fn execute(
     stop: &Cancellation,
 ) -> Result<Progress> {
     let req = Arc::new(req);
-    let task = Arc::new(task);
-    let t = task.clone();
     let request = req.clone();
-    let prepared = store
+    let (task, revision, prepared) = store
         .read(move |db| {
+            let mut t = task;
             require_actor(db, &request, &t)?;
+            let revision = effects::edits::replacement(
+                db,
+                &t.lease.run_id,
+                t.lease.generation,
+                &t.actor,
+                &t.key,
+                Some((&t.request.name, &t.request.arguments)),
+            )?;
+            if let Some(edit) = &revision {
+                t.key = edit.key.clone();
+                t.request.arguments = edit.arguments.clone();
+            }
             let history = History::load(db, &t.lease, &t.key, &t.actor)?;
             let name = &t.request.name;
             let args = &t.request.arguments;
-            match tools::ready_mcp(db, &t.lease, name, args)? {
-                Some(tool) => Ok(Some((tool, history))),
-                None if history.parent.is_none() => {
+            let prepared = match tools::ready_mcp(db, &t.lease, name, args)? {
+                Some(tool) => Some((tool, history)),
+                None if history.parent.is_none() && revision.is_none() => {
                     let mut bindings = discovery::disconnected(db, &t.lease, Some(name))?;
                     let binding = bindings.pop().ok_or_else(forbidden)?;
                     if !zeekagent_mcp::accepts_arguments(&binding.tool["input_schema"], args)
@@ -267,10 +278,11 @@ pub async fn execute(
                             "The MCP arguments do not satisfy the frozen schema.",
                         ));
                     }
-                    Ok(None)
+                    None
                 }
-                None => Err(forbidden()),
-            }
+                None => return Err(forbidden()),
+            };
+            Ok((Arc::new(t), revision, prepared))
         })
         .await?;
     let Some((tool, history)) = prepared else {
@@ -326,6 +338,7 @@ pub async fn execute(
         }
     }
     let round = Round {
+        revision,
         history,
         response,
         transport: tool.target.clone(),
@@ -539,7 +552,7 @@ impl Receipt {
                     return Err(conflict());
                 }
                 effects::start(db, req, owner, &self.parent)?;
-                let (status, receipt, observation) = match terminal {
+                let (status, receipt, mut observation) = match terminal {
                     Body::Received {
                         prompt: None,
                         payload,
@@ -560,6 +573,7 @@ impl Receipt {
                     _ => return Err(conflict()),
                 };
                 effects::settle(db, req, owner, parent, status, receipt)?;
+                effects::edits::annotate(&self.parent, &mut observation);
                 Ok(Some(ResultMessage {
                     attempt: field(&target.snapshot, "id")?.to_owned(),
                     failed: !matches!(status, effects::Outcome::Succeeded),

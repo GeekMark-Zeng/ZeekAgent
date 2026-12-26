@@ -83,7 +83,7 @@ fn event(db: &Connection, req: &Call, op: &Value, record: &Value, kind: &str) ->
     Ok(())
 }
 
-fn matches_request(op: &Value, approval: &Value) -> bool {
+pub(super) fn matches_request(op: &Value, approval: &Value) -> bool {
     op["status"] == "not_started"
         && op["id"] == approval["operation_id"]
         && op["version"] == approval["request_version"]
@@ -180,13 +180,14 @@ pub(super) fn authorization_for(
         }
     }
     let id = new_id("approval");
-    let record = json!({
+    let mut record = json!({
         "id":id,"version":1,"created_at":req.now,"updated_at":req.now,"operation_id":op["id"],
         "run_id":owner.run(),"job_id":owner.job(),"generation":owner.generation(),"request_version":op["version"],
         "action_digest":op["action_digest"],"normalized_action":op["normalized_action"],"target":op["target"],
         "high_risk":high_risk,"allowed_decisions":["approve","reject"],"allowed_grant_scopes":scopes,
         "status":"pending","expires_at":null
     });
+    super::edits::offer(db, op, &mut record)?;
     db.execute("INSERT INTO zeek_approvals(id,version,operation_id,request_version,run_id,job_id,status,snapshot_json)
         VALUES(?,1,?,?,?,?,'pending',?)",params![id,value(op,"id")?,op["version"].as_i64(),
             owner.run(),owner.job(),record.to_string()])?;
@@ -226,7 +227,13 @@ pub(super) fn decide(db: &Connection, req: &Call) -> Result<Reply> {
     let id = req.parameter("approval_id").ok_or_else(Error::missing)?;
     let mut doc = current(db, "approval", id)?;
     let expected = doc["version"].as_i64().ok_or_else(changed)?;
-    if req.version != Some(expected) || req.body["expected_version"] != expected {
+    // The entity tag follows the approval record. The request version
+    // follows the sequence of reviewed proposals. Restored v1 clients sent
+    // the renewed entity version in both fields.
+    if req.version != Some(expected)
+        || req.body["expected_version"] != doc["request_version"]
+            && !(expected > 1 && req.body["expected_version"] == expected)
+    {
         return Err(version());
     }
     let op = get(db, value(&doc, "operation_id")?)?;
@@ -240,8 +247,11 @@ pub(super) fn decide(db: &Connection, req: &Call) -> Result<Reply> {
     let decision = value(&req.body, "decision")?;
     let scope = req.body["grant_scope"].as_str().unwrap_or("none");
     let allowed = doc["allowed_grant_scopes"].as_array().ok_or_else(changed)?;
-    if !matches!(decision, "approve" | "reject")
-        || !req.body["edited_args"].is_null()
+    if decision == "edit" {
+        super::edits::validate(&doc, &req.body)?;
+    }
+    if !matches!(decision, "approve" | "reject" | "edit")
+        || decision != "edit" && !req.body["edited_args"].is_null()
         || !allowed.contains(&json!(scope))
         || (scope != "none" && (decision != "approve" || doc["high_risk"] == true))
     {
@@ -255,7 +265,7 @@ pub(super) fn decide(db: &Connection, req: &Call) -> Result<Reply> {
         let session:String=db.prepare_cached("SELECT session_id FROM zeek_runs WHERE id=?1 AND generation=?2
             AND status='waiting_approval' AND EXISTS(SELECT 1 FROM json_each(snapshot_json,'$.pending_approval_ids')
                 WHERE value=?3)")?.query_row(params![run,op["generation"].as_i64(),id],|r|r.get(0)).optional()?.ok_or_else(changed)?;
-        if decision == "approve"
+        if decision != "reject"
             && op["permission_epoch"]
                 .as_u64()
                 .is_some_and(|v| execution::permission_revision(db, &session).ok() != Some(v))
@@ -263,10 +273,10 @@ pub(super) fn decide(db: &Connection, req: &Call) -> Result<Reply> {
             return Err(changed());
         }
     }
-    let state = if decision == "approve" {
-        "approved"
-    } else {
-        "rejected"
+    let state = match decision {
+        "approve" => "approved",
+        "edit" => "superseded",
+        _ => "rejected",
     };
     doc["version"] = json!(expected + 1);
     doc["updated_at"] = json!(req.now);

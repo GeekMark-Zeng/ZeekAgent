@@ -77,6 +77,11 @@ pub(super) fn check(
             "pending" if decision.is_none() => pending += 1,
             "approved" | "rejected" if !initial && decision.is_some() => {}
             "expired" if !initial => {}
+            "superseded" if !initial && owner.run.is_some() => {
+                let saved = decision.as_deref().ok_or_else(mismatch)?;
+                let decision: Value = serde_json::from_str(saved)?;
+                crate::effects::edits::validate(&approval, &decision).map_err(|_| mismatch())?;
+            }
             _ => return Err(mismatch()),
         }
     }

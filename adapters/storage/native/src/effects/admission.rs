@@ -1,5 +1,5 @@
 //! Resolve a prepared adapter request to a single-use grant under a live run lease.
-use super::{Owner, Plan, approvals, conflict, database_generation, register, start};
+use super::{Owner, Plan, approvals, conflict, database_generation, start};
 use crate::{
     Call, Error, Result,
     execution::{self, AttemptSpec, Lease},
@@ -302,7 +302,8 @@ fn admit_inner(
     if let Some(round) = round {
         round.logical_target(&mut plan)?;
     }
-    let op = register(db, req, owner, plan)?;
+    let revision = round.and_then(|r| r.revision.as_ref());
+    let op = super::ledger::proposal(db, req, owner, plan, revision)?;
     let op_id = op["id"].as_str().ok_or_else(changed)?;
     if op["status"] != "not_started" {
         return Err(Error::outstanding());

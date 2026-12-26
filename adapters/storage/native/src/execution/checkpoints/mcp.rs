@@ -46,7 +46,9 @@ impl McpCheckpoint {
         let round = op["normalized_action"]["round"]
             .as_u64()
             .ok_or_else(broken)?;
-        let key = cursor.tool_key();
+        let base = cursor.tool_key();
+        let edit = effects::edits::replacement(db, &run.id, run.generation, actor, &base, None)?;
+        let key = edit.map_or(base, |revision| revision.key);
         let execution = format!("{key}/mcp/{round}");
         if cursor.step() != Step::Tools {
             return Err(broken());

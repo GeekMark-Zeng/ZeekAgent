@@ -249,6 +249,7 @@ pub(super) fn require_parent(db: &Connection, req: &Call, lease: &Lease, op: &Va
 }
 
 pub(crate) struct Round {
+    pub revision: Option<super::edits::Revision>,
     pub history: History,
     pub response: Option<Value>,
     pub transport: Value,
