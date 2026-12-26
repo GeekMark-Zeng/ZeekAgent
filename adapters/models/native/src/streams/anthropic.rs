@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::output::{End, Output, count, field, index};
-use crate::{DecodeError, ModelEvent, ModelResponse};
+use crate::{DecodeError, ModelEvent, ModelResponse, Usage};
 
 enum Block {
     Text,
@@ -9,9 +9,38 @@ enum Block {
     Private,
 }
 
+// Anthropic excludes both cache categories from input_tokens. Only these
+// input measurements can carry over from message_start to the final delta.
+#[derive(Default)]
+struct InputCounts {
+    uncached: Option<u64>,
+    read: Option<u64>,
+    created: Option<u64>,
+}
+
+impl InputCounts {
+    fn parse(value: &Value) -> Result<Self, DecodeError> {
+        let detail = &value["cache_creation"];
+        let short = count(&detail["ephemeral_5m_input_tokens"])?;
+        let long = count(&detail["ephemeral_1h_input_tokens"])?;
+        let by_ttl = match (short, long) {
+            (Some(a), Some(b)) => Some(a.checked_add(b).ok_or(DecodeError::InvalidMessage)?),
+            _ => short.or(long),
+        };
+        // The aggregate and its TTL breakdown describe the same cache writes.
+        let created = count(&value["cache_creation_input_tokens"])?.or(by_ttl);
+        Ok(Self {
+            uncached: count(&value["input_tokens"])?,
+            read: count(&value["cache_read_input_tokens"])?,
+            created,
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Anthropic {
     output: Output,
+    initial: InputCounts,
     started: bool,
     ended: bool,
     block: Option<Block>,
@@ -19,24 +48,36 @@ pub(super) struct Anthropic {
 }
 
 impl Anthropic {
-    fn record_usage(&mut self, value: &Value) -> Result<(), DecodeError> {
-        // Anthropic reports cumulative deltas and can omit the initial input counts later.
-        let counts = &mut self.output.usage;
-        for (field, key) in [
-            (&mut counts.input_tokens, "input_tokens"),
-            (&mut counts.output_tokens, "output_tokens"),
-            (&mut counts.total_tokens, "total_tokens"),
-            (&mut counts.cache_read_tokens, "cache_read_input_tokens"),
-            (
-                &mut counts.cache_write_tokens,
-                "cache_creation_input_tokens",
-            ),
-        ] {
-            if let Some(n) = count(&value[key])? {
-                *field = Some(n);
-            }
+    fn usage(&self, value: &Value) -> Result<Usage, DecodeError> {
+        let current = InputCounts::parse(value)?;
+        let output = count(&value["output_tokens"])?;
+        let reported = count(&value["total_tokens"])?;
+        let (Some(base), Some(output)) = (current.uncached.or(self.initial.uncached), output)
+        else {
+            return Ok(Usage::default());
+        };
+        let read = current.read.or(self.initial.read);
+        let created = current.created.or(self.initial.created);
+        let input = base
+            .checked_add(read.unwrap_or_default())
+            .and_then(|n| n.checked_add(created.unwrap_or_default()))
+            .ok_or(DecodeError::InvalidMessage)?;
+        let total = input
+            .checked_add(output)
+            .ok_or(DecodeError::InvalidMessage)?;
+        if reported.is_some_and(|n| n != total) {
+            return Ok(Usage::default());
         }
-        Ok(())
+        Ok(Usage {
+            input_tokens: Some(input),
+            output_tokens: Some(output),
+            total_tokens: Some(total),
+            cache_read_tokens: read,
+            cache_write_tokens: created,
+            reasoning_tokens: value["output_tokens_details"]["thinking_tokens"]
+                .as_u64()
+                .filter(|n| *n <= output),
+        })
     }
 
     fn begin(&mut self, item: &Value, events: &mut Vec<ModelEvent>) -> Result<(), DecodeError> {
@@ -119,7 +160,15 @@ impl Anthropic {
                 return Err(DecodeError::Identity);
             }
             self.output.identify(field(msg, "id")?, events)?;
-            self.record_usage(&msg["usage"])?;
+            let usage = &msg["usage"];
+            if ty == "message_start" {
+                self.initial = InputCounts::parse(usage)?;
+                // The initial output count is a preview, even if explicitly zero.
+                count(&usage["output_tokens"])?;
+                count(&usage["total_tokens"])?;
+            } else {
+                self.output.usage = self.usage(usage)?;
+            }
             self.started = true;
             for part in msg["content"]
                 .as_array()
@@ -150,7 +199,8 @@ impl Anthropic {
             return Err(DecodeError::Sequence);
         }
         if ty == "message_delta" {
-            self.record_usage(&frame["usage"])?;
+            // Each delta is cumulative, never an amount to add to the previous delta.
+            self.output.usage = self.usage(&frame["usage"])?;
             if !frame["delta"]["stop_reason"].is_null() {
                 self.terminal(field(&frame["delta"], "stop_reason")?)?;
             }

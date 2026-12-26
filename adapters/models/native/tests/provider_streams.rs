@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 use zeekagent_models::{
-    Completion, DecodeError, ModelResponse, Protocol, StreamDecoder, StreamLimits,
+    Completion, DecodeError, ModelResponse, Protocol, StreamDecoder, StreamLimits, Usage,
 };
 
 const CASES: [Protocol; 5] = [
@@ -164,10 +164,210 @@ fn anthropic_final_input_replaces_initial_amount_without_overwriting_cached_coun
             r#""output_tokens": 1"#,
             r#""input_tokens":6,"output_tokens":1"#,
         );
-    let response = stream(Protocol::AnthropicMessages, "a", &sample).unwrap();
-    assert_eq!(response.usage.input_tokens, Some(6));
-    assert_eq!(response.usage.cache_read_tokens, Some(2));
-    assert_eq!(response.usage.cache_write_tokens, Some(1));
+    for protocol in [Protocol::AnthropicMessages, Protocol::AnthropicVertex] {
+        let response = stream(protocol, "a", &sample).unwrap();
+        assert_eq!(response.usage.input_tokens, Some(9));
+        assert_eq!(response.usage.cache_read_tokens, Some(2));
+        assert_eq!(response.usage.cache_write_tokens, Some(1));
+        assert_eq!(response.usage.total_tokens, Some(10));
+    }
+}
+
+fn anthropic_usage(initial: Value, deltas: &[Value]) -> String {
+    let mut data = event(json!({"type":"message_start","message":{
+        "id":"msg","role":"assistant","content":[{"type":"text","text":"Hello"}],"usage":initial
+    }}));
+    for (index, usage) in deltas.iter().enumerate() {
+        let end = (index + 1 == deltas.len()).then_some("end_turn");
+        data.push_str(&event(
+            json!({"type":"message_delta","delta":{"stop_reason":end},"usage":usage}),
+        ));
+    }
+    data + &event(json!({"type":"message_stop"}))
+}
+
+#[test]
+fn anthropic_uses_final_cumulative_counters_without_adding_previews_or_cache_ttls_twice() {
+    let last = json!({"input_tokens":1,"output_tokens":3,"cache_read_input_tokens":8,
+        "cache_creation_input_tokens":5,"cache_creation":{"ephemeral_5m_input_tokens":3,"ephemeral_1h_input_tokens":2},
+        "output_tokens_details":{"thinking_tokens":2}});
+    let data = anthropic_usage(
+        json!({"input_tokens":4,"output_tokens":0,"cache_read_input_tokens":9}),
+        &[json!({"output_tokens":1}), last.clone(), last],
+    );
+    let expected = Usage {
+        input_tokens: Some(14),
+        output_tokens: Some(3),
+        total_tokens: Some(17),
+        cache_read_tokens: Some(8),
+        cache_write_tokens: Some(5),
+        reasoning_tokens: Some(2),
+    };
+    for protocol in [Protocol::AnthropicMessages, Protocol::AnthropicVertex] {
+        assert_eq!(stream(protocol, "a", &data).unwrap().usage, expected);
+    }
+}
+
+#[test]
+fn anthropic_document_counts_cache_creation_by_ttl_when_the_aggregate_is_missing() {
+    let data = event(
+        json!({"type":"message","id":"msg","role":"assistant","stop_reason":"end_turn",
+        "content":[{"type":"text","text":"Hello"}],"usage":{"input_tokens":1,"output_tokens":2,
+            "cache_creation":{"ephemeral_5m_input_tokens":3,"ephemeral_1h_input_tokens":4}}}),
+    );
+    let actual = stream(Protocol::AnthropicMessages, "a", &data)
+        .unwrap()
+        .usage;
+    assert_eq!(actual.cache_write_tokens, Some(7));
+    assert_eq!(actual.input_tokens, Some(8));
+    assert_eq!(actual.total_tokens, Some(10));
+}
+
+#[test]
+fn anthropic_initial_output_placeholder_cannot_supply_a_missing_final_measurement() {
+    let data = anthropic_usage(json!({"input_tokens":4,"output_tokens":0}), &[json!({})]);
+    let response = stream(Protocol::AnthropicVertex, "a", &data).unwrap();
+    assert_eq!(response.text, "Hello");
+    assert_eq!(response.usage, Usage::default());
+}
+
+#[test]
+fn anthropic_explicit_zero_replaces_an_initial_cache_measurement() {
+    let data = anthropic_usage(
+        json!({"input_tokens":1,"output_tokens":0,"cache_read_input_tokens":5}),
+        &[json!({"output_tokens":0,"cache_read_input_tokens":0})],
+    );
+    let actual = stream(Protocol::AnthropicVertex, "a", &data).unwrap().usage;
+    assert_eq!(actual.cache_read_tokens, Some(0));
+    assert_eq!(actual.cache_write_tokens, None);
+    assert_eq!(actual.total_tokens, Some(1));
+}
+
+fn gemini_usage(records: &[Value]) -> String {
+    let mut data = event(
+        json!({"candidates":[{"content":{"role":"model","parts":[{"text":"Hello"}]},
+        "finishReason":"STOP"}]}),
+    );
+    for usage in records {
+        data.push_str(&event(json!({"usageMetadata":usage})));
+    }
+    data
+}
+
+#[test]
+fn gemini_counts_thoughts_in_output_and_cache_within_input_exactly_once() {
+    let usage = json!({"promptTokenCount":8,"cachedContentTokenCount":2,
+        "candidatesTokenCount":1,"thoughtsTokenCount":2,"totalTokenCount":11});
+    let data = gemini_usage(&[usage.clone(), usage]);
+    let expected = Usage {
+        input_tokens: Some(8),
+        output_tokens: Some(3),
+        total_tokens: Some(11),
+        cache_read_tokens: Some(2),
+        cache_write_tokens: None,
+        reasoning_tokens: Some(2),
+    };
+    for protocol in [Protocol::GoogleGenai, Protocol::GoogleVertex] {
+        assert_eq!(stream(protocol, "a", &data).unwrap().usage, expected);
+    }
+}
+
+#[test]
+fn gemini_latest_snapshot_does_not_reuse_stale_cache_or_reasoning_subtotals() {
+    let data = gemini_usage(&[
+        json!({"promptTokenCount":8,"cachedContentTokenCount":2,
+            "candidatesTokenCount":1,"thoughtsTokenCount":2,"totalTokenCount":11}),
+        json!({"promptTokenCount":6,"candidatesTokenCount":2,"totalTokenCount":8}),
+    ]);
+    let actual = stream(Protocol::GoogleVertex, "a", &data).unwrap().usage;
+    assert_eq!(actual.cache_read_tokens, None);
+    assert_eq!(actual.reasoning_tokens, None);
+    assert_eq!(actual.total_tokens, Some(8));
+}
+
+#[test]
+fn gemini_empty_candidate_usage_frame_is_not_a_second_answer_or_a_finish_signal() {
+    let usage = event(json!({"candidates":[],"usageMetadata":{
+        "promptTokenCount":3,"candidatesTokenCount":2,"totalTokenCount":5}}));
+    assert_eq!(
+        stream(Protocol::GoogleVertex, "a", &usage).err(),
+        Some(DecodeError::Interrupted)
+    );
+    let data = gemini_usage(&[]) + &usage;
+    let response = stream(Protocol::GoogleVertex, "a", &data).unwrap();
+    assert_eq!(response.text, "Hello");
+    assert_eq!(response.usage.output_tokens, Some(2));
+}
+
+#[test]
+fn gemini_discards_out_of_range_cache_detail_without_losing_valid_totals() {
+    let data = gemini_usage(&[json!({"promptTokenCount":2,"cachedContentTokenCount":3,
+        "candidatesTokenCount":1,"thoughtsTokenCount":0,"totalTokenCount":3})]);
+    let actual = stream(Protocol::GoogleVertex, "a", &data).unwrap().usage;
+    assert_eq!(actual.cache_read_tokens, None);
+    assert_eq!(actual.reasoning_tokens, Some(0));
+    assert_eq!(actual.total_tokens, Some(3));
+}
+
+#[test]
+fn gemini_inconsistent_or_incomplete_final_counts_cannot_certify_usage() {
+    for final_usage in [
+        json!({"promptTokenCount":2,"candidatesTokenCount":1,"thoughtsTokenCount":2,"totalTokenCount":3}),
+        json!({"promptTokenCount":2}),
+        json!({}),
+    ] {
+        let data = gemini_usage(&[
+            json!({"promptTokenCount":2,"candidatesTokenCount":1,"totalTokenCount":3}),
+            final_usage,
+        ]);
+        let response = stream(Protocol::GoogleVertex, "a", &data).unwrap();
+        assert_eq!(response.text, "Hello");
+        assert_eq!(response.usage, Usage::default());
+    }
+}
+
+#[test]
+fn overflowing_usage_cannot_wrap_or_authorize_a_malformed_response() {
+    let google = gemini_usage(
+        &[json!({"promptTokenCount":1,"candidatesTokenCount":u64::MAX,
+        "thoughtsTokenCount":1,"totalTokenCount":1})],
+    );
+    let anthropic = anthropic_usage(
+        json!({"input_tokens":u64::MAX,"cache_read_input_tokens":1}),
+        &[json!({"output_tokens":1})],
+    );
+    for (protocol, data) in [
+        (Protocol::GoogleVertex, google),
+        (Protocol::AnthropicVertex, anthropic),
+    ] {
+        assert_eq!(
+            stream(protocol, "a", &data).err(),
+            Some(DecodeError::InvalidMessage)
+        );
+    }
+}
+
+#[test]
+fn malformed_primary_counters_are_not_coerced_to_integers() {
+    for invalid in [json!(-1), json!(0.5), json!("3"), json!(true)] {
+        let google = gemini_usage(
+            &[json!({"promptTokenCount":1,"candidatesTokenCount":invalid,
+            "totalTokenCount":4})],
+        );
+        let anthropic = anthropic_usage(
+            json!({"input_tokens":1}),
+            &[json!({"output_tokens":invalid})],
+        );
+        for (protocol, data) in [
+            (Protocol::GoogleVertex, google),
+            (Protocol::AnthropicVertex, anthropic),
+        ] {
+            assert_eq!(
+                stream(protocol, "a", &data).err(),
+                Some(DecodeError::InvalidMessage)
+            );
+        }
+    }
 }
 
 #[test]

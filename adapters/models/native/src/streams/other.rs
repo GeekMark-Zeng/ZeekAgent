@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use super::output::{End, Output, count, field, index};
-use crate::{DecodeError, ModelEvent, ModelResponse};
+use crate::{DecodeError, ModelEvent, ModelResponse, Usage};
 
 #[derive(Default)]
 pub(super) struct Cohere {
@@ -113,6 +113,37 @@ pub(super) struct Gemini {
 }
 
 impl Gemini {
+    fn usage(value: &Value) -> Result<Usage, DecodeError> {
+        let input = count(&value["promptTokenCount"])?;
+        let candidates = count(&value["candidatesTokenCount"])?;
+        let thoughts = count(&value["thoughtsTokenCount"])?;
+        let total = count(&value["totalTokenCount"])?;
+        let (Some(input), Some(candidates), Some(total)) = (input, candidates, total) else {
+            return Ok(Usage::default());
+        };
+        // Prompt tokens already include cache hits. Candidate tokens exclude thoughts.
+        let output = candidates
+            .checked_add(thoughts.unwrap_or_default())
+            .ok_or(DecodeError::InvalidMessage)?;
+        if input
+            .checked_add(output)
+            .ok_or(DecodeError::InvalidMessage)?
+            != total
+        {
+            return Ok(Usage::default());
+        }
+        Ok(Usage {
+            input_tokens: Some(input),
+            output_tokens: Some(output),
+            total_tokens: Some(total),
+            cache_read_tokens: value["cachedContentTokenCount"]
+                .as_u64()
+                .filter(|n| *n <= input),
+            cache_write_tokens: None,
+            reasoning_tokens: thoughts,
+        })
+    }
+
     pub fn accept(
         &mut self,
         frame: &Value,
@@ -132,21 +163,13 @@ impl Gemini {
         }
         let usage = &frame["usageMetadata"];
         if !usage.is_null() {
-            let seen = &mut self.output.usage;
-            for (field, key) in [
-                (&mut seen.input_tokens, "promptTokenCount"),
-                (&mut seen.output_tokens, "candidatesTokenCount"),
-                (&mut seen.total_tokens, "totalTokenCount"),
-                (&mut seen.cache_read_tokens, "cachedContentTokenCount"),
-                (&mut seen.reasoning_tokens, "thoughtsTokenCount"),
-            ] {
-                if let Some(n) = count(&usage[key])? {
-                    *field = Some(n);
-                }
+            // Each snapshot replaces the previous one, including optional details.
+            self.output.usage = Self::usage(usage)?;
+            if frame["candidates"].is_null()
+                || frame["candidates"].as_array().is_some_and(Vec::is_empty)
+            {
+                return Ok(());
             }
-        }
-        if frame["candidates"].is_null() && !usage.is_null() {
-            return Ok(());
         }
         if self.output.status.is_some() {
             return Err(DecodeError::Sequence);
