@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 import uvicorn
 
+from tests.runtime.hyperagent_browser_resources import wait_for_browser_exit
+
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 
@@ -115,11 +117,7 @@ async def browser_process(
         yield browser
     finally:
         (root / "result.json").write_text("[]")
-        try:
-            await asyncio.wait_for(browser.wait(), 12)
-        except TimeoutError:
-            browser.terminate()
-            await browser.wait()
+        await wait_for_browser_exit(browser)
 
 
 @asynccontextmanager

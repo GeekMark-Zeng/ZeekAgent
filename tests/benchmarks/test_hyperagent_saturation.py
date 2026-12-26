@@ -372,7 +372,14 @@ async def observe(pair, client, db, epoch):
 )
 def test_two_objectives_fill_all_slots_and_publish_only_their_own_results(tmp_path):
     subprocess.run(
-        [sys.executable, "-m", "tests.benchmarks.test_hyperagent_saturation", str(tmp_path)],
+        [
+            sys.executable,
+            "-X",
+            "faulthandler",
+            "-m",
+            "tests.benchmarks.test_hyperagent_saturation",
+            str(tmp_path),
+        ],
         check=True,
         cwd=Path(__file__).resolve().parents[2],
         timeout=200,

@@ -16,7 +16,7 @@ from time import perf_counter
 import httpx
 
 from tests.compatibility.native_service import API, BIN, PACKAGED, ROOT, native_client, provider
-from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
+from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup, wait_for_browser_exit
 
 
 def runtime_identity(*, build=ROOT, release=None):
@@ -257,12 +257,7 @@ async def paired(directory, secret, url, *, observe=False):
             yield group
         finally:
             (directory / "result.json").write_text("[]")
-            try:
-                assert await asyncio.wait_for(group.wait(), 12) == 0
-            except TimeoutError:
-                group.terminate()
-                await group.wait()
-                raise
+            await wait_for_browser_exit(group)
     cleanup = json.loads((directory / "cleanup.json").read_bytes())
     assert not cleanup["remaining"] and cleanup["studioAlive"]
 

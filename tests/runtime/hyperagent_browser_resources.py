@@ -8,6 +8,22 @@ from contextlib import ExitStack
 from time import monotonic
 
 
+async def wait_for_browser_exit(browser):
+    """Use one waiter until the owned child exits, even on a shutdown deadline."""
+    # Cancelling the coroutine cannot cancel a Windows worker waiting on a handle.
+    # Drain the same waiter before the job may release that handle.
+    exited = asyncio.create_task(browser.wait())
+    try:
+        status = await asyncio.wait_for(asyncio.shield(exited), 12)
+    except (TimeoutError, asyncio.CancelledError):
+        if not exited.done():
+            browser.terminate()
+        await exited
+        raise
+    if status != 0:
+        raise RuntimeError(f"Browser host exited with code {status}.")
+
+
 def _suspended_with_input(command, environment, flags, payload):
     """Give the owned child only two explicitly listed standard handles."""
     import _winapi

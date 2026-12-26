@@ -10,8 +10,129 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from tests.benchmarks import native_service
+from tests.api.hyperagent_paired_browser import browser_process
+from tests.benchmarks import native_service, test_hyperagent_saturation
 from tests.benchmarks.test_native_endurance import ROOT, verify_restart
+
+
+def legacy_host(tmp_path, wait, terminate):
+    host = SimpleNamespace(listening=True, epoch=1)
+    app = SimpleNamespace(state=SimpleNamespace(browser_host=host))
+
+    def launch(*args, **kwargs):
+        host.epoch += 1
+        return SimpleNamespace(returncode=None, wait=wait, terminate=terminate)
+
+    return browser_process(
+        app,
+        tmp_path / "host",
+        "synthetic",
+        1,
+        compiled_host=tmp_path / "unused.cjs",
+        resource_group=SimpleNamespace(launch=launch),
+    )
+
+
+@pytest.mark.parametrize("status", [0, 7])
+async def test_legacy_cleanup_record_cannot_hide_a_failed_host_exit(tmp_path, status):
+    async def wait():
+        return status
+
+    expected = pytest.raises(RuntimeError, match="code 7") if status else nullcontext()
+    with expected:
+        async with legacy_host(tmp_path, wait, lambda: pytest.fail("unexpected termination")):
+            (tmp_path / "host" / "cleanup.json").write_text('{"remaining":0,"studioAlive":true}')
+
+
+async def test_legacy_shutdown_timeout_reaps_the_host_and_fails_the_sample(tmp_path, monkeypatch):
+    stopped = asyncio.Event()
+    reaped = False
+    wait_for = asyncio.wait_for
+
+    async def expire(awaitable, seconds):
+        assert seconds == 12
+        return await wait_for(awaitable, 0)
+
+    async def wait():
+        nonlocal reaped
+        await stopped.wait()
+        reaped = True
+        return 125
+
+    monkeypatch.setattr(asyncio, "wait_for", expire)
+    with pytest.raises(TimeoutError):
+        async with legacy_host(tmp_path, wait, stopped.set):
+            pass
+    assert stopped.is_set() and reaped
+
+
+async def test_native_timeout_drains_its_original_job_waiter(tmp_path, monkeypatch):
+    directory = tmp_path / "browser"
+    waiting = asyncio.Event()
+    exited = asyncio.Event()
+    call_count = 0
+    wait_for = asyncio.wait_for
+
+    async def compile_host(_):
+        (directory / "browser-ready").touch()
+
+    async def expire(awaitable, seconds):
+        assert seconds == 12
+        task = asyncio.ensure_future(awaitable)
+        await wait_for(waiting.wait(), 1)
+        return await wait_for(task, 0)
+
+    async def wait():
+        nonlocal call_count
+        call_count += 1
+        waiting.set()
+        await exited.wait()
+        return 125
+
+    group = SimpleNamespace(launch=lambda *args, **kwargs: None, wait=wait, terminate=exited.set)
+    monkeypatch.setattr(native_service, "BrowserReplayGroup", lambda: nullcontext(group))
+    monkeypatch.setattr(native_service, "compile_host", compile_host)
+    monkeypatch.setattr(asyncio, "wait_for", expire)
+    with pytest.raises(TimeoutError):
+        async with native_service.paired(directory, "synthetic", "http://127.0.0.1:1"):
+            pass
+    assert exited.is_set() and call_count == 1
+
+
+async def test_cancelling_shutdown_propagates_only_after_the_owned_child_is_reaped(tmp_path):
+    waiting = asyncio.Event()
+    stopped = asyncio.Event()
+    reaped = False
+
+    async def wait():
+        nonlocal reaped
+        waiting.set()
+        await stopped.wait()
+        reaped = True
+        return 125
+
+    async def finish():
+        async with legacy_host(tmp_path, wait, stopped.set):
+            pass
+
+    task = asyncio.create_task(finish())
+    await asyncio.wait_for(waiting.wait(), 1)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, 1)
+    assert reaped
+
+
+def test_legacy_saturation_enables_fault_traces_before_the_child_imports(tmp_path, monkeypatch):
+    launched = []
+    fake = SimpleNamespace(run=lambda argv, **options: launched.append((argv, options)))
+    monkeypatch.setattr(test_hyperagent_saturation, "subprocess", fake)
+    test_hyperagent_saturation.test_two_objectives_fill_all_slots_and_publish_only_their_own_results(
+        tmp_path
+    )
+    ((argv, options),) = launched
+    assert argv[1:4] == ["-X", "faulthandler", "-m"]
+    assert options["check"] and options["timeout"] == 200
 
 
 def test_native_replay_refuses_an_implicit_debug_executable(monkeypatch):
