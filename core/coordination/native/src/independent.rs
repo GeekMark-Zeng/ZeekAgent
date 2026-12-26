@@ -1,5 +1,7 @@
 //! A repeated quotation is ambiguous unless each recipient is independently
 //! addressed and the user actually asked for the same local check everywhere.
+mod local;
+
 use super::{
     Assignment, Invalid, Plan, conversation,
     directory::{mentioned, normalized},

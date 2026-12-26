@@ -12,6 +12,7 @@ pub mod conversation;
 pub mod directory;
 mod independent;
 pub mod registration;
+mod single_order;
 pub use cohort::contribution;
 pub mod inquiry;
 pub mod synthesis;
@@ -126,6 +127,27 @@ impl Claim {
         {
             return Err(Invalid::Participants);
         }
+        let pos = self.locate(source)?.start;
+        let start = source[..pos].chars().count();
+        let owner = self.owner_index.or_else(|| {
+            if actors.len() == 1 {
+                actors.first().copied()
+            } else {
+                None
+            }
+        });
+        Ok(Assignment {
+            revision: self.input_revision,
+            start,
+            end: start + self.quote.chars().count(),
+            text: self.quote.clone(),
+            owner,
+            participants: self.participant_indices.clone(),
+            separate_acceptance: false,
+        })
+    }
+
+    fn locate(&self, source: &str) -> Result<std::ops::Range<usize>, Invalid> {
         // Progress by one Unicode scalar after a match so an overlapping
         // occurrence cannot silently bind to the wrong bytes.
         let mut cursor = 0;
@@ -148,23 +170,7 @@ impl Claim {
         if self.occurrence.is_none() && matches.next().is_some() {
             return Err(Invalid::Ambiguous);
         }
-        let start = source[..pos].chars().count();
-        let owner = self.owner_index.or_else(|| {
-            if actors.len() == 1 {
-                actors.first().copied()
-            } else {
-                None
-            }
-        });
-        Ok(Assignment {
-            revision: self.input_revision,
-            start,
-            end: start + self.quote.chars().count(),
-            text: self.quote.clone(),
-            owner,
-            participants: self.participant_indices.clone(),
-            separate_acceptance: false,
-        })
+        Ok(pos..pos + self.quote.len())
     }
 }
 

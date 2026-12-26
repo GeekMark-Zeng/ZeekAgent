@@ -13,7 +13,7 @@ pub(super) fn record(
     req: &Call,
     job: &JobLease,
     input: &Value,
-    plan: Plan,
+    mut plan: Plan,
 ) -> Result<Value> {
     let goal = field(input, "objective_id")?;
     let input_id = field(input, "input_id")?;
@@ -27,11 +27,19 @@ pub(super) fn record(
     let revision = input["input_revision"]
         .as_u64()
         .ok_or_else(Error::unavailable)?;
-    let text: String = db.query_row(
-        "SELECT text FROM zeek_hyper_inputs WHERE id=? AND objective_id=? AND input_revision=?",
+    let (text, initial): (String, bool) = db.query_row(
+        "SELECT text, issuer_kind='user' AND input_revision=1 AND json_extract(request_json,'$.text') IS text
+            AND coalesce(json_array_length(request_json,'$.file_handoffs'),0)=0
+            AND coalesce(json_extract(request_json,'$.legacy_file_rules'),0)=0
+         FROM zeek_hyper_inputs WHERE id=? AND objective_id=? AND input_revision=?",
         params![input_id, goal, revision],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
+    if initial {
+        plan.bind_single_order(&text)
+            .and_then(|()| plan.bind_local_checks(&text))
+            .map_err(|e| invalid(&e.to_string()))?;
+    }
     let allocation = zeekagent_coordination::synthesis::allocate(&plan, revision, &text)
         .map_err(|e| invalid(&e.to_string()))?;
     synthesis::record(db, goal, input_id, revision, &allocation)?;
