@@ -3,7 +3,8 @@
 use std::io::{BufRead, BufReader, Read};
 
 use rusqlite::{Connection, params};
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
@@ -16,12 +17,36 @@ use crate::Result;
 const MAX_LINE: u64 = 64 * 1024 * 1024;
 const CHUNK_BYTES: usize = 8 * 1024 * 1024;
 
-fn encoded(table: &str, ordinal: u64, data: &str, digest: &str) -> Result<Vec<u8>> {
-    let mut row = json!({"table":table,"ordinal":ordinal,"entity_json":data,"digest":digest});
-    row.sort_all_objects();
-    let mut line = serde_json::to_vec(&row)?;
-    line.push(b'\n');
-    Ok(line)
+// Field order, escaping and the trailing LF are part of the transfer format.
+// Borrow the row and reuse one buffer even for millions of tiny stream fragments.
+#[derive(Serialize)]
+struct Entity<'a> {
+    digest: &'a str,
+    entity_json: &'a str,
+    ordinal: u64,
+    table: &'a str,
+}
+
+#[derive(Default)]
+struct CanonicalLine(Vec<u8>);
+
+impl CanonicalLine {
+    fn encode(&mut self, table: &str, ordinal: u64, data: &str, digest: &str) -> Result<&[u8]> {
+        if self.0.capacity() > CHUNK_BYTES {
+            self.0 = Vec::new();
+        } else {
+            self.0.clear();
+        }
+        let row = Entity {
+            digest,
+            entity_json: data,
+            ordinal,
+            table,
+        };
+        serde_json::to_writer(&mut self.0, &row)?;
+        self.0.push(b'\n');
+        Ok(&self.0)
+    }
 }
 
 fn check_table(table: &str) -> bool {
@@ -37,6 +62,7 @@ fn entity(
     line: &[u8],
     value: &Value,
     streams: &mut fragments::Buffer,
+    canonical: &mut CanonicalLine,
 ) -> Result<()> {
     let table = text(value, "table")?;
     let ordinal = value["ordinal"].as_u64().ok_or_else(invalid)?;
@@ -46,7 +72,7 @@ fn entity(
     if !check_table(table)
         || !entity.is_object()
         || hash(data) != digest
-        || encoded(table, ordinal, data, digest)? != line
+        || canonical.encode(table, ordinal, data, digest)? != line
     {
         return Err(invalid());
     }
@@ -125,6 +151,7 @@ pub(super) fn ingest(db: &mut Connection, package: &Package) -> Result<()> {
     let mut line = Vec::new();
     let mut complete = false;
     let mut streams = fragments::Buffer::default();
+    let mut canonical = CanonicalLine::default();
     let mut next_fragment = 1u64;
     while !complete {
         let tx = db.transaction()?;
@@ -151,7 +178,7 @@ pub(super) fn ingest(db: &mut Connection, package: &Package) -> Result<()> {
                 }
                 next_fragment = next_fragment.checked_add(1).ok_or_else(invalid)?;
             }
-            entity(&tx, &line, &value, &mut streams)?;
+            entity(&tx, &line, &value, &mut streams, &mut canonical)?;
         }
         streams.flush(&tx)?;
         tx.commit()?;
@@ -175,11 +202,15 @@ fn verify_entities(db: &Connection, manifest: &Manifest) -> Result<()> {
         *count = 0;
     }
     let mut digest = Sha256::new();
+    let mut canonical = CanonicalLine::default();
     // Merge the packed table at its original position in the canonical
     // inventory. Its row digests and the full manifest digest are unchanged.
-    let mut packed = Some(|stream: &mut Sha256| {
+    let mut packed = Some(|stream: &mut Sha256, line: &mut CanonicalLine| {
+        let mut encoded = [0u8; 64];
         fragments::ordered(db, |i, body| {
-            stream.update(encoded(fragments::TABLE, i, body, &hash(body))?);
+            hex::encode_to_slice(Sha256::digest(body), &mut encoded).map_err(|_| invalid())?;
+            let sha = std::str::from_utf8(&encoded).map_err(|_| invalid())?;
+            stream.update(line.encode(fragments::TABLE, i, body, sha)?);
             Ok(())
         })
     });
@@ -191,19 +222,19 @@ fn verify_entities(db: &Connection, manifest: &Manifest) -> Result<()> {
         if name.as_str() > fragments::TABLE
             && let Some(f) = packed.take()
         {
-            counts.insert(fragments::TABLE.into(), f(&mut digest)?);
+            counts.insert(fragments::TABLE.into(), f(&mut digest, &mut canonical)?);
         }
         let n = counts.get_mut(&name).ok_or_else(invalid)?;
         *n += 1;
-        let body: String = row.get(2)?;
-        let expected: String = row.get(3)?;
-        if *n != row.get::<_, u64>(1)? || hash(&body) != expected {
+        let body = row.get_ref(2)?.as_str().map_err(|_| invalid())?;
+        let expected = row.get_ref(3)?.as_str().map_err(|_| invalid())?;
+        if *n != row.get::<_, u64>(1)? || hash(body) != expected {
             return Err(invalid());
         }
-        digest.update(encoded(&name, *n, &body, &expected)?);
+        digest.update(canonical.encode(&name, *n, body, expected)?);
     }
     if let Some(f) = packed {
-        counts.insert(fragments::TABLE.into(), f(&mut digest)?);
+        counts.insert(fragments::TABLE.into(), f(&mut digest, &mut canonical)?);
     }
     if counts != manifest.entities.counts
         || hex::encode(digest.finalize()) != manifest.entities.sha256
