@@ -12,6 +12,7 @@ pub struct Access {
     /// Frozen opt-outs for a development. They can hide features, never grant tools.
     pub disabled: BTreeSet<String>,
     pub workspace: bool,
+    pub external_reads: bool,
     pub can_write: bool,
     pub validation: bool,
     pub python: bool,
@@ -41,6 +42,18 @@ impl Access {
         if self.disabled.contains("working_context") {
             available.remove("manage_context");
         }
+        if self.workspace || self.external_reads {
+            available.extend(
+                [
+                    "list_directory",
+                    "read_file",
+                    "search_content",
+                    "search_files",
+                ]
+                .into_iter()
+                .map(String::from),
+            );
+        }
         if self.workspace {
             if self.git {
                 available.extend(zeekagent_tools::GIT_READS.iter().copied().map(String::from));
@@ -54,16 +67,9 @@ impl Access {
                 }
             }
             available.extend(
-                [
-                    "list_directory",
-                    "read_file",
-                    "search_content",
-                    "search_files",
-                    "get_process",
-                    "stop_process",
-                ]
-                .into_iter()
-                .map(String::from),
+                ["get_process", "stop_process"]
+                    .into_iter()
+                    .map(String::from),
             );
             if self.can_write {
                 available.extend(

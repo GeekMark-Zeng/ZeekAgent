@@ -9,7 +9,9 @@ use crate::{Call, Error, Result, conversations::digest, new_id};
 
 const FORMAT: &str = "zeekagent.checkpoint.v1";
 const RUNTIME: &str = "zeekagent.runtime.v1";
+mod external;
 mod mcp;
+pub(crate) use external::ExternalCheckpoint;
 pub(crate) use mcp::McpCheckpoint;
 
 fn broken() -> Error {

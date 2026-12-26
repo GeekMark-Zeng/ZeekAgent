@@ -19,8 +19,8 @@ mod windows;
 #[cfg(windows)]
 pub use windows::{
     AuthorizedService, BrowserService, CaptureSettings, Change, ContentHit, DirectoryEntry,
-    DirectoryPin, FileRead, FileResult, Files, FrozenInputs, ManifestEntry, Mutation,
-    PreparedCommand, PreparedMutation, PreparedPreview, PreparedRead, PreparedRemoval,
+    DirectoryPin, ExternalTarget, FileRead, FileResult, Files, FrozenInputs, ManifestEntry,
+    Mutation, PreparedCommand, PreparedMutation, PreparedPreview, PreparedRead, PreparedRemoval,
     PreparedSearch, PreparedSnapshot, PreparedStdio, PreviewResult, Sandbox, SearchQuery,
     SearchResult, SnapshotManifest, StdioSession, Workspace, WorkspaceIdentity,
     capture_git_package, git, remove_cutover_guard,

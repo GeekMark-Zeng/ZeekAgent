@@ -8,6 +8,7 @@ pub(crate) mod edits;
 pub(crate) use approvals::active as active_grant;
 pub use edits::{ReviewedCall, explain_edit};
 mod catalog;
+pub mod external;
 mod files;
 pub(crate) mod job;
 mod ledger;

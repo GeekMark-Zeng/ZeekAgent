@@ -21,6 +21,8 @@ use super::paths::{Pins, Target};
 use super::{Workspace, atomic};
 use crate::{Error, MAX_FILE_BYTES, Result, TextEdit, TextPage, text};
 
+mod external;
+pub use external::ExternalTarget;
 mod removal;
 mod search;
 pub use removal::PreparedRemoval;
@@ -39,6 +41,7 @@ pub struct Files {
     root: Target,
     denied: Vec<Target>,
     scope: FileScope,
+    external: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -174,6 +177,7 @@ impl Workspace {
             root: self.root.clone(),
             denied: self.denied.clone(),
             scope,
+            external: None,
         }
     }
 }
@@ -210,6 +214,7 @@ impl Files {
             root,
             denied,
             scope,
+            external: None,
         })
     }
 
@@ -221,9 +226,16 @@ impl Files {
         effect: Effect,
         inputs: impl Serialize,
     ) -> Result<Prepared> {
+        // A durable user grant can span unbound conversations. The live
+        // action and one-use permit still bind the exact session subject.
+        let (domain, scope) = if self.external.is_some() {
+            ("external-files-v1", "local")
+        } else {
+            ("workspace-files-v1", self.id.as_str())
+        };
         let fixed = serde_json::to_vec(&(
-            "workspace-files-v1",
-            &self.id,
+            domain,
+            scope,
             &self.root,
             &self.denied,
             &self.scope,
@@ -241,8 +253,12 @@ impl Files {
                 workspace_id: self.id.clone(),
                 tool: tool.to_owned(),
                 effect,
-                targets: Targets::AllInside,
-                high_risk: false,
+                targets: if self.external.is_some() {
+                    Targets::IncludesExternal
+                } else {
+                    Targets::AllInside
+                },
+                high_risk: self.external.unwrap_or(false),
                 fingerprint: Sha256::digest(fixed).into(),
             },
         })
@@ -400,6 +416,9 @@ impl Files {
                 .file_name()
                 .into_string()
                 .map_err(|_| Error::FileScope)?;
+            if self.external.is_some() && external::reserved(name.as_ref()) {
+                continue;
+            }
             let path = if folder == "." {
                 name
             } else {
@@ -536,6 +555,7 @@ impl PreparedMutation {
             )?),
             Mutation::Delete { .. } => None,
         };
+        let unchanged = self.target.files.external.is_some() && before.is_some() && before == after;
         let root = &self.target.files.root.path;
         let stage = guard
             .path
@@ -543,11 +563,15 @@ impl PreparedMutation {
         let plan = Change {
             operation_id: grant.binding().operation_id.clone(),
             action_fingerprint: self.target.action.fingerprint,
-            path: self.target.path.clone(),
+            path: if self.target.files.external.is_some() {
+                guard.path.to_str().ok_or(Error::FileScope)?.to_owned()
+            } else {
+                self.target.path.clone()
+            },
             before_digest,
             after_digest: after.as_deref().map(text::digest),
             created_parents: guard.parent_changes(root)?,
-            staging_path: if after.is_some() {
+            staging_path: if after.is_some() && !unchanged {
                 let relative = stage.strip_prefix(root).map_err(|_| Error::FileScope)?;
                 Some(
                     relative
@@ -560,6 +584,13 @@ impl PreparedMutation {
             },
         };
         register(&plan, before.as_deref(), after.as_deref())?;
+        if unchanged {
+            // Preserve the verified file identity on an exact repeat. A
+            // replacement with identical bytes must still need a new grant.
+            grant.consume(&live()?, &self.target.action)?;
+            guard.verify_replacement()?;
+            return Ok(plan);
+        }
         if let Some(bytes) = after {
             grant.verify(&live()?, &self.target.action)?;
             guard.create_parents()?;

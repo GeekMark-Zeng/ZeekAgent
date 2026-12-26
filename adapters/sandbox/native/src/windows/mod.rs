@@ -34,9 +34,10 @@ use paths::{Pins, Target};
 pub use registration::DirectoryPin;
 
 pub use files::{
-    CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,
-    ManifestEntry, Mutation, PreparedMutation, PreparedPreview, PreparedRead, PreparedRemoval,
-    PreparedSearch, PreparedSnapshot, PreviewResult, SearchQuery, SearchResult, SnapshotManifest,
+    CaptureSettings, Change, ContentHit, DirectoryEntry, ExternalTarget, FileRead, FileResult,
+    Files, FrozenInputs, ManifestEntry, Mutation, PreparedMutation, PreparedPreview, PreparedRead,
+    PreparedRemoval, PreparedSearch, PreparedSnapshot, PreviewResult, SearchQuery, SearchResult,
+    SnapshotManifest,
 };
 
 #[derive(Serialize)]

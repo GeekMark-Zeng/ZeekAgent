@@ -162,6 +162,9 @@ fn result(db: &Connection, req: &Call, op: &Value, status: &str) -> Result<Value
     if op["normalized_action"]["kind"] == "mcp_connection" {
         return super::job::resolve_startup(db, op, status, &req.body["result"]);
     }
+    if super::external::recorded(op) {
+        return super::external::resolve(db, req, op, status);
+    }
     // An interrupted native proposal may already have mutated a repository,
     // removed part of a tree or consumed a search credit. A note can close
     // the incident, but cannot mint a receipt or reinstate a spent permit.
@@ -207,8 +210,7 @@ fn result(db: &Connection, req: &Call, op: &Value, status: &str) -> Result<Value
             | "apply_task_changes"
             | "apply_command_changes"
             | "apply_publication_file"
-    ) || op["normalized_action"]["kind"] == "external_file"
-    {
+    ) {
         return Err(Error::invalid("A trusted file receipt is required."));
     }
     if tool == "model_request" {
@@ -269,9 +271,17 @@ pub(super) fn resolve(db: &Connection, req: &Call) -> Result<Reply> {
     } else {
         None
     };
+    let file = if op["normalized_action"]["kind"] == "external_file" && status == "succeeded" {
+        Some(crate::execution::ExternalCheckpoint::capture(db, req, &op)?)
+    } else {
+        None
+    };
     let updated = ledger::update(db, req, op, status, value, None)?;
     if let Some(pending) = pending {
         pending.finish(db, req, &updated)?;
+    }
+    if let Some(file) = file {
+        file.finish(db, req, &updated)?;
     }
     if matches!(
         updated["normalized_action"]["kind"].as_str(),

@@ -115,5 +115,13 @@ pub fn file_result(db: &Connection, operation: &str) -> Result<Value> {
     if result["path"] != op["target"]["path"] {
         return Err(stale());
     }
+    if op["normalized_action"]["kind"] == "external_file" {
+        return Ok(json!({
+            "status":"succeeded","operation_id":operation,"path":result["path"],
+            "root_path":op["target"]["root"],"digest":result["digest"],
+            "before_file_artifact_id":result["before_artifact_id"],
+            "after_file_artifact_id":result["after_artifact_id"],
+        }));
+    }
     Ok(result)
 }

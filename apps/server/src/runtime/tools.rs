@@ -79,6 +79,8 @@ impl Runs {
                     command,python,
                     single: owner.configuration["harness"]["mode"] == "sim",
                     workspace,
+                    external_reads: effects::external::eligible(&owner)
+                        && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
                     can_write: workspace
                         && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
                     artifact: true,
@@ -559,6 +561,13 @@ pub(super) fn publish(
         result.name.as_str(),
         "read_file" | "search_content" | "search_files"
     ) && !result.failed
+        && !effects::external::conversation_read(
+            db,
+            &frame.owner,
+            &frame.invocation,
+            &result.name,
+            &result.value,
+        )?
     {
         frame.cursor.observed = true;
     }

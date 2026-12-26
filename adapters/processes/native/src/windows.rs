@@ -123,6 +123,33 @@ impl Executor {
         self.backend.is_some()
     }
 
+    pub fn prepare_external(
+        subject: &str,
+        target: &ExternalTarget,
+        request: Request,
+    ) -> Result<Prepared> {
+        let path = match &request {
+            Request::Read { path, .. }
+            | Request::Mutate { path, .. }
+            | Request::Search { path, .. } => path,
+            Request::Validate { .. } | Request::Workspace(_) => return Err(Error::FileScope),
+        };
+        if ExternalTarget::local_path(path)? != target.path() {
+            return Err(Error::FileScope);
+        }
+        let kind = match request {
+            Request::Read { read, .. } => Kind::Read(target.prepare_read(subject, read)?),
+            Request::Mutate { change, .. } => {
+                Kind::Mutate(target.prepare_mutation(subject, change)?)
+            }
+            Request::Search { query, limit, .. } => {
+                Kind::Search(target.prepare_search(subject, query, limit)?)
+            }
+            Request::Validate { .. } | Request::Workspace(_) => return Err(Error::FileScope),
+        };
+        Ok(Prepared(Box::new(kind)))
+    }
+
     pub fn prepare(&self, tree: &Worktree, request: Request) -> Result<Prepared> {
         let backend = || self.backend.as_ref().ok_or(Error::Unsupported);
         let inner = match request {

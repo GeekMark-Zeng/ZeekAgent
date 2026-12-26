@@ -55,6 +55,7 @@ async fn withdrawn_execution_permit_hides_already_recorded_command_output() {
 
 const PID: &str = "process_stoppable";
 mod configured;
+mod external_files;
 mod fixture;
 mod network;
 mod owned;

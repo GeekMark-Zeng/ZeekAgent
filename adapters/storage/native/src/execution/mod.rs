@@ -39,7 +39,7 @@ pub use workspace::{WorkspaceWatch, read_workspace};
 pub use change_record::{notify_changes, recorded_changes};
 pub(crate) use changes::inspect_changes;
 pub use changes::{CHANGE_READS, read_changes};
-pub(crate) use checkpoints::McpCheckpoint;
+pub(crate) use checkpoints::{ExternalCheckpoint, McpCheckpoint};
 pub use checkpoints::{
     ScopeCheckpoint, checkpoint, read_debug_checkpoint, replace_debug_checkpoint, save_checkpoint,
 };

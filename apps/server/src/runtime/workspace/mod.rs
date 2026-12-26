@@ -1,6 +1,7 @@
 //! All native file and command work goes through one dispatch path. The
 //! database writer holds no filesystem handles and never waits for a child.
 mod browser;
+mod external;
 mod files;
 mod inputs;
 mod mcp;
@@ -21,6 +22,7 @@ use tokio::runtime::Handle;
 use zeekagent_processes::{
     self as native, Authority, Executor, FileScope, Journal, StopToken, Worktree,
 };
+use zeekagent_security::Effect;
 use zeekagent_storage::{artifacts, delegations, execution::CaptureStage, verification};
 use zeekagent_tools::Request;
 
@@ -227,6 +229,10 @@ impl Runs {
             suite_source: frame.cursor.suite_source(&tool),
             read_only: false,
         };
+        let (request, receipt) = external::recovery(&self.store, &job, request).await?;
+        if let Some(receipt) = receipt {
+            return external::deliver(&self.store, frame, tool, request.name, receipt).await;
+        }
         match self.dispatch(job, request, stop).await? {
             Progress::Pending => Ok(None),
             Progress::Skip(value) => self.observe(frame, tool, value).await,
@@ -268,6 +274,15 @@ impl Runs {
         remote: Option<String>,
     ) -> Result<Progress> {
         let name = request.name.clone();
+        if external::selected(&job, &request) {
+            return match external::prepare(&self.store, &job, request).await {
+                Ok((plan, review)) => self.execute_plan(job, plan, cancel, Some(review)).await,
+                Err(e) if matches!(e.status, 400 | 403 | 404 | 409 | 412 | 422) => {
+                    Ok(Progress::Skip(Observation::error(&name, &e.message)))
+                }
+                Err(e) => Err(e),
+            };
+        }
         let target = match job.target(&self.store, &name).await {
             Ok(target) => target,
             Err(error) if matches!(error.status, 400 | 403 | 404 | 422) => {
@@ -293,6 +308,17 @@ impl Runs {
             }
             Err(e) => return Err(e),
         };
+        self.execute_plan(job, plan, cancel, None).await
+    }
+
+    async fn execute_plan(
+        &self,
+        job: Job,
+        plan: Prepared,
+        cancel: &Cancellation,
+        review: Option<effects::ReviewedCall>,
+    ) -> Result<Progress> {
+        let name = plan.request.name.clone();
         let req = call(&self.store, "admitWorkspaceAction");
         let args = match &plan.plan {
             Engine::Mcp(item) => item.arguments.clone(),
@@ -303,26 +329,30 @@ impl Runs {
         let admission = self
             .store
             .write(move |db| {
-                let result = effects::admit(
-                    db,
-                    &req,
-                    &current,
-                    Dispatch {
-                        key: &job.key,
-                        public_call: job
-                            .public_call
-                            .as_ref()
-                            .map(|(id, name)| (id.as_str(), name.as_str())),
-                        invocation: &job.invocation,
-                        proposal: plan.plan.action(),
-                        arguments: args,
-                        target: plan.target,
-                        context: plan.context,
-                        permission_revision: plan.revision,
-                        read_only: job.read_only,
-                        reusable: false,
-                    },
-                )?;
+                let dispatch = Dispatch {
+                    key: review.as_ref().map_or(&job.key, effects::ReviewedCall::key),
+                    public_call: job
+                        .public_call
+                        .as_ref()
+                        .map(|(id, name)| (id.as_str(), name.as_str())),
+                    invocation: &job.invocation,
+                    proposal: plan.plan.action(),
+                    arguments: args,
+                    target: plan.target,
+                    context: plan.context,
+                    permission_revision: plan.revision,
+                    read_only: job.read_only,
+                    reusable: review.is_some()
+                        && matches!(
+                            plan.plan.action().effect,
+                            Effect::FileRead | Effect::FileWrite | Effect::FileDelete
+                        )
+                        && !plan.plan.action().high_risk,
+                };
+                let result = match &review {
+                    Some(review) => effects::admit_reviewed(db, &req, &current, dispatch, review)?,
+                    None => effects::admit(db, &req, &current, dispatch)?,
+                };
                 if let Admission::Waiting(ref approval) = result {
                     if job.read_only {
                         return Err(denied(
@@ -587,6 +617,12 @@ impl Receipt {
             return Ok(None);
         }
         if allowed {
+            if record["normalized_action"]["kind"] == "file_read_permission"
+                && matches!(state, effects::Outcome::Succeeded)
+            {
+                result["root_path"] = record["target"]["root"].clone();
+                result["authorization_operation_id"] = json!(op);
+            }
             effects::explain_edit(db, &record, &mut result)?;
         }
         if allowed
@@ -595,7 +631,11 @@ impl Receipt {
         {
             verification::bind_process(db, req, owner, &record)?;
         }
-        if allowed && self.name == "read_file" && result["text"].is_string() {
+        if allowed
+            && self.name == "read_file"
+            && result["text"].is_string()
+            && record["normalized_action"]["kind"] != "file_read_permission"
+        {
             verification::bind_read(db, req, owner, &record)?;
         }
         Ok(Some(Observation {

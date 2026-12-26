@@ -1,5 +1,5 @@
 //! Resolve a prepared adapter request to a single-use grant under a live run lease.
-use super::{Owner, Plan, approvals, conflict, database_generation, start};
+use super::{Owner, Plan, approvals, conflict, database_generation, external, start};
 use crate::{
     Call, Error, Result,
     execution::{self, AttemptSpec, Lease},
@@ -81,18 +81,21 @@ fn issue(
     db: &Connection,
     req: &Call,
     lease: &Lease,
-    id: &str,
+    op: &Value,
     revision: u64,
     read_only: bool,
 ) -> Result<Authority> {
+    let id = op["id"].as_str().ok_or_else(changed)?;
+    let file = external::recorded(op);
     let workspace = match &lease.workspace_id {
         Some(id) => id.clone(),
         None => {
-            let op = super::get(db, id)?;
             let tool = op["normalized_action"]["adapter"]
                 .as_str()
                 .ok_or_else(changed)?;
-            if matches!(
+            if file {
+                external::subject(db, lease, tool)?
+            } else if matches!(
                 op["normalized_action"]["kind"].as_str(),
                 Some("mcp_tool" | "mcp_round")
             ) {
@@ -106,9 +109,17 @@ fn issue(
     if execution::permission_revision(db, &lease.session_id)? != revision {
         return Err(changed());
     }
+    // The session's workspace_full setting prompts for an external file.
+    // Its hard ceiling is full only for a separately checked main-agent
+    // target. Read-only sessions and narrower roles never enter this path.
+    let limit = if file && automatic == PermissionLevel::WorkspaceFull {
+        PermissionLevel::Full
+    } else {
+        automatic
+    };
     let mut limits = vec![HardLimit {
         source: "run".into(),
-        permission: automatic,
+        permission: limit,
         allowed_tools: None,
     }];
     if let Some(limit) = lease.run.get("execution_limit").filter(|v| !v.is_null()) {
@@ -171,13 +182,19 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
         return Err(changed());
     }
     let op = super::get(db, operation)?;
+    external::require_owner(db, lease, &op)?;
     super::mcp::require_parent(db, req, lease, &op)?;
     super::repository::current(db, lease, &op)?;
     let key: String = db
         .prepare_cached("SELECT logical_key FROM zeek_operations WHERE id=?")?
         .query_row([operation], |row| row.get(0))?;
     let action = &op["normalized_action"];
-    let scope = crate::delegations::check_action(
+    let check = if external::recorded(&op) {
+        external::scope
+    } else {
+        crate::delegations::check_action
+    };
+    let scope = check(
         db,
         lease,
         op["invocation_id"].as_str().ok_or_else(changed)?,
@@ -189,7 +206,7 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
     if action["scope_digest"] != super::digest(&json!(scope))? {
         return Err(changed());
     }
-    issue(db, req, lease, operation, revision, read_only)
+    issue(db, req, lease, &op, revision, read_only)
 }
 
 pub fn admit(
@@ -232,7 +249,13 @@ fn admit_inner(
     let owner = Owner::Run(lease);
     owner.validate(db, req, false)?;
     let p = dispatch.proposal;
-    let workspace = if round.is_some() {
+    let external_kind = external::kind(&dispatch)?;
+    let workspace = if external_kind.is_some() {
+        if review.is_none() || round.is_some() {
+            return Err(changed());
+        }
+        external::subject(db, lease, &p.tool)?
+    } else if round.is_some() {
         super::mcp::subject(db, lease, &p.tool)?
     } else {
         subject(db, lease, &p.tool)?
@@ -240,7 +263,8 @@ fn admit_inner(
     super::web::validate(db, lease, &dispatch)?;
     super::repository::check(db, lease, &dispatch)?;
     if workspace != p.workspace_id
-        || dispatch.context["working_copy_id"] != json!(lease.working_copy_id)
+        || external_kind.is_none()
+            && dispatch.context["working_copy_id"] != json!(lease.working_copy_id)
         || dispatch.context["mode"] != lease.configuration["execution_mode"]
         || dispatch.target["workspace_id"] != json!(lease.workspace_id)
         || !dispatch.arguments.is_object()
@@ -258,7 +282,12 @@ fn admit_inner(
     {
         return Err(changed());
     }
-    let scope = crate::delegations::check_action(
+    let check = if external_kind.is_some() {
+        external::scope
+    } else {
+        crate::delegations::check_action
+    };
+    let scope = check(
         db,
         lease,
         dispatch.invocation,
@@ -276,6 +305,9 @@ fn admit_inner(
     let mut action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
         "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only,
         "scope_digest":super::digest(&json!(scope))?});
+    if let Some(kind) = external_kind {
+        action["kind"] = json!(kind);
+    }
     if p.effect == Effect::FileRead
         && p.targets == zeekagent_security::Targets::AllInside
         && !p.high_risk
@@ -326,18 +358,10 @@ fn admit_inner(
         .and_then(|r| r.revision.as_ref())
         .or_else(|| review.and_then(|v| v.revision.as_ref()));
     let op = super::ledger::proposal(db, req, owner, plan, revision)?;
-    let op_id = op["id"].as_str().ok_or_else(changed)?;
     if op["status"] != "not_started" {
         return Err(Error::outstanding());
     }
-    let auth = issue(
-        db,
-        req,
-        lease,
-        op_id,
-        dispatch.permission_revision,
-        read_only,
-    )?;
+    let auth = issue(db, req, lease, &op, dispatch.permission_revision, read_only)?;
     let mut approval = None;
     let mut grant_id = None;
     let decision = auth.decide(p);
@@ -390,14 +414,7 @@ fn admit_inner(
                 }
             }
         }
-        let auth = issue(
-            db,
-            req,
-            lease,
-            child["id"].as_str().ok_or_else(changed)?,
-            dispatch.permission_revision,
-            false,
-        )?;
+        let auth = issue(db, req, lease, &child, dispatch.permission_revision, false)?;
         let Decision::Ask(challenge) = auth.decide(p) else {
             return Err(changed());
         };
@@ -423,7 +440,12 @@ fn admit_inner(
         } else {
             op["target"]["path"].as_str().ok_or_else(changed)?
         };
-        if !super::files::reserve(db, lease, path, op_id)? {
+        let available = if external_kind.is_some() {
+            external::reserve(db, lease, &op)?
+        } else {
+            super::files::reserve(db, lease, path, op_id)?
+        };
+        if !available {
             return Ok(Admission::Denied(
                 "A different development still owns the write target.".into(),
             ));

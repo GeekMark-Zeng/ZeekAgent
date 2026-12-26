@@ -18,6 +18,6 @@ mod windows;
 pub use windows::*;
 #[cfg(windows)]
 pub use zeekagent_sandbox::{
-    CaptureSettings, Change, FileRead, FileResult, Files, FrozenInputs, Mutation, PreparedRemoval,
-    PreparedSnapshot, Sandbox, SearchQuery, SearchResult, WorkspaceIdentity,
+    CaptureSettings, Change, ExternalTarget, FileRead, FileResult, Files, FrozenInputs, Mutation,
+    PreparedRemoval, PreparedSnapshot, Sandbox, SearchQuery, SearchResult, WorkspaceIdentity,
 };

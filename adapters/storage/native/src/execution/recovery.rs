@@ -12,8 +12,8 @@ pub(super) fn watermark(db: &Connection, run: &Run) -> Result<String> {
     journal_position(db, run, None)
 }
 
-/// For a crashed, unreceipted MCP round only, compare the saved position to
-/// the exact pre-POST journal. No unrelated advancement can be ignored.
+/// For one proven interrupted effect, compare the saved position to the
+/// exact pre-dispatch journal. No unrelated advancement can be ignored.
 pub(super) fn journal_position(
     db: &Connection,
     run: &Run,
@@ -134,7 +134,9 @@ pub(super) fn reconcile(db: &Connection, req: &Call, run: &mut Run) -> Result<bo
     if pause(db, req, run)? {
         return Ok(true);
     }
-    if checkpoints::McpCheckpoint::interrupt(db, req, run)? {
+    if checkpoints::McpCheckpoint::interrupt(db, req, run)?
+        || checkpoints::ExternalCheckpoint::interrupt(db, req, run)?
+    {
         // The run still transitions to recovery_required. Its one pending
         // invocation can resume only after a typed receipt and explicit user action.
         return Ok(false);
