@@ -70,7 +70,7 @@ pub(crate) fn freeze(db: &Connection, workspace: Option<&str>, active: &Value) -
     Ok(json!(search(db, workspace, active)?))
 }
 
-fn selected(db: &Connection, lease: &Lease) -> Result<Option<Search>> {
+fn effective_search(db: &Connection, lease: &Lease) -> Result<Value> {
     let mut effective = settings::read(db)?["search"].clone();
     if let Some(workspace) = &lease.workspace_id
         && let Some(raw) = db
@@ -83,6 +83,11 @@ fn selected(db: &Connection, lease: &Lease) -> Result<Option<Search>> {
             settings::merge(&mut effective, layer)
         }
     }
+    Ok(effective)
+}
+
+fn selected(db: &Connection, lease: &Lease) -> Result<Option<Search>> {
+    let effective = effective_search(db, lease)?;
     if effective != lease.configuration["search"] {
         return Ok(None);
     }
@@ -93,8 +98,19 @@ fn selected(db: &Connection, lease: &Lease) -> Result<Option<Search>> {
     Ok(current)
 }
 
+/// Preserve the local configuration diagnostic for an enabled but unbound
+/// search. No provider, credential or network action is selected here.
+fn missing_key(db: &Connection, lease: &Lease) -> Result<bool> {
+    let frozen = &lease.configuration["search"];
+    Ok(lease.configuration["search_binding"].is_null()
+        && frozen["enabled"] == true
+        && frozen["credential_ref"].is_null()
+        && effective_search(db, lease)? == *frozen)
+}
+
 pub fn search_enabled(db: &Connection, lease: &Lease) -> Result<bool> {
-    Ok(lease.configuration["search_binding"].is_object() && selected(db, lease)?.is_some())
+    Ok(missing_key(db, lease)?
+        || lease.configuration["search_binding"].is_object() && selected(db, lease)?.is_some())
 }
 
 const ARTIFACT_LIMIT: usize = 16 * 1024 * 1024;
@@ -126,6 +142,13 @@ fn prepared(db: &Connection, lease: &Lease, tool: &str, arguments: &Value) -> Re
         return Err(forbidden());
     }
     let binding = if tool == "web_search" {
+        if missing_key(db, lease)? {
+            return Err(Error::new(
+                422,
+                "credential_unavailable",
+                "Configure settings.search.credential_ref with a search_api_key credential for the next turn.",
+            ));
+        }
         Some(selected(db, lease)?.ok_or_else(forbidden)?)
     } else {
         None
