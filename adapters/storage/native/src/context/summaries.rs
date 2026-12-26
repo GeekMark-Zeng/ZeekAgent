@@ -178,6 +178,7 @@ struct Part {
 pub(crate) struct Plan {
     pub digest: Option<String>,
     selected: BTreeSet<String>,
+    positions: BTreeMap<String, usize>,
     parts: Vec<Part>,
 }
 
@@ -264,7 +265,17 @@ impl Plan {
                     message: (),
                 })
             }
-            if covered.iter().any(|(key, n)| counts.get(key) != Some(n)) {
+            let first = *indices.first().ok_or_else(changed)?;
+            // A dangling tool call is excluded from both preview and reuse.
+            // A skipped, otherwise eligible message must stay in sequence.
+            let last = *indices.last().ok_or_else(changed)?;
+            if items[first..=last]
+                .iter()
+                .filter(|v| v.group.is_some())
+                .count()
+                != indices.len()
+                || covered.iter().any(|(key, n)| counts.get(key) != Some(n))
+            {
                 continue;
             }
             let meta = metadata(db, value)?;
@@ -276,11 +287,16 @@ impl Plan {
                 sources,
                 requests,
                 summary: Value::Null,
-                first: *indices.first().ok_or_else(changed)?,
+                first,
             })
         }
         if !plan.parts.is_empty() {
-            plan.parts.sort_by_key(|p| p.first);
+            plan.parts.sort_by_key(|p| std::cmp::Reverse(p.first));
+            plan.positions = items
+                .iter()
+                .enumerate()
+                .map(|(i, item)| (item.id.clone(), i))
+                .collect();
             plan.digest = Some(fence(db, session, epoch, &records)?);
         }
         Ok(plan)
@@ -306,8 +322,20 @@ impl Plan {
             .map(|v| estimate(&history_message(&v.requests, &v.summary)))
             .fold(0, u64::saturating_add)
     }
-    pub fn attach(self, view: &mut View) -> Result<()> {
-        for part in self.parts {
+    /// A summary replaces only its own contiguous source range. Compare
+    /// whole exchanges so a tool result cannot be separated from its call.
+    pub fn attach_before(&mut self, view: &mut View, group: &[Source]) -> Result<()> {
+        if self.parts.is_empty() {
+            return Ok(());
+        }
+        let position = group
+            .iter()
+            .filter_map(|s| self.positions.get(&s.message_id))
+            .min()
+            .copied()
+            .unwrap_or(usize::MAX);
+        while self.parts.last().is_some_and(|p| p.first < position) {
+            let part = self.parts.pop().ok_or_else(changed)?;
             view.add_summary(part.sources, &part.requests, &part.summary)
                 .map_err(|_| changed())?;
         }

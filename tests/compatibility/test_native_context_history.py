@@ -162,6 +162,32 @@ def test_multiple_imported_summaries_reuse_only_current_disjoint_sources(tmp_pat
             assert not any(summary_call(req) for _, _, req in calls)
 
 
+@pytest.mark.parametrize("contiguous", [True, False])
+def test_history_replaces_only_a_contiguous_summary_in_its_original_position(tmp_path, contiguous):
+    directory = tmp_path / "synthetic"
+    with local_model(route(exchange)) as (endpoint, calls):
+        with native_client(directory) as client:
+            path, first, _ = prepare(client, endpoint)
+            follow(client, path, "Most recent update")
+            history = messages(client, first)
+        records = history[2:4] if contiguous else [history[0], history[2]]
+        session = first["session"]["id"]
+        with closing(sqlite3.connect(directory / "native.sqlite3")) as db, db:
+            legacy_summary(directory, db, session, "middle", records, "Middle summary")
+        with native_client(directory) as client:
+            follow(client, path, "What changed?")
+            projected = calls[-1][2]["messages"]
+            users = [m for m in projected if m["role"] == "user"]
+            if contiguous:
+                text = str(projected)
+                assert text.index("Original station question") < text.index("Middle summary")
+                assert text.index("Middle summary") < text.index("Most recent update")
+                assert "Recent report" not in str(users)
+            else:
+                assert "Middle summary" not in str(projected)
+                assert "Original station question" in str(users) and "Recent report" in str(users)
+
+
 def append_history(db, anchor, role, name, blocks):
     data = encoded(blocks)
     checksum = digest(data)
@@ -248,6 +274,8 @@ def test_an_unresolved_call_is_excluded_without_losing_a_later_complete_group(tm
             assert {m["role"] for m in calls[-1][2]["messages"]} <= {"system", "user"}
             applied = compress(client, path, context, preview)
             assert "pending_msg" in applied["context"]["message_ids"]
+            window = resource(client, path + "/context/window")
+            assert any(d["code"] == "context_summary_reused" for d in window["diagnostics"])
 
 
 def test_idle_window_reloads_current_capacity_and_policy_without_a_model_call(tmp_path):

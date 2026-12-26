@@ -153,13 +153,15 @@ struct Plan {
 
 impl Plan {
     fn finish(mut self) -> Result<WorkingView> {
-        self.summaries.attach(&mut self.history.view)?;
         for (items, editable) in self.groups {
+            self.summaries
+                .attach_before(&mut self.history.view, &items)?;
             self.history
                 .view
                 .add(items, editable)
                 .map_err(|_| conflict())?;
         }
+        self.summaries.attach_before(&mut self.history.view, &[])?;
         Ok(self.history)
     }
 }
