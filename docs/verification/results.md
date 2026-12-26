@@ -1,11 +1,42 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-26
 ---
 
 # A meeting-room booking system
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md) · [Stability and evidence replay](stability.md)
+
+## Windows Rust candidate · 2026-12-26
+
+**The generated program ran. The objective did not pass formal verification.** One message in a fresh isolated Studio profile created one objective and one workspace task. Both roles used OpenAI `gpt-6.1-terra`. The worker used minimal execution, workspace write permissions and standard verification. The [original request](../../evals/scenarios/meeting-room.json) changed only the empty subdirectory to `sundial-1226a`. Automatic dispatch was enabled. There was no follow-up message, manual retry or second paid run.
+
+| Observation | Earlier service · 1220c | Rust candidate · 1226a |
+| --- | ---: | ---: |
+| Send to terminal workspace state | 822 s | 442.46 s |
+| Formal verification | 11/17 then 11/19 | Two blocked submissions |
+| Product repairs after review | 2 | 0 |
+| Successful tool calls | 52/53 | 32/34 |
+| Successful child processes | 6/7 | 8/9 |
+| Repeated reads at the same digest and range | 8/32 | 5/10 |
+| Workspace model requests | 39 | 31 |
+| Tokens including coordination | 1,000,004 | 275,331 |
+| Workspace input served from cache | 49.63% | 82.88% |
+| Uncached workspace input | 479,050 | 42,557 |
+
+The new run ended 46.2% sooner and used 72.5% fewer tokens, with fewer checks and no repair cycle. These samples do not isolate a runtime speedup. The coordinator used 1,526 tokens in one call. The worker used 248,618 input and 25,187 output tokens, including 206,061 cached input tokens. All 31 worker requests retained the 128,000 output limit. The five-file progress update and the terminal notification required no extra model call.
+
+### What the files demonstrated
+
+- All five supplied tests passed. Separate CLI checks covered capacity ties, adjacent reservations, a leap-day overnight stay, rescheduling rollback, replay after success and business refusal, restart, failed writes and four two-process races. Each race had one winner.
+- Inputs larger than SQLite's signed 64-bit range caused a traceback. A sub-microsecond fraction escaped rejection. An invalid integer flag returned the argument parser's plain text despite the documented JSON format. These observations describe the original files. The review did not edit the delivery.
+- With seed 1226 the workload made 10,000 attempts, with 9,975 accepted and 25 refused. Three executions of the same frozen inputs measured 440.73, 450.72 and 465.24 attempts/s. The later two occupied 44.44 seconds of process time. The earlier sample measured 10,000 successful bookings under a different workload. Their throughputs are not comparable.
+
+### Why the review stopped
+
+The paid build `f46eecc` used runtime manifest `52ed38c75675`. A tool request exceeded the actual deadline, and an initial test tried to create a temporary database in the read-only snapshot. The worker recovered. Both reviewers then cited inline diagnostics as named tests. Each submitted 14 observations. Strict parsing discarded the individual details and the objective stayed open. There was no formal count of passed items.
+
+An offline replay checked the original plan digests, input manifests, command receipts and source hashes. The corrected verifier preserved all 14 observations and eight original passages in each proposal. It confirmed 6/14 and 5/14 respectively. Both still lacked required CLI launches, and an inline diagnostic could not supply a named assertion. The second proposal also changed a requirement. Exporting and checking each replayed Markdown result preserved the assessment version. This replay granted no credit to the live task. See [the rules](../architecture/verification.md) and [the Windows checks](rust-port.md#live-handoff).
 
 ## First delivery and error recovery · 2026-12-20
 

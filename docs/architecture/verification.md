@@ -26,6 +26,10 @@ reviewed: 2026-12-26
 
 The [entry selector](../../core/verification/native/src/requirements.rs) can bind a named Python file or a single package with one `__main__.py`. A second package or an ambiguous file name prevents this inference. A stable alias of `sys.executable` and an in-snapshot ancestor of the test file can identify the same command. A rebound alias or a path above the captured root cannot.
 
+For an unnamed Python CLI with several product modules, the [entry resolver](../../core/verification/native/src/requirements/observed.rs) compares the developer's authorized test files, executable call sites and native child-process observations. It only selects one unambiguous program. Use `sys.executable` with the absolute script path resolved from `__file__` under `python -B -m unittest -v`. A reviewer can confirm or contradict an observation. It cannot nominate a new entry on its own. An explicit module, conflicting packages or missing launches still leave a required restart unverified.
+
+A pre-review reminder can send the writable developer back once for missing checks. The checkpoint binds the entry to that assignment. Resuming rechecks the source, permission and current command receipts. Editing tests or running only one method cannot silently switch the program. An authorized repair can establish the first entry when none was previously available.
+
 For [keyed retries](../../core/verification/native/src/requirements/retries.rs), the reviewer and the acceptance check use the same original requirement IDs. A neighboring conflict clause can supply the key condition within the same assignment. An explicit success-only policy limits this obligation. Otherwise a CLI needs two distinct test methods with at least two observed launches of the entry in each. Running the same method via a different discovery root counts once. The reviewer must still check the saved decision, conflicting content and absence of new effects after state changes. Counts alone cannot prove those results.
 
 On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This ties a short-lived launch to its test. Missing references remain gaps. A partial report preserves any outstanding independent review.
@@ -81,6 +85,8 @@ flowchart TD
 
 In minimal mode, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
 
+New verification calls return the current file-backed test references with the tool result. An inline diagnostic can provide context. A reference to a nonexistent named test in it blocks the affected observation. The verifier checks other items independently. A directory in the dependency list expands only when the cited current command explicitly captured it and every leaf remains authorized. Omitting an item-level process index can only use the unambiguous processes named by that item's assertions within the declared overall list. An empty or conflicting list never grants this recovery.
+
 ### Checking inputs before delivery
 
 Minimal mode derives a few test cases from successful Python writes visible in the current invocation. Only complete versions matching their recorded digest qualify. Edits are reconstructed from a known base or skipped. Each source gets at most four kinds of observations with line numbers and inputs where available. Moving a line alone does not repeat the example. Only analysis results are memoized within the execution instance. Recovery reconstructs them from visible receipts.
@@ -98,6 +104,8 @@ A named test can verify a rejected command by checking its nonzero return code, 
 ### Expensive measurements
 
 Keep benchmarks separately runnable. For recognized tests in minimal mode, `test_sets.quick` skips measurement and `test_sets.benchmark` selects it. The same main invocation can reuse a successful standalone Python unittest benchmark during implementation, evidence recovery or repair. This still requires current permission, matching generation, command, timeout, environment, closed inputs and valid observed assertions. Isolated view and verification policy must each match their own recorded digest. Mixed suites, independent reviewers, changed inputs and failed or missing receipts do not qualify.
+
+For a separate Python measurement script, standard verification may cite a developer's existing single-line numeric JSON result during ordinary collection. It must match the same command and frozen files, have complete output, a valid elapsed time, a fresh permission check and no newer conflicting run. A referenced measurement cannot count as a new test. Goal, an independently required execution, configured checks and express requests for another sample still run the benchmark. A deliverable described as reproducible does not request a new sample. Explicit repeat counts and requests to rerun or avoid reuse still take precedence.
 
 When only explicit timeout values differ, the original request digest must match after reconstructing it with the recorded timeout. The process must have finished within both limits. Lookup considers up to 32 recent records for the same inputs and environment. Missing records, unknown duration or excessive elapsed time require execution. The newest failure cannot be skipped. Recovery still compares the original arguments exactly and never rewrites the deadline.
 

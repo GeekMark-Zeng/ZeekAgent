@@ -26,7 +26,7 @@ reviewed: 2026-12-26
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-22 | 5fc67c38d8d9 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-22 | d2527e89694b |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-22 | f1b58ceb68cb |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | 9167417b72d4 |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | 87da5a1826ea |
 
 ## guides
 
@@ -36,7 +36,7 @@ reviewed: 2026-12-26
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-26 | 6a5b745a55d3 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | ae7f8b530b4a |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 9c51f29e79f7 |
 | [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 566c6c1d79bc |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-26 | 2d631a860abf |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-26 | c20c7d7f45b8 |
@@ -91,6 +91,6 @@ reviewed: 2026-12-26
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-26 | e4b24c1c969d |
-| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 1058445ff670 |
+| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-26 | c7919aa3d4bf |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 09274fc1e535 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

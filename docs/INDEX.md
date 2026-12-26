@@ -26,7 +26,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-22 | 3190e287d30c |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-22 | 6fa79c9e0535 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-22 | 5c047d4a0d19 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-26 | cd77830d309a |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-26 | aa43d61d027d |
 
 ## guides
 
@@ -36,7 +36,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Control what reaches the next turn](guides/context.md) | current | 2026-12-19 | 205015f87dd0 |
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-22 | ec1da9b2e036 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-26 | 733322d72dbd |
-| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-26 | cf686ea91645 |
+| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-26 | 23ccc0c2d72c |
 | [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-26 | 50b8cb9bb28b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-26 | 2d70d0f509fe |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-26 | 14184c05926f |
@@ -91,6 +91,6 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-26 | 292ec337310d |
-| [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | 8fc4599713f7 |
+| [A meeting-room booking system](verification/results.md) | current | 2026-12-26 | 9620db0d1e4f |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | 4498894d24d7 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

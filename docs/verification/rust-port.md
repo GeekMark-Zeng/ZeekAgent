@@ -463,3 +463,18 @@ The counters overlap. The first process held 6.48 MiB more heap allocations and 
 | Route policy | [Provider routes](../../adapters/network/native/src/provider.rs) use the host environment or [manual Windows settings](../../adapters/network/system/src/lib.rs). The route is bound to the endpoint, rechecked before key resolution and admission, and pinned across pages. No redirect, automatic retry, certificate override or workspace-supplied proxy. Loopback stays direct. A proven pre-connect discovery failure is distinct from an unconfirmed inference. |
 
 The `b02af7d` package has installer, manifest and server SHA-256 prefixes `b8e61ba37d29`, `43588fe4d27c` and `73edf17a1c73`. All 243 operations matched. Five packaging checks, 44 packaged API cases and a portable launch with 20 local completions passed. The [model transport tests](../../adapters/models/native/tests/transport/routing.rs) include a route change between pages. The earlier candidate also passed three opt-in browser lifecycle tests including loss of the desktop owner and eight [bundled Node tests](../../apps/server/src/runtime/workspace/inputs/bundled_node.rs) covering nested modules, hard links and file boundaries.
+
+<a id="live-handoff"></a>
+
+### Real workspace handoff and offline replay · 2026-12-26
+
+[Meeting-room comparison](results.md) covers the only paid task. Studio used the original request and OpenAI `gpt-6.1-terra` in a new isolated profile. The application reported five changed files and a blocked result. Those notices generated no inference. The objective remained open. No later build repeated the live request.
+
+| Finding | Corrective check |
+| --- | --- |
+| A tool advertised a longer timeout than the execution policy allowed. A test tried to write to the read-only tree. | The tool projection now advertises the actual policy and the read-only file boundary. Neither the deadline nor the workspace grant changed. |
+| A directory was recorded as a dependency, but authorization covered the individual files. An inline command was cited as a named test. | Only an expressly captured, still readable directory can expand to its closed files. New receipts expose valid references. A diagnostic can block its observation without discarding other valid items. Conflicting declarations and missing permission still fail. |
+| The first plan had no unique Python program. A repair or narrower test selection could lose its entry. | Windows checks covered a checkpoint round trip, attempts to substitute the executable, a newly introduced package entry, and relative launches without identity. Real source hashes recovered `cli.py` and identified the missing same-key CLI tests before independent review. |
+| Reviewers repeated a fixed-input script. The first fix still misread a request for reproducible tests as an instruction to repeat a measurement. | The old package reproduced the error with a local provider. Using the original receipts in memory, both collection requests can now cite the developer's result if the first repeated run is avoided. Goal and forced samples still require execution. A newer conflicting receipt still blocks older ones. |
+
+The replay retained eight original passages and all 14 observations per proposal. Rechecking the canonical reports reproduced their versions. The missing launches and unsupported assertions kept both results blocked. The checks used immutable inputs, no additional model calls, and no edits to the original task or its status.
