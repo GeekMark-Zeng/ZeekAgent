@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "../../../../../packages/design-system/i18n";
 import { record, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { permissionLabels } from "../../../../../packages/client-core/shared/permission-options";
-import { visibleModelRef } from "./WorkItemExecutionSettings";
+import { visibleModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import { WorkItemLink } from "./WorkItemLink";
 
 export function WorkItemSettingsReceipt({ change, goal }: { change: RecordValue; goal: string }) {

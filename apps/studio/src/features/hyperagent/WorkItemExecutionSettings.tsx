@@ -10,13 +10,9 @@ import {
 } from "../../../../../packages/client-core/records";
 import { Glyph } from "../../../../../packages/design-system/ui";
 import { SessionReasoningControl } from "../conversation/SessionReasoningControl";
-import { catalogModelRef, configuredModels } from "../../../../../packages/client-core/providers/model-profiles";
+import { catalogModelRef, configuredModels, visibleModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import { MenuSelect } from "../shared/MenuSelect";
 import { permissionOptions } from "../../../../../packages/client-core/shared/permission-options";
-
-export function visibleModelRef(reference: unknown) {
-  return text(reference).replace(/^provider_[0-9a-f]{32}\//, "");
-}
 
 function Editor({
   task,

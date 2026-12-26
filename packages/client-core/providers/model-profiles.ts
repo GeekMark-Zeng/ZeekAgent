@@ -65,6 +65,11 @@ export function replaceProfile(
       : [...models, saved],
   };
 }
+
+export function visibleModelRef(reference: unknown) {
+  return text(reference).replace(/^provider_[0-9a-f]{32}\//, "");
+}
+
 /** Map a saved selection to an option for display only. Provider names can
  * be encoded. The remainder, including a nested model ID, is opaque. */
 export function catalogModelRef(providers: RecordValue[], reference: unknown) {

@@ -39,7 +39,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-26 | 2b054d49254e |
 | [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-26 | 50b8cb9bb28b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | e902fb7a1f1d |
-| [Protect and recover data](guides/recovery.md) | current | 2026-12-26 | dcc9b48eae7c |
+| [Protect and recover data](guides/recovery.md) | current | 2026-12-26 | 14184c05926f |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-26 | 6df9d0bad7c3 |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-26 | 14cc47680103 |

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { visibleModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import { nameOf, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { compactRequirement } from "../../../../../packages/client-core/hyperagent/requirement-text";
 import { Button, Glyph, IconButton } from "../../../../../packages/design-system/ui";
@@ -121,14 +122,15 @@ function RecordedCoordinationSettings() {
     row.dispatch_enabled === false &&
     row.effective_model_ref === null;
   const model = reviewed && row.model_source === "explicit" && text(row.coordinator_model_ref);
+  const displayModel = visibleModelRef(model) || model;
   const inherited = reviewed && row.model_source === "user_default" && row.coordinator_model_ref === null;
   const fallback = !error && (!loaded || loading) ? "Loading…" : "Not reported";
   return (
     <dl className="history-settings history-coordinator" aria-label={t("Coordination settings")}>
       <div>
         <dt>{t("Saved coordination model")}</dt>
-        <dd>
-          {model ? <code data-no-i18n>{model}</code> : t(inherited ? "User default" : fallback)}
+        <dd data-tooltip={model && displayModel !== model ? model : undefined}>
+          {model ? <code data-no-i18n>{displayModel}</code> : t(inherited ? "User default" : fallback)}
         </dd>
       </div>
       {reviewed && (

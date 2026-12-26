@@ -39,7 +39,7 @@ reviewed: 2026-12-26
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 6b386c57ed9c |
 | [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 566c6c1d79bc |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-22 | f1a9b18e846b |
-| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-26 | 3d3f1b0d9c3d |
+| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-26 | c20c7d7f45b8 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-26 | 669e595dd397 |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-26 | e4091f55929b |

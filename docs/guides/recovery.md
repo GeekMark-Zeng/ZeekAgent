@@ -108,7 +108,7 @@ Review checks each recorded workspace against its original intake choice and rev
 
 **HyperAgent starts disabled on new profiles and imports from current-10 or current-11.** Profiles from current-12 through current-26 preserve the old implicit activation when the setting or its `enabled` field was absent. Automatic dispatch still requires an explicit grant. A saved disable takes priority over a remembered dispatch preference. Reading history never starts a job or retries an unknown effect.
 
-The **Read only** status has a tooltip with the service value `read_only_review`. Studio displays the saved coordinator selection without resolving credentials. After activation, an explicit model with a missing or replaced provider needs a deliberate reselection. Choose the intended provider in the coordination model menu before sending work.
+The **Read only** status has a tooltip with the service value `read_only_review`. Studio displays the saved coordinator selection without resolving credentials. When a generated provider ID is hidden, hover over the model to check the full reference. After activation, an explicit model with a missing or replaced provider needs a deliberate reselection. Choose the intended provider in the coordination model menu before sending work.
 
 ## Switch and roll back
 

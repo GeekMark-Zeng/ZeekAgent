@@ -122,6 +122,7 @@ it.each([
 
 it.each([
   ["explicit", "saved/worker", "saved/worker"],
+  ["explicit", "provider_0123456789abcdef0123456789abcdef/team/worker", "team/worker"],
   ["user_default", null, "User default"],
 ])("shows the %s coordinator setting even without recorded conversations", async (source, model, expected) => {
   start({
@@ -139,7 +140,9 @@ it.each([
   const status = await state.findByText("Read only");
   expect(status.getAttribute("data-tooltip")).toBe("read_only_review");
   expect(state.queryByText("read_only_review")).toBeNull();
-  expect(state.getByText("Saved coordination model").nextElementSibling?.textContent).toBe(expected);
+  const saved = state.getByText("Saved coordination model").nextElementSibling;
+  expect(saved?.textContent).toBe(expected);
+  if (model && model !== expected) expect(saved?.getAttribute("data-tooltip")).toBe(model);
   expect(state.queryByRole("button")).toBeNull();
   expect(bridge.request.mock.calls.every(([op]) => [
     "getHealth", "getCapabilities", "listSessions", "listMessages", "listHyperConversations", "getHyperAgent",
