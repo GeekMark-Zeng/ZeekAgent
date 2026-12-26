@@ -24,6 +24,10 @@ reviewed: 2026-12-26
 
 [CLI evidence](../../core/verification/native/src/cli.rs) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, local lists may grow through `+=`, `append` or `extend` with a literal sequence. A builder can iterate over `**options` with a single extension per iteration. Reflective access to local bindings invalidates this proof. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
 
+The [entry selector](../../core/verification/native/src/requirements.rs) can bind a named Python file or a single package with one `__main__.py`. A second package or an ambiguous file name prevents this inference. A stable alias of `sys.executable` and an in-snapshot ancestor of the test file can identify the same command. A rebound alias or a path above the captured root cannot.
+
+For [keyed retries](../../core/verification/native/src/requirements/retries.rs), the reviewer and the acceptance check use the same original requirement IDs. A neighboring conflict clause can supply the key condition within the same assignment. An explicit success-only policy limits this obligation. Otherwise a CLI needs two distinct test methods with at least two observed launches of the entry in each. Running the same method via a different discovery root counts once. The reviewer must still check the saved decision, conflicting content and absence of new effects after state changes. Counts alone cannot prove those results.
+
 On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This ties a short-lived launch to its test. Missing references remain gaps. A partial report preserves any outstanding independent review.
 
 ### When a test changes

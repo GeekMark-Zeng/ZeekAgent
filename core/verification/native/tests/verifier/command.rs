@@ -59,9 +59,8 @@ else:
     print(db.read_text())
 "#;
 
-fn package_restart(source: &str, adjust: impl FnOnce(&mut ProcessReceipt)) -> Assessment {
+fn package_evidence(source: &str, requirement: &str) -> (Plan, Facts, Value) {
     let (mut plan, mut facts, mut report) = execution();
-    let requirement = "The saved record survives a CLI restart.";
     plan.original.insert("message".into(), requirement.into());
     plan.passages[0].text = requirement.into();
     plan.passages[0].end = requirement.len();
@@ -89,6 +88,22 @@ fn package_restart(source: &str, adjust: impl FnOnce(&mut ProcessReceipt)) -> As
         facts.sources.insert(path.into(), content.into());
     }
     process.arguments["argv"] = json!(["-m", "unittest", "discover", "-s", "pkg/tests", "-v"]);
+    record_package_test(&plan, process, method);
+    facts
+        .action_digests
+        .insert(process.operation_id.clone(), process.action_digest());
+    report["dependency_paths"] = json!(process.input_paths);
+    let item = &mut report["acceptance_items"][0];
+    item["dependency_paths"] = json!(process.input_paths);
+    item["criterion_id"] = json!(plan.criteria[0].id);
+    item["requirement"] = json!(requirement);
+    item["scenario"]["assertions"][0]["test_path"] = json!(test);
+    item["scenario"]["assertions"][0]["test_name"] = json!(method);
+    (plan, facts, report)
+}
+
+fn record_package_test(plan: &Plan, process: &mut ProcessReceipt, method: &str) {
+    let entry = plan.cli_entry.as_deref().unwrap();
     process.arguments["input_paths"] = json!(process.input_paths);
     process.command_digest = digest(&process.arguments);
     process.input_digest = plan
@@ -107,18 +122,184 @@ fn package_restart(source: &str, adjust: impl FnOnce(&mut ProcessReceipt)) -> As
         stdout_digest: bytes_digest(b""),
         complete: true,
     };
-    adjust(process);
+}
+
+fn package_restart(source: &str, adjust: impl FnOnce(&mut ProcessReceipt)) -> Assessment {
+    let (plan, mut facts, report) =
+        package_evidence(source, "The saved record survives a CLI restart.");
+    adjust(&mut facts.processes[0]);
+    assess(&plan, &facts, report).unwrap()
+}
+
+fn qualified_rerun(directory: &str, class: &str) -> (Plan, Facts, Value) {
+    let body = PACKAGE.split_once("class Cases").unwrap().1;
+    let source = format!("{PACKAGE}\nclass Other{body}");
+    let (mut plan, mut facts, mut report) =
+        package_evidence(&source, "Handle idempotent retries using the same key.");
+    let module = format!("pkg.{directory}.test_cli");
+    let path = format!("pkg/{directory}/test_cli.py");
+    let name = format!("{module}.{class}.test_reopen");
+    let mut second = facts.processes[0].clone();
+    second.process_id = "p2".into();
+    second.operation_id = "op2".into();
+    second.sequence = 2;
+    second.arguments["argv"] = json!(["-m", "unittest", "-v", module]);
+    if directory != "tests" {
+        plan.snapshot
+            .manifest
+            .directories
+            .insert(format!("pkg/{directory}"));
+        plan.snapshot
+            .manifest
+            .files
+            .insert(path.clone(), FileVersion::new(source.as_bytes(), false));
+        facts.sources.insert(path.clone(), source);
+        plan.readable.insert(path.clone());
+        *second.input_paths.last_mut().unwrap() = path.clone();
+        report["dependency_paths"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!(path));
+    }
+    record_package_test(&plan, &mut second, &name);
+    facts.authorized.insert(second.operation_id.clone());
     facts
         .action_digests
-        .insert(process.operation_id.clone(), process.action_digest());
-    report["dependency_paths"] = json!(process.input_paths);
+        .insert(second.operation_id.clone(), second.action_digest());
+    facts.processes.push(second);
+    report["process_ids"] = json!(["p1", "p2"]);
+    let dependencies = report["dependency_paths"].clone();
     let item = &mut report["acceptance_items"][0];
-    item["dependency_paths"] = json!(process.input_paths);
-    item["criterion_id"] = json!(plan.criteria[0].id);
-    item["requirement"] = json!(requirement);
-    item["scenario"]["assertions"][0]["test_path"] = json!(test);
-    item["scenario"]["assertions"][0]["test_name"] = json!(method);
-    assess(&plan, &facts, report).unwrap()
+    item["dependency_paths"] = dependencies;
+    item["process_ids"] = json!(["p1", "p2"]);
+    item["scenario"]["assertions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"process_id":"p2","test_path":path,"test_name":name}));
+    (plan, facts, report)
+}
+
+#[test]
+fn rerunning_one_discovered_method_by_module_cannot_cover_both_keyed_retries() {
+    let (plan, facts, report) = qualified_rerun("tests", "Cases");
+    let result = assess(&plan, &facts, report).unwrap();
+    assert_eq!(result.items[0].assertions.len(), 1);
+    assert!(result.reasons().contains(&Issue::Duplicate));
+    assert!(result.reasons().contains(&Issue::Launch));
+}
+
+#[test]
+fn one_discovered_method_referenced_by_module_cannot_cover_two_dimensions() {
+    let (mut plan, facts, mut report) = qualified_rerun("tests", "Cases");
+    plan.criteria.clear();
+    let mut items = vec![];
+    for (i, key) in ["input_types", "entity_identity"].into_iter().enumerate() {
+        plan.coverage.push(Coverage {
+            id: key.into(),
+            requirement: key.into(),
+            browser_required: false,
+            inspection_allowed: false,
+        });
+        let mut item = report["acceptance_items"][0].clone();
+        item["coverage_id"] = json!(key);
+        item["process_ids"] = json!([item["process_ids"][i]]);
+        item["scenario"]["assertions"] = json!([item["scenario"]["assertions"][i]]);
+        items.push(item);
+    }
+    report["acceptance_items"] = json!(items);
+    let result = assess(&plan, &facts, report.clone()).unwrap();
+    assert!(result.reasons().contains(&Issue::Duplicate));
+    let archive = replay_coverage(&plan, &facts, report).unwrap();
+    assert_eq!(archive.passed(), 1);
+}
+
+#[test]
+fn separate_unittest_classes_and_files_with_the_same_method_still_count() {
+    for (directory, class) in [("tests", "Other"), ("checks", "Cases")] {
+        let (plan, facts, report) = qualified_rerun(directory, class);
+        let result = assess(&plan, &facts, report).unwrap();
+        assert_eq!(result.status, Status::Passed, "{:?}", result.reasons());
+        assert_eq!(result.items[0].assertions.len(), 2);
+    }
+}
+
+#[test]
+fn qualified_unittest_launches_still_require_the_name_from_that_process() {
+    let (plan, mut facts, report) = qualified_rerun("tests", "Other");
+    let catalog = AssertionCatalog::observe(&plan, &facts, true).available();
+    assert_eq!(catalog[0]["tests"], json!(["test_cli.Cases.test_reopen"]));
+    assert_eq!(
+        catalog[1]["tests"],
+        json!(["pkg.tests.test_cli.Other.test_reopen"])
+    );
+    let record = &mut facts.processes[1];
+    let ExecutionOutput::Command { stderr_digest, .. } = &record.output else {
+        unreachable!()
+    };
+    let wrong = launch_reference(
+        record,
+        stderr_digest,
+        "test_cli.Other.test_reopen",
+        "pkg/__main__.py",
+        2,
+    );
+    if let ExecutionOutput::Command { launch_refs, .. } = &mut record.output {
+        *launch_refs = [wrong].into();
+    }
+    let result = assess(&plan, &facts, report).unwrap();
+    assert_eq!(result.items[0].assertions.len(), 2);
+    assert!(result.reasons().contains(&Issue::Launch));
+}
+
+#[test]
+fn dotted_node_titles_do_not_have_unittest_discovery_aliases() {
+    let (mut plan, mut facts, mut report) = execution();
+    plan.criteria[0].kind = Kind::DataSemantics;
+    plan.cli_entry = None;
+    let path = "orders.test.js";
+    let names = ["save.same.key.retry", "reject.same.key.retry"];
+    let source = r#"const test = require('node:test');
+const assert = require('node:assert/strict');
+test('save.same.key.retry', () => assert.equal(new Set([1,1]).size, 1));
+test('reject.same.key.retry', () => assert.notEqual('old', 'new'));
+"#;
+    plan.readable.insert(path.into());
+    plan.snapshot
+        .manifest
+        .files
+        .insert(path.into(), FileVersion::new(source.as_bytes(), false));
+    facts.sources.insert(path.into(), source.into());
+    let record = &mut facts.processes[0];
+    record.arguments = json!({"program":"node","argv":["--test",path],"input_paths":[path]});
+    record.command_digest = digest(&record.arguments);
+    record.input_paths = vec![path.into()];
+    record.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&record.input_paths)
+        .unwrap()
+        .digest();
+    let stdout = format!("ok 1 - {}\nok 2 - {}\n", names[0], names[1]);
+    record.output = ExecutionOutput::Command {
+        stdout_digest: bytes_digest(stdout.as_bytes()),
+        stdout,
+        stderr: String::new(),
+        stderr_digest: bytes_digest(b""),
+        complete: true,
+        launch_refs: Default::default(),
+    };
+    facts
+        .action_digests
+        .insert(record.operation_id.clone(), record.action_digest());
+    report["dependency_paths"] = json!([path]);
+    let item = &mut report["acceptance_items"][0];
+    item["dependency_paths"] = json!([path]);
+    item["scenario"]["assertions"] = json!(names.map(|name| json!({
+        "process_id":"p1","test_path":path,"test_name":name
+    })));
+    let result = assess(&plan, &facts, report).unwrap();
+    assert_eq!(result.status, Status::Passed, "{:?}", result.reasons());
+    assert_eq!(result.items[0].assertions.len(), 2);
 }
 
 #[test]

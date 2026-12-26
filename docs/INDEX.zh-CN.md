@@ -26,7 +26,7 @@ reviewed: 2026-12-26
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-22 | 5fc67c38d8d9 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-22 | d2527e89694b |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-22 | f1b58ceb68cb |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | 90116a41da8f |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | 9167417b72d4 |
 
 ## guides
 
@@ -92,5 +92,5 @@ reviewed: 2026-12-26
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-26 | e4b24c1c969d |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 3e8caf0b3a96 |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | a54baebc3645 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

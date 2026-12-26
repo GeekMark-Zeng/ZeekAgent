@@ -203,6 +203,7 @@ pub struct NamedTest {
 #[derive(Default)]
 pub struct TestIndex {
     names: BTreeMap<(String, String), Option<NamedTest>>,
+    unittest: bool,
 }
 
 impl TestIndex {
@@ -210,6 +211,20 @@ impl TestIndex {
         self.names
             .get(&(path.to_owned(), name.to_owned()))?
             .as_ref()
+    }
+
+    /// The file is already part of the witness. Strip only the unittest
+    /// package prefix that depends on the discovery root. Receipt checks,
+    /// measurement selectors and public references use the full spelling.
+    pub(crate) fn witness_name<'a>(&self, test: &'a NamedTest) -> &'a str {
+        let name = test.canonical.as_str();
+        if self.unittest
+            && let Some((prefix, _)) = name.rmatch_indices('.').nth(2)
+        {
+            &name[prefix + 1..]
+        } else {
+            name
+        }
     }
 
     pub(crate) fn sources(&self) -> impl Iterator<Item = (&str, &str)> {
@@ -260,6 +275,7 @@ impl TestIndex {
             result.observe_node(record, manifest, facts, stdout);
             return result;
         }
+        result.unittest = true;
         let shadows = module_shadows(manifest.files.keys().map(String::as_str));
         let mut modules: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for path in manifest.files.keys() {

@@ -7,6 +7,8 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
+mod retries;
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Requirements {
@@ -194,23 +196,41 @@ impl Requirements {
             return Ok(());
         }
         let data = self.original.values().any(|s| DATA.is_match(s));
+        let retries = retries::required(&self.passages);
         for p in &self.passages {
             if !p.requires_execution {
                 continue;
             }
             let persistent = RESTART.is_match(&p.text);
-            if persistent
-                && !self
+            if !persistent && retries.is_empty() {
+                continue;
+            }
+            let id = p.criterion_id();
+            let retry = retries.contains(&id);
+            if !persistent && !retry {
+                continue;
+            }
+            if let Some(c) = self.criteria.iter_mut().find(|c| c.id == id) {
+                if c.requirement != p.text
+                    || retry
+                        && (!matches!(c.kind, Kind::Behavior | Kind::Editing | Kind::Transaction)
+                            || c.viewport != Viewport::Any)
+                {
+                    return Err(Error::Plan);
+                }
+                c.persistent |= persistent;
+            } else if retry
+                || !self
                     .criteria
                     .iter()
                     .any(|c| c.requirement == p.text && c.persistent)
             {
                 self.criteria.push(Criterion {
-                    id: p.criterion_id(),
+                    id,
                     requirement: p.text.clone(),
                     kind: Kind::Behavior,
                     viewport: Viewport::Any,
-                    persistent: true,
+                    persistent,
                 });
             }
         }
@@ -370,39 +390,150 @@ impl Requirements {
         execution_requested(&instruction_text(text))
     }
 
+    /// Select from the original assignment and frozen changes only. A CLI
+    /// witness must never substitute for browser evidence on a mixed project.
     pub fn select_entry(&mut self, changed: &BTreeSet<String>) {
         if !self.requires_process || self.cli_entry.is_some() {
             return;
         }
         static CLI: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"(?i)\bcli\b|command[ -]line|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165")
-                .unwrap()
+            Regex::new(
+                r"(?i)\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165",
+            )
+            .unwrap()
         });
-        if !self.original.values().any(|s| CLI.is_match(s)) {
+        static PYTHON: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"(?i)\.py(?:$|[^a-z0-9_])").unwrap());
+        // A specified entry may predate the current edits. Its presence in
+        // the authorized snapshot and launch records is checked separately.
+        let Some(entries) = self
+            .original
+            .values()
+            .flat_map(|s| named_entries(s))
+            .collect::<Option<BTreeSet<_>>>()
+        else {
+            return;
+        };
+        let named = entries.first().copied();
+        if entries.len() > 1
+            || self.original.values().any(|text| requests_ui(text, named))
+            || changed.iter().any(|path| {
+                path.rsplit_once('.').is_some_and(|(_, ext)| {
+                    matches!(
+                        ext.to_ascii_lowercase().as_str(),
+                        "html" | "htm" | "jsx" | "tsx" | "vue" | "svelte"
+                    )
+                })
+            })
+        {
+            return;
+        }
+        if let Some(name) = named {
+            // A bare name does not choose between two packages. Preserve the
+            // actual relative path when the frozen changes identify one file.
+            let mut matching = changed
+                .iter()
+                .filter(|path| path.rsplit('/').next() == Some(name));
+            let entry = matching.next().map_or(name, String::as_str);
+            if matching.next().is_none() && product_source(entry) && name != "__init__.py" {
+                self.cli_entry = Some(entry.to_owned());
+            }
+            return;
+        }
+        if !self.original.values().any(|text| CLI.is_match(text))
+            || self.original.values().any(|text| PYTHON.is_match(text))
+        {
             return;
         }
         let candidates = changed
             .iter()
-            .filter(|p| {
-                let name = p.rsplit('/').next().unwrap_or_default();
-                name.ends_with(".py")
-                    && !name.starts_with("test_")
-                    && !name.ends_with("_test.py")
-                    && name != "__init__.py"
-                    && !p.contains("/tests/")
-            })
+            .map(String::as_str)
+            .filter(|path| product_source(path))
             .collect::<Vec<_>>();
-        let selected: Vec<_> = candidates
+        // An initializer identifies a package boundary but is not an entry point.
+        if let [entry] = candidates.as_slice()
+            && entry.rsplit('/').next() != Some("__init__.py")
+        {
+            self.cli_entry = Some((*entry).to_owned());
+            return;
+        }
+        // A trailing separator matters here: pkg-old/ is not part of pkg/.
+        let mut mains = candidates
             .iter()
-            .filter(|path| {
-                let name = path.rsplit('/').next().unwrap_or_default();
-                self.original.values().any(|s| s.contains(name))
-            })
             .copied()
-            .collect();
-        self.cli_entry = match (selected.as_slice(), candidates.as_slice()) {
-            ([key], _) | (_, [key]) => Some((*key).clone()),
-            _ => None,
-        };
+            .filter(|path| path.rsplit('/').next() == Some("__main__.py"));
+        if let Some(main) = mains.next()
+            && mains.next().is_none()
+            && let Some(root) = main.strip_suffix("__main__.py")
+            && candidates.iter().all(|path| path.starts_with(root))
+        {
+            self.cli_entry = Some(main.to_owned());
+        }
     }
+}
+
+fn product_source(path: &str) -> bool {
+    path.ends_with(".py") && !crate::regression::test_source(path)
+}
+
+fn requests_ui(text: &str, named: Option<&str>) -> bool {
+    static UI: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)\b(?:browser(?: UI)?|web[ -]?page|html|desktop UI|front[- ]end|web UI)\b|",
+            r"\u6d4f\u89c8\u5668(?:\u754c\u9762)?|\u7f51\u9875|\u56fe\u5f62\u754c\u9762"
+        ))
+        .unwrap()
+    });
+    static EXCLUDED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)(?:\b(?:no|without|no need for|(?:do not|don't|never|must not) ",
+            r"(?:add|build|create|implement|include|provide|require|need))\s+(?:(?:an?|any|the)\s+)?|",
+            r"(?:\u65e0\u9700|\u4e0d(?:\u9700\u8981|\u8981\u6c42|\u7528|\u8981)|\u7981\u6b62)",
+            r"\s*(?:\u6dfb\u52a0|\u5f00\u53d1|\u5b9e\u73b0|\u63d0\u4f9b|\u5305\u542b|\u521b\u5efa)?\s*)$"
+        ))
+        .unwrap()
+    });
+    static NOT_REQUIRED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^\s+(?:is|are) not (?:needed|required|requested)\b").unwrap()
+    });
+    static PAGE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?i)[\x60'"]?[a-z0-9_./\\~-]+\.(?:html?|jsx|tsx|vue|svelte)\b"#).unwrap()
+    });
+    // Negation applies to that mention alone, never a later one.
+    let requested = |source: &str, pattern: &Regex| {
+        pattern.find_iter(source).any(|mention| {
+            !EXCLUDED.is_match(&source[..mention.start()])
+                && !NOT_REQUIRED.is_match(&source[mention.end()..])
+        })
+    };
+    // Keep page deliverables visible before masking file names. The entry
+    // may contain non-ASCII words outside the general path token grammar.
+    if requested(text, &PAGE) {
+        return true;
+    }
+    let masked = named.map(|name| text.replace(name, " <path> "));
+    requested(&instruction_text(masked.as_deref().unwrap_or(text)), &UI)
+}
+
+// A malformed named entry must not fall back to the only edited script.
+fn named_entries(text: &str) -> impl Iterator<Item = Option<&str>> {
+    static NAMED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)(?:(?:^|[^a-z0-9_])(?:cli|command[- ]line (?:tool|program|utility))",
+            r"\s+(?:(?:in|named)\s+)?|",
+            r"\u547d\u4ee4\u884c(?:\u7a0b\u5e8f|\u5de5\u5177|\u811a\u672c)?",
+            r"(?:\s*(?:\u547d\u540d\u4e3a|\u540d\u4e3a|\u5165\u53e3\u4e3a)\s*|\s+))",
+            r#"[\x60'"\u201c\u300c]?([\p{Han}a-z0-9_-]+\.py)"#
+        ))
+        .unwrap()
+    });
+    static CONTINUED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\w./\\-]").unwrap());
+    NAMED.captures_iter(text).map(|found| {
+        let name = found.get(1)?;
+        let rest = &text[name.end()..];
+        let terminator = rest
+            .strip_prefix('.')
+            .is_some_and(|tail| tail.chars().next().is_none_or(char::is_whitespace));
+        (terminator || !CONTINUED.is_match(rest)).then_some(name.as_str())
+    })
 }

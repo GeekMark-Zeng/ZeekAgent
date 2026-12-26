@@ -59,6 +59,21 @@ pub(super) fn request(
         "entry":plan.cli_entry,"post_recovery_write":plan.post_recovery_write,
         "policy":plan.strategy,
     });
+    let retries = plan.keyed_retries();
+    if !retries.is_empty() {
+        let mut rule = json!({
+            "criteria":retries, "minimum_distinct_assertions":2,
+            "cases":["retry after success", "retry after business refusal"],
+            "verify":concat!(
+                "Change state and replay matching and conflicting payloads. Check the decision and absence of ",
+                "new effects. A rolled-back storage fault is not a business refusal."
+            )
+        });
+        if plan.cli_entry.is_some() {
+            rule["minimum_cli_launches_per_method"] = json!(2);
+        }
+        description["keyed_retries"] = rule;
+    }
     let changes = plan.regression_obligations();
     let removals = plan.removed_files();
     if !removals.is_empty() {

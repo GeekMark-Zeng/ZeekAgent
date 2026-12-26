@@ -1,0 +1,251 @@
+//! Bind CLI evidence to the original instruction and the captured change set.
+use zeekagent_verification::Requirements;
+
+fn entry(text: &str, changed: &[&str]) -> Option<String> {
+    let mut requirements = Requirements::for_turn("message", text, "workspace", true).unwrap();
+    requirements.select_entry(&changed.iter().map(|path| (*path).to_owned()).collect());
+    requirements.cli_entry
+}
+
+#[test]
+fn one_package_main_owns_the_cli_even_when_the_logic_is_split_across_modules() {
+    let files = [
+        "pkg/__init__.py",
+        "pkg/__main__.py",
+        "pkg/cli.py",
+        "pkg/storage/ledger.py",
+        "pkg/tests/test_restart.py",
+    ];
+    assert_eq!(
+        entry("Build a CLI and check state after a restart.", &files).as_deref(),
+        Some("pkg/__main__.py")
+    );
+}
+
+#[test]
+fn a_package_entry_cannot_claim_another_python_project_or_a_second_main() {
+    for other in [
+        "pkg-old/tool.py",
+        "other/cli.py",
+        "other/__init__.py",
+        "pkg/sub/__main__.py",
+    ] {
+        let files = ["pkg/__main__.py", "pkg/logic.py", other];
+        assert_eq!(entry("Build a CLI.", &files), None, "{other}");
+    }
+}
+
+#[test]
+fn an_unnamed_cli_ignores_test_sources_outside_the_product_tree() {
+    let files = [
+        "ledger/booking.py",
+        "test_booking.py",
+        "tests.py",
+        "specs/client.py",
+        "e2e/recovery.py",
+        "ledger/validation_spec.py",
+    ];
+    assert_eq!(
+        entry(
+            "\u{4ea4}\u{4ed8}\u{547d}\u{4ee4}\u{884c}\u{7a0b}\u{5e8f}",
+            &files
+        )
+        .as_deref(),
+        Some("ledger/booking.py")
+    );
+}
+
+#[test]
+fn browser_work_cannot_be_certified_as_a_python_only_cli() {
+    assert_eq!(entry("Build a CLI and a browser UI.", &["book.py"]), None);
+    for page in ["web/index.html", "web/page.tsx", "web/controls.Vue"] {
+        assert_eq!(entry("Build a CLI.", &["book.py", page]), None, "{page}");
+    }
+}
+
+#[test]
+fn a_named_existing_cli_is_not_replaced_by_the_only_changed_helper() {
+    for task in [
+        "Check the inventory CLI journal.py after restart.",
+        "Test the command-line program named 'journal.py' again.",
+        "Test the command line utility in journal.py after a restart.",
+    ] {
+        assert_eq!(
+            entry(task, &["ledger.py", "test_journal.py"]).as_deref(),
+            Some("journal.py"),
+            "{task}"
+        );
+    }
+}
+
+#[test]
+fn multiple_named_entries_cannot_be_resolved_by_a_single_changed_file() {
+    assert_eq!(
+        entry("Run CLI book.py and CLI cancel.py together.", &["book.py"]),
+        None
+    );
+}
+
+#[test]
+fn an_incidental_python_reference_is_not_an_implicit_cli_assignment() {
+    for task in [
+        "Build a CLI to run scripts/other.py.",
+        "Run helpers.py while checking the CLI.",
+        "Build a CLI from the contents of book.py.bak.",
+    ] {
+        assert_eq!(entry(task, &["book.py"]), None, "{task}");
+    }
+}
+
+#[test]
+fn an_ambiguous_or_non_executable_change_does_not_define_an_entry() {
+    for paths in [
+        &["book.py", "logic.py"][..],
+        &["pkg/__init__.py"],
+        &["test_cli.py"],
+    ] {
+        assert_eq!(entry("Build a CLI.", paths), None);
+    }
+    assert_eq!(entry("Build a scheduler.", &["book.py"]), None);
+}
+
+#[test]
+fn a_test_or_package_initializer_cannot_become_the_cli_by_name() {
+    for name in ["test_booking.py", "__init__.py"] {
+        let text = format!("Build the CLI {name} for inventory.");
+        assert_eq!(entry(&text, &[name]), None);
+    }
+}
+
+#[test]
+fn a_named_entry_does_not_start_an_execution_requirement() {
+    let mut requirements =
+        Requirements::for_turn("message", "Describe CLI book.py only.", "workspace", false)
+            .unwrap();
+    requirements.select_entry(&["book.py".to_owned()].into());
+    assert_eq!(requirements.cli_entry, None);
+    assert!(!requirements.requires_process);
+}
+
+#[test]
+fn a_frozen_entry_survives_additional_changes_during_repair() {
+    let mut requirements =
+        Requirements::for_turn("message", "Build a Python CLI.", "workspace", true).unwrap();
+    requirements.select_entry(&["pkg/book.py".to_owned()].into());
+    requirements.select_entry(&["pkg/other.py".to_owned()].into());
+    assert_eq!(requirements.cli_entry.as_deref(), Some("pkg/book.py"));
+}
+
+#[test]
+fn a_sentence_terminator_does_not_hide_an_explicit_entry() {
+    for text in [
+        "Build a CLI in book.py. Verify state after restart.",
+        "Build a command-line utility named book.py.",
+        "\u{4ea4}\u{4ed8}\u{547d}\u{4ee4}\u{884c}\u{7a0b}\u{5e8f} book.py\u{3002}",
+    ] {
+        assert_eq!(
+            entry(text, &["book.py", "logic.py"]).as_deref(),
+            Some("book.py"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_python_extension_inside_a_longer_name_or_a_directory_is_not_an_entry() {
+    for suffix in [".bak", "/run.py", "\\run.py", "-backup", "_copy"] {
+        let text = format!("Build a CLI in book.py{suffix}. Verify state after restart.");
+        assert_eq!(entry(&text, &["book.py"]), None, "{suffix}");
+    }
+}
+
+#[test]
+fn a_browser_named_python_file_is_not_an_interface_request() {
+    for text in [
+        "Build a CLI named browser.py for bookmarks. Verify state after restart.",
+        "Build a CLI in 'browser.py' for bookmarks.",
+        concat!(
+            "\u{547d}\u{4ee4}\u{884c}\u{5de5}\u{5177}\u{547d}\u{540d}\u{4e3a}",
+            " browser.py\u{3002}"
+        ),
+    ] {
+        assert_eq!(
+            entry(text, &["browser.py"]).as_deref(),
+            Some("browser.py"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_quoted_chinese_script_name_can_contain_interface_words() {
+    let task = concat!(
+        "\u{547d}\u{4ee4}\u{884c}\u{5de5}\u{5177}\u{540d}\u{4e3a}",
+        "\u{201c}\u{6d4f}\u{89c8}\u{5668}.py\u{201d}\u{3002}"
+    );
+    let script = "pkg/\u{6d4f}\u{89c8}\u{5668}.py";
+    assert_eq!(entry(task, &[script]).as_deref(), Some(script));
+}
+
+#[test]
+fn explicitly_excluded_interfaces_leave_cli_launch_checks_in_force() {
+    for text in [
+        "Build a CLI named book.py for orders. Do not add a browser UI. Verify it after restart.",
+        "Build a CLI without a browser UI.",
+        "Build a CLI. No web UI is required.",
+        "Build a CLI. The browser UI is not required.",
+        "Build a CLI. Do not add an index.html page.",
+        concat!(
+            "\u{5b9e}\u{73b0}\u{547d}\u{4ee4}\u{884c}\u{7a0b}\u{5e8f}\u{ff0c}",
+            "\u{4e0d}\u{8981}\u{6dfb}\u{52a0}\u{6d4f}\u{89c8}\u{5668}\u{754c}\u{9762}\u{3002}"
+        ),
+        "\u{547d}\u{4ee4}\u{884c}\u{7a0b}\u{5e8f}\u{ff0c}\u{65e0}\u{9700}\u{7f51}\u{9875}\u{3002}",
+    ] {
+        assert_eq!(
+            entry(text, &["book.py"]).as_deref(),
+            Some("book.py"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_real_ui_request_or_file_still_blocks_cli_substitution() {
+    for text in [
+        "Build a CLI named browser.py and verify it in the browser.",
+        "Build a CLI. Do not skip browser verification.",
+        "Build a CLI without a browser UI, but add a desktop UI.",
+        "Build a CLI named book.py. Create index.html as well.",
+        "\u{547d}\u{4ee4}\u{884c}\u{548c}\u{7f51}\u{9875}\u{90fd}\u{8981}\u{3002}",
+    ] {
+        assert_eq!(entry(text, &["browser.py"]), None, "{text}");
+    }
+    assert_eq!(
+        entry(
+            "Build a CLI without a browser UI.",
+            &["book.py", "page.html"]
+        ),
+        None
+    );
+}
+
+#[test]
+fn a_unique_named_script_keeps_its_actual_package_path() {
+    let text = "Build a CLI named book.py for inventory.";
+    assert_eq!(
+        entry(text, &["pkg/book.py", "pkg/logic.py"]).as_deref(),
+        Some("pkg/book.py")
+    );
+}
+
+#[test]
+fn a_basename_cannot_choose_between_packages_or_promote_a_test_script() {
+    let text = "Build a CLI named book.py for inventory.";
+    for files in [
+        &["one/book.py", "two/book.py"][..],
+        &["book.py", "one/book.py"],
+        &["tests/book.py"],
+    ] {
+        assert_eq!(entry(text, files), None, "{files:?}");
+    }
+}

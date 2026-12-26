@@ -269,7 +269,7 @@ fn grouped<'a>(
         {
             let witness = Witness::Method {
                 path: path.into(),
-                name: test.canonical.clone(),
+                name: proof.witness_name(test).into(),
             };
             row.assertions.insert(witness.clone());
             let count = launches.entry(witness).or_insert(0u8);
@@ -300,27 +300,6 @@ fn touch(c: &Criterion) -> bool {
                 .any(|found| !EXCLUDED.is_match(&c.requirement[..found.start()]))
 }
 
-fn same_key(c: &Criterion) -> bool {
-    static KEY: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
-        r"(?i)\b(?:same|reused|idempotency)[ -]key\b|\u540c(?:\u4e00|\u6837\u7684?)?\u952e|\u5e42\u7b49\u952e"
-    ).unwrap()
-    });
-    static REPEAT: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)\bidempoten(?:t|cy)\b|\u5e42\u7b49").unwrap());
-    static SUCCESS: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(concat!(
-        r"(?i)\bonly (?:on |for )?success(?:ful)?\b|\bsuccessful (?:requests?|operations?) only\b",
-        r"|(?:\u4ec5|\u53ea).{0,8}\u6210\u529f|\u5931\u8d25.{0,6}\u4e0d\u5360\u7528"
-    )).unwrap()
-    });
-    matches!(c.kind, Kind::Behavior | Kind::Editing | Kind::Transaction)
-        && c.viewport == Viewport::Any
-        && KEY.is_match(&c.requirement)
-        && REPEAT.is_match(&c.requirement)
-        && !SUCCESS.is_match(&c.requirement)
-}
-
 fn restart(c: &Criterion) -> bool {
     static HINT: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
@@ -338,6 +317,7 @@ fn restart(c: &Criterion) -> bool {
 struct Evidence<'a, 'b> {
     plan: &'a Plan,
     index: &'a Index<'b>,
+    keyed_retries: BTreeSet<String>,
     pages: Option<&'a Pages<'b>>,
 }
 
@@ -462,7 +442,7 @@ impl Evidence<'_, '_> {
             return;
         }
         let tapped = touch(c);
-        let repeated = same_key(c);
+        let repeated = self.keyed_retries.contains(&c.id);
         if (c.kind == Kind::DataSemantics
             || repeated
             || c.persistent && (tapped || c.viewport != Viewport::Any))
@@ -584,6 +564,7 @@ fn evaluate(
         .collect::<Vec<_>>();
     let index = Index::build(plan, facts, &ids);
     let gate = Evidence {
+        keyed_retries: plan.keyed_retries(),
         plan,
         index: &index,
         pages,
