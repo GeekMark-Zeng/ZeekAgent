@@ -118,7 +118,7 @@ $operatorName = Read-Host 'Operator'
   --legacy-program $legacy --service-program $server --operator $operatorName --review-sha256 $review
 ~~~
 
-另存 `binding_sha256`。入口的 `restore.pending.json` 此时承载 `zeekagent.retired-writer.v1` 标记，防止旧服务取得写入权。**不要用旧版 `recover` 处理该标记。** 准备中断时先检查登记，仅可用完全相同的材料重做同一项准备。
+另存完整结果，包括 `binding_sha256`、`manifest_sha256`、`source_epoch_sha256`、`target_epoch_sha256` 和 `server_sha256`。入口的 `restore.pending.json` 此时承载 `zeekagent.retired-writer.v1` 标记，防止旧服务取得写入权。**不要用旧版 `recover` 处理该标记。** 准备中断时先检查登记，仅可用完全相同的材料重做同一项准备。
 
 ~~~powershell
 $binding = Read-Host 'Saved binding_sha256'
@@ -152,6 +152,40 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 | 正式结束观察 | `& $migrate cutover-complete @pair` 永久关闭自动回退，旧写入者继续停用。此后可以更新程序。Studio 和独立外部服务重启时仍会核对原目录身份和停用标记，必须保留两者。 |
 
 `npm run prepare:sidecar` 会在替换前检查默认目录和当前指定的隔离目录。替换中断时保留 `core-runtime.swap`，停服后重跑装配命令。保留用户备份和不明副本，只有全部核验通过且不再依赖回退时才清理明确废弃的临时副本。
+
+### 观察期内核准修复版
+
+仅在已有 `first_write`、观察尚未结束且当前原生程序需要修复时使用此路径。保持两端停服，保留两代数据、所有未决效果、原冷备和旧版程序。在独立位置准备经过核验、适用于同一数据库版本的修复构建。将另存的切换记录与 `cutover-status` 核对，并从独立核准的发布材料取得修复版服务程序的小写 SHA-256。
+
+~~~powershell
+$repairRuntime = Read-Host 'Approved repair runtime directory'
+$migrate = Join-Path $repairRuntime 'zeekagent-migrate.exe'
+$repairServer = Join-Path $repairRuntime 'zeekagent-server.exe'
+$repair = @(
+  '--target', $candidate,
+  '--binding-sha256', (Read-Host 'Saved current binding_sha256'),
+  '--manifest-sha256', (Read-Host 'Saved manifest_sha256'),
+  '--source-epoch-sha256', (Read-Host 'Saved source_epoch_sha256'),
+  '--target-epoch-sha256', (Read-Host 'Saved target_epoch_sha256'),
+  '--current-server-sha256', (Read-Host 'Saved current server_sha256'),
+  '--service-program', $repairServer,
+  '--service-sha256', (Read-Host 'Independently approved replacement server SHA-256'),
+  '--operator', (Read-Host 'Operator')
+)
+& $migrate cutover-rebind @repair
+if ($LASTEXITCODE -ne 0) { throw 'Rebinding failed' }
+& $migrate cutover-status --target $candidate
+~~~
+
+登记后仍处于 `held`。核对 `repairs`、`first_write` 和 `first_effect`。原停用标记仍对应 `owner_binding_sha256`，另存新的 `binding_sha256` 供后续维护使用。若中断，先查状态，在仍处于停服状态时用原参数重试同一条命令。旧摘要无法恢复另一构建。若来源记录、凭据、备份或目录身份无法核实，保持停服。
+
+~~~powershell
+$binding = Read-Host 'Newly verified binding_sha256'
+$pair = @('--target', $candidate, '--binding-sha256', $binding)
+& $migrate cutover-resume @pair
+~~~
+
+确认 `active` 后只启动已核准的修复版。它继续使用同一原生库，未决效果仍需逐项核实，原服务的回退屏障继续生效。
 
 ## 备份和恢复原生库
 

@@ -142,7 +142,7 @@ fn inspect_replacement(source: &Path, runtime: &Path) -> Result<()> {
             Ok(())
         };
     }
-    let _marker = files::marker(source, &state.digest, false)?;
+    let _marker = files::marker(source, state.programs.owner(), false)?;
     if state.closed && state.phase == "active" {
         return Ok(());
     }

@@ -4,10 +4,12 @@
 //! are bound before activation. This module never launches another process.
 mod files;
 mod monitor;
+mod repair;
 mod studio;
 mod workspaces;
 pub(super) use files::{identity as file_identity, marker as fence, pinned as pin_database};
 pub(crate) use monitor::{attach, install};
+pub use repair::{Rebind, rebind};
 pub use studio::check_runtime_update;
 pub(crate) use studio::claim_service;
 pub(crate) use workspaces::{
@@ -81,6 +83,7 @@ struct Pair {
 struct State {
     pair: Pair,
     digest: String,
+    programs: repair::Programs,
     phase: String,
     write: Option<String>,
     effect: Option<String>,
@@ -133,9 +136,8 @@ fn registered(db: &Connection) -> Result<Option<State>> {
     };
     let encoded: String = row.get(0)?;
     let digest: String = row.get(1)?;
-    let pair: Pair = serde_json::from_value(super::parse(&encoded)?)?;
-    if hash(&encoded) != digest
-        || pair.format != "zeekagent.cutover.v1"
+    let (pair, programs) = repair::Programs::decode(encoded, &digest)?;
+    if pair.format != "zeekagent.cutover.v1"
         || pair.target_revision != profile::REVISION
         || pair.legacy.path == pair.native.path
         || pair.original.path != pair.legacy.path.join("zeek.db")
@@ -146,6 +148,7 @@ fn registered(db: &Connection) -> Result<Option<State>> {
     let mut state = State {
         pair,
         digest,
+        programs,
         phase: row.get(2)?,
         write: row.get(3)?,
         effect: row.get(4)?,
@@ -169,9 +172,10 @@ fn validate_log(db: &Connection, state: &State) -> Result<&'static str> {
     let mut closed = false;
     let mut transfer_stage = "review";
     let mut n = 0i64;
+    let mut generation = 0;
     while let Some(event) = rows.next()? {
         n += 1;
-        if event.get::<_, i64>(0)? != n || event.get::<_, String>(2)? != state.digest {
+        if event.get::<_, i64>(0)? != n {
             return Err(changed());
         }
         let next: String = event.get(1)?;
@@ -182,6 +186,10 @@ fn validate_log(db: &Connection, state: &State) -> Result<&'static str> {
             ("", "prepared", "offline_pair_verified")
             | ("prepared", "verified", "read_only_review_passed") => {}
             ("verified", "active", "generation_admitted") => transfer_stage = "activated",
+            ("active" | "held", "held", repair::REBIND) if state.write.is_some() => {
+                state.programs.check_barriers(generation, state)?;
+                generation += 1;
+            }
             ("held", "active", "operator_resumed_native_recovery")
             | ("active", "held", "new_write_or_effect")
                 if state.write.is_some() => {}
@@ -194,9 +202,13 @@ fn validate_log(db: &Connection, state: &State) -> Result<&'static str> {
             | ("active", "active", "observation_complete") => closed = true,
             _ => return Err(changed()),
         }
+        if event.get::<_, String>(2)? != state.programs.digest(generation)? {
+            return Err(changed());
+        }
         previous = next;
     }
     if previous != state.phase
+        || state.programs.digest(generation)? != state.digest
         || closed != state.closed
         || state.effect.is_some() && state.write.is_none()
         || state.write.is_some()
@@ -252,13 +264,12 @@ fn summary(db: &Connection) -> Result<Value> {
     let state = registered(db)?.ok_or_else(changed)?;
     let pair = &state.pair;
     let mut events = db.prepare_cached(
-        "SELECT phase,occurred_at,reason FROM zeek_cutover_history
-        WHERE binding_digest=? ORDER BY sequence",
+        "SELECT phase,occurred_at,reason FROM zeek_cutover_history ORDER BY sequence",
     )?;
-    let actions=events.query_map([&state.digest],|r|Ok(json!({
+    let actions=events.query_map([],|r|Ok(json!({
         "stage":r.get::<_,String>(0)?,"at":r.get::<_,String>(1)?,"reason":r.get::<_,String>(2)?
     })))?.collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(json!({
+    let mut report = json!({
         "stage":state.phase,"binding_sha256":state.digest,
         "source_revision":pair.source_revision,"target_revision":pair.target_revision,
         "legacy_sha256":pair.previous.sha256,"server_sha256":pair.service.sha256,
@@ -269,7 +280,9 @@ fn summary(db: &Connection) -> Result<Value> {
         "first_effect":state.effect.as_deref().map(super::parse).transpose()?,
         "rollback_barrier":state.write.is_some()||state.effect.is_some()||state.closed||state.phase=="held",
         "log":actions,
-    }))
+    });
+    state.programs.describe(&mut report);
+    Ok(report)
 }
 
 fn current(db: &Connection, root: &Path, digest: &str) -> Result<State> {
@@ -459,7 +472,7 @@ fn approve(target: &Path, digest: &str, activate: bool) -> Result<Value> {
     {
         return Err(changed());
     }
-    let _guards = files::check(&state.pair, digest, true)?;
+    let _guards = files::check(&state.pair, state.programs.owner(), true)?;
     crate::providers::verify_history_credentials(&db)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     check_profile(&tx, &profile.root, &state.pair, None)?;
@@ -584,10 +597,13 @@ pub fn resume(target: &Path, digest: &str) -> Result<Value> {
     if state.phase != "held" || state.closed || state.write.is_none() && state.effect.is_none() {
         return Err(changed());
     }
-    let _guards = files::check(&state.pair, digest, true)?;
+    let _guards = files::check(&state.pair, state.programs.owner(), true)?;
     crate::providers::verify_history_credentials(&db)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     review::integrity(&tx)?;
+    if state.programs.repaired() {
+        repair::verify_source(&tx, &state.pair)?;
+    }
     if tx.execute(
         "UPDATE zeek_cutover SET phase='active' WHERE id=1 AND phase='held' AND digest=?",
         [digest],
@@ -608,7 +624,7 @@ pub fn complete(target: &Path, digest: &str) -> Result<Value> {
     if state.phase != "active" || state.closed {
         return Err(changed());
     }
-    let _guards = files::check(&state.pair, digest, true)?;
+    let _guards = files::check(&state.pair, state.programs.owner(), true)?;
     crate::providers::verify_history_credentials(&db)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     review::integrity(&tx)?;

@@ -3,7 +3,12 @@ use super::*;
 
 const CREDENTIAL: &str = "ZEEK_TEST_COLD_CATALOG_KEY";
 
-fn invoke(e: &Exercise, verb: &str, binding: Option<&str>, present: bool) -> std::process::Output {
+pub(super) fn invoke(
+    e: &Exercise,
+    verb: &str,
+    binding: Option<&str>,
+    present: bool,
+) -> std::process::Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_zeekagent-migrate"));
     cmd.arg(verb).arg("--target").arg(&e.case.target);
     if let Some(digest) = binding {

@@ -118,7 +118,7 @@ $operatorName = Read-Host 'Operator'
   --legacy-program $legacy --service-program $server --operator $operatorName --review-sha256 $review
 ~~~
 
-Save `binding_sha256` independently. The entry's `restore.pending.json` now carries a `zeekagent.retired-writer.v1` marker to fence the legacy writer. **Never run legacy `recover` against this marker.** If preparation was interrupted, check the registration first. Only an identical repeat of the same preparation can repair a missing guard.
+Save the complete result independently, including `binding_sha256`, `manifest_sha256`, `source_epoch_sha256`, `target_epoch_sha256` and `server_sha256`. The entry's `restore.pending.json` now carries a `zeekagent.retired-writer.v1` marker to fence the legacy writer. **Never run legacy `recover` against this marker.** If preparation was interrupted, check the registration first. Only an identical repeat of the same preparation can repair a missing guard.
 
 ~~~powershell
 $binding = Read-Host 'Saved binding_sha256'
@@ -152,6 +152,40 @@ Once active, open an old task with a retained browser report to check its screen
 | Complete observation | `& $migrate cutover-complete @pair` permanently closes automatic rollback. The old writer remains fenced and program updates can resume. Both Studio and standalone services still verify the original directory identity and guard at restart. Keep both intact. |
 
 `npm run prepare:sidecar` checks the default and currently selected isolated profiles before replacing binaries. After an interruption, keep `core-runtime.swap` and rerun the command with Studio closed. Preserve user backups and unrecognized copies. Remove only known obsolete staging copies once verification is complete and recovery no longer depends on them.
+
+### Approve a repair build during observation
+
+Use this path only if `first_write` is set, observation remains open and the registered native build needs replacement. Keep both services stopped and preserve both generations, all unresolved effects, the original backup and the legacy program. Prepare a separate verified build for the same database revision. Compare the saved cutover record with `cutover-status` and obtain the new server's lowercase SHA-256 independently from the approved release.
+
+~~~powershell
+$repairRuntime = Read-Host 'Approved repair runtime directory'
+$migrate = Join-Path $repairRuntime 'zeekagent-migrate.exe'
+$repairServer = Join-Path $repairRuntime 'zeekagent-server.exe'
+$repair = @(
+  '--target', $candidate,
+  '--binding-sha256', (Read-Host 'Saved current binding_sha256'),
+  '--manifest-sha256', (Read-Host 'Saved manifest_sha256'),
+  '--source-epoch-sha256', (Read-Host 'Saved source_epoch_sha256'),
+  '--target-epoch-sha256', (Read-Host 'Saved target_epoch_sha256'),
+  '--current-server-sha256', (Read-Host 'Saved current server_sha256'),
+  '--service-program', $repairServer,
+  '--service-sha256', (Read-Host 'Independently approved replacement server SHA-256'),
+  '--operator', (Read-Host 'Operator')
+)
+& $migrate cutover-rebind @repair
+if ($LASTEXITCODE -ne 0) { throw 'Rebinding failed' }
+& $migrate cutover-status --target $candidate
+~~~
+
+The transition leaves the profile `held`. Check `repairs`, `first_write` and `first_effect`. The original marker still matches `owner_binding_sha256`. Save the new `binding_sha256` separately for subsequent maintenance. If interrupted, check the status and repeat the identical command with the original arguments while still held. A stale request cannot resume a different build. Keep the profile offline if any source record, credential, backup, or directory identity cannot be verified.
+
+~~~powershell
+$binding = Read-Host 'Newly verified binding_sha256'
+$pair = @('--target', $candidate, '--binding-sha256', $binding)
+& $migrate cutover-resume @pair
+~~~
+
+Start only the approved replacement after confirming `active`. This changes the program authorized for the same native profile. Interrupted effects still require reconciliation, and rollback to the legacy writer remains blocked.
 
 ## Back up and restore a native profile
 

@@ -27,6 +27,28 @@ struct Bound {
     binding_sha256: String,
 }
 
+#[derive(clap::Args)]
+struct Repair {
+    #[command(flatten)]
+    binding: Bound,
+    #[arg(long)]
+    manifest_sha256: String,
+    #[arg(long)]
+    source_epoch_sha256: String,
+    #[arg(long)]
+    target_epoch_sha256: String,
+    /// Last approved server digest from the retained cutover record.
+    #[arg(long)]
+    current_server_sha256: String,
+    /// Independently verified replacement. This command does not start it.
+    #[arg(long)]
+    service_program: PathBuf,
+    #[arg(long)]
+    service_sha256: String,
+    #[arg(long)]
+    operator: String,
+}
+
 #[derive(Parser)]
 #[command(version, about = "Verify and migrate a stopped ZeekAgent data copy")]
 struct Options {
@@ -101,6 +123,8 @@ enum Command {
     CutoverRollback(Bound),
     /// Reopen only the same native recovery path after a blocked rollback.
     CutoverResume(Bound),
+    /// Approve a repair build for the same native data after a write. Keep the writer on hold.
+    CutoverRebind(Repair),
     /// End observation. The old writer remains fenced and automatic rollback becomes unavailable.
     CutoverComplete(Bound),
     /// Seal a stopped native profile in a separate protected directory.
@@ -319,6 +343,18 @@ fn execute(command: Command) -> Result<Value, Error> {
             cutover::resume(&binding.target, &binding.binding_sha256)
                 .map_err(stage("cutover_resume"))
         }
+        Command::CutoverRebind(input) => cutover::rebind(cutover::Rebind {
+            target: &input.binding.target,
+            binding_sha256: &input.binding.binding_sha256,
+            manifest_sha256: &input.manifest_sha256,
+            source_epoch_sha256: &input.source_epoch_sha256,
+            target_epoch_sha256: &input.target_epoch_sha256,
+            current_server_sha256: &input.current_server_sha256,
+            service_program: &input.service_program,
+            service_sha256: &input.service_sha256,
+            operator: &input.operator,
+        })
+        .map_err(stage("cutover_rebind")),
         Command::CutoverComplete(binding) => {
             cutover::complete(&binding.target, &binding.binding_sha256)
                 .map_err(stage("cutover_complete"))

@@ -6,6 +6,8 @@ mod intake;
 mod ownership;
 #[path = "cutover/previous.rs"]
 mod previous;
+#[path = "cutover/rebind.rs"]
+mod rebind;
 #[cfg(windows)]
 #[path = "cutover/registration.rs"]
 mod registration;

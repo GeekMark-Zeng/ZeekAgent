@@ -60,7 +60,7 @@ pub(crate) fn attach(profile: &mut Profile) -> Result<Option<Admission>> {
         }
         profile
             .switch_pins
-            .push(files::marker(&legacy.path, &active.digest, false)?);
+            .push(files::marker(&legacy.path, active.programs.owner(), false)?);
         return Ok(admitted);
     }
     let exe = std::env::current_exe()
@@ -70,7 +70,7 @@ pub(crate) fn attach(profile: &mut Profile) -> Result<Option<Admission>> {
     if exe != active.pair.service.path {
         return Err(changed());
     }
-    let pins = files::check(&active.pair, &active.digest, false)?;
+    let pins = files::check(&active.pair, active.programs.owner(), false)?;
     profile.switch_pins.push(pins.source);
     profile.switch_pins.extend(pins.marker);
     profile.switch_pins.extend(pins.files);
