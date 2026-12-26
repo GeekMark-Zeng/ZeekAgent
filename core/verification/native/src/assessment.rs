@@ -658,7 +658,8 @@ pub fn replay_coverage(plan: &Plan, facts: &Facts, report: Value) -> Result<Cove
     Ok(evaluate(plan, facts, &report, None, BTreeMap::new()))
 }
 
-pub fn assess(plan: &Plan, facts: &Facts, report: Value) -> Result<Assessment> {
+pub fn assess(plan: &Plan, facts: &Facts, mut report: Value) -> Result<Assessment> {
+    crate::report::expand_requirements(plan, &mut report)?;
     let needs_index = report["acceptance_items"].as_array().is_some_and(|items| {
         items.len() <= 64
             && items.iter().any(|row| {

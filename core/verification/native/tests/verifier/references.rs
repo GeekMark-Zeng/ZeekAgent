@@ -1,6 +1,57 @@
 use super::*;
 
 #[test]
+fn a_review_can_bind_the_exact_frozen_requirement_by_its_unique_id() {
+    let (plan, facts, original) = execution();
+    let mut short = original.clone();
+    short["acceptance_items"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("requirement");
+    assert!(jsonschema::is_valid(
+        &submission_schema(false, true),
+        &short
+    ));
+    assert!(assess_explicit(&plan, &facts, short.clone()).is_err());
+    let restored = assess(&plan, &facts, short).unwrap();
+    assert_eq!(restored.original_report, original);
+    assert_eq!(
+        restored.version,
+        assess_explicit(&plan, &facts, original).unwrap().version
+    );
+}
+
+#[test]
+fn missing_or_ambiguous_requirement_ids_never_supply_an_original() {
+    let (plan, facts, mut short) = execution();
+    short["acceptance_items"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("requirement");
+    for bad in [json!(null), json!("criterion:unknown")] {
+        short["acceptance_items"][0]["criterion_id"] = bad;
+        assert!(assess(&plan, &facts, short.clone()).is_err());
+    }
+    short["acceptance_items"][0]["criterion_id"] = json!(plan.criteria[0].id);
+    short["acceptance_items"][0]["coverage_id"] = json!("failure_recovery");
+    assert!(assess(&plan, &facts, short).is_err());
+}
+
+#[test]
+fn citation_catalog_distinguishes_a_method_without_cli_launches_from_restart_proof() {
+    let (plan, facts, _) = execution();
+    let available = AssertionCatalog::observe(&plan, &facts, true).available();
+    let row = &available[0];
+    let key = row["assertion_refs"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap();
+    assert_eq!(row["verified_cli_launches"][key], json!(0));
+}
+
+#[test]
 fn citation_a_unique_named_check_supplies_its_own_source_path() {
     let (plan, facts, original) = execution();
     let mut short = original.clone();

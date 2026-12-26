@@ -210,6 +210,69 @@ fn retry_plan() -> (Plan, Facts) {
     (plan, facts)
 }
 
+fn documented_after_test() -> (Plan, Facts) {
+    let (mut plan, mut facts) = retry_plan();
+    let mut earlier = plan.snapshot.manifest.clone();
+    earlier.files.remove(README).unwrap();
+    plan.changed_paths.insert(README.into());
+    let row = &mut facts.processes[0];
+    row.input_paths = vec![".".into()];
+    row.arguments["input_paths"] = json!(row.input_paths);
+    row.command_digest = digest(&row.arguments);
+    row.input_digest = earlier.project(&row.input_paths).unwrap().digest();
+    facts
+        .action_digests
+        .insert(row.operation_id.clone(), row.action_digest());
+    (plan, facts)
+}
+
+#[test]
+fn adding_documentation_after_the_suite_does_not_hide_missing_cli_retries() {
+    let (plan, facts) = documented_after_test();
+    assert_eq!(
+        missing_evidence(&plan, &facts).gap(),
+        Some(ReadinessGap::CliRetries)
+    );
+}
+
+#[test]
+fn a_stale_suite_cannot_prompt_for_retries_after_other_changes_or_revocation() {
+    for reason in ["code", "hidden", "authority", "prior", "digest", "failure"] {
+        let (mut plan, mut facts) = documented_after_test();
+        match reason {
+            "code" => {
+                plan.snapshot
+                    .manifest
+                    .files
+                    .insert(ENTRY.into(), FileVersion::new(b"print(2)", false));
+            }
+            "hidden" => {
+                plan.readable.remove(README);
+            }
+            "authority" => facts.authorized.clear(),
+            "prior" => {
+                plan.previous_versions
+                    .insert(README.into(), bytes_digest(b"old"));
+            }
+            "digest" => {
+                if let ExecutionOutput::Command { stderr, .. } = &mut facts.processes[0].output {
+                    stderr.push(' ');
+                }
+            }
+            "failure" => {
+                let mut later = facts.processes[0].clone();
+                later.sequence += 1;
+                later.operation_id = "next".into();
+                later.process_id = "other".into();
+                later.exit_code = Some(1);
+                facts.processes.push(later);
+            }
+            _ => unreachable!(),
+        }
+        assert_eq!(missing_evidence(&plan, &facts).gap(), None, "{reason}");
+    }
+}
+
 fn multi_module_retries() -> (Plan, Facts) {
     let (mut plan, mut facts) = retry_plan();
     let text = "Build a CLI with idempotent retries using the same key.";

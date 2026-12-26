@@ -338,6 +338,19 @@ pub fn submission_schema(inspection: bool, abbreviate: bool) -> Value {
             .as_array_mut()
             .unwrap()
             .retain(|key| *key != "process_ids");
+        let item = &mut schema["$defs"]["AcceptanceEvidence"];
+        item["required"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|key| key != "requirement");
+        item["anyOf"] = json!([
+            {"required":["requirement"]},
+            {"required":["criterion_id"],"properties":{"criterion_id":{"type":"string"}}},
+            {"required":["coverage_id"],"properties":{"coverage_id":{"type":"string"}}}
+        ]);
+        item["properties"]["requirement"]["description"] = json!(
+            "Omit when citing one assigned criterion_id or coverage_id. Otherwise copy the exact original text."
+        );
         let full = json!({"$ref":"#/$defs/AssertionReference"});
         let choices = &mut schema["$defs"]["BehaviorScenario"]["properties"]["assertions"];
         choices["items"] = json!({"anyOf":[
@@ -364,6 +377,46 @@ pub fn submission_schema(inspection: bool, abbreviate: bool) -> Value {
         "description":"Optional alternative to inline labels. Supply one ordered row per passage using zero-based observation indices. Preserve gaps as empty rows."
     });
     schema
+}
+
+/// Only fill omitted text in the proposal. A supplied paraphrase must
+/// reach the normal exact-match check unchanged. Never infer by position.
+pub(crate) fn expand_requirements(plan: &Plan, proposal: &mut Value) -> Result<()> {
+    let Some(items) = proposal
+        .get_mut("acceptance_items")
+        .and_then(Value::as_array_mut)
+    else {
+        return Ok(());
+    };
+    if items.len() > 64 {
+        return Err(Error::Report);
+    }
+    for item in items {
+        if item.get("requirement").is_some() {
+            continue;
+        }
+        let text = match (item["criterion_id"].as_str(), item["coverage_id"].as_str()) {
+            (Some(id), None) => plan
+                .criteria
+                .iter()
+                .find(|r| r.id == id)
+                .map(|r| &r.requirement)
+                .or_else(|| {
+                    plan.passages
+                        .iter()
+                        .find(|p| p.criterion_id() == id)
+                        .map(|p| &p.text)
+                }),
+            (None, Some(id)) => plan
+                .coverage
+                .iter()
+                .find(|r| r.id == id)
+                .map(|r| &r.requirement),
+            _ => None,
+        };
+        item["requirement"] = json!(text.ok_or(Error::Report)?);
+    }
+    Ok(())
 }
 
 pub fn parse_submission(text: &str) -> Result<Value> {

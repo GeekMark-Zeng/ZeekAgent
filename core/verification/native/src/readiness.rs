@@ -402,6 +402,13 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     if relaunched.len() >= 2 {
         missing.cli_retries.clear();
     }
+    // A newly written document changes the closed directory digest. A
+    // preceding suite may still reveal a missing check, never satisfy one.
+    // Re-bind through the normal index so no receipt, output or permission
+    // checks are bypassed. Only inspect a wholly unchanged earlier tree.
+    if retries && relaunched.len() < 2 && missing.cli_retries.is_empty() {
+        remind_after_documentation(plan, facts, &index, &ids, &mut missing);
+    }
     for (path, selected) in methods {
         let Some(suite) = facts.sources.get(path).and_then(|s| cli::parse(s)) else {
             continue;
@@ -430,4 +437,49 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         }
     }
     missing
+}
+
+fn remind_after_documentation(
+    plan: &Plan,
+    facts: &Facts,
+    index: &Index<'_>,
+    ids: &[&str],
+    missing: &mut MissingEvidence,
+) {
+    let stale: Vec<_> = facts
+        .processes
+        .iter()
+        .filter(|p| {
+            p.actor == plan.developer
+                && ids.contains(&p.process_id.as_str())
+                && matches!(index.get(&p.process_id), Err(crate::Issue::Inputs))
+        })
+        .map(|p| p.process_id.as_str())
+        .collect();
+    if stale.is_empty() {
+        return;
+    }
+    let mut earlier = plan.clone();
+    earlier.snapshot.manifest.files.retain(|path, _| {
+        !path.ends_with(".md")
+            || !plan.changed_paths.contains(path)
+            || plan.previous_versions.contains_key(path)
+            || !plan.readable.contains(path)
+    });
+    if earlier.snapshot.manifest.files.len() == plan.snapshot.manifest.files.len() {
+        return;
+    }
+    let previous = Index::build(&earlier, facts, &stale);
+    for id in stale {
+        let Ok(record) = previous.get(id) else {
+            continue;
+        };
+        if let Proof::Command(tests) = &record.proof {
+            for (path, _) in tests.sources() {
+                if path.ends_with(".py") && plan.changed_paths.contains(path) {
+                    missing.cli_retries.insert(path.to_owned());
+                }
+            }
+        }
+    }
 }

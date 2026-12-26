@@ -55,6 +55,7 @@ impl AssertionCatalog {
                 String::new()
             };
             let mut methods = BTreeSet::new();
+            let mut launches = BTreeMap::new();
             let mut sources = BTreeMap::<&str, Vec<&str>>::new();
             let mut steps = vec![];
             let mut aliases = BTreeSet::new();
@@ -86,12 +87,18 @@ impl AssertionCatalog {
                             continue;
                         }
                         if catalog.aliases.len() < MAX_OFFERS {
-                            aliases.insert(catalog.remember(
+                            let key = catalog.remember(
                                 &signature,
                                 json!({
                                     "process_id":id,"test_name":name,"test_path":path
                                 }),
-                            ));
+                            );
+                            if plan.cli_entry.is_some()
+                                && let Some(test) = tests.get(path, name)
+                            {
+                                launches.insert(key.clone(), test.launches);
+                            }
+                            aliases.insert(key);
                         }
                     }
                 }
@@ -120,6 +127,9 @@ impl AssertionCatalog {
                 row["reason"] = json!(
                     "Supporting output only. Cite a named assertion from an executed test file or browser step."
                 );
+            }
+            if !launches.is_empty() {
+                row["verified_cli_launches"] = json!(launches);
             }
             if !aliases.is_empty() {
                 row["assertion_refs"] = json!(aliases);

@@ -101,7 +101,7 @@ class Counter(unittest.TestCase):
 """
 
 
-def submit(review, process, *, files=FILES):
+def submit(review, process, *, files=FILES, by_id=False):
     item = review["assigned"][0]
     result = "The saved decision survived the counter change and a conflicting key failed."
 
@@ -146,6 +146,9 @@ def submit(review, process, *, files=FILES):
             row["source_passage_ids"] = [item["label"]]
     for row in review["coverage"]:
         claims.append(witness(row, [methods[row["id"]]], coverage_id=row["id"]))
+    if by_id:
+        for claim in claims:
+            del claim["requirement"]
     return response(
         tool="submit_verification",
         name="checked",
@@ -159,7 +162,8 @@ def submit(review, process, *, files=FILES):
     )
 
 
-def test_review_uses_the_same_keyed_launch_requirements_as_the_final_verdict(tmp_path):
+@pytest.mark.parametrize("by_id", [False, True], ids=["explicit", "frozen_id"])
+def test_review_uses_the_same_keyed_launch_requirements_as_the_final_verdict(tmp_path, by_id):
     project = tmp_path / "project"
     (project / TEST).parent.mkdir(parents=True)
     (project / TEST).write_bytes(SUITE.encode())
@@ -185,7 +189,7 @@ def test_review_uses_the_same_keyed_launch_requirements_as_the_final_verdict(tmp
             receipts.append(receipt)
             if receipt.get("exit_code") != 0 or not review.get("keyed_retries"):
                 return response(tool="report_missing_evidence", reason="Missing replay evidence.")
-            return submit(review, receipt["process_id"])
+            return submit(review, receipt["process_id"], by_id=by_id)
         if writes:
             path = writes.pop(0)
             return response(
