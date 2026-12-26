@@ -134,10 +134,8 @@ pub(super) fn bind(plan: &Plan, facts: &Facts, report: &mut Value) -> Option<()>
             replacements.push((i, paths));
         }
     }
-    if replacements.is_empty() {
-        return None;
-    }
-    // Keep unresolved proposals intact so the strict validator sees the gap.
+    // A frozen directory can appear only in the aggregate index. Preserve
+    // each item's explicit subset without adding other files from that tree.
     report["dependency_paths"] = top;
     for (i, paths) in replacements {
         report["acceptance_items"][i]["dependency_paths"] = paths;

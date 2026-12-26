@@ -66,6 +66,87 @@ fn a_receipt_without_a_test_source_blocks_only_its_own_observation() {
 }
 
 #[test]
+fn a_diagnostic_with_an_omitted_item_index_stays_blocked_and_preserves_siblings() {
+    let (plan, facts, mut proposal) = two_checks();
+    let explicit = assess(&plan, &facts, proposal.clone()).unwrap();
+    proposal["acceptance_items"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("process_ids");
+    assert!(jsonschema::is_valid(
+        &submission_schema(false, true),
+        &proposal
+    ));
+    let result = assess(&plan, &facts, proposal).unwrap();
+    assert_eq!(result.version, explicit.version);
+    assert_eq!(result.items[0].status, Status::Passed);
+    assert_eq!(result.items[1].status, Status::Blocked);
+    assert_eq!(result.items[1].process_ids, ["probe"]);
+}
+
+#[test]
+fn a_mixed_diagnostic_restores_only_its_own_original_receipts() {
+    let (plan, facts, mut proposal) = two_checks();
+    let offer = AssertionCatalog::observe(&plan, &facts, true).available();
+    let key = offer[0]["assertion_refs"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap();
+    let item = &mut proposal["acceptance_items"][1];
+    item.as_object_mut().unwrap().remove("process_ids");
+    item["scenario"]["assertions"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!(key));
+    let result = assess(&plan, &facts, proposal).unwrap();
+    assert_eq!(result.items[1].status, Status::Blocked);
+    assert_eq!(result.items[1].process_ids, ["p1", "probe"]);
+    assert_eq!(
+        result.original_report["acceptance_items"][1]["scenario"]["assertions"],
+        json!([{"process_id":"p1","test_name":METHOD,"test_path":TEST}])
+    );
+}
+
+#[test]
+fn an_omitted_item_index_cannot_borrow_an_unlisted_or_revoked_receipt() {
+    let (plan, mut facts, mut proposal) = two_checks();
+    proposal["acceptance_items"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("process_ids");
+    for claimed in [json!([]), json!(["p1"]), Value::Null] {
+        let mut altered = proposal.clone();
+        altered["process_ids"] = claimed;
+        assert_eq!(assess(&plan, &facts, altered).unwrap_err(), Error::Report);
+    }
+    facts.authorized.remove("inspect");
+    assert_eq!(assess(&plan, &facts, proposal).unwrap_err(), Error::Report);
+}
+
+#[test]
+fn a_mistyped_file_method_cannot_supply_a_missing_diagnostic_index() {
+    let (plan, facts, mut proposal) = two_checks();
+    let item = &mut proposal["acceptance_items"][1];
+    item.as_object_mut().unwrap().remove("process_ids");
+    item["scenario"]["assertions"] = json!([{"process_id":"p1","test_name":"test_unexecuted"}]);
+    assert_eq!(assess(&plan, &facts, proposal).unwrap_err(), Error::Report);
+}
+
+#[test]
+fn an_unavailable_sibling_reference_is_never_rewritten_to_fit_the_derived_index() {
+    let (plan, facts, mut proposal) = two_checks();
+    let item = &mut proposal["acceptance_items"][1];
+    item.as_object_mut().unwrap().remove("process_ids");
+    item["scenario"]["assertions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"process_id":"p1","test_name":METHOD,"test_path":"another.py"}));
+    assert_eq!(assess(&plan, &facts, proposal).unwrap_err(), Error::Report);
+}
+
+#[test]
 fn a_mixed_observation_keeps_the_good_reference_but_cannot_pass() {
     let (plan, facts, mut proposal) = two_checks();
     let offer = AssertionCatalog::observe(&plan, &facts, true).available();

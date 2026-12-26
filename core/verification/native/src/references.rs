@@ -225,6 +225,41 @@ impl AssertionCatalog {
         found
     }
 
+    // Recover an omitted item index before removing unsupported diagnostic
+    // references. Resolve its siblings against the original aggregate, never
+    // against a smaller set that could make an ambiguous citation look unique.
+    fn diagnostic_index(&self, refs: &[Value], gaps: &[usize], aggregate: &Value) -> Option<Value> {
+        let allowed = aggregate.as_array().filter(|ids| ids.len() <= 256)?;
+        let mut ids = Vec::new();
+        for (slot, assertion) in refs.iter().enumerate() {
+            let id = if gaps.contains(&slot) {
+                let id = assertion["process_id"].as_str()?;
+                // A typo in a file-backed test cannot designate a supporting
+                // process. Only an authenticated diagnostic has no test source.
+                if assertion["test_name"].as_str()?.trim().is_empty()
+                    || !self
+                        .rows
+                        .iter()
+                        .any(|row| row["process_id"] == id && row["receipt_only"] == true)
+                {
+                    return None;
+                }
+                id.to_owned()
+            } else {
+                self.expand_one(assertion, Some(aggregate))?["process_id"]
+                    .as_str()?
+                    .to_owned()
+            };
+            if !allowed.iter().any(|v| v == &id) {
+                return None;
+            }
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        Some(json!(ids))
+    }
+
     /// The proposed format allows a process and test name without a path.
     /// Only the actual receipt can supply that path. A successful diagnostic
     /// command with no file-backed test is usable as context, never as a test.
@@ -241,6 +276,7 @@ impl AssertionCatalog {
             return report;
         };
         let mut gaps = BTreeMap::<usize, Vec<usize>>::new();
+        let mut indexes = BTreeMap::new();
         let mut missing = 0;
         for (index, row) in rows.iter().enumerate() {
             if report["status"] == "passed" && row["status"] != "passed" {
@@ -265,7 +301,9 @@ impl AssertionCatalog {
                 // Never normalize scope errors, a hidden process, or an
                 // explicitly empty receipt list into a recoverable gap.
                 if !self.commands.contains(id)
-                    || !row["process_ids"]
+                    || !row
+                        .get("process_ids")
+                        .unwrap_or(&report["process_ids"])
                         .as_array()
                         .is_some_and(|ids| ids.iter().any(|v| v == id))
                     || ["given", "when", "then", "observed", "oracle"]
@@ -281,12 +319,23 @@ impl AssertionCatalog {
                 gaps.entry(index).or_default().push(slot);
                 missing += 1;
             }
+            if row.get("process_ids").is_none()
+                && let Some(slots) = gaps.get(&index)
+            {
+                let Some(ids) = self.diagnostic_index(refs, slots, &report["process_ids"]) else {
+                    return report;
+                };
+                indexes.insert(index, ids);
+            }
         }
         if missing == 0 || missing > 128 || !PROPOSAL.is_valid(&report) {
             return report;
         }
         for (&index, slots) in &gaps {
             let row = &mut report["acceptance_items"][index];
+            if let Some(ids) = indexes.remove(&index) {
+                row["process_ids"] = ids;
+            }
             if row["status"] != "failed" {
                 row["status"] = json!("blocked");
             }

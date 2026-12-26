@@ -158,6 +158,41 @@ fn directory_dependency_binds_only_the_files_in_the_actual_frozen_input() {
 }
 
 #[test]
+fn a_frozen_top_level_directory_can_index_explicit_file_dependencies() {
+    let (plan, facts, mut proposal) = folder_receipt();
+    let files = json!(["pkg/__main__.py", "pkg/store.py", "pkg/tests/test_cli.py"]);
+    proposal["acceptance_items"][0]["dependency_paths"] = files.clone();
+    let mut exact = proposal.clone();
+    exact["dependency_paths"] = files;
+    let expected = assess_explicit(&plan, &facts, exact).unwrap();
+    assert_eq!(expected.status, Status::Passed);
+    let result = assess(&plan, &facts, proposal).unwrap();
+    assert_eq!(result.version, expected.version);
+}
+
+#[test]
+fn a_frozen_top_level_directory_never_enlarges_the_items_declared_scope() {
+    let (plan, facts, mut proposal) = folder_receipt();
+    let tests = json!(["pkg/tests/test_cli.py"]);
+    proposal["acceptance_items"][0]["dependency_paths"] = tests.clone();
+    let result = assess(&plan, &facts, proposal).unwrap();
+    assert!(result.reasons().contains(&Issue::Launch));
+    assert_eq!(
+        result.original_report["acceptance_items"][0]["dependency_paths"],
+        tests
+    );
+}
+
+#[test]
+fn an_unavailable_directory_receipt_cannot_supply_an_aggregate_file_index() {
+    let (plan, mut facts, mut proposal) = folder_receipt();
+    proposal["acceptance_items"][0]["dependency_paths"] =
+        json!(["pkg/__main__.py", "pkg/tests/test_cli.py"]);
+    facts.authorized.clear();
+    assert_eq!(assess(&plan, &facts, proposal).unwrap_err(), Error::Report);
+}
+
+#[test]
 fn directory_dependency_cannot_hide_a_revoked_or_changed_leaf() {
     let (mut plan, facts, proposal) = folder_receipt();
     plan.readable.remove("pkg/store.py");
