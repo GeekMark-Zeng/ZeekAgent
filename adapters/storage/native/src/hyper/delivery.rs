@@ -137,10 +137,13 @@ fn bind(
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let mut doc: Value = serde_json::from_str(&raw)?;
-        if doc["participants"] != claim["participants"]
-            || doc["text"] != original
-            || claim["owner"] != (owner == work)
-        {
+        if doc["participants"] != claim["participants"] || doc["text"] != original {
+            return Err(conflict("assignment_changed"));
+        }
+        if claim["owner"] != (owner == work) {
+            if claim["owner"] == true && handoffs::inquiry::released(db, task, id, &owner)? {
+                continue;
+            }
             return Err(conflict("assignment_changed"));
         }
         let evidence = json!({"task_id":work,"session_id":task["session_id"],"run_id":task["run_id"],

@@ -88,6 +88,15 @@ pub(super) fn append(
         ],
     )?;
     purpose::capture(db, &details)?;
+    if kind == "needs_decision"
+        && let Some(review) = handoffs::inquiry::admit(db, req, task, &details)?
+    {
+        details["review_id"] = json!(review);
+        db.execute(
+            "UPDATE zeek_hyper_workspace_reports SET detail_json=? WHERE id=?",
+            params![details.to_string(), id],
+        )?;
+    }
     if kind != "delivery" {
         notices::publish(
             db,

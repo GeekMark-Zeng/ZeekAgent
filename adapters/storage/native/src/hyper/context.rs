@@ -43,15 +43,22 @@ pub(super) fn record(
     match job.kind.as_str() {
         "hyper_conversation" => (),
         "hyper_coordination" if p["input_id"] == input && p["objective_id"] == goal => {}
+        "hyper_review"
+            if p["review_id"] == input
+                && p["objective_id"] == goal
+                && p["required_sources"].is_array() =>
+        {
+            row["kind"] = json!("report_review");
+        }
         _ => return Err(conflict("coordination_context_changed")),
     }
     // Direct plans already own an input. Retain the original time and ID
     // on resume only when all selected sources and bindings still match.
-    if job.kind == "hyper_coordination" && job.attempt > 1 {
+    if job.kind != "hyper_conversation" && job.attempt > 1 {
         let saved = db
             .prepare_cached(
                 "SELECT details_json FROM zeek_hyper_receipts
-             WHERE job_id=? AND objective_id=? AND kind='planning'
+             WHERE job_id=? AND objective_id=? AND kind=?
                AND id=json_extract(details_json,'$.decision.id')
                AND created_at=json_extract(details_json,'$.decision.prepared_at')
                AND context_epoch=? AND input_revision=?",
@@ -60,6 +67,7 @@ pub(super) fn record(
                 params![
                     job.job_id,
                     goal,
+                    row["kind"].as_str(),
                     info["context_epoch"].as_i64(),
                     info["input_revision"].as_i64()
                 ],
@@ -269,8 +277,17 @@ fn sources(db: &Connection, req: &Call, goal: &str, review: bool) -> Result<Repl
                 Some("user_input")=>input(db,goal,row)?.is_some(),
                 Some("memory") if !review =>
                     crate::memory::preference_available(db, &req.epoch, &doc["decision"], row)?,
-                Some("workspace_report")=>db.prepare_cached("SELECT 1 FROM zeek_hyper_workspace_reports r
-                    JOIN zeek_hyper_work_items t ON t.id=r.work_item_id AND t.management_state<>'source_retired'
+                Some("file_handoff")=>!review && db.prepare_cached("SELECT 1 FROM zeek_hyper_file_rules
+                    WHERE id=? AND objective_id=? AND status='active' AND version=? AND origin_epoch=?")?
+                    .exists(params![id,goal,row["version"].as_i64(),req.epoch])?,
+                Some("workspace_report")=>!review && db.prepare_cached("SELECT 1 FROM zeek_hyper_workspace_reports r
+                    JOIN zeek_hyper_work_items t ON t.id=r.work_item_id AND t.management_state='managed'
+                      AND t.intent<>'stopped' AND t.run_id=r.run_id
+                    JOIN zeek_runs b ON b.id=t.run_id AND b.generation=r.generation AND b.session_id=t.session_id
+                    JOIN zeek_turns v ON v.id=b.turn_id AND v.effective_run_id=b.id
+                    JOIN zeek_sessions s ON s.id=b.session_id AND s.archived_at IS NULL AND s.deleted_at IS NULL
+                    JOIN zeek_workspaces w ON w.id=t.workspace_id AND w.archived_at IS NULL AND w.deleted_at IS NULL
+                      AND w.location_epoch=json_extract(t.detail_json,'$.location_epoch')
                     WHERE r.id=? AND r.objective_id=? AND json_extract(r.detail_json,'$.digest')=?")?
                     .exists(params![id,goal,row["digest"].as_str()])?,
                 Some("work_item")=>db.prepare_cached("SELECT 1 FROM zeek_hyper_work_items WHERE id=? AND objective_id=?
@@ -281,6 +298,11 @@ fn sources(db: &Connection, req: &Call, goal: &str, review: bool) -> Result<Repl
                     .exists(params![id,goal])?,
                 _=>false
             });
+            if row["available"] == false {
+                row.as_object_mut()
+                    .ok_or_else(Error::unavailable)?
+                    .remove("report");
+            }
         }
         return Ok(ok(page(db, req, list)?));
     }

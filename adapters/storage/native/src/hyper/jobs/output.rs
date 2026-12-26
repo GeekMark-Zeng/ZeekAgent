@@ -9,6 +9,7 @@ pub(super) enum Contract {
     Current,
     History,
     Advice,
+    Decision { owners: bool, dependencies: bool },
     Synthesis,
     Verification,
 }
@@ -22,6 +23,10 @@ impl Contract {
             Self::History => ("HistoryPlan", plan(true)?),
             Self::Conversation => (CONVERSATION, decision()?),
             Self::Advice => ("HyperReviewAdvice", component("HyperReviewAdvice")?),
+            Self::Decision {
+                owners,
+                dependencies,
+            } => ("HyperDecisionReview", options(owners, dependencies)?),
             Self::Synthesis => ("HyperSynthesisAdvice", synthesis()?),
             Self::Verification => ("SynthesisReview", review()),
         };
@@ -38,6 +43,27 @@ impl Contract {
         }
         Ok(())
     }
+}
+
+fn options(owners: bool, dependencies: bool) -> Result<Value> {
+    let mut contract = component("HyperReviewAdvice")?;
+    let key = json!({"type":"string","minLength":1});
+    let citation = json!({"type":"integer","minimum":1});
+    if owners {
+        contract["properties"]["assignments"] = json!({"type":"array","items":{
+            "type":"object","additionalProperties":false,
+            "required":["requirement_id","owner_task_id","participant_task_ids","source_number"],
+            "properties":{"requirement_id":key,"owner_task_id":key,"source_number":citation,
+                "participant_task_ids":{"type":"array","minItems":2,"items":key}}
+        }});
+    }
+    if dependencies {
+        contract["properties"]["dependency_changes"] = json!({"type":"array","items":{
+            "type":"object","additionalProperties":false,"required":["option_id","source_number"],
+            "properties":{"option_id":key,"source_number":citation}
+        }});
+    }
+    Ok(contract)
 }
 
 // Only inline closed leaf contracts. Avoid unsupported external references and

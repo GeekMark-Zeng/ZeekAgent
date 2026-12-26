@@ -177,7 +177,14 @@ fn request(
             Some("draft") => Ok((Contract::Synthesis, synthesis::request(db, job)?)),
             Some("review") => Ok((Contract::Verification, synthesis::request(db, job)?)),
             Some(_) => Err(denied()),
-            None => Ok((Contract::Advice, handoffs::inquiry::request(db, job)?)),
+            None if job.payload["choices"].is_object() => Ok((
+                Contract::Decision {
+                    owners: job.payload["choices"]["owners"] == true,
+                    dependencies: job.payload["choices"]["dependencies"] == true,
+                },
+                handoffs::inquiry::request(db, req, job)?,
+            )),
+            None => Ok((Contract::Advice, handoffs::inquiry::request(db, req, job)?)),
         };
     }
     let p = &job.payload;
