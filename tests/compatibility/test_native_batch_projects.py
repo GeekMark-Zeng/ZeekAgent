@@ -17,6 +17,7 @@ import pytest
 
 from tests.api.contracts import assert_design_schema
 from tests.benchmarks.native_service import launched, paired
+from tests.compatibility.native_parallelism import work_item_parallelism
 from tests.compatibility.native_service import local_model, native_client, post, resource
 from tests.compatibility.test_native_acceptance import assignment, reviewer
 from tests.compatibility.test_native_coordination import (
@@ -489,10 +490,12 @@ async def test_original_five_projects_use_fresh_frozen_execution_in_the_isolated
             ):
                 path, tasks = batch(client, endpoint, tmp_path, request, duties)
                 statuses = {}
+                completed = []
                 for name, task in tasks.items():
                     active = wait_for(client, task, lambda row: row.get("run_id"))
                     run = resource(client, "/runs/" + active["run_id"], FINAL, seconds=40)
                     statuses[name] = run["status"]
+                    completed.append((active, run))
                 assert all(state == "succeeded" for state in statuses.values()), (statuses, trace)
                 state = resource(client, path)
                 assert_design_schema("HyperObjectiveDetail", state)
@@ -530,6 +533,13 @@ async def test_original_five_projects_use_fresh_frozen_execution_in_the_isolated
                         digest((folder / p).read_bytes()) == digest(raw.encode())
                         for p, raw in files.items()
                     )
+                samples = [
+                    (task, run, resource(client, "/runs/" + run["id"] + "/invocations"))
+                    for task, run in completed
+                ]
+                parallelism = work_item_parallelism(
+                    client, state, samples, scenario="five_projects"
+                )
                 source = notice["execution_summary"][0]
                 archive(client, "/workspaces/" + source["workspace_id"])
                 assert resource(client, path)["closure"] == "open"
@@ -541,3 +551,4 @@ async def test_original_five_projects_use_fresh_frozen_execution_in_the_isolated
                 assert [r["state"] for r in prior["items"]].count("review_required") == 1
                 assert all(not r.get("synthesis") for r in prior["items"])
                 assert len(calls) == 53
+    print(json.dumps(parallelism), flush=True)

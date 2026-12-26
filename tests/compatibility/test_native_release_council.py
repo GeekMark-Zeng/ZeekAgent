@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tests.api.contracts import assert_design_schema
+from tests.compatibility.native_parallelism import work_item_parallelism
 from tests.compatibility.native_service import local_model, native_client, post, resource
 from tests.compatibility.test_native_acceptance import assignment, report, reviewer
 from tests.compatibility.test_native_coordination import (
@@ -362,6 +363,7 @@ class Council:
     def verify_local(self, client, path):
         runs = set()
         actors = set()
+        samples = []
         issues = []
         for tag, url in self.tasks.items():
             task = wait_for(client, url, lambda v: v.get("run_id"))
@@ -375,6 +377,7 @@ class Council:
             signed = report(run)
             assert signed["status"] == "passed"
             registration = resource(client, "/runs/" + run["id"] + "/invocations")
+            samples.append((task, run, registration))
             actors.update(
                 (tag, i["id"])
                 for i in registration["items"]
@@ -403,6 +406,7 @@ class Council:
             } == {(tag, leaf): 1 for tag, names in SOURCES.items() for leaf in names}
         assert len(self.stages) == 7
         verify_inputs(self.folders)
+        return samples
 
 
 def test_seven_audits_bind_independently_to_each_of_the_nineteen_original_files(tmp_path):
@@ -412,9 +416,12 @@ def test_seven_audits_bind_independently_to_each_of_the_nineteen_original_files(
         native_client(tmp_path / "profile") as client,
     ):
         path = board.run(client, endpoint, "\n".join(board.requests.values()))
-        board.verify_local(client, path)
-        assert resource(client, path)["completion"]["outcome_count"] == 7
+        samples = board.verify_local(client, path)
+        current = resource(client, path)
+        assert current["completion"]["outcome_count"] == 7
         assert len(calls) == len(board.events)
+        parallelism = work_item_parallelism(client, current, samples, scenario="seven_audits")
+    print(json.dumps(parallelism), flush=True)
 
 
 def test_full_original_prompt_releases_one_conclusion_bound_to_seven_local_sources(tmp_path):
@@ -424,7 +431,7 @@ def test_full_original_prompt_releases_one_conclusion_bound_to_seven_local_sourc
         native_client(tmp_path / "profile") as client,
     ):
         path = board.run(client, endpoint, board.original)
-        board.verify_local(client, path)
+        samples = board.verify_local(client, path)
         current = wait_for(
             client,
             path,
@@ -460,6 +467,7 @@ def test_full_original_prompt_releases_one_conclusion_bound_to_seven_local_sourc
         assert len([n for n in notices["items"] if n["purpose"] == "workspace_report"]) == 7
         assert board.events[-2:] == ["draft_decision", "verify_decision"]
         assert len(calls) == len(board.events)
+        parallelism = work_item_parallelism(client, current, samples, scenario="release_council")
         before = list(board.events)
         archive(client, "/workspaces/" + board.ids["Restore"])
         changed = resource(client, uri)
@@ -485,6 +493,7 @@ def test_full_original_prompt_releases_one_conclusion_bound_to_seven_local_sourc
         assert notice["state"] == "unavailable" and not notice.get("source")
         assert board.events == before
         verify_inputs(board.folders)
+    print(json.dumps(parallelism), flush=True)
 
 
 def test_a_review_cannot_publish_a_claim_citing_a_missing_report_passage(tmp_path):
