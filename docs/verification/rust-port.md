@@ -299,3 +299,16 @@ The checks above used local fixtures. The original user profile has not been act
 - [Model streams](../../adapters/models/native/tests/provider_streams.rs) reproduced missing Google reasoning output and Anthropic cached input in native totals. The native adapter accounts for cumulative frames once and leaves inconsistent totals unknown. The first 23 cases passed with synthetic local events.
 - [Event delivery](../../adapters/api/native/src/stream/tests.rs) now bounds stalled socket writes at 15 seconds. Five I/O cases, including a blocked loopback socket with a shorter test-only deadline, and six HTTP checks passed. The profile can reopen after shutdown while the stalled client remains alive.
 - [Updated guidance](../guides/recovery.md) covers explicit repair after the first native write. Nine replacement tasks and three cutover controls exercised the maintenance journal. A lost reply can be reconciled with the original request. A replacement cannot erase unresolved effects or reopen the rejected writer.
+
+### Full runtime pairing on Windows · 2026-12-26
+
+The offline drill bound the retained 22,162-file Python bundle and a 527-file native runtime to a disposable stopped profile. Each run imported a new copy, verified both programs and their manifests, activated the pair without starting a writer, and rolled it back. The source and independent backup stayed byte-identical. Windows now holds each verified ancestor directory across the inventory and commit. Every leaf still gets a separate path, link, length and digest check.
+
+| Operation | Before | Pinned directories | Packaged migration tool |
+| --- | ---: | ---: | ---: |
+| Prepare | 21.080 s | 6.122 s | 6.238 s |
+| Verify | 7.912 s | 5.656 s | 5.843 s |
+| Activate | 8.350 s | 2.626 s | 5.001 s |
+| Roll back | 9.004 s | 4.488 s | 5.628 s |
+
+These are individual observations with different cache and build activity. The third run used a rebuilt package. Eleven configuration checks passed. Twenty of 21 handoff checks passed initially. One old-framework fixture timed out before running the native check and passed alone with the original timeouts.

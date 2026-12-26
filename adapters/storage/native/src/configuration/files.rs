@@ -1,7 +1,7 @@
 //! Local configuration sources. The caller must acquire current database ownership
 //! before publication. No path in a request body can select a different root.
 use super::{Error, Result, conflict, forbidden, too_large};
-use crate::conversations::workspaces;
+use crate::{conversations::workspaces, profile::regular_metadata as allowed};
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -270,17 +270,6 @@ pub(super) fn normal(part: &str) -> Result<()> {
     Ok(())
 }
 
-fn allowed(meta: &fs::Metadata, dir: bool) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x400 != 0 {
-            return false;
-        }
-    }
-    !meta.is_symlink() && if dir { meta.is_dir() } else { meta.is_file() }
-}
-
 fn plain(path: &Path, directory: bool) -> Result<bool> {
     match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
@@ -290,28 +279,7 @@ fn plain(path: &Path, directory: bool) -> Result<bool> {
 }
 
 fn pin(path: &Path) -> Result<File> {
-    if !plain(path, true)? {
-        return Err(forbidden());
-    }
-    let mut open = OpenOptions::new();
-    open.read(true);
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        const OPEN_REPARSE_POINT: u32 = 0x00200000;
-        const BACKUP_SEMANTICS: u32 = 0x02000000;
-        const TRAVERSE_ATTRIBUTES: u32 = 0x20 | 0x80;
-        // Deny deletion or renaming of every parent. Replacing a child uses
-        // FILE_ADD_FILE on the parent, which requires write sharing on Windows.
-        open.access_mode(TRAVERSE_ATTRIBUTES)
-            .share_mode(3)
-            .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS);
-    }
-    let file = open.open(path).map_err(|_| forbidden())?;
-    if !allowed(&file.metadata().map_err(|_| forbidden())?, true) {
-        return Err(forbidden());
-    }
-    Ok(file)
+    crate::profile::pin_directory(path).map_err(|_| forbidden())
 }
 
 pub(super) fn open_regular(path: &Path) -> Result<Option<File>> {

@@ -39,7 +39,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-26 | 2b054d49254e |
 | [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-26 | 50b8cb9bb28b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-22 | e902fb7a1f1d |
-| [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 6e4dd964e6c2 |
+| [Protect and recover data](guides/recovery.md) | current | 2026-12-22 | 4ef84ed5fb33 |
 | [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-26 | 6df9d0bad7c3 |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-22 | 9e0873a68026 |
@@ -92,5 +92,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-22 | 93645173637c |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | 9f54a182b0e5 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | c1d211fc57a3 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

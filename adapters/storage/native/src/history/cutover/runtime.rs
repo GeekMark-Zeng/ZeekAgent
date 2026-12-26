@@ -132,14 +132,12 @@ fn receipt(root: &Path, role: Role, pins: &mut Vec<File>) -> Result<(String, Val
     Ok((hash(raw), doc))
 }
 
-fn paths(root: &Path) -> Result<BTreeMap<String, PathBuf>> {
+fn paths(root: &Path, inventory: &mut files::Inventory<'_>) -> Result<BTreeMap<String, PathBuf>> {
     let mut pending = vec![root.to_owned()];
     let mut names = BTreeSet::new();
     let mut result = BTreeMap::new();
     while let Some(directory) = pending.pop() {
-        if !profile::plain(&directory, true)? {
-            return Err(changed());
-        }
+        inventory.directory(&directory)?;
         for entry in fs::read_dir(&directory).map_err(|_| changed())? {
             let entry = entry.map_err(|_| changed())?;
             let path = entry.path();
@@ -203,11 +201,12 @@ fn inventory(
     role: Role,
     pins: &mut Vec<File>,
 ) -> Result<(BTreeMap<String, Entry>, BTreeSet<String>)> {
-    let files = paths(root)?;
+    let mut inventory = files::Inventory::start(root, pins)?;
+    let files = paths(root, &mut inventory)?;
     let mut content = BTreeMap::new();
     let mut caches = BTreeSet::new();
     for (name, path) in &files {
-        let mut file = files::pinned(path)?;
+        let mut file = inventory.file(path)?;
         let derived = (role == Role::Legacy)
             .then(|| cache(name, &files))
             .flatten();
@@ -228,7 +227,7 @@ fn inventory(
         } else {
             content.insert(name.clone(), row);
         }
-        pins.push(file);
+        inventory.retain(file);
     }
     let required = if role == Role::Legacy { OLD } else { NEW };
     if required

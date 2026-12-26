@@ -57,6 +57,10 @@ pub(super) struct Resource {
 pub(in crate::history) fn pinned(path: &Path) -> Result<File> {
     let parent = path.parent().ok_or_else(changed)?;
     location(parent, false)?;
+    pinned_leaf(path)
+}
+
+fn pinned_leaf(path: &Path) -> Result<File> {
     if !profile::plain(path, false)? {
         return Err(changed());
     }
@@ -69,10 +73,85 @@ pub(in crate::history) fn pinned(path: &Path) -> Result<File> {
     }
     let f = options.open(path).map_err(|_| changed())?;
     profile::one_link(&f)?;
-    if !profile::plain(path, false)? {
+    if !profile::regular_metadata(&f.metadata().map_err(|_| changed())?, false)
+        || !profile::plain(path, false)?
+    {
         return Err(changed());
     }
     Ok(f)
+}
+
+/// One-off runtime inventory. Validate each directory once while its complete
+/// ancestry stays pinned against replacement. The caller retains the handles
+/// across the database commit. Other platforms recheck every file path.
+pub(super) struct Inventory<'a> {
+    pins: &'a mut Vec<File>,
+    #[cfg(windows)]
+    directories: std::collections::BTreeSet<PathBuf>,
+}
+
+impl<'a> Inventory<'a> {
+    pub(super) fn start(root: &Path, pins: &'a mut Vec<File>) -> Result<Self> {
+        location(root, false)?;
+        #[cfg(windows)]
+        {
+            let parents = root
+                .ancestors()
+                .skip(1)
+                .filter(|p| p.parent().is_some())
+                .collect::<Vec<_>>();
+            for path in parents.into_iter().rev() {
+                pins.push(profile::pin_directory(path)?);
+            }
+        }
+        Ok(Self {
+            pins,
+            #[cfg(windows)]
+            directories: Default::default(),
+        })
+    }
+
+    pub(super) fn directory(&mut self, dir: &Path) -> Result<()> {
+        #[cfg(windows)]
+        {
+            if !self.directories.is_empty()
+                && !self.directories.contains(dir.parent().ok_or_else(changed)?)
+            {
+                return Err(changed());
+            }
+            self.pins.push(profile::pin_directory(dir)?);
+            // Check canonical spelling after acquiring the no-rename handle.
+            if dir.canonicalize().map_err(|_| changed())? != dir
+                || !self.directories.insert(dir.to_owned())
+            {
+                return Err(changed());
+            }
+        }
+        #[cfg(not(windows))]
+        if !profile::plain(dir, true)? {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
+    pub(super) fn file(&self, path: &Path) -> Result<File> {
+        #[cfg(windows)]
+        {
+            if !self
+                .directories
+                .contains(path.parent().ok_or_else(changed)?)
+            {
+                return Err(changed());
+            }
+            pinned_leaf(path)
+        }
+        #[cfg(not(windows))]
+        pinned(path)
+    }
+
+    pub(super) fn retain(&mut self, file: File) {
+        self.pins.push(file);
+    }
 }
 
 pub(super) fn registration_barrier(root: &Path) -> Result<File> {

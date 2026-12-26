@@ -63,26 +63,49 @@ pub(crate) fn one_link(file: &File) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn regular_metadata(meta: &fs::Metadata, dir: bool) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return false;
+        }
+    }
+    !meta.is_symlink() && if dir { meta.is_dir() } else { meta.is_file() }
+}
+
+pub(crate) fn pin_directory(path: &Path) -> Result<File> {
+    if !plain(path, true)? {
+        return Err(incompatible());
+    }
+    let mut open = OpenOptions::new();
+    open.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const OPEN_REPARSE_POINT: u32 = 0x00200000;
+        const BACKUP_SEMANTICS: u32 = 0x02000000;
+        const TRAVERSE_ATTRIBUTES: u32 = 0x20 | 0x80;
+        // Deny deletion or renaming of every parent. Replacing a child uses
+        // FILE_ADD_FILE on the parent, which requires write sharing on Windows.
+        open.access_mode(TRAVERSE_ATTRIBUTES)
+            .share_mode(3)
+            .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS);
+    }
+    let file = open.open(path).map_err(|_| incompatible())?;
+    if !regular_metadata(&file.metadata().map_err(|_| incompatible())?, true) {
+        return Err(incompatible());
+    }
+    Ok(file)
+}
+
 pub(crate) fn plain(path: &Path, directory: bool) -> Result<bool> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(false),
         Err(_) => return Err(Error::unavailable()),
     };
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x400 != 0 {
-            return Err(incompatible());
-        }
-    }
-    if meta.is_symlink()
-        || (if directory {
-            !meta.is_dir()
-        } else {
-            !meta.is_file()
-        })
-    {
+    if !regular_metadata(&meta, directory) {
         return Err(incompatible());
     }
     Ok(true)
