@@ -91,5 +91,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-22 | 93645173637c |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | e1e8840d9057 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-22 | fa063904d0f5 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-26 | 51b2caee6415 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

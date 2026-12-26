@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-26
 ---
 
 # Verification record for the native CoreService
@@ -256,3 +256,20 @@ These checks used controlled endpoints. No live model calls were made.
 - Restoring a conversational plan now creates its input and its first receipt together. In a frozen build 19 API cases passed. A follow-up stayed on the existing goal, a new request created one goal, and a revoked preference could not reach a replacement model. A direct plan affected by a correction still retains the original usage receipt. A changed route, a stopped goal and an unknown outcome each suppressed a second request.
 - Native CLI paging returned 51 workspaces and 51 forked sessions as 50 plus one. Inserting another workspace between pages did not change the pinned result. Provider checks now reject ambiguous encoded names for embedding requests as well as chat. Changing scope cannot redirect an agent, unresolved delegation or wrapper to another provider with the same name.
 - Three [Responses tests](../../tests/compatibility/test_native_responses.py) used synthetic SSE on local HTTP. A developer and an independent Goal reviewer each read the source. The formal report cited line 2. The four execution requests accounted for 4,228 total tokens including 4,096 reported as cache reads. An incomplete response returned a whole tool item but caused no write. The provider probe used `text.format` for its schema, consistent with the [OpenAI format guide](https://developers.openai.com/api/docs/guides/structured-outputs/). No provider default was forced into the request. These counts test accounting only.
+
+### Review, recovery and service isolation · 2026-12-26
+
+| Boundary | Exercise and observation |
+| --- | --- |
+| Historical activation | All 17 sources from `current-10` through `current-26` passed paired activation and reopening. Across 133 distinct handoff cases, an imported profile could not activate without its verified pair. Missing credentials blocked preparation before retiring the source. Recovery rechecked the original guard, executables and bindings. A new write, uncertain effect or changed backup still blocks rollback. |
+| Scope after restoration | New projects outside reserved paths registered successfully. Tests rejected overlaps with the active, paired and retired profiles, cold backup, Studio data, connection settings and related Git metadata. An unanswered input and an already received answer retained only the write reservations tied to a confirmed effect. |
+| Delivery history | Ten API cases covered retries, archival and repeated inspections. A retry replaces the current receipt. The historical link remains readable only for the same live workspace, session, turn, authenticated task and original mandate. It carries `evidence_stale` and supplies no acceptance evidence. Archival removes both links. |
+| Structured replies | The coordinator accepts a declared result channel without exposing executable tools. One missing-plan correction requires an explicit delegation and a completed original response. A revoked model, unknown outcome or unrelated command cannot trigger that correction. Three sealed release checks passed against loopback models. |
+| Decision reviews | Thirty decision and assignment cases covered references, queued reports, dependency updates, revoked access and isolation. A factual progress message never schedules a review. A decision request needs an authorized current snapshot. Only unclaimed, unattempted reviews with the same scope can merge. |
+| Memory | 22 distinct extraction cases and three original service checks covered text, schema and result-only tool responses. Before delivery the worker rechecks the source and provider binding. Only an unsent segment with matching authority can be reconsidered after a temporary failure. |
+| Live events | Context estimates and measured usage share one observation. Public tool aliases and attempt IDs survive a cursor reconnect. In a Windows run, 8 MiB of output used 128 artifact ranges and 39,274 bytes of SQLite event payload, excluding indexes and WAL. The service releases text only after authorization and settlement, with a fresh check on replay. Invalid UTF-8 is displayable but cannot establish exact text evidence. |
+| Approval edits | Six [edit scenarios](../../tests/compatibility/test_native_approval_edits.py) and 36 MCP regressions passed. Two edits dispatched just the last explicitly approved arguments. Restart retained the interrupted operation and a reconciled result was not resent. Approval does not establish verification. |
+| MCP sessions | An approved global tool can be discovered in another authorized session. It still needs a new connection decision followed by separate approval for the actual invocation. Seven startup checks covered recovery and one-time approval. An interrupted request can be reconciled after cancellation without restarting the service. |
+| Standalone package | [The portable exercise](../../tooling/development/portable-service.mjs) ran with the distributed Node executable, a temporary profile and only System32 on the search path. Two starts covered five sessions, an approved read, a denial, independent verification, Markdown export and a pending answer. The development host has other software installed. A clean machine is a separate release check. |
+
+The checks above used local fixtures. The original user profile has not been activated in Rust. Interactive inspection, external model comparisons and final sign-off are recorded separately.
