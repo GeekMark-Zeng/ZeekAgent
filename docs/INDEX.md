@@ -23,10 +23,10 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService 2.0 architecture for a Rust implementation](architecture/core-service-rust.md) | current | 2026-12-27 | be269f4066d5 |
-| [Execution and context](architecture/execution.md) | current | 2026-12-27 | 703296273798 |
+| [Execution and context](architecture/execution.md) | current | 2026-12-27 | f3a1b6f7d438 |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-22 | 6fa79c9e0535 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-22 | 5c047d4a0d19 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-27 | 2894bd2e471f |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-27 | 59950abb50a1 |
 
 ## guides
 
@@ -83,7 +83,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-27 | 97e579e49c19 |
+| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-27 | 079267f83274 |
 | [Scope decisions](roadmap/decisions.md) | current | 2026-12-19 | 3148c4d3067d |
 
 ## verification
@@ -91,6 +91,6 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-26 | 5bbe47a158fd |
-| [A meeting-room booking system](verification/results.md) | current | 2026-12-27 | cf6606fa53e9 |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-27 | be0d627b2ec7 |
+| [A meeting-room booking system](verification/results.md) | current | 2026-12-27 | ce04b7251d8a |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-27 | e11a0a7f3165 |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |

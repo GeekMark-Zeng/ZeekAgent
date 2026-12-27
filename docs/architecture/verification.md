@@ -93,17 +93,25 @@ During formal review, observations can carry `source_passage_ids` directly. The 
 
 New verification calls return the current file-backed test references with the tool result. An inline diagnostic can provide context. A reference to a nonexistent named test in it blocks the affected observation. The verifier checks other items independently. A directory in the dependency list expands only when the cited current command explicitly captured it and every leaf remains authorized. Omitting an item-level process index can only use the unambiguous processes named by that item's assertions within the declared overall list. An empty or conflicting list never grants this recovery.
 
-### Checking inputs before delivery
+### Optional input checks in minimal mode
 
 Minimal mode derives a few test cases from successful Python writes visible in the current invocation. Only complete versions matching their recorded digest qualify. Edits are reconstructed from a known base or skipped. Each source gets at most four kinds of observations with line numbers and inputs where available. Moving a line alone does not repeat the example. Only analysis results are memoized within the execution instance. Recovery reconstructs them from visible receipts.
 
 | Observed operation | What the developer can check |
 | --- | --- |
 | Digit matching, raw dates or direct JSON field access | Whether equivalent spellings break lookup or missing fields cause partial writes |
+| Time precision, rounding or integer conversion through a float | Compare two distinct inputs that can collapse to the same value before storage |
+| [Nested JSON](../../core/verification/native/src/advice/shapes.rs) across local calls, loops or unpacking | Change a single object to null, an array or a scalar. Inspect the error, unchanged state and the next valid call |
 | Integer bounds, type checks or floating-point comparisons | Integer neighbors derived from each comparator, booleans, non-finite values and valid inputs |
 | Date arithmetic, transactions or connection cleanup | Overflow at extremes, commits after exceptions, resource release and the next valid operation |
 
-[Case generation](../../core/verification/native/src/advice/probes.rs) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/storage/native/src/verification/readiness.rs) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
+[Case generation](../../core/verification/native/src/advice/probes.rs) inspects bounded syntax without running project code or regular expressions. It does not know whether a contract allows rounding. A resolved positional call in the same file can carry the origin of a decoded value. Analysis skips unknown targets and reassigned names. JSON examples use synthetic values and omit the original object keys.
+
+[Run feedback](../../core/runtime/src/shortcuts/feedback.rs) supplements a complete, fresh Python validation result in the developer’s request. A successful unittest summary can recall up to two distinct input examples from the written files in scope. Zero cases get a discovery hint. A recognized traceback can point to a matching visible file and line. Reused measurements and truncated error streams produce no new observations. A summary count alone cannot identify a passing test.
+
+### Standard review and older runs
+
+For data integrity or recovery work with a review policy, the [readiness check](../../adapters/storage/native/src/verification/readiness.rs) examines current passing named Python tests. The existing readiness pass can flag a missing check after rejection. Static observations cannot supply an assertion, start a check or satisfy review.
 
 A named test can verify a rejected command by checking its nonzero return code, then running a new command and checking for zero. The [pre-review check](../../core/verification/native/src/readiness.rs) recognizes that sequence in a single executed test body. Inspecting the rejected command's output, rechecking an earlier success or comparing results from different branches cannot supply the later step. This avoids a redundant reminder. Actual acceptance still requires the scoped execution and independent evidence.
 

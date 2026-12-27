@@ -43,6 +43,8 @@ A request combines the active role, task, allowed capabilities, retained convers
 
 A file revision reference resolves only against the current request's verified file result. A stale or ambiguous reference cannot authorize an edit. Large results can be reread from authorized artifacts. Reducing the model view leaves the durable history and evidence intact. Model context capacity and reported usage are separate measurements.
 
+For autonomous minimal tasks, `input_probes` and `execution_feedback` are [optional leads](verification.md). The agent chooses whether to test, repair, rerun or answer. The projection uses only visible, authorized results and spare context. It makes no model call, starts no process and creates no checkpoint or acceptance record. A verbose unittest call with an implicit input tree uses the [same directory resolution](../../core/tools/src/validation.rs) as execution. Later edits in that tree can identify affected prior checks.
+
 ### Interrupt and resume
 
 A new instruction can change the task revision. Recheck assumptions and keep the receipts of completed effects. On resumption reconcile outstanding operations, then resume from the matching generation and checkpoint. Keep unknown effects pending.

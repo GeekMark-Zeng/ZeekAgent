@@ -17,7 +17,7 @@ Windows 候选包已可独立运行。下表列出实测范围，缺少环境证
 | --- | --- | --- |
 | A～B | [Windows 接口清单](../verification/rust-port.zh-CN.md#windows-gate)的 243 个操作全部匹配。负载测量覆盖写入、领取和进程树。 | 旧版 Python 负载有一次异常退出。保留失败记录和配对结果。 |
 | C～D | 86 种协议组合中，84 种有受控传输证据。Studio 使用同一份 OpenAI 配置完成模型发现和两次实模任务。Windows 隔离与浏览器工作进程已实测。 | 可信 Azure CLI、Apple Foundation、SpendGuard 及其他服务商环境仍需核验。Linux 守护程序仍须链接并连接真实引擎。 |
-| E～G | 三次[实模任务](../verification/results.zh-CN.md)和[离线交接测试](../verification/rust-port.zh-CN.md#current-candidate)覆盖派工、复核、自主答复与证据复用。 | 两次正式验收仍未结案。第三轮未启用正式验收，自主完成不能证明独立复核通过。 |
+| E～G | 四次[实模任务](../verification/results.zh-CN.md)和[离线交接测试](../verification/rust-port.zh-CN.md#current-candidate)覆盖派工、复核、自主答复、输入反馈与证据复用。 | 两轮正式验收仍未结案。两轮极简 v3 自主完成，未进行正式验收。最新的反馈追补只做了离线复验。 |
 | H | 已核对 current-10 至 current-26 的兼容样本和停服后的真实历史副本。冷备、重启、激活与回退均使用隔离资料。 | 将来激活前必须重新停服导出，取得匹配的新备份。 |
 | I | 随包服务已在搜索路径只含 System32 的环境下独立运行。项目开发另用本机工具链。 | 还需干净 Windows 安装验证、发布审查及[双窗口达标](../verification/rust-port.zh-CN.md#current-candidate)。日常库仍由原服务管理。 |
 

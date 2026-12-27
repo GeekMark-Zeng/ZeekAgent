@@ -9,14 +9,14 @@ reviewed: 2026-12-27
 
 **The live service has not switched.** These results distinguish candidate components, the legacy baseline and end-to-end release checks. The candidate uses separate data and never mirrors outbound requests.
 
-## Release status · 2026-12-26
+## Release status · 2026-12-27
 
 | Gate | Evidence and next step |
 | --- | --- |
 | Windows candidate | [Latest package](#current-candidate) · 243 operations match. [History and diffs](#windows-gate) opened in the desktop app. |
 | Service load | [Same-host pairs](#paired-gate) · 34.23 s to 4.76 s median. [Restart](#restart-gate) · 400/400 completed. The earlier failed legacy sample is recorded separately. |
 | Desktop latency | All 20 orders completed at 32 Hz. Expansion P95 was 62.2 ms, above the 60 ms limit. Details took 62.3 ms, within 100 ms. |
-| Three live tasks | [Meeting room](results.md) · The first two formal runs stayed open. The second reached 9/14. Sim v3 returned the third answer in 158.33 s without a formal verdict. |
+| Four live tasks | [Meeting room](results.md) · The two formal runs stayed open. The second reached 9/14. The two autonomous runs completed in 158.33 and 180.25 s without a formal verdict. |
 | External environments | A clean Windows installation, trusted Azure CLI identity, supported live provider paths, and a linked guard with a real Linux engine still need evidence. Apple Foundation and SpendGuard have separate platform requirements. |
 | Production data | No live activation. Keep the matching old runtime, the original profile, and recovery materials. Any future switch starts with a new consistent export, never this rehearsal copy. |
 
@@ -585,6 +585,12 @@ Studio at `0f2d6d1` produced installer `9cfdd07f11b9`, runtime manifest `105f55f
 <a id="current-candidate"></a>
 
 ### Current Windows candidate · 27 December
+
+The [fourth task](results.md) ran on `a47a844` with service `f5a0c6240e26` and runtime manifest `b797263b46b9`. The packaged service passed 47 compatibility cases, including approval, isolation, context and recovery. A two-start sidecar check used 20 local completions. The agent made a proactive edit. The final nine tests passed. A separate check exposed a nested input exception.
+
+The follow-up `788ace5` used service `b5cf9507ca0c` and manifest `4757742a2de8`. Its unsigned installer starts with SHA-256 `c7d549e11f71`. All 243 operations matched. Five packaging checks and eight focused compatibility tests passed. [Offline replay](results.md) matched the predicted line with the real exception. Studio reopened the saved reply, four paths and 27 checkpoints. Selecting a path opened that file. No second paid request was sent.
+
+### Previous autonomous Windows candidate · 27 December
 
 The [third live task](results.md) used server `74d01ba90bb5` and manifest `f1378e3557ab`. The initial client showed the reply automatically. Its unread dot stayed visible because the native notification ID and rendered anchor differed. The corrected client marked just the visible conversation read. Reopening the same profile confirmed all three conversations, four changed files, the diff, 23 checkpoints and both directions of the assignment link. No replay or extra model request ran. The final unsigned installer starts with SHA-256 `3c1ad072deab`. Only the client changed after the live task.
 

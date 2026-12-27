@@ -7,6 +7,40 @@ reviewed: 2026-12-27
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md) · [Stability and evidence replay](stability.md)
 
+## Optional execution feedback · 27 December 2026
+
+**One real run per build.** The Windows client sent the [original request](../../evals/scenarios/meeting-room.json) to OpenAI `gpt-6.1-terra` in a new conversation with an empty directory. Only the directory name changed. Both used the same ZeekTest registration, workspace write access and Sim v3. Each created one work item and one developer. No follow-up messages, manual retries, reviewer or formal verdict. The second run used `a47a844`. A later offline fix is listed separately.
+
+| Observed | sundial-1227a | sundial-1227b |
+| --- | ---: | ---: |
+| Submit to workspace finish | 158.33 s | 180.25 s |
+| Dispatch / workspace | 9.42 / 148.84 s | 9.40 / 170.79 s |
+| First / last passing tests | 7 / 7 | 8 / 9 |
+| Implementation / test edits after first check | 0 / 1 | 1 / 1 |
+| Files / checkpoints | 4 / 23 | 4 / 27 |
+| Successful tool calls | 10/10 | 13/13 |
+| Successful processes | 3/3 | 4/4 |
+| File reads / duplicate reads | 0 / 0 | 0 / 0 |
+| Benchmark starts / repeated input captures | 1 / 0 | 2 / 0 |
+| Total benchmark process time | 21.05 s | 44.85 s |
+| Coordinator + workspace model requests | 1 + 12 | 1 + 13 |
+| Workspace input / output tokens | 74,127 / 8,685 | 76,434 / 8,544 |
+| Cached / uncached workspace input tokens | 61,891 / 12,236 | 63,534 / 12,900 |
+| Cached share of workspace input | 83.49% | 83.12% |
+| Total reported tokens including dispatch | 84,379 | 86,525 |
+
+**What the agent chose.** After eight passing tests and a measurement, it changed date formatting to ISO serialization and added cases for year 1, invalid dates, noninteger counts, unchanged state after rejection and a valid next write. All nine passed. Both date encodings produced the same early year on this Windows host. This shows a proactive revision. The run had no failing product test to establish error-driven repair. HyperAgent displayed the result without a refresh. Its workspace link opened the full reply with the measured rate, entry point and limitations.
+
+**Cost of the second measurement.** The script stayed identical. The implementation changed from `ddfa453` to `6db16f3`, so the captured inputs changed from `11eaa14b` to `1d2ba995`. All 10,000 attempts succeeded in each sample, at 445.24 and 455.12 requests/s. The last script time was 21.972 s. Benchmark processes including startup took 23.80 s more than in 1227a. Remaining elapsed time fell from 137.28 s to 135.40 s. Both scripts used seed 1227 but differed in room counts, capacities and booking lengths. These are separate runs, not a controlled benchmark of the runtime.
+
+**Accounting.** The developer used 84,191 tokens, its restricted scope decision 787 and dispatch 1,547. This adds 2,146 tokens overall (+2.54%). Both runs listed two directories. The test suite ran twice with different inputs. The service recorded `not_required`, zero review requests and no additional summary or feedback calls.
+
+**Independent CLI checks.** In disposable copies all nine tests, eight README commands and six concurrent process pairs passed. The checks covered capacity ties, leap-day crossings, midnight, rollback on a failed move, cancellation, idempotency, restoration and SQLite integrity. Source hashes were unchanged. Invalid dates, nonpositive values, oversized integers and excess time precision left no new events. This version accepts whole local seconds only. The previous version silently folded two sub-microsecond values together.
+
+**Remaining issue in the delivered sample.** The README limits replay to trusted exports. Corrupting a nested `change` to null or an array printed an exception traceback, rolled back and allowed a clean replay. A null `request` or `result` was accepted and populated the target, preventing another import. An empty key or a sequence gap was rejected cleanly. The original sample and its history were preserved.
+
+**Offline follow-up · `788ace5`.** Projecting the first eight-test version with the live build gave two suggestions about measurement code. Calls through an instance’s own methods lost their input origin. The updated [data flow](../../core/verification/native/src/advice/shapes.rs) follows the bound receiver and filters clock arithmetic and fixed calendar origins. A packaged service with a scripted local provider recalled only `sundial.py:57` after all eight tests passed. Changing one nested input reproduced `AttributeError` at that line in an isolated Python process. The driver verified rollback and a valid subsequent replay. The earlier 1227a sample retained both suggestions at lines 19 and 161. A [separate fixture](../../tests/compatibility/test_native_sim_guidance.py) checked a scripted edit and successful retest. No further paid request was made. This does not establish that Terra will act on the new feedback.
+
 ## Single-agent Sim on Windows · 27 December 2026
 
 **One new conversation, one work item and one workspace agent.** Studio sent the [same task](../../evals/scenarios/meeting-room.json) once to OpenAI `gpt-6.1-terra`, changing only the empty directory to `sundial-1227a`. All three tasks used the same registered ZeekTest workspace and workspace write permission. There were no extra instructions or manual retries. The first two used Sim v2. The third used Sim v3 with no formal gate.
