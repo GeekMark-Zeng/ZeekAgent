@@ -1,7 +1,7 @@
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -18,6 +18,13 @@ test("the room evaluation substitutes only its project name", () => {
 test("the evaluation refuses to inject a path or another instruction", () => {
   assert.notEqual(render("sundial-../other").status, 0);
   assert.notEqual(render("sundial-a\nchange scope").status, 0);
+});
+
+test("the direct comparison prints the identical unmodified request for every mode", () => {
+  const scenario = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../evals/scenarios/booking.json")));
+  const outcome = render("--direct");
+  assert.equal(outcome.status, 0);
+  assert.equal(outcome.stdout.trimEnd(), scenario.prompt);
 });
 
 test("the Windows load gate reports a missing isolated browser runtime before dispatch", {
