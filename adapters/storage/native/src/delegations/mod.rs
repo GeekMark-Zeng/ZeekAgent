@@ -201,7 +201,7 @@ mod history;
 pub(crate) use history::{import_history, restore_prepared_reservations};
 mod candidates;
 mod controls;
-pub use candidates::{PrivateTree, candidate_task_id, private_tree};
+pub use candidates::{PrivateInstructions, PrivateTree, candidate_task_id, private_tree};
 pub use controls::{
     Command, command, dispatchable, events, prior, record_accept, unsettled, workflow_tasks_pending,
 };

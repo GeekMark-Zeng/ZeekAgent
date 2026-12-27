@@ -270,6 +270,94 @@ impl Project {
     }
 }
 
+enum Projected {
+    Child(Frozen),
+    Review(Project),
+}
+
+impl Projected {
+    fn selected(db: &Connection, req: &Call, lease: &Lease, actor: &str) -> Result<Self> {
+        execution::validate_lease(db, req, lease)?;
+        if execution::get_invocation(db, actor)?["agent_ref"] == pipeline::REVIEWER {
+            let binding = pipeline::access(db, lease, actor)?;
+            let mut files = BTreeMap::new();
+            let mut directories = BTreeSet::new();
+            for (key, metadata) in binding["snapshot"]["files"]
+                .as_object()
+                .ok_or_else(conflict)?
+            {
+                core_task::leaf(key).map_err(translate)?;
+                let mut part = key.as_str();
+                while let Some((name, _)) = part.rsplit_once('/') {
+                    directories.insert(name.to_owned());
+                    part = name;
+                }
+                files.insert(key.clone(), blob(metadata)?);
+            }
+            return Ok(Self::Review(Project {
+                files,
+                directories,
+                changes: Default::default(),
+            }));
+        }
+        let (task, _, scope) = authority::verified_child(db, lease, actor)?;
+        Ok(Self::Child(frozen(db, lease, &task, scope)?))
+    }
+    fn project(self, dir: &Path) -> Result<Project> {
+        match self {
+            Self::Review(p) => Ok(p),
+            Self::Child(f) => f.project(dir),
+        }
+    }
+}
+
+/// The model needs selected policy documents only. Do not copy a child's
+/// entire admitted tree to a temporary directory on every model request.
+pub struct PrivateInstructions {
+    projected: Option<Projected>,
+    names: Vec<String>,
+}
+
+impl PrivateInstructions {
+    pub fn select(
+        db: &Connection,
+        req: &Call,
+        lease: &Lease,
+        actor: &str,
+        mut names: Vec<String>,
+    ) -> Result<Self> {
+        if candidate_task_id(db, actor)?.is_none() {
+            return Err(conflict());
+        }
+        let scope = authority::guard(db, lease, actor, "read_file")?;
+        names.retain(|name| name.rsplit('/').next() == Some("AGENTS.md") && scope.readable(name));
+        let projected = (!names.is_empty())
+            .then(|| Projected::selected(db, req, lease, actor))
+            .transpose()?;
+        Ok(Self { projected, names })
+    }
+
+    pub fn visit(
+        self,
+        dir: &Path,
+        mut push: impl FnMut(&str, Option<Vec<u8>>) -> Result<()>,
+    ) -> Result<()> {
+        let Some(projection) = self.projected else {
+            return Ok(());
+        };
+        let project = projection.project(dir)?;
+        for name in self.names {
+            let content = project
+                .files
+                .get(&name)
+                .map(|blob| blob.load(dir))
+                .transpose()?;
+            push(&name, content)?;
+        }
+        Ok(())
+    }
+}
+
 pub async fn private_tree(
     store: &Store,
     lease: Arc<Lease>,
@@ -278,53 +366,19 @@ pub async fn private_tree(
     let actor = invocation.to_owned();
     let mut req = Call::new("openChildView");
     req.epoch = store.epoch().to_owned();
-    enum Projected {
-        Child(Frozen),
-        Review(Project),
-    }
     let inputs = store
         .read(move |db| {
             if candidate_task_id(db, &actor)?.is_none() {
                 return Ok(None);
             }
-            execution::validate_lease(db, &req, &lease)?;
-            if execution::get_invocation(db, &actor)?["agent_ref"] == pipeline::REVIEWER {
-                let binding = pipeline::access(db, &lease, &actor)?;
-                let mut files = BTreeMap::new();
-                let mut directories = BTreeSet::new();
-                for (key, metadata) in binding["snapshot"]["files"]
-                    .as_object()
-                    .ok_or_else(conflict)?
-                {
-                    core_task::leaf(key).map_err(translate)?;
-                    let mut part = key.as_str();
-                    while let Some((name, _)) = part.rsplit_once('/') {
-                        directories.insert(name.to_owned());
-                        part = name;
-                    }
-                    files.insert(key.clone(), blob(metadata)?);
-                }
-                return Ok(Some(Projected::Review(Project {
-                    files,
-                    directories,
-                    changes: Default::default(),
-                })));
-            }
-            let (task, _, scope) = authority::verified_child(db, &lease, &actor)?;
-            Ok(Some(Projected::Child(frozen(db, &lease, &task, scope)?)))
+            Projected::selected(db, &req, &lease, &actor).map(Some)
         })
         .await?;
     let Some(frozen) = inputs else {
         return Ok(None);
     };
     let dir = store.directory().to_owned();
-    tokio::task::spawn_blocking(move || {
-        let project = match frozen {
-            Projected::Review(p) => p,
-            Projected::Child(f) => f.project(&dir)?,
-        };
-        project.materialize(&dir).map(Some)
-    })
-    .await
-    .map_err(|_| Error::unavailable())?
+    tokio::task::spawn_blocking(move || frozen.project(&dir)?.materialize(&dir).map(Some))
+        .await
+        .map_err(|_| Error::unavailable())?
 }

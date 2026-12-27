@@ -86,6 +86,19 @@ fn remove_and_recall_original_tool_exchange_without_changing_history() {
     assert_eq!(v.project(room(300)).unwrap().source_ids, first.source_ids);
 }
 #[test]
+fn only_retained_tool_groups_can_select_scoped_instructions() {
+    let mut v = view();
+    assert_eq!(v.tool_exchanges().count(), 1);
+    v.manage(action(&v, "release", 1), true).unwrap();
+    assert_eq!(v.tool_exchanges().count(), 0);
+    v.manage(action(&v, "recall", 1), true).unwrap();
+    let mut command = action(&v, "summarize", 1);
+    command["summary"] = json!("A historical note.");
+    v.manage(command, true).unwrap();
+    assert_eq!(v.tool_exchanges().count(), 0);
+}
+
+#[test]
 fn inspect_never_returns_the_private_content() {
     let mut v = view();
     let info = v.manage(json!({"action":"inspect"}), true).unwrap();

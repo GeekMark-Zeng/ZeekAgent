@@ -907,6 +907,53 @@ async fn a_private_candidate_snapshot_cannot_be_promoted_to_formal_evidence() {
 }
 
 #[tokio::test]
+async fn child_instruction_projection_uses_only_declared_documents_from_the_frozen_tree() {
+    run(async |trial| {
+        const RULE: &str = "AGENTS.md";
+        let target = trial.apply(move |db, req, lease| {
+            execution::capture_target(db, req, Owner::Run(lease), CaptureStage::Current)
+        }).await?;
+        let snapshot = target.snapshot_id.clone();
+        let files = [(RULE, "Frozen instructions."), (SOURCE, BODY), ("other/AGENTS.md", "Unrelated.")];
+        let rows = files.map(|(path, text)| json!({
+            "path":path, "byte_length":text.len(), "executable":false, "digest":bytes_digest(text.as_bytes())
+        }));
+        let manifest = json!({"schema_version":1, "directories":["other"], "files":rows});
+        let hash = digest(&manifest);
+        let mut copy = execution::prepare_copy(&trial.store, target, manifest, &hash)?;
+        for (path, text) in files {
+            copy.file(path, text.as_bytes())?;
+        }
+        let copy = copy.finish()?;
+        trial.apply(move |db, req, lease| {
+            execution::complete_capture(db, req, Owner::Run(lease), &copy)
+        }).await?;
+        let mut allowed = serde_json::to_value(contract(LEAF))?;
+        allowed["read_paths"] = json!([
+            {"kind":"file","path":LEAF},{"kind":"file","path":SOURCE},{"kind":"file","path":RULE}
+        ]);
+        trial.assign("instructions", serde_json::from_value(allowed)?).await?;
+        let parent = trial.parent.clone();
+        let child = trial.apply(move |db, req, lease| {
+            delegations::claim(db, req, lease, &parent, Some(&snapshot))
+        }).await?.unwrap();
+        std::fs::write(trial.project.join(RULE), "Changed in live workspace.").unwrap();
+        let view = trial.apply(move |db, req, lease| {
+            let names = vec![RULE.into(), SOURCE.into(), "other/AGENTS.md".into()];
+            delegations::PrivateInstructions::select(db, req, lease, child.invocation(), names)
+        }).await?;
+        let mut received = Vec::new();
+        view.visit(trial.store.directory(), |path, bytes| {
+            received.push((path.to_owned(), bytes));
+            Ok(())
+        })?;
+        assert_eq!(received, vec![(RULE.to_string(), Some(b"Frozen instructions.".to_vec()))]);
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
 async fn candidate_bytes_are_reconstructed_after_a_temp_tree_closes() {
     run(async |trial| {
         let child = trial.begin_child().await?;
