@@ -316,6 +316,22 @@ fn grant(db: &Connection, ticket: &Ticket, epoch: &str, live: bool) -> Result<(C
             req.body[key] = prefs[key].clone();
         }
     }
+    // Work that must publish a verified handoff cannot use an unverified
+    // reply as its authority. Select Standard before admission, never add a
+    // reviewer behind the back of an already-running minimal worker.
+    if prior.is_none()
+        && !live
+        && (claims
+            .iter()
+            .any(|c| c["participants"].as_array().is_some_and(|v| v.len() > 1))
+            || db
+                .prepare_cached(
+                    "SELECT 1 FROM zeek_hyper_dependencies WHERE upstream=?1 OR downstream=?1",
+                )?
+                .exists([&ticket.task])?)
+    {
+        req.body["harness_mode"] = json!("standard");
+    }
     req.body["model_ref"] = json!(routed);
     if live {
         if prefs["model_ref"] != routed {

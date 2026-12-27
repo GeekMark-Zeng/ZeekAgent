@@ -193,13 +193,15 @@ def test_review_uses_the_same_keyed_launch_requirements_as_the_final_verdict(tmp
         if writes:
             path = writes.pop(0)
             return response(
-                tool="write", name="save" + str(len(writes)), path=path, content=SOURCES[path]
+                tool="write_file", name="save" + str(len(writes)), path=path, content=SOURCES[path]
             )
         return response("The counter is ready for review.")
 
     with local_model(route(exchange)) as (url, _), native_client(tmp_path / "profile") as client:
         provider(client, url, tools=True)
-        session = begin(client, REQUEST, project, permission_level="workspace_full")
+        session = begin(
+            client, REQUEST, project, harness_mode="standard", permission_level="workspace_full"
+        )
         run = resource(client, run_path(session), FINAL, seconds=24)
     assert len(plans) == 1 and plans[0]["entry"] == ENTRY, (run["status"], len(plans))
     rule = plans[0]["keyed_retries"]
@@ -277,7 +279,7 @@ def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
         if sources:
             path, content = sources.popitem()
             return response(
-                tool="write",
+                tool="write_file",
                 name="publish" if repaired else "save" + str(len(sources)),
                 path=path,
                 content=content,
@@ -290,7 +292,7 @@ def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
                 sources[entry] = "import launch\n"
                 files.insert(0, entry)
             return response(
-                tool="edit",
+                tool="edit_file",
                 name="repair",
                 path=script,
                 expected_digest="sha256:" + hashlib.sha256(incomplete.encode()).hexdigest(),
@@ -299,7 +301,7 @@ def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
         if not observed:
             if not (steps := [r for r in _tool_messages(data) if "exit_code" in r]):
                 return response(
-                    tool="run",
+                    tool="run_validation",
                     name="check",
                     program="python",
                     argv=["-B", "-m", "unittest", "discover", "-s", "counter/tests", "-v"],
@@ -310,7 +312,9 @@ def test_independent_review_freezes_the_first_observed_cli(tmp_path, stage):
 
     with local_model(route(exchange)) as (url, _), native_client(tmp_path / "profile") as client:
         provider(client, url, tools=True)
-        session = begin(client, request, project, permission_level="workspace_full")
+        session = begin(
+            client, request, project, harness_mode="standard", permission_level="workspace_full"
+        )
         run = resource(client, run_path(session), FINAL, seconds=24)
     if stage == "tests_only":
         assert (project / script).read_bytes() == SOURCES[ENTRY].encode()

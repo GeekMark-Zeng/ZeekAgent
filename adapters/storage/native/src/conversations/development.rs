@@ -181,6 +181,10 @@ pub(super) fn route(
     } else {
         item["harness"].clone()
     };
+    if crate::verification::single_developer(&harness) && policy["strategy"] == "goal" {
+        return Err(conflict("Start a new Standard task to use Goal.")
+            .details(json!({"reason":"goal_requires_standard"})));
+    }
     if harness["mode"] == "sim"
         && req.body["input"]["mentioned_agents"]
             .as_array()

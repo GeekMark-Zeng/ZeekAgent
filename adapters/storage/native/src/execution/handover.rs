@@ -78,9 +78,12 @@ fn activate(db: &Connection, req: &Call, lease: &Lease, invocation: Option<&str>
             return Err(super::conflict("The managed invocation already exists."));
         }
         let actor = super::field(&invocation.snapshot, "id")?;
-        let state = zeekagent_runtime::Cursor::start(&owner.run_id, owner.generation, actor, true)
-            .and_then(|cursor| cursor.checkpoint())
-            .map_err(|_| Error::unavailable())?;
+        // Transferring ownership never changes the task's frozen completion policy.
+        let formal = !crate::verification::self_directed(&owner.configuration);
+        let state =
+            zeekagent_runtime::Cursor::start(&owner.run_id, owner.generation, actor, formal)
+                .and_then(|cursor| cursor.checkpoint())
+                .map_err(|_| Error::unavailable())?;
         super::save_checkpoint(db, req, &owner, state)?;
         let mut waiting = Run::load(db, &run.id)?;
         let yield_worker = waiting.plan(db, zeekagent_kernel::Transition::YieldAssignment)?;

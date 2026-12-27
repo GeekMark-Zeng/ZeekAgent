@@ -1,11 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # What counts as verified?
 
 [简体中文](verification.zh-CN.md) · [Handbook](../README.md)
+
+New [Sim tasks](execution.md) finish with the workspace agent’s answer after the service settles outstanding actions. The agent chooses what to test and fix. `not_required` records that no formal gate ran. Use Standard for independent review, Goal or a verified handoff. The formal rules below also apply to older tasks with frozen obligations.
 
 | State | What it establishes |
 | --- | --- |
@@ -80,14 +82,14 @@ flowchart TD
 
 | During closure | Handling |
 | --- | --- |
-| Observations omit an original passage, a retained requirement or a changed file | Minimal mode can correct the references in read-only collection. The full gate still applies. |
+| Observations omit an original passage, a retained requirement or a changed file | The reviewer can correct references in read-only collection. The full gate still applies. |
 | Execution receipts are unavailable | Return the gap to controlled repair within the same limit. |
 | Confirmed failures and unverified items coexist | Keep the failed finding. A closing review cannot overturn it. |
 | A report already contains 64 items | Carry missing original IDs separately without removing observations. |
 
 [Closing review](../../core/verification/native/src/decision.rs) applies only to automatic acceptance with isolated execution. Two independent model reviews must already have finished for the same development, run and generation. The service checks the policy revision, workspace, immutable inputs and read scope. Replay retains the task identity. A closing review uses model capacity and cannot enable Goal or grant development access. The recorded repair count includes actual repairs and excludes read-only citation fixes.
 
-In minimal mode, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
+During formal review, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
 
 New verification calls return the current file-backed test references with the tool result. An inline diagnostic can provide context. A reference to a nonexistent named test in it blocks the affected observation. The verifier checks other items independently. A directory in the dependency list expands only when the cited current command explicitly captured it and every leaf remains authorized. Omitting an item-level process index can only use the unambiguous processes named by that item's assertions within the declared overall list. An empty or conflicting list never grants this recovery.
 
@@ -114,6 +116,8 @@ A new Markdown document can invalidate the digest of an entire directory. Before
 ### Expensive measurements
 
 Keep benchmarks separately runnable. For recognized tests in minimal mode, `test_sets.quick` skips measurement and `test_sets.benchmark` selects it. The same main invocation can reuse a successful standalone Python unittest benchmark during implementation, evidence recovery or repair. This still requires current permission, matching generation, command, timeout, environment, closed inputs and valid observed assertions. Isolated view and verification policy must each match their own recorded digest. Mixed suites, independent reviewers, changed inputs and failed or missing receipts do not qualify.
+
+A new Sim task checks the developer’s own [measurement history](../../adapters/storage/native/src/verification/measurement.rs) without splitting the prompt into criteria. It checks the original instructions for a fresh-run requirement and returns the original process ID for an eligible reference, with `new_process_started=false`. A reference never counts as a second test.
 
 For a separate Python measurement script, standard verification may cite a developer's existing single-line numeric JSON result during ordinary collection. It must match the same command and frozen files, have complete output, a valid elapsed time, a fresh permission check and no newer conflicting run. A referenced measurement cannot count as a new test. Goal, an independently required execution, configured checks and express requests for another sample still run the benchmark. A deliverable described as reproducible does not request a new sample. Explicit repeat counts and requests to rerun or avoid reuse still take precedence.
 

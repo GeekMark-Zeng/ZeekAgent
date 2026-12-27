@@ -150,7 +150,7 @@ function reply(body, url) {
   }
   const seen = messages.at(-1).role === "tool";
   const reviewer = systemText.includes("independent read-only verifier");
-  if (!seen) return tool(reviewer ? "read_file" : "read", { path: "policy.md" });
+  if (!seen) return tool("read_file", { path: "policy.md" });
   assert.match(JSON.stringify(messages.at(-1)), /signed manifest/);
   if (!reviewer) return "The manifest must be signed.";
   const content = messages[1].content;
@@ -287,6 +287,7 @@ async function dispatch(client) {
   const tasks = await client.json(root + "/tasks?objective_id=" + result.id);
   assert.equal(tasks.items.length, 1);
   const task = await client.json(root + "/tasks/" + tasks.items[0].id);
+  assert.equal(task.execution.harness_mode, "standard");
   assert.equal(items[0].evidence.run_id, task.run_id);
   const url = path + "/deliveries/" + result.completion.id + "/outcomes";
   const outcomes = await client.json(url);

@@ -29,6 +29,24 @@ fn count(db: &Connection, id: &str) -> Result<i64> {
 }
 
 #[tokio::test]
+async fn a_single_developer_cannot_be_registered_twice_under_another_key() {
+    setup(async |svc| {
+        svc.start("Autonomous task", None, false).await?;
+        let lease = svc.lease().await?;
+        svc.write(move |db, req| {
+            let id = start(db, req, &lease)?;
+            assert_eq!(id, start(db, req, &lease)?);
+            let spec = InvocationSpec::main("second", "fixture/model");
+            let result = begin_invocation(db, req, &lease, &spec);
+            assert!(matches!(result,Err(ref e) if e.status == 403));
+            Ok(())
+        })
+        .await
+    })
+    .await
+}
+
+#[tokio::test]
 async fn usage_receipt_replay_is_exactly_once() {
     setup(async |svc| {
         svc.start("First", None, false).await?;

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # CoreService 2.0 architecture for a Rust implementation
@@ -169,14 +169,14 @@ Prioritize cancellation, revocation and recovery, then foreground input, approva
 
 ## Harnesses and context
 
-Execution mode and acceptance strategy are independent. HyperAgent uses standard coordination. Each workspace order resolves its own execution settings. Both harnesses filter tools after authorization. Validate the [harness contract](../../contracts/runtime/harness.schema.json) and [execution limits](../../contracts/runtime/execution-limit.schema.json) separately.
+HyperAgent coordinates in Standard mode. Each workspace freezes a [harness policy](../../contracts/runtime/harness.schema.json) and [execution limits](../../contracts/runtime/execution-limit.schema.json) at admission. Tools are filtered after authorization. Choosing Goal for a new task selects Standard before its tools are bound.
 
 | Workspace mode | Ordinary acceptance | Goal acceptance |
 | --- | --- | --- |
-| Minimal `sim` | One developer selects tools autonomously. Explicit requirements and relevant risks still trigger checks. | One developer, with all objective conditions tracked and mandatory independent review preserved. |
+| Minimal `sim` v3 | One workspace agent develops, tests, fixes and replies directly. It has no formal review step. | New Goal tasks use Standard. Existing Sim tasks keep their original policy. |
 | Standard | Planning, specialist delegation, parallel development and workflows are available. | Recheck objective revisions, retaining independent judgments and focused repairs. |
 
-The four minimal development tools are `read`, `write`, `edit` and `run`. `read` distinguishes files, directories and approved artifacts. `run` separates isolated validation from workspace commands. `search_tools` discovers permitted capabilities on demand, including `manage_context`, `ask_user`, `submit_verification`, `report_to_coordinator`, browser actions and MCP. Enforce exclusions at discovery, alias resolution and dispatch. Minimal mode has no development children. Use standard mode for parallel development.
+The developer starts with permitted entries among `read`, `write`, `edit`, `run` and `search_tools`. The last entry discovers optional tools, including `manage_context`, `ask_user`, `report_to_coordinator`, browser actions and MCP. The service excludes child agents and `submit_verification` from new Sim tasks, rejects a second developer in the same generation and rebinds the policy from trusted configuration on recovery. A protected joint handoff enters Standard at dispatch.
 
 ### Model control of the working set
 
@@ -357,13 +357,13 @@ Before dispatch, associate substantive requirements in the original request with
 
 Derive milestones and blockers from committed events, trusted tool outcomes or existing workspace replies. Deduplicate by goal revision, order, run generation and phase. Deliver directly in chat with source links and no extra model call for progress. Ordinary delegations can summarize finished, failed and unfinished work first. Explicit verification requests, Goal, handoffs and recovery checks retain separate decisions. Respect visibility rules for links and restricted explanations after archival.
 
-Preserve workflow definition versions, node identity, input types, branches, approvals and recovery positions. Workflows, skills and child tasks use the same execution authorization and receipts.
+HyperAgent derives updates from existing results without another model request. For Sim, it stores a reference to the original reply, checks the session, workspace, generation, revision and digest before displaying a short excerpt, and hides references after archival. A completed execution can have no formal delivery. It cannot satisfy a verified dependency, produce an acceptance receipt or count as an independent review.
 
 <a id="verification"></a>
 
 ## Formal verification
 
-Retain original wording, ownership, criteria, required observations and independence in the [verification report contract](../../contracts/schemas/verification-report.schema.json). Trace each verdict through **request → criterion → assertion → receipt → input snapshot and environment**. The model submits a judgment. The service validates evidence identity and applicability. Store original requirements, facts and successive decisions separately.
+The following rules apply to Standard, protected handoffs and previously frozen formal runs. Retain original wording, ownership, criteria, required observations and independence in the [verification report contract](../../contracts/schemas/verification-report.schema.json). Trace each verdict through **request → criterion → assertion → receipt → input snapshot and environment**. The model submits a judgment. The service validates evidence identity and applicability. Store original requirements, facts and successive decisions separately.
 
 | Scenario | Required or excluded evidence |
 | --- | --- |
@@ -377,7 +377,7 @@ Keep passed, failed, blocked and invalidated results distinct. Use static analys
 
 - **Missing references only.** Prefer scoped read-only citation repair. When a report reaches 64 items, carry missing original IDs separately. Preserve observed defects. Citation repair does not consume a writable repair attempt.
 - **Missing execution or actual defects.** Request the necessary controlled check or use a remaining repair attempt. Avoid identical blocked reviews when inputs and valid observations have not changed. Keep existing handling of transient infrastructure failures.
-- **Normal mode.** After two independent reviews in the same development task and run generation, apply the [closing conditions](verification.md) to assess whether the main task may close. Allow at most one read-only closing review only for isolated automatic verification when independent judgment remains necessary and ownership and policy match. Account for its model usage separately. Return gaps and a recovery point if proof is unavailable.
+- **Standard with ordinary verification.** After two independent reviews in the same development task and run generation, apply the [closing conditions](verification.md) to assess whether the main task may close. Allow at most one read-only closing review only for isolated automatic verification when independent judgment remains necessary and ownership and policy match. Account for its model usage separately. Return gaps and a recovery point if proof is unavailable.
 - **Goal mode.** Track all active requirements, independence and invalidation across rounds. Normal closing logic cannot replace mandatory independent review. The final answer, formal verdict and Markdown export refer to the same decision version.
 
 [Implementation sequence, quantitative baselines and cutover criteria](../roadmap/core-service-rust-migration.md)

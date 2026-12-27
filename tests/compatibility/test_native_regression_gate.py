@@ -90,14 +90,14 @@ def revision(tmp_path, *, acknowledge, allow_read=True):
         observed = _tool_messages(data)
         if not observed:
             return response(
-                tool="edit",
+                tool="edit_file",
                 path=NAME,
                 expected_digest=sha(SOURCE),
                 edits=[{"old_text": "2 * 4", "new_text": "4 * 2"}],
             )
         if len(observed) == 1:
             return response(
-                tool="run",
+                tool="run_validation",
                 name="check",
                 program="python",
                 argv=["-B", "-m", "unittest", "-v", "test_rates"],
@@ -126,6 +126,7 @@ def revision(tmp_path, *, acknowledge, allow_read=True):
             client,
             "Reverse the factors in the existing check and run it.",
             project,
+            harness_mode="standard",
             permission_level="workspace_full",
         )
         run = resource(client, run_path(session), FINAL, seconds=24)

@@ -24,7 +24,9 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def conversation(tmp_path, text, *, mode="sim", strategy="standard", operation=None, steer=None):
+def conversation(
+    tmp_path, text, *, mode="standard", strategy="standard", operation=None, steer=None
+):
     project = tmp_path / "project"
     project.mkdir()
     (project / "README.md").write_bytes(b"old")
@@ -43,9 +45,9 @@ def conversation(tmp_path, text, *, mode="sim", strategy="standard", operation=N
             assert proceed.wait(15)
         seen = _tool_messages(data)
         if not seen and operation == "read":
-            return response(tool="read", name="inspect", path="README.md")
+            return response(tool="read_file", name="inspect", path="README.md")
         if not seen and operation == "write":
-            return response(tool="write", name="create", path="result.md", content="Updated.")
+            return response(tool="write_file", name="create", path="result.md", content="Updated.")
         observations.extend(seen)
         return response("Here is my answer.")
 
@@ -172,7 +174,8 @@ def test_a_real_write_after_a_plain_question_requires_a_later_check(tmp_path):
 @pytest.mark.skipif(
     os.getenv("ZEEK_NATIVE_WINDOWS") != "1", reason="Requires the execution broker."
 )
-def test_replaying_an_executed_check_keeps_its_obligation_without_repeating_it(tmp_path):
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+def test_replaying_an_executed_check_keeps_its_obligation_without_repeating_it(tmp_path, mode):
     project = tmp_path / "project"
     project.mkdir()
     (project / "probe.py").write_bytes(b"print('ready')\n")
@@ -189,7 +192,7 @@ def test_replaying_an_executed_check_keeps_its_obligation_without_repeating_it(t
         seen = _tool_messages(data)
         if not seen:
             return response(
-                tool="run",
+                tool="run_validation" if mode == "standard" else "run",
                 name="probe",
                 program="python",
                 argv=["-B", "probe.py"],
@@ -202,7 +205,7 @@ def test_replaying_an_executed_check_keeps_its_obligation_without_repeating_it(t
 
     with local_model(route(exchange)) as (url, _), native_client(tmp_path / "profile") as client:
         provider(client, url, tools=True)
-        session = begin(client, "What does the sample print?", project)
+        session = begin(client, "What does the sample print?", project, harness_mode=mode)
         try:
             assert waiting.wait(16)
             (receipt,) = commands
@@ -211,12 +214,18 @@ def test_replaying_an_executed_check_keeps_its_obligation_without_repeating_it(t
         finally:
             proceed.set()
         initial = resource(client, run_path(session), FINAL)
-        assert initial["status"] == "failed"
+        expected = "failed" if mode == "standard" else "succeeded"
+        assert initial["status"] == expected
         replaying.set()
         accepted = reviewed_replay(client, initial, points[0])
         replay = resource(client, f"/runs/{accepted['run_id']}", FINAL)
-        assert replay["status"] == "failed", replay.get("reason")
+        assert replay["status"] == expected, replay.get("reason")
         assert not resource(client, f"/runs/{accepted['run_id']}/processes")["items"]
         intent = next(p for p in replay["phases"] if p["phase"] == "intent")
-        assert intent["details"]["verification_required"] is True
-        assert report(replay)["status"] == "blocked"
+        assert intent["details"]["verification_required"] is (mode == "standard")
+        if mode == "standard":
+            assert report(replay)["status"] == "blocked"
+        else:
+            assert (
+                next(p for p in replay["phases"] if p["phase"] == "verify")["status"] == "skipped"
+            )

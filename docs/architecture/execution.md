@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # Execution and context
@@ -9,31 +9,33 @@ reviewed: 2026-12-22
 
 ~~~mermaid
 flowchart LR
-  A[Intent] --> B[Context]
-  B --> C[Execute]
-  C --> D[Verify]
-  D -->|Missing evidence| C
-  D -->|Defect| E[Repair]
-  E --> D
-  D --> F[Reply with result and limits]
+  A[Freeze mode and scope] --> B[Context]
+  B --> C[Developer]
+  C -->|Read, change, test or fix| G[Authorized tools]
+  G -->|Observed result| C
+  C -->|Sim reply| E[Settle effects]
+  C -->|Standard when required| D[Verification]
+  D -->|Repair| C
+  D -->|Verdict| E
+  E --> F[Reply with result and limits]
 ~~~
 
-### Choose two independent settings
+### Choose how a new task will finish
 
 | Choice | Effect |
 | --- | --- |
 | Standard execution | Broader tool surface. Development delegation is possible when permitted. |
-| Minimal execution, `sim` | One development agent. Compact tool descriptions, local references and model-directed context management. |
-| Ordinary verification | Evaluate the assigned outcomes and applicable risks. |
-| Goal verification | Track acceptance across iterations and preserve required independent review. |
+| Minimal execution, `sim` v3 | A single workspace agent chooses tools, context, tests, repairs and when to reply. No developer children, formal submission, independent reviewer or automatic repair cycle. |
+| Ordinary verification in Standard | Evaluate assigned outcomes and applicable risks. |
+| Goal | A new task starts in Standard, tracks requirements across rounds and retains independent review. |
 
-HyperAgent coordinates across workspaces. Execution mode applies to workspace work. A single developer can still have an independent reviewer. Follow-ups preserve the original task's scope.
+HyperAgent coordinates across workspaces. A new dependency or multi-participant handoff requiring shared evidence starts in Standard. Existing tasks keep their frozen mode on follow-up, adoption and recovery. Start a new task to add Goal to a Sim assignment.
 
 ### Execution boundaries
 
-The [Rust cursor](../../core/runtime/src/state.rs) records the model turn, pending proposals and delivery boundary. The [execution host](../../apps/server/src/runtime/) checks the lease, reconciles effects and advances it. [Standard and minimal strategies](../../harnesses/) choose from authorized tools and use the [same verifier](../../core/verification/native/). Selecting a tool grants no authority.
+The [Rust cursor](../../core/runtime/src/state.rs) records model turns, pending actions and the reply boundary. The [host](../../apps/server/src/runtime/) binds the completion policy from the frozen task on every open. A checkpoint cannot grant a policy change. Version 1 and 2 tasks retain their previous review rules.
 
-Standard execution can schedule authorized specialists. Minimal execution has one developer. The [review decision](../../core/verification/native/src/decision.rs) determines whether to repair, recheck, deliver or preserve unresolved work. Both modes use the [native journal](../../apps/server/src/runtime/journal.rs). Old framework checkpoints must first pass [offline conversion](../guides/recovery.md).
+Both paths use the [native journal](../../apps/server/src/runtime/journal.rs). A write-scope decision may require a separate restricted model request by the same agent. It has no action tools. Approvals, isolation, cancellation, current ownership and unknown effects remain host decisions. A final reply waits for background work and reconciliation. Sim records `not_required` and the actual answer, with no verification report or pass. Standard uses the [review decision](../../core/verification/native/src/decision.rs). Older framework checkpoints require [offline conversion](../guides/recovery.md).
 
 ### What the model sees
 

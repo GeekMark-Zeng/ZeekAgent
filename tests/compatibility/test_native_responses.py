@@ -132,7 +132,7 @@ def test_independent_reads_use_separate_call_pairs_and_preserve_cache_accounting
         observations.append((reviewing, n, pairs))
         assert all(t["type"] == "function" and t["strict"] is False for t in body["tools"])
         if not pairs:
-            name = "read_file" if reviewing else "read"
+            name = "read_file"
             assert any(tool["name"] == name for tool in body["tools"])
             return wire(n, tool=name, arguments={"path": "policy.md"})
         if not reviewing:

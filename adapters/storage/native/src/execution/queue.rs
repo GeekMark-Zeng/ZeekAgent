@@ -242,7 +242,7 @@ pub(super) fn confirm_disposition(
     }
     if decision=="not_required" &&
        (crate::verification::current_policy(db,&run.id,run.generation,&run.config)?["strategy"]!="standard"
-        || !run.snapshot["execution_limit"].is_null()
+        || !run.snapshot["execution_limit"].is_null() && !crate::verification::self_directed(&run.config)
         || db.prepare_cached(
             "SELECT 1 FROM zeek_developments WHERE id=? AND json_array_length(snapshot_json,'$.acceptance_criteria')>0"
         )?.exists([field(&run.config,"development_id")?])?) {

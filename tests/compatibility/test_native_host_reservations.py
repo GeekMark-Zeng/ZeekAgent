@@ -39,7 +39,7 @@ def exercise(root, writer, reader, file, *, host_first=False):
         sent = True
         if host:
             return response(tool="run_shell", **marker_args(marker))
-        return response(tool="write", path=file, content="original work")
+        return response(tool="write_file", path=file, content="original work")
 
     def start(client, project, workspace=None):
         args = {"workspace_id": workspace} if workspace else {}
@@ -48,7 +48,7 @@ def exercise(root, writer, reader, file, *, host_first=False):
             "Record a synthetic change.",
             None if workspace else project,
             permission_level="workspace_full",
-            harness_mode="standard" if host else "sim",
+            harness_mode="standard",
             **args,
         )
         path = run_path(session)

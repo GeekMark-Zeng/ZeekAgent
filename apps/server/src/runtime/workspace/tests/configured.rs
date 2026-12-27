@@ -24,7 +24,7 @@ async fn trial(
 ) {
     crate::review::tests::workspace_policy(
         "workspace_full",
-        "sim",
+        "standard",
         false,
         REQUEST,
         (strategy, Some(settings)),

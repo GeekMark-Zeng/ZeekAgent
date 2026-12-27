@@ -63,8 +63,7 @@ impl LaunchPolicy {
             picked = "standard";
             provenance = "default";
         }
-        let mut policy =
-            json!({"mode":picked, "version":if picked=="sim"{2}else{1}, "source":provenance});
+        let mut policy = json!({"mode":picked, "version":if picked=="sim"{crate::verification::SELF_CHECK_VERSION}else{1}, "source":provenance});
         if !self.disabled.is_empty() {
             policy["disabled"] = json!(self.disabled);
         }

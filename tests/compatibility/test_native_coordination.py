@@ -276,7 +276,12 @@ def dispatch_case(workspace, *, verify=True):
         seen = data["messages"][-1]["role"] == "tool"
         if not reviewer(data):
             if not seen:
-                return response(tool="read", name="read-policy", path="policy.md")
+                offered = {entry["function"]["name"] for entry in data["tools"]}
+                return response(
+                    tool="read_file" if "read_file" in offered else "read",
+                    name="read-policy",
+                    path="policy.md",
+                )
             return response("The manifest must be signed.")
         if not seen:
             return response(tool="read_file", name="review", path="policy.md")
@@ -345,6 +350,7 @@ def test_committed_instruction_cannot_change_owner_or_permission_on_reopen(tmp_p
             assert_design_schema("Run", run)
             assert run["execution_limit"]["permission_level"] == "workspace_readonly"
             assert run["execution_limit"]["work_item_id"] == task["id"]
+            assert run["harness_mode"] == "standard"
             assert run["status"] == "succeeded", (run.get("reason"), len(calls))
         with native_client(profile) as client:
             records = resource(client, detail_path + "/instructions?include_replies=true")

@@ -96,6 +96,9 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
             item["source_count"] =
                 json!(extras["execution_summary"].as_array().map_or(0, Vec::len));
             item["execution_summary"] = extras["execution_summary"].clone();
+            if previews && let Some(replies) = extras["reply_refs"].as_array() {
+                item["stage_previews"] = json!(replies.iter().take(3).collect::<Vec<_>>());
+            }
         }
         items.push(item);
     }
@@ -203,7 +206,7 @@ fn once(db: &Connection, req: &Call, goal: &str, publication: Publication<'_>) -
     } = publication;
     let chat = visible(db, goal)?;
     let id = new_id("notice");
-    let seen = if purpose == "execution_summary" {
+    let seen = if purpose == "execution_summary" && extra["reply_refs"].is_null() {
         revision
     } else {
         0
@@ -248,7 +251,12 @@ pub(super) fn summary(
     revision: i64,
     identity: &Value,
     results: &[Value],
+    replies: &[Value],
 ) -> Result<()> {
+    let mut extra = json!({"execution_summary":results});
+    if !replies.is_empty() {
+        extra["reply_refs"] = json!(replies);
+    }
     let key = crate::conversations::digest(&json!([req.epoch, goal, revision, identity]))?;
     once(
         db,
@@ -259,7 +267,7 @@ pub(super) fn summary(
             subject: goal,
             key: &key,
             sources: &[],
-            extra: json!({"execution_summary":results}),
+            extra,
             revision,
         },
     )
@@ -331,7 +339,57 @@ fn visible_summaries(db: &Connection, page: &mut Value) -> Result<()> {
           AND w.archived_at IS NULL AND w.deleted_at IS NULL"
     )?.query_map([serde_json::to_string(&links)?],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?)))?
         .collect::<rusqlite::Result<std::collections::BTreeMap<_,_>>>()?;
+    // One lookup for the visible page. Retain only references in storage
+    // and never project an answer after its session is archived or replaced.
+    let refs = rows
+        .iter()
+        .filter(|r| r["purpose"] == "execution_summary")
+        .flat_map(|r| r["stage_previews"].as_array().into_iter().flatten())
+        .filter(|r| {
+            r["session_id"]
+                .as_str()
+                .and_then(|s| valid.get(s))
+                .is_some_and(|w| r["workspace_id"] == *w)
+        })
+        .collect::<Vec<_>>();
+    let mut excerpts = std::collections::BTreeMap::new();
+    if !refs.is_empty() {
+        let mut query = db.prepare_cached(
+            "SELECT x.key,m.content_json FROM json_each(?) x
+             JOIN zeek_runs r ON r.id=json_extract(x.value,'$.run_id')
+               AND r.session_id=json_extract(x.value,'$.session_id')
+               AND r.generation=json_extract(x.value,'$.generation') AND r.status='succeeded'
+               AND json_extract(r.snapshot_json,'$.execution_limit.work_item_id')=json_extract(x.value,'$.task_id')
+             JOIN zeek_run_dispositions d ON d.run_id=r.id AND d.generation=r.generation
+               AND d.decision='not_required' AND d.config_digest=json_extract(r.snapshot_json,'$.config_digest')
+             JOIN zeek_messages m ON m.id=json_extract(x.value,'$.id')
+               AND m.id=json_extract(d.details_json,'$.final_message_id') AND m.owner_session_id=r.session_id
+               AND m.turn_id=r.turn_id AND m.role='assistant' AND m.status='completed'
+               AND m.version=json_extract(x.value,'$.version') AND m.content_digest=json_extract(x.value,'$.digest')"
+        )?;
+        let mut matching = query.query([serde_json::to_string(&refs)?])?;
+        while let Some(row) = matching.next()? {
+            let source = refs[row.get::<_, usize>(0)?];
+            let content: String = row.get(1)?;
+            if crate::conversations::digest(&serde_json::from_str(&content)?)? == source["digest"] {
+                excerpts.insert(source.to_string(), compact(&tasks::text(&content)?, 180));
+            }
+        }
+    }
     for notice in rows {
+        if notice["purpose"] == "execution_summary"
+            && let Some(previews) = notice
+                .get_mut("stage_previews")
+                .and_then(Value::as_array_mut)
+        {
+            previews.retain_mut(|source| {
+                let Some(label) = excerpts.get(&source.to_string()) else {
+                    return false;
+                };
+                source["label"] = json!(label);
+                true
+            });
+        }
         if let Some(results) = notice
             .get_mut("execution_summary")
             .and_then(Value::as_array_mut)

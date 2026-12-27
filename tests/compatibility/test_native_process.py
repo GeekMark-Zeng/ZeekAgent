@@ -15,7 +15,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_benchmark_is_executed_once_and_reused_without_granting_acceptance(tmp_path):
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+def test_benchmark_is_executed_once_and_reused_without_granting_acceptance(tmp_path, mode):
     project = tmp_path / "project"
     project.mkdir()
     code = """import unittest
@@ -36,7 +37,7 @@ class Measurement(unittest.TestCase):
         results = _tool_messages(request)
         if len(results) < 2:
             return response(
-                tool="run",
+                tool="run" if mode == "sim" else "run_validation",
                 name=f"measure-{len(results)}",
                 program="python",
                 argv=["-B", "-m", "unittest", "-v", "test_totals.Measurement.test_benchmark"],
@@ -48,7 +49,18 @@ class Measurement(unittest.TestCase):
 
     with local_model(route(inspect)) as (endpoint, _), native_client(tmp_path / "native") as client:
         provider(client, endpoint, tools=True)
-        first = begin(client, "Check the named benchmark.", project, verification_strategy="goal")
+        # The formal checklist is bounded at 256 passages. A developer's own
+        # command history must not depend on building that checklist.
+        task = "Check the named benchmark."
+        if mode == "sim":
+            task += "".join(f"\nInput series {i} includes a valid sample." for i in range(270))
+        first = begin(
+            client,
+            task,
+            project,
+            harness_mode=mode,
+            verification_strategy="goal" if mode == "standard" else "standard",
+        )
         run = resource(client, run_path(first), FINAL, seconds=24)
         assert len(observed) == 2, (run.get("reason"), run["status"])
         original_result, reused = observed
@@ -60,8 +72,12 @@ class Measurement(unittest.TestCase):
         assert reused["process_id"] == original_result["process_id"]
         assert (project / "test_totals.py").read_bytes() == original
         assert list(project.iterdir()) == [project / "test_totals.py"]
-        assert run["status"] == "failed"
-        assert report(run)["status"] == "blocked"
+        if mode == "standard":
+            assert run["status"] == "failed"
+            assert report(run)["status"] == "blocked"
+        else:
+            assert run["status"] == "succeeded"
+            assert len(resource(client, run_path(first) + "/processes")["items"]) == 1
 
 
 def script_reviews(
@@ -94,7 +110,7 @@ print(json.dumps({"items": work, "duration": duration, "device": "fixture"}))
             if observer and (remeasure or followup and not references):
                 extra["remeasure_process_id"] = measured[0]["process_id"]
             return response(
-                tool="run_validation" if observer else "run",
+                tool="run_validation",
                 name="observe" if observer else "measure",
                 program="python",
                 argv=["benchmark.py"] if followup and references else ["-B", "benchmark.py"],
@@ -110,7 +126,9 @@ print(json.dumps({"items": work, "duration": duration, "device": "fixture"}))
 
     with local_model(route(inspect)) as (endpoint, _), native_client(tmp_path / "native") as client:
         provider(client, endpoint, tools=True)
-        first = begin(client, task, project, verification_strategy=strategy)
+        first = begin(
+            client, task, project, harness_mode="standard", verification_strategy=strategy
+        )
         run = resource(client, run_path(first), FINAL, seconds=24)
         assert measured and references, (run["status"], run.get("reason"))
         source = measured[0]

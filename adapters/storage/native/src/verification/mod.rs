@@ -10,6 +10,7 @@ pub const SCHEMA: &str = include_str!("schema.sql");
 pub(crate) mod configured;
 pub(crate) mod effective;
 mod evidence;
+mod measurement;
 pub mod module;
 mod policy;
 mod prepare;
@@ -21,8 +22,10 @@ mod revisions;
 mod steps;
 pub mod workflow;
 pub use evidence::{bind_process, bind_read};
+pub use measurement::{CaptureScope, DeveloperMeasurements};
 pub(crate) use policy::goal_command;
-pub use policy::{current_policy, live_policy};
+pub(crate) use policy::{SELF_CHECK_VERSION, single_developer};
+pub use policy::{current_policy, live_policy, self_directed};
 pub use prepare::{
     FrozenReview, ReviewRequest, prepare, requested_at_open, required_for_run, requirements,
 };

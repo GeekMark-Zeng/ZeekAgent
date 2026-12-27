@@ -8,6 +8,14 @@ use zeekagent_verification::{ReadinessEntry, ReadinessGap};
 
 pub const FORMAT: &str = "zeekagent.runtime.v1";
 
+/// Bound by the host from the validated configuration, never from model input.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ReviewPolicy {
+    Adaptive,
+    Required,
+    SelfDirected,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Step {
@@ -70,6 +78,10 @@ pub struct Cursor {
     tool_index: u32,
     pub context: State,
     pub loaded: BTreeSet<String>,
+    // Only the execution host can enable this from the frozen configuration.
+    // A checkpoint or a model reply can never waive verification.
+    #[serde(skip)]
+    self_checks: bool,
     pub formal: bool,
     pub delivery: Option<String>,
     pub edited: bool,
@@ -130,6 +142,7 @@ impl Cursor {
             tool_index: 0,
             context: State::default(),
             loaded: Default::default(),
+            self_checks: false,
             formal,
             delivery: None,
             edited: false,
@@ -209,7 +222,7 @@ impl Cursor {
         run: &str,
         generation: i64,
         actor: &str,
-        formal: bool,
+        policy: ReviewPolicy,
     ) -> Result<Self, Error> {
         let previous = source["run_id"]
             .as_str()
@@ -228,8 +241,7 @@ impl Cursor {
                     .ok_or(Error::Identity)?;
                 let old = Self::resume(prior.clone(), previous, original, owner)?;
                 old.formal
-                    || old.edited
-                    || old.observed
+                    || (policy != ReviewPolicy::SelfDirected && (old.edited || old.observed))
                     || old.repair.is_some()
                     || old.reviewed.is_some()
             }
@@ -243,8 +255,26 @@ impl Cursor {
             }
             _ => return Err(Error::Invalid),
         };
-        Self::start(run, generation, actor, formal || review)
+        Self::start(
+            run,
+            generation,
+            actor,
+            policy == ReviewPolicy::Required || review,
+        )
     }
+    pub fn use_self_checks(&mut self) -> Result<(), Error> {
+        if self.formal
+            || self.step == Step::Review
+            || self.repair.is_some()
+            || self.reviewed.is_some()
+            || self.readiness.is_some()
+        {
+            return Err(Error::Invalid);
+        }
+        self.self_checks = true;
+        Ok(())
+    }
+
     pub fn step(&self) -> Step {
         self.step
     }
@@ -330,7 +360,7 @@ impl Cursor {
     pub fn observe_changes(&mut self, changed_files: u64) {
         if changed_files > 0 {
             self.edited = true;
-            if self.step == Step::Complete {
+            if !self.self_checks && self.step == Step::Complete {
                 self.step = Step::Review;
             }
         }
@@ -378,7 +408,7 @@ impl Cursor {
         self.selections.clear();
         self.step = if tool_calls.is_empty() {
             self.delivery = Some(message_id.to_string());
-            if self.formal || self.edited || self.observed {
+            if self.formal || !self.self_checks && (self.edited || self.observed) {
                 Step::Review
             } else {
                 Step::Complete

@@ -145,6 +145,21 @@ pub fn begin_invocation(
     {
         return Err(Error::invalid("Invalid agent execution binding."));
     }
+    if crate::verification::self_directed(&run.config)
+        && (spec.kind != "main_agent"
+            || spec.parent_id.is_some()
+            || spec.task_id.is_some()
+            || spec.agent_ref.is_some()
+            || db.prepare_cached(
+                "SELECT 1 FROM zeek_invocations WHERE run_id=? AND generation=? AND execution_key<>?"
+            )?.exists(params![run.id,run.generation,spec.execution_key])?)
+    {
+        return Err(Error::new(
+            403,
+            "permission_denied",
+            "Minimal execution permits only the owning workspace agent.",
+        ));
+    }
     if run.config["harness"]["mode"] == "sim" && spec.kind == "subagent" {
         return Err(Error::new(
             403,

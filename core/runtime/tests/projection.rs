@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use zeekagent_context::{Owner, Source, View};
 use zeekagent_model_api::{Completion, Message, ModelProfile, ModelResponse, ToolCall};
-use zeekagent_runtime::{Access, Cursor, Error, Input, Intent, Step, Transition};
+use zeekagent_runtime::{Access, Cursor, Error, Input, Intent, ReviewPolicy, Step, Transition};
 use zeekagent_tools::Invalid;
 
 fn cursor() -> Cursor {
@@ -52,6 +52,45 @@ fn single_developer_uses_only_the_four_development_aliases_and_discovery() {
         tools(&editable(), &cursor()),
         ["edit", "read", "run", "search_tools", "write"]
     );
+}
+
+#[test]
+fn autonomous_delivery_is_bound_by_the_host_and_not_granted_by_a_checkpoint() {
+    let mut c = cursor();
+    c.use_self_checks().unwrap();
+    for (name, tool, failed) in [
+        ("write", "write_file", false),
+        ("run", "run_validation", true),
+        ("edit", "edit_file", false),
+        ("run", "run_validation", false),
+    ] {
+        let proposal = call(name, json!({}));
+        c.accepted(&response(vec![proposal.clone()]), "working")
+            .unwrap();
+        assert_eq!(
+            c.settled(&proposal, tool, failed, "result").unwrap(),
+            Transition::Continue
+        );
+    }
+    let saved = c.checkpoint().unwrap();
+    let mut restored = Cursor::resume(saved.clone(), "run", 1, "actor").unwrap();
+    restored.use_self_checks().unwrap();
+    restored.accepted(&response(vec![]), "answer").unwrap();
+    restored.observe_changes(2);
+    assert_eq!(restored.step(), Step::Complete);
+    assert_eq!(restored.delivery.as_deref(), Some("answer"));
+    let mut controlled = Cursor::resume(saved, "run", 1, "actor").unwrap();
+    controlled.accepted(&response(vec![]), "answer").unwrap();
+    assert_eq!(controlled.step(), Step::Review);
+}
+
+#[test]
+fn an_existing_review_cannot_switch_to_autonomous_delivery() {
+    let mut c = cursor();
+    c.require_review();
+    c.accepted(&response(vec![]), "answer").unwrap();
+    assert!(c.use_self_checks().is_err());
+    assert_eq!(c.step(), Step::Review);
 }
 
 #[test]
@@ -521,7 +560,7 @@ fn historical_replay_does_not_reissue_an_unfinished_tool_call_or_inherit_authori
         .unwrap();
     let record = json!({"format":"zeekagent.checkpoint.v1","run_id":"run","generation":1,
         "state":previous.checkpoint().unwrap()});
-    let next = Cursor::replay(&record, "another", 1, "isolated", false).unwrap();
+    let next = Cursor::replay(&record, "another", 1, "isolated", ReviewPolicy::Adaptive).unwrap();
     assert_eq!(next.step(), Step::Model);
     assert_eq!(next.calls_remaining(), 0);
     assert!(
@@ -533,10 +572,10 @@ fn historical_replay_does_not_reissue_an_unfinished_tool_call_or_inherit_authori
 fn replay_rejects_misbound_history_or_the_original_actor() {
     let mut record = json!({"format":"zeekagent.checkpoint.v1","run_id":"wrong","generation":1,
         "state":cursor().checkpoint().unwrap()});
-    assert!(Cursor::replay(&record, "another", 1, "next", false).is_err());
+    assert!(Cursor::replay(&record, "another", 1, "next", ReviewPolicy::Adaptive).is_err());
     record["run_id"] = json!("run");
-    assert!(Cursor::replay(&record, "another", 1, "actor", false).is_err());
-    assert!(Cursor::replay(&record, "run", 1, "new-actor", false).is_err());
+    assert!(Cursor::replay(&record, "another", 1, "actor", ReviewPolicy::Adaptive).is_err());
+    assert!(Cursor::replay(&record, "run", 1, "new-actor", ReviewPolicy::Adaptive).is_err());
 }
 
 #[test]

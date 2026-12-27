@@ -5,7 +5,7 @@ import os
 import pytest
 
 from tests.compatibility.native_service import begin, local_model, native_client, provider, resource
-from tests.compatibility.test_native_acceptance import report, reviewer
+from tests.compatibility.test_native_acceptance import reviewer
 from tests.compatibility.test_native_files import _scope_request, _tool_messages
 from tests.compatibility.test_native_runtime import FINAL, messages, response, route, run_path
 
@@ -51,7 +51,7 @@ def exercise(tmp_path, develop, *, source=None):
             "Develop a sample and check its rates.",
             project,
             permission_level="workspace_full",
-            verification_strategy="goal",
+            harness_mode="sim",
         )
         run = resource(client, run_path(item), FINAL, seconds=24)
         return results, messages(client, item), run
@@ -87,7 +87,9 @@ def test_counterexamples_are_visible_to_the_developer_but_not_persisted_as_effec
     results, transcript, run = exercise(tmp_path, create)
     assert results[0]["input_probes"][0]["inputs"] == [1, 2, 6, 7]
     assert all("input_probes" not in str(m) for m in transcript)
-    assert report(run)["status"] == "blocked"
+    assert run["status"] == "succeeded" and not any(
+        "reports" in p["details"] for p in run["phases"]
+    )
 
 
 def test_named_selection_runs_only_the_requested_cases_and_reuses_a_valid_benchmark(tmp_path):
@@ -109,7 +111,9 @@ def test_named_selection_runs_only_the_requested_cases_and_reuses_a_valid_benchm
     assert "test_benchmark" in measured["stderr"] and "test_identity" not in measured["stderr"]
     assert reused["reused_measurement"] and reused["process_id"] == measured["process_id"]
     assert reused["new_process_started"] is False
-    assert report(run)["status"] == "blocked"
+    assert run["status"] == "succeeded" and not any(
+        "reports" in p["details"] for p in run["phases"]
+    )
 
 
 def test_implicit_module_selection_refuses_a_same_name_package_in_the_capture(tmp_path):

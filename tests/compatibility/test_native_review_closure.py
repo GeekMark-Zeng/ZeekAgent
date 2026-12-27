@@ -141,10 +141,10 @@ def repair_twice(tmp_path, strategy, *, validate=False, leaf=FILE, submission=No
             value = 10 + len(writes)
             writes.append(value)
             if value == 10 and leaf == FILE:
-                return response(tool="write", name="create", path=leaf, content=source(value))
+                return response(tool="write_file", name="create", path=leaf, content=source(value))
             previous = source(value - 1)
             return response(
-                tool="edit",
+                tool="edit_file",
                 name=f"repair-{value}",
                 path=leaf,
                 expected_digest="sha256:" + hashlib.sha256(previous.encode()).hexdigest(),
@@ -186,6 +186,7 @@ def repair_twice(tmp_path, strategy, *, validate=False, leaf=FILE, submission=No
             client,
             request,
             project,
+            harness_mode="standard",
             permission_level="workspace_full",
             verification_strategy=strategy,
         )

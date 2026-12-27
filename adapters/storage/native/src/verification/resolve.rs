@@ -164,6 +164,121 @@ fn process(dir: &Path, proof: &Trusted, plan: &Plan) -> Result<ProcessReceipt> {
     })
 }
 
+pub(super) fn receipt_facts(
+    dir: &Path,
+    plan: &Plan,
+    evidence: &[Trusted],
+    unresolved_failures: BTreeSet<String>,
+) -> Result<Facts> {
+    let mut facts = Facts {
+        unresolved_failures,
+        ..Default::default()
+    };
+    let mut selected = BTreeSet::new();
+    for proof in evidence {
+        let op = &proof.operation;
+        let id = field(op, "id")?;
+        let action = &op["normalized_action"];
+        let context = &op["execution_context"];
+        let result = &op["result"];
+        if action["tool"] == "read_file" {
+            let key = field(result, "path")?;
+            if proof.actor != plan.observer
+                || !plan.readable.contains(key)
+                || context["capture_digest"] != plan.snapshot.capture_digest
+            {
+                continue;
+            }
+            if let Some(artifact) = result["artifact_id"].as_str() {
+                load(
+                    dir,
+                    proof.artifacts.get(artifact).ok_or_else(conflict)?,
+                    OBJECT_LIMIT,
+                )?;
+            }
+            selected.insert(key.to_owned());
+            facts.reads.push(ReadReceipt {
+                scope: plan.scope.clone(),
+                actor: proof.actor.clone(),
+                operation_id: id.into(),
+                path: key.into(),
+                // Resolve the journal page against this immutable copy. Pages::collect
+                // independently checks the original hash, contents and physical lines.
+                snapshot_id: plan.snapshot.snapshot_id.clone(),
+                capture_digest: field(context, "capture_digest")?.to_owned(),
+                digest: field(result, "digest")?.to_owned(),
+                start_line: result["start_line"]
+                    .as_u64()
+                    .and_then(|n| n.try_into().ok())
+                    .ok_or_else(conflict)?,
+                text: result["text"].as_str().ok_or_else(conflict)?.into(),
+                paired_success: true,
+            });
+        } else {
+            if action["arguments"]["input_paths"]
+                .as_array()
+                .is_none_or(|v| v.is_empty())
+            {
+                // Workspace shell runs cannot become validation evidence.
+                continue;
+            }
+            let process = process(dir, proof, plan)?;
+            if process.successful()
+                && matches!(
+                    process.output,
+                    ExecutionOutput::Command {
+                        complete: false,
+                        ..
+                    }
+                )
+            {
+                // Retain the actual exit for diagnostics. It cannot earn
+                // a reusable validation, module check or execution claim.
+                facts.processes.push(process);
+                continue;
+            }
+            let expected = digest(&json!([
+                "closed-capture/1",
+                plan.snapshot.capture_digest,
+                process.input_paths
+            ]));
+            if let Some(closed) = plan.snapshot.manifest.project(&process.input_paths) {
+                for script in closed.files.keys() {
+                    if [".py", ".js", ".mjs", ".cjs"]
+                        .iter()
+                        .any(|s| script.ends_with(s))
+                        && plan.readable.contains(script)
+                    {
+                        selected.insert(script.clone());
+                    }
+                }
+            }
+            if process.actor == plan.developer || process.actor.independent_of(&plan.developer) {
+                facts.reusable.insert(process.process_id.clone());
+            }
+            facts.current_views.insert(id.into(), expected);
+            facts
+                .action_digests
+                .insert(id.into(), process.action_digest());
+            facts.processes.push(process);
+        }
+        facts.authorized.insert(id.into());
+    }
+    for path in selected {
+        let Some(file) = plan.snapshot.manifest.files.get(&path) else {
+            continue;
+        };
+        let payload = load_blob(dir, &file.digest, file.byte_length, OBJECT_LIMIT)?;
+        if let Ok(source) = String::from_utf8(payload)
+            && !source.contains('\0')
+        {
+            facts.sources.insert(path, source);
+        }
+    }
+
+    Ok(facts)
+}
+
 pub struct Evaluated {
     pub(super) request: ReviewRequest,
     pub(super) admission: String,
@@ -469,112 +584,7 @@ impl FrozenReview {
             post_recovery_write: requirements.post_recovery_write,
         };
         plan.validate().map_err(|_| conflict())?;
-        let mut facts = Facts {
-            unresolved_failures: self.failures,
-            ..Default::default()
-        };
-        let mut selected = BTreeSet::new();
-        for proof in &self.evidence {
-            let op = &proof.operation;
-            let id = field(op, "id")?;
-            let action = &op["normalized_action"];
-            let context = &op["execution_context"];
-            let result = &op["result"];
-            if action["tool"] == "read_file" {
-                let key = field(result, "path")?;
-                if proof.actor != plan.observer
-                    || !plan.readable.contains(key)
-                    || context["capture_digest"] != plan.snapshot.capture_digest
-                {
-                    continue;
-                }
-                if let Some(artifact) = result["artifact_id"].as_str() {
-                    load(
-                        dir,
-                        proof.artifacts.get(artifact).ok_or_else(conflict)?,
-                        OBJECT_LIMIT,
-                    )?;
-                }
-                selected.insert(key.to_owned());
-                facts.reads.push(ReadReceipt {
-                    scope: plan.scope.clone(),
-                    actor: proof.actor.clone(),
-                    operation_id: id.into(),
-                    path: key.into(),
-                    // Resolve the journal page against this immutable copy. Pages::collect
-                    // independently checks the original hash, contents and physical lines.
-                    snapshot_id: plan.snapshot.snapshot_id.clone(),
-                    capture_digest: field(context, "capture_digest")?.to_owned(),
-                    digest: field(result, "digest")?.to_owned(),
-                    start_line: result["start_line"]
-                        .as_u64()
-                        .and_then(|n| n.try_into().ok())
-                        .ok_or_else(conflict)?,
-                    text: result["text"].as_str().ok_or_else(conflict)?.into(),
-                    paired_success: true,
-                });
-            } else {
-                if action["arguments"]["input_paths"]
-                    .as_array()
-                    .is_none_or(|v| v.is_empty())
-                {
-                    // Workspace shell runs cannot become validation evidence.
-                    continue;
-                }
-                let process = process(dir, proof, &plan)?;
-                if process.successful()
-                    && matches!(
-                        process.output,
-                        ExecutionOutput::Command {
-                            complete: false,
-                            ..
-                        }
-                    )
-                {
-                    // Retain the actual exit for diagnostics. It cannot earn
-                    // a reusable validation, module check or execution claim.
-                    facts.processes.push(process);
-                    continue;
-                }
-                let expected = digest(&json!([
-                    "closed-capture/1",
-                    request.capture_digest,
-                    process.input_paths
-                ]));
-                if let Some(closed) = plan.snapshot.manifest.project(&process.input_paths) {
-                    for script in closed.files.keys() {
-                        if [".py", ".js", ".mjs", ".cjs"]
-                            .iter()
-                            .any(|s| script.ends_with(s))
-                            && plan.readable.contains(script)
-                        {
-                            selected.insert(script.clone());
-                        }
-                    }
-                }
-                if process.actor == plan.developer || process.actor.independent_of(&plan.developer)
-                {
-                    facts.reusable.insert(process.process_id.clone());
-                }
-                facts.current_views.insert(id.into(), expected);
-                facts
-                    .action_digests
-                    .insert(id.into(), process.action_digest());
-                facts.processes.push(process);
-            }
-            facts.authorized.insert(id.into());
-        }
-        for path in selected {
-            let Some(file) = plan.snapshot.manifest.files.get(&path) else {
-                continue;
-            };
-            let payload = load_blob(dir, &file.digest, file.byte_length, OBJECT_LIMIT)?;
-            if let Ok(source) = String::from_utf8(payload)
-                && !source.contains('\0')
-            {
-                facts.sources.insert(path, source);
-            }
-        }
+        let facts = receipt_facts(dir, &plan, &self.evidence, self.failures)?;
         if self.infer_entry
             && let Some(entry) = plan.observed_cli_entry(&facts)
         {

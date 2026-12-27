@@ -261,7 +261,7 @@ def test_an_unbound_read_cannot_satisfy_explicit_verification(tmp_path):
     note = tmp_path / "external.txt"
     note.write_bytes(b"Shared text.")
     with requested(
-        tmp_path, "read", {"path": str(note)}, workspace=False, verification_strategy="goal"
+        tmp_path, "read_file", {"path": str(note)}, workspace=False, verification_strategy="goal"
     ) as case:
         decide(case, pending(case))
         outcome = resource(case.client, case.path, ["failed", "succeeded"])

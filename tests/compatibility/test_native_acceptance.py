@@ -46,7 +46,7 @@ def policy(tmp_path, *, inspect=True, quote="signed manifest"):
         if not reviewer(data):
             stages.append("developer")
             if not read:
-                return response(tool="read", name="read-policy", path="policy.md")
+                return response(tool="read_file", name="read-policy", path="policy.md")
             return response("The manifest must be signed.")
         stages.append("reviewer")
         if inspect and not read:

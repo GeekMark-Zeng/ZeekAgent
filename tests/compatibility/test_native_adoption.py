@@ -31,7 +31,8 @@ pytestmark = pytest.mark.skipif(
 
 
 class Case:
-    def __init__(self, folder, live=False):
+    def __init__(self, folder, live=False, mode="sim"):
+        self.mode = mode
         self.folder = folder
         self.folder.mkdir()
         (folder / "guide.txt").write_text("Inventory is public.", encoding="utf-8")
@@ -67,7 +68,11 @@ class Case:
             self.entered.set()
             self.release.wait(12)
         if messages[-1]["role"] != "tool":
-            return response(tool="read", name="confirm" + str(len(self.replies)), path="guide.txt")
+            return response(
+                tool="read" if self.mode == "sim" else "read_file",
+                name="confirm" + str(len(self.replies)),
+                path="guide.txt",
+            )
         return response("Inventory is public.")
 
     def send(self, client, epoch):
@@ -109,7 +114,7 @@ class Case:
 
     def start(self, client, endpoint):
         epoch = install(client, endpoint, dispatch=True)
-        self.private = begin(client, self.original, self.folder)
+        self.private = begin(client, self.original, self.folder, harness_mode=self.mode)
         if self.live:
             assert self.entered.wait(8)
         else:
@@ -146,8 +151,9 @@ def test_adoption_refuses_a_stale_run_identity_without_fallback(tmp_path):
         assert len(resource(client, "/sessions")["items"]) == 1
 
 
-def test_external_model_receipt_finishes_before_live_adoption_on_the_selected_run(tmp_path):
-    case = Case(tmp_path / "inventory", live=True)
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+def test_external_model_receipt_finishes_before_live_adoption_on_the_selected_run(tmp_path, mode):
+    case = Case(tmp_path / "inventory", live=True, mode=mode)
     with local_model(route(case.reply)) as (url, _), native_client(tmp_path / "profile") as client:
         try:
             epoch = case.start(client, url)
@@ -172,8 +178,17 @@ def test_external_model_receipt_finishes_before_live_adoption_on_the_selected_ru
             any(case.text in part for part in body) and any(case.original in part for part in body)
             for body in case.replies
         )
-        notices = resource(client, ROOT + "/notifications")["items"]
-        assert [item["purpose"] for item in notices if item["purpose"] in {"blocked", "final"}] == [
-            "final"
+        notices = resource(client, ROOT + "/notifications?include_execution_summaries=true")[
+            "items"
         ]
-        assert resource(client, case.path)["closure"] == "completed"
+        assert not any(item["purpose"] == "blocked" for item in notices)
+        detail = resource(client, case.path)
+        assert detail["closure"] == "completed"
+        if mode == "sim":
+            assert not detail.get("completion")
+            assert not any(item["purpose"] == "final" for item in notices)
+            (summary,) = [item for item in notices if item["purpose"] == "execution_summary"]
+            assert summary["execution_summary"][0]["verification_status"] == "not_applicable"
+        else:
+            assert detail["completion"]["id"]
+            assert sum(item["purpose"] == "final" for item in notices) == 1

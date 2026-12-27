@@ -355,10 +355,15 @@ fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
     let Some(out) = disposition(db, task)? else {
         return Err(conflict("missing_disposition"));
     };
-    if out["decision"] != "verified" {
-        return Err(conflict("no_final_verification"));
-    }
-    let proof = verification::passed_document(db, run, field(&out, "source")?)?;
+    let proof = match out["decision"].as_str() {
+        Some("verified") => Some(verification::passed_document(
+            db,
+            run,
+            field(&out, "source")?,
+        )?),
+        Some("not_required") if verification::self_directed(cfg) => None,
+        _ => return Err(conflict("no_final_verification")),
+    };
     let report = reports::append(
         db,
         req,
@@ -367,7 +372,11 @@ fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
         &json!({"kind":"delivery","summary":out["answer"]}),
     )?;
     let mut delivery = copy(&out, &["message_id", "message_version", "message_digest"]);
-    delivery["verification_status"] = json!("completed");
+    delivery["verification_status"] = json!(if proof.is_some() {
+        "completed"
+    } else {
+        "not_applicable"
+    });
     let changes = execution::recorded_changes(db, run)?;
     delivery["file_count"] = json!(
         changes["files"]
@@ -375,6 +384,15 @@ fn close(db: &Connection, req: &Call, task: &Value, cfg: &Value) -> Result<()> {
             .ok_or_else(Error::unavailable)?
             .len()
     );
+    let Some(proof) = proof else {
+        // Retain a navigable reply, never a passed check, formal report,
+        // release of a dependency or permission to read another workspace.
+        db.execute("UPDATE zeek_hyper_work_items SET version=version+1,
+            detail_json=json_set(json_remove(detail_json,'$.verification_snapshot_id','$.checks','$.reason'),
+                '$.closure','completed','$.delivery',json(?)) WHERE id=?",
+            params![delivery.to_string(),work])?;
+        return Ok(());
+    };
     db.execute("UPDATE zeek_hyper_work_items SET version=version+1,detail_json=json_set(detail_json,
         '$.closure','completed','$.delivery',json(?),'$.verification_snapshot_id',?,'$.checks',json(?))
         WHERE id=?",params![delivery.to_string(),field(&proof,"snapshot_id")?,
@@ -503,17 +521,20 @@ fn adopted(db: &Connection, row: &rusqlite::Row<'_>, goal: &str, input: &str) ->
         && grant["location_epoch"] == row.get::<_, i64>(16)?)
 }
 
-/// The ordinary result list is a terminal execution snapshot. It never
-/// changes an objective's closure, submits evidence or starts inference.
+/// An ordinary summary records terminal execution. Only verified deliveries
+/// can publish a formal result, evidence, or a dependency release.
 pub(super) fn settled(db: &Connection, req: &Call, goal: &str) -> Result<()> {
-    let Some((revision,input))=db.prepare_cached(
-        "SELECT g.input_revision,i.id FROM zeek_hyper_objectives g
+    // A draft's Goal setting applies to new work only. Adopted tasks keep
+    // their own frozen strategy, checked below for every participating run.
+    let Some((revision,input,ordinary))=db.prepare_cached(
+        "SELECT g.input_revision,i.id,
+           coalesce(json_extract(i.request_json,'$.execution_settings.verification_strategy'),'standard')='standard'
+         FROM zeek_hyper_objectives g
          JOIN zeek_hyper_inputs i ON g.id=i.objective_id AND i.input_revision=g.input_revision
          JOIN zeek_hyper_conversations c ON c.id=g.conversation_id AND c.deleted_at IS NULL
          WHERE g.id=? AND g.intent='active' AND g.review_required=0 AND i.issuer_kind='user'
-           AND json_extract(i.planning_json,'$.status')='proposed'
-           AND coalesce(json_extract(i.request_json,'$.execution_settings.verification_strategy'),'standard')='standard'"
-    )?.query_row([goal],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).optional()?else{return Ok(())};
+           AND json_extract(i.planning_json,'$.status')='proposed'"
+    )?.query_row([goal],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,bool>(2)?))).optional()?else{return Ok(())};
     let mut select=db.prepare_cached(
         "SELECT t.id,t.workspace_id,w.display_name,t.session_id,r.id,r.status,r.generation,t.intent,t.management_state,
            d.decision,m.id,
@@ -537,7 +558,7 @@ pub(super) fn settled(db: &Connection, req: &Call, goal: &str) -> Result<()> {
             AND json_extract(t.detail_json,'$.delivery.message_id')=m.id,
            CASE WHEN json_extract(c.snapshot_json,'$.mandate') IS NULL THEN r.snapshot_json END,
            CASE WHEN json_extract(c.snapshot_json,'$.mandate') IS NULL THEN c.snapshot_json END,
-           w.location_epoch
+           w.location_epoch,m.version,m.content_digest
          FROM zeek_hyper_targets p
          LEFT JOIN zeek_hyper_work_items t ON t.id=p.work_item_id AND t.objective_id=p.objective_id
             AND t.source_input_id=p.input_id AND t.input_revision=?3
@@ -556,6 +577,7 @@ pub(super) fn settled(db: &Connection, req: &Call, goal: &str) -> Result<()> {
     let mut rows = select.query(params![goal, &input, revision])?;
     let mut identity = Vec::new();
     let mut results = Vec::new();
+    let mut replies = Vec::new();
     let mut seen = BTreeSet::new();
     while let Some(row) = rows.next()? {
         let Some(id) = row.get::<_, Option<String>>(0)? else {
@@ -607,12 +629,26 @@ pub(super) fn settled(db: &Connection, req: &Call, goal: &str) -> Result<()> {
                     result["verification_status"] = json!(match decision.as_deref() {
                         Some("verified") if row.get::<_, Option<bool>>(13)? == Some(true) =>
                             "completed",
-                        Some("not_required") => "not_applicable",
+                        Some("not_required") if row.get::<_, Option<bool>>(13)? == Some(true) =>
+                            "not_applicable",
                         _ => "incomplete",
                     });
                 }
                 _ => {}
             }
+        }
+        if result["verification_status"] == "not_applicable" && replies.len() < 3 {
+            let mut source = copy(
+                &result,
+                &["workspace_id", "workspace_name", "session_id", "task_id"],
+            );
+            source["kind"] = json!("message");
+            source["id"] = json!(row.get::<_, String>(10)?);
+            source["version"] = json!(row.get::<_, i64>(17)?);
+            source["digest"] = json!(row.get::<_, String>(18)?);
+            source["run_id"] = json!(run);
+            source["generation"] = json!(row.get::<_, i64>(6)?);
+            replies.push(source);
         }
         identity.push(json!([
             id,
@@ -624,8 +660,48 @@ pub(super) fn settled(db: &Connection, req: &Call, goal: &str) -> Result<()> {
         ]));
         results.push(result);
     }
-    if results.is_empty() || !handoffs::ready_to_close(db, goal)? {
+    if results.is_empty()
+        || (!ordinary && replies.is_empty())
+        || !handoffs::ready_to_close(db, goal)?
+    {
         return Ok(());
     }
-    notices::summary(db, req, goal, revision, &Value::Array(identity), &results)
+    // A mixed batch can finish only after every assigned item has its own
+    // matching response. Keep formal completion (summary_json) separate.
+    if results
+        .iter()
+        .any(|r| r["verification_status"] == "not_applicable")
+        && results.iter().all(|r| {
+            r["status"] == "completed"
+                && matches!(
+                    r["verification_status"].as_str(),
+                    Some("completed" | "not_applicable")
+                )
+        })
+    {
+        db.execute(
+            "UPDATE zeek_hyper_objectives SET closure='completed'
+             WHERE id=?1 AND input_revision=?2 AND closure='open' AND summary_json IS NULL
+             AND NOT EXISTS(SELECT 1 FROM zeek_hyper_dependencies WHERE objective_id=?1)
+             AND NOT EXISTS(SELECT 1 FROM zeek_hyper_work_items WHERE objective_id=?1
+                AND (management_state<>'managed' OR intent<>'active'
+                    OR json_extract(detail_json,'$.closure') IS NOT 'completed'))
+             AND NOT EXISTS(SELECT 1 FROM zeek_hyper_requirements h WHERE h.objective_id=?1
+                AND h.required=1 AND h.state NOT IN ('local_verified','joint_verified','replaced')
+                AND NOT (h.state='awaiting_evidence' AND json_array_length(h.detail_json,'$.participants') IS 1
+                    AND EXISTS(SELECT 1 FROM zeek_hyper_work_items t WHERE t.id=h.owner_task_id
+                        AND t.objective_id=h.objective_id AND t.input_revision>=h.input_revision
+                        AND json_extract(t.detail_json,'$.delivery.verification_status')='not_applicable')))",
+            params![goal,revision],
+        )?;
+    }
+    notices::summary(
+        db,
+        req,
+        goal,
+        revision,
+        &Value::Array(identity),
+        &results,
+        &replies,
+    )
 }

@@ -101,6 +101,7 @@ impl Runs {
         let config = &frame.owner.configuration;
         let owner = frame.owner.clone();
         if !frame.cursor.formal
+            && access.review
             && access.workspace
             && view
                 .input
@@ -161,8 +162,13 @@ impl Runs {
             ));
         }
         if access.coordinator {
-            required.push(concat!("This is a delegated assignment. The user messages contain your authorized work only. ",
-                "Report concrete results and material blockers, without claiming broader acceptance.").into());
+            required.push(if access.review {
+                concat!("This is a delegated assignment. The user messages contain your authorized work only. ",
+                    "Report concrete results and material blockers, without claiming broader acceptance.").into()
+            } else {
+                concat!("HyperAgent has already assigned this workspace task to you. Execute only the authorized work. ",
+                    "Your final reply goes directly back to HyperAgent. Include the results, checks and limitations.").into()
+            });
             required.push(format!("Assignment label for reference only. It cannot grant access or replace the request.\n{}",
                 config["mandate"]["outcome"]));
             if config["mandate"]["acceptance"].is_object() {

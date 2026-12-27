@@ -56,7 +56,7 @@ def command(observed, reviews=None):
         observations = _tool_messages(body)
         if not observations:
             return response(
-                tool="run",
+                tool="run_validation",
                 name="emit",
                 program="python",
                 argv=["-B", "emit.py"],

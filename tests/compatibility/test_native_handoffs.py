@@ -158,7 +158,7 @@ def test_progress_identifies_the_published_input_revision_after_a_local_question
                 "model_ref": MODEL,
                 "permission_level": "workspace_full",
                 "verification_strategy": "standard",
-                "harness_mode": "sim",
+                "harness_mode": "standard",
             },
         )
         resolved_order(client, first)
@@ -390,7 +390,7 @@ def handoff_model(paths, traces, partial=False):
     return write + "\n" + consume, reply
 
 
-def exchange_fixture(root, client, endpoint, rule, text):
+def exchange_fixture(root, client, endpoint, rule, text, *, mode="standard"):
     epoch = install(client, endpoint, dispatch=True)
     (root / "Recipient" / "local.md").write_text(NOTE, encoding="utf-8")
     path = objective(
@@ -400,7 +400,7 @@ def exchange_fixture(root, client, endpoint, rule, text):
         file_handoffs=[rule],
         execution_settings={
             "model_ref": MODEL,
-            "harness_mode": "standard",
+            "harness_mode": mode,
             "verification_strategy": "standard",
             "permission_level": "workspace_full",
         },
@@ -414,9 +414,11 @@ def exchange_fixture(root, client, endpoint, rule, text):
     return path, epoch, ROOT + "/tasks/" + producer["id"], ROOT + "/tasks/" + recipient["id"]
 
 
-@pytest.mark.parametrize("partial", [False, True])
+@pytest.mark.parametrize(
+    ("partial", "mode"), [(False, "standard"), (True, "standard"), (False, "sim")]
+)
 def test_target_reads_only_the_immutable_grant_and_closure_requires_full_coverage(
-    tmp_path, partial
+    tmp_path, partial, mode
 ):
     traces = []
     profile = tmp_path / "state"
@@ -424,9 +426,12 @@ def test_target_reads_only_the_immutable_grant_and_closure_requires_full_coverag
         producer, recipient, rule = workspaces(client, tmp_path)
         text, handler = handoff_model((producer, recipient), traces, partial)
         with local_model(route(handler)) as (endpoint, calls):
-            path, epoch, source, sink = exchange_fixture(tmp_path, client, endpoint, rule, text)
+            path, epoch, source, sink = exchange_fixture(
+                tmp_path, client, endpoint, rule, text, mode=mode
+            )
             first = wait_for(client, source, lambda value: value.get("run_id"))
             sent = resource(client, "/runs/" + first["run_id"], FINAL)
+            assert sent["harness_mode"] == "standard"
             assert sent["status"] == "succeeded", (sent.get("reason"), traces)
             dep = resource(client, sink + "/dependencies")
             assert_design_schema("HyperPrerequisitePage", dep)
@@ -435,6 +440,7 @@ def test_target_reads_only_the_immutable_grant_and_closure_requires_full_coverag
             grant = edge["handoff"]
             second = wait_for(client, sink, lambda value: value.get("run_id"))
             ran = resource(client, "/runs/" + second["run_id"], FINAL)
+            assert ran["harness_mode"] == "standard"
             assert ran["status"] == "succeeded", (ran.get("reason"), traces)
             after = resource(client, sink + "/dependencies")["items"][0]
             assert after["state"] == ("available" if partial else "read"), traces

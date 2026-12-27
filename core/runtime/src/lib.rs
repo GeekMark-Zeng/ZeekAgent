@@ -7,4 +7,4 @@ mod shortcuts;
 pub use shortcuts::AdviceCache;
 mod state;
 pub use input::{Access, Input, Intent};
-pub use state::{Cursor, Error, FORMAT, Step, Transition};
+pub use state::{Cursor, Error, FORMAT, ReviewPolicy, Step, Transition};

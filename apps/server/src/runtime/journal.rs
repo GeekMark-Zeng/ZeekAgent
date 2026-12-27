@@ -1,5 +1,6 @@
 use super::*;
 use execution::InvocationSpec;
+use zeekagent_runtime::ReviewPolicy;
 use zeekagent_storage::verification::{self, Decision, Next};
 
 pub fn save(db: &Connection, req: &Call, frame: &Frame) -> Result<()> {
@@ -59,7 +60,7 @@ fn mandatory(db: &Connection, owner: &Lease) -> Result<bool> {
         )?;
     Ok(Intent {
         goal,
-        managed: !owner.run["execution_limit"].is_null(),
+        managed: !owner.run["execution_limit"].is_null() && !verification::self_directed(config),
         explicit_requirements: required,
         verification_required: false,
     }
@@ -80,8 +81,10 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                 return Err(invalid());
             }
             let invocation = id(&row.snapshot)?.to_owned();
+            let self_checks = verification::self_directed(&owner.configuration);
             let formal = mandatory(db, &owner)?
-                || cfg!(windows)
+                || !self_checks
+                    && cfg!(windows)
                     && owner.workspace_id.is_some()
                     && owner.working_copy_id.is_some()
                     && verification::requested_at_open(db, &owner)?;
@@ -104,7 +107,13 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                             &owner.run_id,
                             owner.generation,
                             &invocation,
-                            formal,
+                            if formal {
+                                ReviewPolicy::Required
+                            } else if self_checks {
+                                ReviewPolicy::SelfDirected
+                            } else {
+                                ReviewPolicy::Adaptive
+                            },
                         )
                         .map_err(|_| invalid())?
                     } else {
@@ -140,6 +149,8 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
             };
             if formal {
                 cursor.require_review();
+            } else if self_checks {
+                cursor.use_self_checks().map_err(|_| invalid())?;
             }
             let mut frame = Frame {
                 owner,

@@ -39,12 +39,14 @@ def snapshot(
             return response(tool="report_missing_evidence", reason="No behavioral assertion.")
         seen = _tool_messages(data)
         if len(seen) == 0:
-            return response(tool="write", path=PATH, content=BODY)
+            return response(tool="write_file", path=PATH, content=BODY)
         if len(seen) == 1:
-            return response(tool="read", name="check", directory="." if root_read else "delivery")
+            return response(
+                tool="list_directory", name="check", path="." if root_read else "delivery"
+            )
         if len(seen) == 2:
             return response(
-                tool="edit",
+                tool="edit_file",
                 name="change",
                 path=PATH,
                 expected_digest=seen[0]["digest"],
@@ -52,12 +54,16 @@ def snapshot(
             )
         if len(seen) == 3:
             return response(
-                tool="run", name="verify", program="python", argv=["-B", PATH], input_paths=[PATH]
+                tool="run_validation",
+                name="verify",
+                program="python",
+                argv=["-B", PATH],
+                input_paths=[PATH],
             )
         if len(seen) == 4 and missing_artifact:
             return response(tool="search_tools", name="discover", query="read_artifact", load=True)
         if len(seen) == 5 and missing_artifact:
-            return response(tool="read", name="miss", artifact_id="artifact_" + "1" * 32)
+            return response(tool="read_artifact", name="miss", artifact_id="artifact_" + "1" * 32)
         if missing_artifact:
             assert "artifact" in seen[-1].get("error", "").lower()
         if before_review is not None:

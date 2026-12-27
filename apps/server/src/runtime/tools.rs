@@ -90,7 +90,7 @@ impl Runs {
                     handoffs:workspace && zeekagent_storage::hyper::handoffs::available(db,&owner)?,
                     skills:owner.configuration["available_skills"].as_array().is_some_and(|s|!s.is_empty()),
                     memory:permission>=zeekagent_security::PermissionLevel::WorkspaceFull,
-                    review: workspace,
+                    review: workspace && !zeekagent_storage::verification::self_directed(&owner.configuration),
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: local && command,
                     tool_timeout_seconds: owner.configuration["limits"]["tool_timeout_seconds"].as_u64(),
@@ -697,10 +697,12 @@ fn record_result(
 ) -> Result<Option<Frame>> {
     let hash = effects::digest(&result.value)?;
     let is_answer = frame.cursor.step() == Step::AwaitAnswer;
-    if matches!(
-        result.name.as_str(),
-        "read_file" | "search_content" | "search_files"
-    ) && !result.failed
+    if !zeekagent_storage::verification::self_directed(&frame.owner.configuration)
+        && matches!(
+            result.name.as_str(),
+            "read_file" | "search_content" | "search_files"
+        )
+        && !result.failed
         && !effects::external::conversation_read(
             db,
             &frame.owner,

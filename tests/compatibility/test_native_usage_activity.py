@@ -34,7 +34,8 @@ def test_observed_input_names_the_offered_tools_without_copying_prompts_or_tool_
             assert "read_file" in estimate["tool_names"]
             assert "submit_verification" in estimate["tool_names"]
         else:
-            assert "read" in estimate["tool_names"]
+            assert run["harness_mode"] == "standard"
+            assert "read_file" in estimate["tool_names"]
         assert estimate["tool_tokens"] > 0
         assert "signed manifest" not in str(estimate)
         assert "policy.md" not in str(estimate)

@@ -124,7 +124,12 @@ impl Runs {
             let source = frame.invocation.clone();
             // Resolve a managed turn's action constraints before parallel
             // planning. Child proposals must inherit the same write ceiling.
-            if frame.owner.run["execution_limit"].is_object() && frame.cursor.step() == Step::Model
+            // A read-only mandate cannot distribute a write scope. Individual
+            // actions still go through the normal scope and permission gates.
+            let limit = &frame.owner.run["execution_limit"];
+            if limit.is_object()
+                && limit["permission_level"] != "workspace_readonly"
+                && frame.cursor.step() == Step::Model
             {
                 crate::tasks::resolve_scope(self, &self.store, frame.owner.clone(), &source, stop)
                     .await?;

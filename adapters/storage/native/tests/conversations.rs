@@ -775,7 +775,7 @@ async fn route_an_explicit_follow_up_retains_the_original_harness() {
     run_test(async |api, _| {
         let mut req = fresh("First");
         req.body["harness_mode"] = json!("sim");
-        req.body["verification_strategy"] = json!("goal");
+        req.body["verification_strategy"] = json!("standard");
         let first = api.post(req, "one").await?.body;
         assert_eq!(first["run"]["harness_selection_applied"], true);
         let session = id(&first["session"]);
@@ -790,11 +790,34 @@ async fn route_an_explicit_follow_up_retains_the_original_harness() {
         let retained = api.read(list()).await?;
         assert_eq!(retained["items"].as_array().unwrap().len(), 1);
         assert_eq!(retained["items"][0]["execution_epoch"], 2);
-        assert_eq!(retained["items"][0]["harness"]["mode"], "sim");
+        assert_eq!(retained["items"][0]["harness"], original["harness"]);
+        assert_eq!(original["harness"]["mode"], "sim");
+        assert_eq!(original["harness"]["version"], 3);
         assert_eq!(
             retained["items"][0]["verification_policy"]["strategy"],
-            "goal"
+            "standard"
         );
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_goal_request_cannot_replace_the_active_single_agent_policy() {
+    run_test(async |api, _| {
+        let mut req = fresh("First");
+        req.body["harness_mode"] = json!("sim");
+        let first = api.post(req, "one").await?.body;
+        let session = id(&first["session"]);
+        let list = || page("listSessionDevelopments", Some(session), &[]);
+        let original = api.read(list()).await?["items"][0].clone();
+        let mut change = follow(session, "Continue");
+        change.body["verification_strategy"] = json!("goal");
+        change.body["verification_policy_target"] =
+            json!({"development_id":original["id"],"expected_revision":1});
+        let rejected = api.post(change, "switch").await.unwrap_err();
+        assert_eq!(rejected.details["reason"], "goal_requires_standard");
+        assert_eq!(api.read(list()).await?["items"][0], original);
         Ok(())
     })
     .await

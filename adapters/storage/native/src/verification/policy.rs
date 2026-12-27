@@ -2,6 +2,24 @@ use super::*;
 use crate::{Call, conversations, execution::Lease, new_id};
 use rusqlite::params;
 
+// Versions 1 and 2 keep the review path frozen at their original admission.
+pub(crate) const SELF_CHECK_VERSION: u64 = 3;
+
+pub(crate) fn single_developer(harness: &Value) -> bool {
+    harness["mode"] == "sim" && harness["version"] == SELF_CHECK_VERSION
+}
+
+/// The host and the final writer use the same frozen selection. This never
+/// authorizes a file, process, handoff or a claim of formal verification.
+pub fn self_directed(config: &Value) -> bool {
+    single_developer(&config["harness"])
+        && config["verification_policy"]["strategy"] == "standard"
+        && config["workflow"].is_null()
+        && config["workflow_parent"].is_null()
+        && config["mandate"]["acceptance"].is_null()
+        && config["mandate"]["files"].is_null()
+}
+
 /// Only a command bound to this execution may supersede the immutable turn
 /// selection. Changing a session default or another run cannot affect it.
 pub fn current_policy(
@@ -117,6 +135,14 @@ pub(crate) fn goal_command(
                 "version_conflict",
                 "The task policy was updated.",
             ));
+        }
+        if action == "on" && single_developer(&dev["harness"]) {
+            return Err(Error::new(
+                409,
+                "dependency_conflict",
+                "Start a new Standard task to use Goal.",
+            )
+            .details(json!({"reason":"goal_requires_standard"})));
         }
         let prior = dev["revision"].as_i64().ok_or_else(conflict)?;
         let next = revision.checked_add(1).ok_or_else(conflict)?;

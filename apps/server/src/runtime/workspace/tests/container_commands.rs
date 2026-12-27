@@ -206,7 +206,9 @@ async fn after_approval(edit: PendingEdit) {
             if let Progress::Skip(ref msg) = next {panic!("refused: {}",msg.value);}
             if let Progress::Finished(Receipt{result:ResultKind::Error(ref msg),..})=next{panic!("{msg}");}
             assert!(fake.launched(), "guard commands: {:?}",fake.control());
-            assert!(matches!(next,Progress::Finished(_)));
+            let Progress::Finished(receipt) = next else { panic!("expected a finished command") };
+            let ResultKind::Recorded(_, data, _) = receipt.result else { panic!("expected a process receipt") };
+            assert_eq!(data["published_paths"], json!(["notes/data"]), "{data}");
             assert_eq!(std::fs::read(&leaf).unwrap(),[10,255,0]);
         }else{
             assert!(!fake.launched());

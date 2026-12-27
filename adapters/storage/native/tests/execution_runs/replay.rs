@@ -211,8 +211,14 @@ async fn the_projected_input_ends_at_the_selected_boundary() {
                 let id = start.snapshot["id"].as_str().unwrap().to_string();
                 let source = execution::replay_source(db, req, &owner)?.unwrap();
                 assert_eq!(source, checkpoint);
-                let cursor =
-                    Cursor::replay(&source, &owner.run_id, owner.generation, &id, false).unwrap();
+                let cursor = Cursor::replay(
+                    &source,
+                    &owner.run_id,
+                    owner.generation,
+                    &id,
+                    zeekagent_runtime::ReviewPolicy::Adaptive,
+                )
+                .unwrap();
                 assert_eq!(cursor.calls_remaining(), 0);
                 Ok(id)
             })

@@ -102,13 +102,19 @@ def dialogue(folder):
                 ],
             )
         if last["role"] != "tool":
-            return response(tool="read", name="guide", path="guide.txt")
+            offered = {entry["function"]["name"] for entry in data["tools"]}
+            return response(
+                tool="read_file" if "read_file" in offered else "read",
+                name="guide",
+                path="guide.txt",
+            )
         return response("The inventory rules are public.")
 
     return reply, issued
 
 
-def test_five_turn_dialogue_preserves_the_existing_task_until_explicit_separation(tmp_path):
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+def test_five_turn_dialogue_preserves_the_existing_task_until_explicit_separation(tmp_path, mode):
     folder = tmp_path / "Stock"
     folder.mkdir()
     (folder / "guide.txt").write_text("Inventory is public.", encoding="utf-8")
@@ -117,7 +123,7 @@ def test_five_turn_dialogue_preserves_the_existing_task_until_explicit_separatio
         model_ref=MODEL,
         permission_level="workspace_full",
         verification_strategy="standard",
-        harness_mode="sim",
+        harness_mode=mode,
     )
     other = dict(defaults, permission_level="workspace_readonly", verification_strategy="goal")
     with (
@@ -152,7 +158,12 @@ def test_five_turn_dialogue_preserves_the_existing_task_until_explicit_separatio
         assert updated["run_id"] != base["run_id"]
         accepted = resource(client, ROOT + "/objectives/" + goal + "/requirements")
         assert len(accepted["items"]) == 2
-        assert {row["evidence"]["run_id"] for row in accepted["items"]} == {updated["run_id"]}
+        assert updated["execution"]["harness_mode"] == mode
+        if mode == "standard":
+            assert {row["evidence"]["run_id"] for row in accepted["items"]} == {updated["run_id"]}
+        else:
+            assert all(not row.get("evidence") for row in accepted["items"])
+            assert updated["execution"]["delivery"]["verification_status"] == "not_applicable"
         assert updated["execution"]["verification_strategy"] == "standard"
         assert updated["run_permission"] == "workspace_full"
         path = ROOT + "/tasks/" + updated["id"]
@@ -174,6 +185,8 @@ def test_five_turn_dialogue_preserves_the_existing_task_until_explicit_separatio
         assert new["objective_id"] != goal
         fresh = resolved_order(client, new)
         assert fresh["execution"]["verification_strategy"] == "goal"
+        assert fresh["execution"]["harness_mode"] == "standard"
+        assert fresh["execution"]["delivery"]["verification_status"] == "completed"
         assert fresh["run_permission"] == "workspace_readonly"
         assert resource(client, path)["run_id"] == updated["run_id"]
         assert len(resource(client, ROOT + "/objectives")["items"]) == 2

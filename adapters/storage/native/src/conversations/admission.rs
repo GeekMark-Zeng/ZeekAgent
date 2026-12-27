@@ -242,6 +242,12 @@ fn configuration(
     if !matches!(mode, "sim" | "standard") {
         return Err(invalid("Unknown harness mode."));
     }
+    // Select the standard catalog before freezing a new Goal's tools.
+    let mode = if req.body["verification_strategy"] == "goal" {
+        "standard"
+    } else {
+        mode
+    };
     let harness = settings::launch().select(mode, source)?;
     let mode = nonempty(&harness, "mode")?;
     let level: zeekagent_security::PermissionLevel = serde_json::from_value(json!(

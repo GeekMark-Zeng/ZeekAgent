@@ -201,7 +201,7 @@ pub(super) fn scope(
     Ok((scope, strategy, input_revision(db, &lease.run_id)?))
 }
 
-fn validation_actor(
+pub(super) fn validation_actor(
     db: &Connection,
     lease: &Lease,
     id: &str,
@@ -252,6 +252,24 @@ pub(super) fn closing_allowed(lease: &Lease, changes: &Value) -> bool {
         })
 }
 
+pub(super) fn snapshot_metadata(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    scope: &RunScope,
+    snapshot_id: &str,
+) -> Result<Value> {
+    execution::verify_current_capture(db, req, effects::Owner::Run(lease), snapshot_id)?;
+    crate::delegations::require_published_capture(db, snapshot_id)?;
+    let raw: String = db
+        .prepare_cached("SELECT snapshot_json FROM zeek_snapshots WHERE id=? AND workspace_id=?")?
+        .query_row(params![snapshot_id, scope.workspace_id], |r| r.get(0))
+        .optional()?
+        .ok_or_else(conflict)?;
+    let metadata: Value = serde_json::from_str(&raw)?;
+    Ok(metadata)
+}
+
 pub fn prepare(
     db: &Connection,
     req: &Call,
@@ -277,16 +295,7 @@ pub(super) fn freeze(
     } else {
         validation_actor(db, lease, &request.invocation_id, only)?
     };
-    execution::verify_current_capture(db, req, effects::Owner::Run(lease), &request.snapshot_id)?;
-    crate::delegations::require_published_capture(db, &request.snapshot_id)?;
-    let raw: String = db
-        .prepare_cached("SELECT snapshot_json FROM zeek_snapshots WHERE id=? AND workspace_id=?")?
-        .query_row(params![request.snapshot_id, scope.workspace_id], |r| {
-            r.get(0)
-        })
-        .optional()?
-        .ok_or_else(conflict)?;
-    let metadata: Value = serde_json::from_str(&raw)?;
+    let metadata = snapshot_metadata(db, req, lease, &scope, &request.snapshot_id)?;
     if request.requirements.owner != scope.workspace_id
         || workflow.is_none()
             && request.requirements.original != original_messages(db, lease)?.into_iter().collect()

@@ -132,6 +132,7 @@ pub(crate) async fn resolve_scope(
     let parent = parent.to_owned();
     let owner = lease.clone();
     let req = call(store, "openTaskScope");
+    let single = zeekagent_storage::verification::self_directed(&lease.configuration);
     let (actor, checkpoint) = store
         .write(move |db| {
             if delegations::constraints(db, &owner)?.revision != revision {
@@ -145,6 +146,11 @@ pub(crate) async fn resolve_scope(
                 return Err(invalid());
             }
             let checkpoint = execution::ScopeCheckpoint::capture(db, &req, &owner, &parent)?;
+            // The policy request still sees only trusted instructions, has
+            // no action tools and keeps a distinct durable attempt key.
+            if single {
+                return Ok((parent, checkpoint));
+            }
             let entry = execution::begin_invocation(
                 db,
                 &req,
@@ -205,17 +211,19 @@ pub(crate) async fn resolve_scope(
                 }
                 Err(e) => return Err(e),
             };
-            execution::finish_invocation(
-                db,
-                &req,
-                &lease,
-                &actor,
-                if valid { "succeeded" } else { "failed" },
-                None,
-                Some(json!({
-                    "scope_revision":current.revision,"requires_clarification":current.pending()
-                })),
-            )?;
+            if !single {
+                execution::finish_invocation(
+                    db,
+                    &req,
+                    &lease,
+                    &actor,
+                    if valid { "succeeded" } else { "failed" },
+                    None,
+                    Some(json!({
+                        "scope_revision":current.revision,"requires_clarification":current.pending()
+                    })),
+                )?;
+            }
             if let Some(checkpoint) = checkpoint {
                 checkpoint.finish(db, &req, &lease)?;
             }

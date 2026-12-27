@@ -403,11 +403,23 @@ impl Runs {
         let collector = job.read_only;
         let actor = job.invocation.clone();
         let key = job.key.clone();
+        let self_directed = verification::self_directed(&owner.configuration);
+        let argv = request.arguments["argv"].to_string();
         let has_prior = self
             .store
             .read(move |db| {
                 if collector && !may_reference_measurement(db, &owner, &actor, &key, true)? {
                     return Ok(false);
+                }
+                // A different entry point cannot reuse an earlier developer receipt.
+                // Avoid an extra workspace capture on the first real benchmark.
+                if self_directed {
+                    return Ok(db.prepare_cached(
+                        "SELECT 1 FROM zeek_verification_evidence v
+                         JOIN zeek_operations o ON o.id=v.operation_id
+                         WHERE v.run_id=? AND v.generation=? AND v.invocation_id=? AND v.process_id IS NOT NULL
+                           AND json_extract(o.snapshot_json,'$.normalized_action.arguments.argv')=json(?) LIMIT 1"
+                    )?.exists(rusqlite::params![owner.run_id,owner.generation,actor,argv])?);
                 }
                 Ok(db
                     .prepare_cached(
@@ -433,49 +445,74 @@ impl Runs {
         let req = call(&self.store, "considerMeasurement");
         let owner = job.owner.clone();
         let actor = job.invocation.clone();
-        let frozen = self
-            .store
-            .read(move |db| {
-                let requirements = verification::required_for_run(db, &req, &owner)?;
-                verification::prepare(
-                    db,
-                    &req,
-                    &owner,
-                    &verification::ReviewRequest {
-                        invocation_id: actor,
-                        requirements,
-                        snapshot_id: scope.snapshot_id,
-                        environment_digest: scope.environment_digest,
-                        capture_digest: scope.capture_digest,
-                        policy_digest: scope.policy_digest,
-                        readable: scope.readable,
-                    },
-                )
-            })
-            .await?;
-        let view = frozen.inspect(&self.store).await?;
-        if collector && (view.project_fingerprint().is_some() || view.blocked_project_review()) {
-            return Ok(None);
-        }
-        let developer = &view.plan().developer.invocation_id;
-        // A failed or stale collector sample also supersedes an earlier
-        // developer sample. Do not fall back to a second search on a miss.
-        let reference = if cfg!(windows) && collector && remeasure.is_none() {
-            view.collected_script(&request.arguments, paths)
+        let (m, source, from_collection, ordinary_review) = if self_directed {
+            if collector {
+                return Ok(None);
+            }
+            let history = self
+                .store
+                .read(move |db| {
+                    verification::DeveloperMeasurements::capture(db, &req, &owner, &actor, scope)
+                })
+                .await?;
+            let Some(sample) = history
+                .find(&self.store, &request.arguments, paths, remeasure)
+                .await?
+            else {
+                return Ok(None);
+            };
+            (sample, job.invocation.clone(), false, false)
         } else {
-            view.measurement(&request.arguments, paths, remeasure)
-                .map(|m| (m, developer.clone()))
+            let frozen = self
+                .store
+                .read(move |db| {
+                    let requirements = verification::required_for_run(db, &req, &owner)?;
+                    verification::prepare(
+                        db,
+                        &req,
+                        &owner,
+                        &verification::ReviewRequest {
+                            invocation_id: actor,
+                            requirements,
+                            snapshot_id: scope.snapshot_id,
+                            environment_digest: scope.environment_digest,
+                            capture_digest: scope.capture_digest,
+                            policy_digest: scope.policy_digest,
+                            readable: scope.readable,
+                        },
+                    )
+                })
+                .await?;
+            let view = frozen.inspect(&self.store).await?;
+            if collector && (view.project_fingerprint().is_some() || view.blocked_project_review())
+            {
+                return Ok(None);
+            }
+            let developer = &view.plan().developer.invocation_id;
+            // A failed or stale collector sample also supersedes an earlier
+            // developer sample. Do not fall back to a second search on a miss.
+            let reference = if cfg!(windows) && collector && remeasure.is_none() {
+                view.collected_script(&request.arguments, paths)
+            } else {
+                view.measurement(&request.arguments, paths, remeasure)
+                    .map(|m| (m, developer.clone()))
+            };
+            let Some((m, source)) = reference else {
+                return Ok(None);
+            };
+            let from_collection = &source != developer;
+            (
+                m,
+                source,
+                from_collection,
+                !view.plan().independent_required(),
+            )
         };
-        let Some((m, source)) = reference else {
-            return Ok(None);
-        };
-        let from_collection = &source != developer;
         if m.validation_snapshot_digest != capture.files.digest() || cancel.cancelled() {
             return Ok(None);
         }
         let id = m.process_id.clone();
         let owner = job.owner.clone();
-        let ordinary_review = !view.plan().independent_required();
         let actor = job.invocation.clone();
         let key = job.key.clone();
         let checked = call(&self.store, "reuseMeasurement");

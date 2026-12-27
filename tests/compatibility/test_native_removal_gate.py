@@ -85,7 +85,7 @@ def removal(tmp_path, *, acknowledge):
             return response(tool="delete_file", path=OLD, expected_digest=sha(ORIGINAL))
         if len(calls) == 2:
             return response(
-                tool="run",
+                tool="run_validation",
                 name="rates",
                 program="python",
                 argv=["-B", "-m", "unittest", "-v", "test_rates"],
@@ -99,6 +99,7 @@ def removal(tmp_path, *, acknowledge):
             client,
             "Delete retired.py and test that current.py still returns eight.",
             project,
+            harness_mode="standard",
             permission_level="workspace_full",
         )
         run = resource(client, run_path(session), FINAL, seconds=24)
@@ -156,6 +157,7 @@ def test_more_changed_files_than_report_slots_do_not_start_a_futile_verifier(
             client,
             f"Delete the old {directory} directory.",
             project,
+            harness_mode="standard",
             permission_level="workspace_full",
         )
         run = resource(client, run_path(session), FINAL, seconds=24)

@@ -24,13 +24,7 @@ pub(crate) use workflow::review as workflow;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) struct Scope {
-    pub snapshot_id: String,
-    pub environment_digest: String,
-    pub policy_digest: String,
-    pub capture_digest: String,
-    pub readable: BTreeSet<String>,
-}
+pub(crate) use verification::CaptureScope as Scope;
 
 pub(crate) trait ReviewHost: Send + Sync {
     fn python_validation(&self) -> bool {
