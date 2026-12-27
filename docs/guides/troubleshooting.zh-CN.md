@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-27
 ---
 
 # 任务卡住时怎么查
@@ -9,7 +9,7 @@ reviewed: 2026-12-19
 
 | 现象 | 按顺序排查 |
 | --- | --- |
-| `ENOENT … package.json` | 进入包含 `package.json` 和 `pyproject.toml` 的仓库根目录，执行 `npm run desktop:dev` |
+| `ENOENT … package.json` | 进入同时包含 `package.json` 和 `Cargo.toml` 的仓库根目录，执行 `npm run desktop:dev` |
 | PowerShell 拒绝 npm.ps1 | 把 `npm` 换成 `npm.cmd` |
 | 缺少 Electron 可执行文件 | 首次安装用 `npm run setup`，单独恢复 Electron 用 `npm run setup:electron` |
 | 1420 端口已占用 | 检查先前打开的开发窗口，正常退出 |

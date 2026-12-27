@@ -48,9 +48,14 @@ test("fixtures and helpers do not embed executable snippets from the retired ser
 });
 
 test("the handbook and embedded help describe the native architecture", () => {
-  const oldDocs = /\b(?:python(?:\d+(?:\.\d+)*)?|langchain|langgraph|pytest)\b|\.venv\b|npm run fixtures:|\.py\b/i;
+  const legacyStack = /\b(?:python(?:\d+(?:\.\d+)*)?|langchain|langgraph|pytest|sqlalchemy|pydantic|uvicorn|fastapi)\b/i;
+  const retiredFiles = /\b(?:pyproject\.toml|uv\.lock|site-packages)\b|npm run fixtures:|\.venv\b|\.py[co]?\b/i;
   const hits = inventory.filter(file =>
     (/\.md$/i.test(file) || file.startsWith("docs/") && /\.(?:ya?ml|json)$/i.test(file)) &&
-    !file.endsWith("/LICENSE.md") && oldDocs.test(readFileSync(join(root, file), "utf8")));
+    !file.endsWith("/LICENSE.md") && outOfDate(file));
+  function outOfDate(file) {
+    const body = readFileSync(join(root, file), "utf8");
+    return legacyStack.test(body) || retiredFiles.test(body);
+  }
   assert.deepEqual(hits, []);
 });

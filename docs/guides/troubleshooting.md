@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-27
 ---
 
 # Troubleshoot a blocked task
@@ -9,7 +9,7 @@ reviewed: 2026-12-19
 
 | What you see | Check in order |
 | --- | --- |
-| `ENOENT … package.json` | Start at the folder containing `package.json` and `pyproject.toml`. Use `npm run desktop:dev`. |
+| `ENOENT … package.json` | Start at the repository root containing `package.json` and `Cargo.toml`. Run `npm run desktop:dev`. |
 | PowerShell rejects npm.ps1 | Use `npm.cmd` in place of `npm`. |
 | No Electron executable | Run `npm run setup` for a fresh install or `npm run setup:electron` to restore Electron. |
 | Port 1420 busy | Check for a previous development window and shut it down normally. |

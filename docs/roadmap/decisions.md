@@ -50,7 +50,7 @@ A06 and A07 covered provider isolation and Windows packaging. These are historic
 | P15 | Public scripting SDK and platform-specific binary packages |
 | A03 | Dedicated transport process |
 | A04 | React Flow 13 assessment |
-| A05 | SQLAlchemy 2.1 assessment |
+| A05 | Assessment of the former database library upgrade to 2.1, superseded by native storage |
 | A08 | Additional working-copy backend |
 | A09 | Interactive pending-change preview |
 | V02 | Blind cross-model evaluation |
