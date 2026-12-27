@@ -1,6 +1,6 @@
 // Explicit continuation of an interrupted terminal run must not behave like retry or replay.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
@@ -70,7 +70,7 @@ async function effects(client, task) {
   return operations.items.filter((op) => op.status === "succeeded");
 }
 
-async function prepare(t, kind, { files = true, workspaceBound = true, steer, blocker } = {}) {
+async function prepare(t, kind, { files = true, workspaceBound = true, steer, blocker, earlierWrite } = {}) {
   const { folder, root, restart } = await project(t);
   const previous = process.env.GIT_CEILING_DIRECTORIES;
   process.env.GIT_CEILING_DIRECTORIES = root;
@@ -81,7 +81,24 @@ async function prepare(t, kind, { files = true, workspaceBound = true, steer, bl
   await writeFile(join(folder, "manifest.txt"), "Signed edition 7.\n");
   const gate = barrier();
   const tools = [];
-  if (files) tools.push(tool("read", { path: "manifest.txt" }), tool("write", { path: "draft.txt", content: first }));
+  const original = "Initial draft.\n";
+  const next = earlierWrite === "gap" ? "Edited outside the service.\n" : original;
+  if (earlierWrite)
+    tools.push(
+      tool("write", { path: "previous.txt", content: "Original first turn.\n" }),
+      tool("write", { path: "draft.txt", content: original }),
+      answer("Created the previous note and initial draft."),
+      tool("read", { path: "draft.txt" }),
+    );
+  if (files)
+    tools.push(
+      tool("read", { path: "manifest.txt" }),
+      tool("write", {
+        path: "draft.txt",
+        content: first,
+        ...(earlierWrite ? { expected_digest: "sha256:" + createHash("sha256").update(next).digest("hex") } : {}),
+      }),
+    );
   if (kind === "cancelled") for (let i = 0; i < 3; ++i) tools.push(tool("read", { path: "optional.txt" }));
   const later = [];
   let rejected = false;
@@ -104,11 +121,33 @@ async function prepare(t, kind, { files = true, workspaceBound = true, steer, bl
   const saved = await restart(async (client) => {
     await configure(client, fixture.endpoint, { model_profiles: [model("fixture", { tool_calling: true })] });
     if (blocker) await client.patch("/service/settings", { limits: { concurrent_runs: 1 } });
-    const task = await begin(client, files ? prompt : "Please answer a direct question.", {
-      workspace_id: workspaceBound ? await workspace(client, folder) : null,
-      execution_mode: "isolated",
-      permission_level: files ? "workspace_full" : "workspace_readonly",
-    });
+    const request = files ? prompt : "Please answer a direct question.";
+    const task = await begin(
+      client,
+      earlierWrite ? "Create previous.txt with a note and draft.txt with a draft." : request,
+      {
+        workspace_id: workspaceBound ? await workspace(client, folder) : null,
+        execution_mode: "isolated",
+        permission_level: files ? "workspace_full" : "workspace_readonly",
+      },
+    );
+    if (earlierWrite) {
+      const completed = await result(client, task);
+      assert.equal(completed.status, "succeeded", completed.reason);
+      assert.equal(await readFile(join(folder, "previous.txt"), "utf8"), "Original first turn.\n");
+      assert.equal(await readFile(join(folder, "draft.txt"), "utf8"), original);
+      if (earlierWrite === "gap") await writeFile(join(folder, "draft.txt"), next);
+      if (earlierWrite === "new grant") {
+        await client.patch(sessionPath(task), { permission_level: "workspace_readonly" });
+        await client.patch(sessionPath(task), { permission_level: "workspace_full" });
+      }
+      task.run = await client.post(sessionPath(task) + "/turns", {
+        input: { content_blocks: [{ type: "text", text: request }] },
+        model_ref: "controlled/fixture",
+        development_action: "new",
+        harness_mode: "sim",
+      });
+    }
     if (kind === "uncertain" || steer) {
       await gate.start();
       try {
@@ -248,6 +287,54 @@ test("terminal continuation cannot drift to another checkpoint, version or gener
     await post(client, src, 409, undefined, { resume_values: { private: "Unverified answer" } });
     assert.deepEqual(await client.get(runPath(src.task)), src.stopped);
     assert.equal(src.later.length, 0);
+  });
+});
+
+test("confirmed writes from an earlier turn remain valid without becoming changes on the resumed turn", async (t) => {
+  const src = await prepare(t, "failed", { earlierWrite: true });
+  await src.restart(async (client) => {
+    const ack = await post(client, src);
+    const end = await wait(client, runPath(src.task), (r) => r.version > ack.version && final(r));
+    assert.equal(end.status, "succeeded", end.reason);
+    assert.equal(src.later.length, 1);
+    const changes = await client.get(runPath(src.task) + "/changes");
+    assert.deepEqual(
+      changes.files.map((change) => change.path),
+      ["draft.txt"],
+    );
+    assert.equal(await readFile(join(src.folder, "previous.txt"), "utf8"), "Original first turn.\n");
+    assert.equal(await readFile(join(src.folder, "draft.txt"), "utf8"), first);
+  });
+});
+
+test("an external edit to an earlier turn's file cannot ride along with terminal recovery", async (t) => {
+  const src = await prepare(t, "cancelled", { earlierWrite: true });
+  await writeFile(join(src.folder, "previous.txt"), "Changed externally.\n");
+  await src.restart(async (client) => {
+    const denied = await post(client, src, 409);
+    assert.equal(denied.error.details.reason, "continuation_files_changed");
+    assert.equal(src.later.length, 0);
+    assert.equal(await readFile(join(src.folder, "previous.txt"), "utf8"), "Changed externally.\n");
+  });
+});
+
+test("matching the latest bytes cannot hide a gap between confirmed writes in separate turns", async (t) => {
+  const src = await prepare(t, "failed", { earlierWrite: "gap" });
+  await src.restart(async (client) => {
+    const denied = await post(client, src, 409);
+    assert.equal(denied.error.details.reason, "continuation_files_changed");
+    assert.equal(src.later.length, 0);
+    assert.equal(await readFile(join(src.folder, "draft.txt"), "utf8"), first);
+  });
+});
+
+test("a reissued permission cannot inherit writes from a superseded grant", async (t) => {
+  const src = await prepare(t, "failed", { earlierWrite: "new grant" });
+  await src.restart(async (client) => {
+    const denied = await post(client, src, 409);
+    assert.equal(denied.error.details.reason, "earlier_turn_authority_changed");
+    assert.equal(src.later.length, 0);
+    assert.deepEqual(await client.get(runPath(src.task)), src.stopped);
   });
 });
 

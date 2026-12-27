@@ -81,7 +81,9 @@ pub async fn continue_request(store: &Store, mut req: Call, key: RequestKey) -> 
             }
             let run = Run::load(db, req.parameter("run_id").ok_or_else(Error::missing)?)?;
             let proof = if matches!(run.status, Status::Failed | Status::Cancelled) {
-                Some(boundary::inspect(db, &req, &run)?)
+                let signature = boundary::inspect(db, &req, &run)?;
+                let ledger = files::ledger(db, &run, &signature["files"])?;
+                Some((signature, ledger))
             } else {
                 None
             };
@@ -92,8 +94,9 @@ pub async fn continue_request(store: &Store, mut req: Call, key: RequestKey) -> 
         Ok(v) => v,
         Err(cached) => return Ok(cached),
     };
-    let scan = if let Some(signature) = &proof {
-        files::inspect(store, &req, &run, signature).await?
+    let reviewed = if let Some((signature, ledger)) = proof {
+        let scan = files::inspect(store, &req, &run, &signature, ledger).await?;
+        Some((signature, scan))
     } else {
         None
     };
@@ -104,7 +107,7 @@ pub async fn continue_request(store: &Store, mut req: Call, key: RequestKey) -> 
                 return Ok(cached);
             }
             super::transaction(db, &req)?;
-            let result = if let Some(signature) = proof {
+            let result = if let Some((signature, scan)) = reviewed {
                 reopen(db, &req, Run::load(db, &id)?, signature, scan)?
             } else {
                 control::resume(db, &req)?

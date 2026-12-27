@@ -45,6 +45,7 @@ After preparing the runtime, run `node --test --test-concurrency=1 tests/compati
 | --- | --- |
 | Pause, restart and continue | Keep the existing run, generation, messages and completed operations. Do not repeat a successful tool. |
 | Cancel at a confirmed pause or receive a definitive provider rejection | Allow explicit continuation only from the latest matching agent checkpoint. Apply eligible pending guidance once. An unknown request outcome must still block resubmission. |
+| Continue after earlier tasks edited the same project | Compare the original working copy and the continuous sequence of recorded file hashes. Keep each turn’s changes separate. Refuse missing links, intervening edits and superseded permissions. |
 | Change files, grant, task owner or verification status | Refuse stale recovery, including after refreshing a diff baseline or editing a file while waiting for a worker. Never reopen a stopped objective or renew exhausted review attempts. |
 | Preview and confirm historical replay | Keep the source and create one new run with the original boundary. Reject stale consent, an expired preview, another session or access outside the approved files. |
 
