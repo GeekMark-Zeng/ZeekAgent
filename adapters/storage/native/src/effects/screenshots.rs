@@ -72,7 +72,7 @@ fn owner(db: &Connection, req: &Call) -> Result<Report> {
     })
 }
 
-fn captures(report: &Value) -> Result<Vec<(usize, Value)>> {
+pub(crate) fn captures(report: &Value) -> Result<Vec<(usize, Value)>> {
     let mut seen = BTreeSet::new();
     let mut entries = Vec::new();
     for (index, step) in report["steps"]

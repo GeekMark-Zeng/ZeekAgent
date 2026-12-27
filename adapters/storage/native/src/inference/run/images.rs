@@ -68,7 +68,18 @@ fn candidates(messages: &[Message]) -> Vec<Candidate> {
                     ) else {
                         continue;
                     };
-                    for id in files.iter().filter_map(short).take(MAX_CANDIDATES) {
+                    // A downloaded file may have the same MIME type as a screenshot.
+                    // Select only captures, then verify each against the durable receipt.
+                    let Ok(images) = effects::browser_captures(&value["report"]) else {
+                        continue;
+                    };
+                    for (_, image) in images {
+                        let Some(id) = short(&image["artifact_id"]) else {
+                            continue;
+                        };
+                        if !files.iter().any(|value| value == id) {
+                            continue;
+                        }
                         result.push(Candidate {
                             index,
                             id: id.to_owned(),
@@ -154,6 +165,18 @@ impl Candidate {
                 if receipt["invocation_id"] != actor
                     || receipt["normalized_action"]["tool"] != "run_browser"
                     || receipt["result"]["process_id"] != *process
+                    || !effects::browser_captures(&receipt["result"]["report"]).is_ok_and(
+                        |images| {
+                            images.iter().any(|(_, image)| {
+                                image["artifact_id"] == self.id
+                                    && image["media_type"] == item["media_type"]
+                                    && image["digest"].as_str().is_some_and(|hash| {
+                                        item["digest"] == hash
+                                            || item["digest"] == format!("sha256:{hash}")
+                                    })
+                            })
+                        },
+                    )
                     || !receipt["result"]["artifacts"]
                         .as_array()
                         .is_some_and(|ids| ids.iter().any(|v| v == &self.id))

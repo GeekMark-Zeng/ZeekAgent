@@ -21,7 +21,7 @@ pub use owned::process_tool;
 mod resolution;
 mod screenshots;
 pub use resolution::prepare_resolution;
-pub(crate) use screenshots::latest as browser_report;
+pub(crate) use screenshots::{captures as browser_captures, latest as browser_report};
 pub use screenshots::screenshots;
 pub mod processes;
 pub mod repository;
