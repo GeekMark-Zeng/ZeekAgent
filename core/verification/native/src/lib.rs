@@ -39,6 +39,7 @@ pub use measurement::{
 };
 pub use readiness::{
     MissingEvidence, ReadinessEntry, ReadinessGap, missing_evidence, missing_transition,
+    suite_language,
 };
 pub use report::{SourceBinding, citation_patch, parse_submission, submission_schema};
 pub use requirements::{Requirements, portions, substantive};

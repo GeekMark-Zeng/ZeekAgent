@@ -17,10 +17,11 @@ pub enum ReadinessGap {
     Transition,
     CliRetries,
     Both,
+    DistinctChecks { transition: bool, cli_retries: bool },
 }
 
 /// A readiness round can change test files. Carry the original required
-/// Python entry through the developer checkpoint without carrying any grant,
+/// CLI entry through the developer checkpoint without carrying any grant,
 /// launch count, test result or assertion. Fresh receipts are always checked.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -36,14 +37,14 @@ impl ReadinessEntry {
 
     pub fn valid(&self) -> bool {
         crate::path(&self.path)
-            && self.path.ends_with(".py")
+            && suite_language(&self.path)
             && crate::hex_id(&self.assignment, "sha256:")
     }
 }
 
 impl Plan {
     /// If the launcher is not yet identified, ask for missing checks only
-    /// when every candidate Python file is visible to the same developer.
+    /// when every candidate script is visible to the same developer.
     pub fn cli_check_readable(&self, allowed: impl Fn(&str) -> bool) -> bool {
         let current = |path: &str| {
             self.readable.contains(path)
@@ -57,7 +58,7 @@ impl Plan {
                     && self
                         .cli_sources()
                         .iter()
-                        .filter(|p| p.ends_with(".py"))
+                        .filter(|p| suite_language(p))
                         .all(|p| current(p))
             }
         }
@@ -92,10 +93,17 @@ impl Plan {
 pub struct MissingEvidence {
     pub transition: BTreeSet<String>,
     pub cli_retries: BTreeSet<String>,
+    pub distinct_checks: BTreeSet<String>,
 }
 
 impl MissingEvidence {
     pub fn gap(&self) -> Option<ReadinessGap> {
+        if !self.distinct_checks.is_empty() {
+            return Some(ReadinessGap::DistinctChecks {
+                transition: !self.transition.is_empty(),
+                cli_retries: !self.cli_retries.is_empty(),
+            });
+        }
         match (self.transition.is_empty(), self.cli_retries.is_empty()) {
             (false, false) => Some(ReadinessGap::Both),
             (false, true) => Some(ReadinessGap::Transition),
@@ -306,6 +314,31 @@ pub fn missing_transition(plan: &Plan, facts: &Facts) -> BTreeSet<String> {
     missing_evidence(plan, facts).transition
 }
 
+pub fn suite_language(path: &str) -> bool {
+    matches!(
+        path.rsplit_once('.'),
+        Some((_, "py" | "mjs" | "cjs" | "js"))
+    )
+}
+
+// Conditional dimensions can also be supported by source inspection.
+// Browser assertions are counted by the formal reviewer on its own snapshot.
+fn required_names(plan: &Plan, facts: &Facts) -> usize {
+    if !plan.requires_independent
+        || plan.coverage.iter().any(|item| item.browser_required)
+        || facts
+            .processes
+            .iter()
+            .any(|p| matches!(p.output, ExecutionOutput::Browser { .. }))
+    {
+        return 0;
+    }
+    plan.coverage
+        .iter()
+        .filter(|item| !item.inspection_allowed)
+        .count()
+}
+
 /// Inspect the same authenticated, current command proofs used by assessment.
 /// Only changed test files can be proposed for further work.
 pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
@@ -316,17 +349,18 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         || !plan.requires_process
         || plan.observer != plan.developer
         || plan.developer.read_only
-        || !plan.changed_paths.iter().any(|p| p.ends_with(".py"))
+        || !plan.changed_paths.iter().any(|p| suite_language(p))
         || !facts.unresolved_failures.is_empty()
         || plan.validate().is_err()
     {
         return missing;
     }
+    let required = required_names(plan, facts);
     let transition = recovery(plan);
     let retries = plan.requires_independent
         && !plan.keyed_retries().is_empty()
         && plan.cli_check_readable(|_| true);
-    if !transition && !retries {
+    if !transition && !retries && required < 2 {
         return missing;
     }
     let mut ids = Vec::new();
@@ -341,7 +375,10 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         else {
             continue;
         };
-        if !process.successful() || command::python_arguments(process).is_none() {
+        if !process.successful()
+            || (command::python_arguments(process).is_none()
+                && command::NodeRunner::parse(process).is_none())
+        {
             continue;
         }
         // Bound aggregate work across repeated validations. Do not inspect a
@@ -351,7 +388,7 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         }
         remaining -= stdout.len() + stderr.len();
         if let Some(manifest) = plan.snapshot.manifest.project(&process.input_paths) {
-            for path in manifest.files.keys().filter(|s| s.ends_with(".py")) {
+            for path in manifest.files.keys().filter(|s| suite_language(s)) {
                 let size = facts.sources.get(path).map_or(0, String::len);
                 if size > remaining {
                     return missing;
@@ -366,6 +403,8 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     }
     let index = Index::build(plan, facts, &ids);
     let mut methods = BTreeMap::<&str, BTreeSet<(&str, &str)>>::new();
+    let mut followed = false;
+    let mut distinct = BTreeSet::new();
     let mut relaunched = BTreeSet::new();
     for process in &facts.processes {
         let Ok(record) = index.get(&process.process_id) else {
@@ -377,14 +416,21 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         for (path, canonical) in tests.sources() {
             // A different discovery root or a repeated run never creates
             // a second method. Two separate single launches do not add up.
-            if retries
-                && relaunched.len() < 2
+            if (retries && relaunched.len() < 2 || distinct.len() < required)
                 && let Some(test) = tests.get(path, canonical)
-                && test.launches >= 2
             {
-                relaunched.insert((path, tests.witness_name(test)));
+                let key = (path, tests.witness_name(test));
+                if retries && test.launches >= 2 {
+                    relaunched.insert(key);
+                }
+                if required >= 2 && distinct.len() < required {
+                    distinct.insert(key);
+                    if plan.changed_paths.contains(path) && plan.readable.contains(path) {
+                        missing.distinct_checks.insert(path.to_owned());
+                    }
+                }
             }
-            if !path.ends_with(".py") || !plan.changed_paths.contains(path) {
+            if !suite_language(path) || !plan.changed_paths.contains(path) {
                 continue;
             }
             if retries && process.actor == plan.developer {
@@ -393,11 +439,21 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
             if !transition {
                 continue;
             }
+            if let Some((checked, complete)) = tests.node_check(path, canonical) {
+                followed |= complete;
+                if checked {
+                    missing.transition.insert(path.to_owned());
+                }
+                continue;
+            }
             let mut parts = canonical.rsplit('.');
             if let (Some(method), Some(class)) = (parts.next(), parts.next()) {
                 methods.entry(path).or_default().insert((class, method));
             }
         }
+    }
+    if distinct.len() >= required {
+        missing.distinct_checks.clear();
     }
     if relaunched.len() >= 2 {
         missing.cli_retries.clear();
@@ -408,6 +464,10 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     // checks are bypassed. Only inspect a wholly unchanged earlier tree.
     if retries && relaunched.len() < 2 && missing.cli_retries.is_empty() {
         remind_after_documentation(plan, facts, &index, &ids, &mut missing);
+    }
+    if followed {
+        missing.transition.clear();
+        return missing;
     }
     for (path, selected) in methods {
         let Some(suite) = facts.sources.get(path).and_then(|s| cli::parse(s)) else {
@@ -476,7 +536,7 @@ fn remind_after_documentation(
         };
         if let Proof::Command(tests) = &record.proof {
             for (path, _) in tests.sources() {
-                if path.ends_with(".py") && plan.changed_paths.contains(path) {
+                if suite_language(path) && plan.changed_paths.contains(path) {
                     missing.cli_retries.insert(path.to_owned());
                 }
             }

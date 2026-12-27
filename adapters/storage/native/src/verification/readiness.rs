@@ -73,6 +73,7 @@ impl Materialized {
                     .any(|scope| scope.writable(path, FileEffect::Write, false))
         };
         paths.transition.retain(permitted);
+        paths.distinct_checks.retain(permitted);
         if self.plan().cli_check_readable(|path| read.readable(path)) {
             paths.cli_retries.retain(permitted);
         } else {
@@ -104,7 +105,10 @@ impl Materialized {
             .any(|key| !config[*key].is_null())
             || plan.developer.read_only
             || !plan.requires_independent
-            || !plan.changed_paths.iter().any(|p| p.ends_with(".py"))
+            || !plan
+                .changed_paths
+                .iter()
+                .any(|p| zeekagent_verification::suite_language(p))
             || self.facts.processes.is_empty()
         {
             return Ok((self, None));

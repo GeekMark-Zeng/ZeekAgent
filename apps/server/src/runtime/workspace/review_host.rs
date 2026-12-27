@@ -8,11 +8,15 @@ use zeekagent_storage::context::Activity;
 use zeekagent_tools::{Mode, Surface};
 
 impl ReviewHost for Runs {
-    fn python_validation(&self) -> bool {
+    fn suite_validation(&self) -> bool {
         self.programs
             .get()
             .and_then(|p| p.sandbox.as_ref())
-            .is_some_and(|sandbox| sandbox.programs().any(|name| name == "python"))
+            .is_some_and(|sandbox| {
+                sandbox
+                    .programs()
+                    .any(|name| matches!(name, "node" | "python"))
+            })
     }
 
     fn tools(&self, lease: &Lease) -> BTreeSet<String> {

@@ -1,0 +1,109 @@
+use super::*;
+
+fn suite(names: &[&str]) -> (Plan, Facts) {
+    let (mut plan, mut facts, _) = execution();
+    let path = "input.test.mjs";
+    plan.requires_independent = true;
+    plan.cli_entry = None;
+    plan.coverage = ["input_types", "accepted_transition", "failure_recovery"]
+        .into_iter()
+        .map(|id| Coverage {
+            id: id.into(),
+            requirement: format!("Check {id}"),
+            browser_required: false,
+            inspection_allowed: false,
+        })
+        .collect();
+    let mut code =
+        "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\n".to_owned();
+    let mut stdout = String::new();
+    for (i, name) in names.iter().enumerate() {
+        code.push_str(&format!(
+            "test('{name}', () => assert.equal({i} + 1, {}));\n",
+            i + 1
+        ));
+        stdout.push_str(&format!("\u{2714} {name} (1ms)\n"));
+    }
+    plan.changed_paths = [path.to_owned()].into();
+    plan.readable.insert(path.to_owned());
+    plan.snapshot
+        .manifest
+        .files
+        .insert(path.into(), FileVersion::new(code.as_bytes(), false));
+    facts.sources.insert(path.to_owned(), code);
+    let process = &mut facts.processes[0];
+    process.input_paths = vec![path.to_owned()];
+    process.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&process.input_paths)
+        .unwrap()
+        .digest();
+    process.arguments = json!({"program":"node","argv":["--test",path],"input_paths":[path]});
+    process.command_digest = digest(&process.arguments);
+    process.output = ExecutionOutput::Command {
+        stdout_digest: bytes_digest(stdout.as_bytes()),
+        stdout,
+        stderr: String::new(),
+        stderr_digest: bytes_digest(b""),
+        complete: true,
+        launch_refs: Default::default(),
+    };
+    facts
+        .action_digests
+        .insert(process.operation_id.clone(), process.action_digest());
+    assert!(plan.validate().is_ok());
+    (plan, facts)
+}
+
+#[test]
+fn rerunning_one_named_check_cannot_supply_three_distinct_witnesses() {
+    let (plan, mut facts) = suite(&["several behaviors in one test"]);
+    for id in ["p2", "p3"] {
+        let mut repeat = facts.processes[0].clone();
+        repeat.operation_id = format!("op-{id}");
+        repeat.process_id = id.into();
+        repeat.sequence += facts.processes.len() as u64;
+        facts.authorized.insert(repeat.operation_id.clone());
+        facts
+            .action_digests
+            .insert(repeat.operation_id.clone(), repeat.action_digest());
+        facts.processes.push(repeat);
+    }
+    assert_eq!(missing_evidence(&plan, &facts).distinct_checks.len(), 1);
+}
+
+#[test]
+fn a_transition_reminder_must_preserve_a_simultaneous_shortage_of_distinct_checks() {
+    let (plan, facts) = suite(&["reject"]);
+    let needed = missing_evidence(&plan, &facts);
+    assert!(!needed.transition.is_empty());
+    assert!(!needed.distinct_checks.is_empty());
+    assert_eq!(
+        needed.gap(),
+        Some(ReadinessGap::DistinctChecks {
+            transition: true,
+            cli_retries: false
+        })
+    );
+}
+
+#[test]
+fn three_current_names_do_not_require_another_pass_over_a_complete_suite() {
+    let (plan, facts) = suite(&["reject", "save", "recover"]);
+    assert!(missing_evidence(&plan, &facts).distinct_checks.is_empty());
+}
+
+#[test]
+fn inspectable_dimensions_do_not_always_need_extra_execution() {
+    let (mut plan, facts) = suite(&["reject", "recover"]);
+    plan.coverage[1].inspection_allowed = true;
+    assert!(missing_evidence(&plan, &facts).distinct_checks.is_empty());
+}
+
+#[test]
+fn revoked_or_stale_proofs_never_request_changes_to_an_inaccessible_test() {
+    let (plan, mut facts) = suite(&["reject"]);
+    facts.authorized.clear();
+    assert!(missing_evidence(&plan, &facts).distinct_checks.is_empty());
+}

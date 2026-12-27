@@ -27,7 +27,7 @@ pub(crate) mod tests;
 pub(crate) use verification::CaptureScope as Scope;
 
 pub(crate) trait ReviewHost: Send + Sync {
-    fn python_validation(&self) -> bool {
+    fn suite_validation(&self) -> bool {
         false
     }
 
@@ -347,7 +347,7 @@ pub(crate) async fn review(
         return Ok(Review::NotSelected);
     }
     let initial = if cursor.readiness_available()
-        && host.python_validation()
+        && host.suite_validation()
         && report.as_ref().is_none_or(|v| v["status"] == "passed")
     {
         let (view, missing) = initial

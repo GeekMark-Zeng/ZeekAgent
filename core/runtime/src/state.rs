@@ -32,6 +32,7 @@ enum Readiness {
     Pending,
     PendingCliRetries,
     PendingBoth,
+    PendingDistinct { transition: bool, cli_retries: bool },
     Sent,
 }
 
@@ -43,11 +44,20 @@ const TRANSITION_HINT: &str = concat!(
 );
 
 const CLI_RETRY_HINT: &str = concat!(
-    "Current receipts lack two distinct named Python unittest methods that each launch the real CLI at least twice. ",
+    "Current receipts lack two distinct named tests that each launch the real CLI at least twice. ",
     "Check same-key retries after success and after a completed business refusal, using matching and conflicting inputs. ",
-    "For verifiable launches, use sys.executable and the script's absolute path resolved from __file__ in verbose tests. ",
+    "Use the current executable with an absolute path to the entry and named test output. ",
     "Verify the decision and absence of new effects. Reuse current evidence. Within scope, run only missing checks. ",
     "Do not rerun benchmarks or passing tests."
+);
+
+const DISTINCT_HINT: &str = concat!(
+    "The frozen suite exposes fewer distinct named checks than the required review dimensions. ",
+    "One large test or a rerun counts once. Keep passing checks intact. ",
+    "Add separate named tests for unproven behaviors through the real interface. Cover input types, ",
+    "valid and invalid boundaries, identity and relationships where applicable, a dependent operation, ",
+    "and a rejection followed by a successful change and reopen. ",
+    "Run only affected tests. Do not repeat benchmarks."
 );
 
 impl Readiness {
@@ -58,6 +68,17 @@ impl Readiness {
             Self::Pending => Some(TRANSITION_HINT),
             Self::PendingCliRetries => Some(CLI_RETRY_HINT),
             Self::PendingBoth => Some(BOTH.as_str()),
+            Self::PendingDistinct {
+                transition,
+                cli_retries,
+            } => {
+                static COMBINED: std::sync::LazyLock<[String; 4]> =
+                    std::sync::LazyLock::new(|| {
+                        ["", TRANSITION_HINT, CLI_RETRY_HINT, BOTH.as_str()]
+                            .map(|other| format!("{DISTINCT_HINT} {other}").trim_end().to_owned())
+                    });
+                Some(&COMBINED[usize::from(transition) + 2 * usize::from(cli_retries)])
+            }
             Self::Sent => None,
         }
     }
@@ -321,6 +342,13 @@ impl Cursor {
             ReadinessGap::Transition => Readiness::Pending,
             ReadinessGap::CliRetries => Readiness::PendingCliRetries,
             ReadinessGap::Both => Readiness::PendingBoth,
+            ReadinessGap::DistinctChecks {
+                transition,
+                cli_retries,
+            } => Readiness::PendingDistinct {
+                transition,
+                cli_retries,
+            },
         };
         if let Some(tool) = proposal {
             self.verify(tool)?;

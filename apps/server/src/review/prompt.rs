@@ -61,6 +61,18 @@ pub(super) fn request(
         "policy":plan.strategy,
     });
     let retries = plan.keyed_retries();
+    let minima = plan.assertion_minima();
+    if !minima.is_empty() {
+        description["minimum_distinct_assertions_by_criterion"] = json!(minima);
+    }
+    if !plan.coverage.is_empty() {
+        description["coverage_binding"] = json!({
+            "unit": "different named test (file and method) or browser assertion per applicable dimension",
+            "reruns_of_the_same_method_count_once": true,
+            "inspection": "Only where inspection_allowed and the dimension is demonstrably inapplicable.",
+            "receipt_only": "A measurement can supplement a named check but cannot replace it."
+        });
+    }
     if !retries.is_empty() {
         let mut rule = json!({
             "criteria":retries, "minimum_distinct_assertions":2,

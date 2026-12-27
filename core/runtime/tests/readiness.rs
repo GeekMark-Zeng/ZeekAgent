@@ -170,6 +170,46 @@ fn applying_a_reminder_cannot_interrupt_a_repair_or_relabel_a_user_request() {
 }
 
 #[test]
+fn a_short_suite_gets_one_recoverable_check_before_admitting_an_independent_review() {
+    let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+    cursor.accepted(&response(vec![]), "draft").unwrap();
+    let notice = cursor
+        .note_readiness_gap(
+            ReadinessGap::DistinctChecks {
+                transition: true,
+                cli_retries: true,
+            },
+            None,
+        )
+        .unwrap();
+    let mut resumed = restore(&cursor);
+    assert!(notice.contains("distinct named checks"));
+    assert!(notice.contains("a rejection and a later check"));
+    assert!(notice.contains("launch the real CLI"));
+    assert!(
+        projection(&resumed)
+            .request
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::RuntimeContext(text) if text == notice))
+    );
+    resumed.accepted(&response(vec![]), "more checks").unwrap();
+    let mut current = restore(&resumed);
+    assert_eq!(current.step(), Step::Review);
+    assert!(
+        current
+            .note_readiness_gap(
+                ReadinessGap::DistinctChecks {
+                    transition: false,
+                    cli_retries: false
+                },
+                None
+            )
+            .is_err()
+    );
+}
+
+#[test]
 fn retry_gaps_survive_resume_and_share_the_existing_turn_with_any_recovery_gap() {
     for gap in [ReadinessGap::CliRetries, ReadinessGap::Both] {
         let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();

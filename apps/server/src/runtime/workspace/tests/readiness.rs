@@ -183,10 +183,8 @@ async fn a_relative_launch_cannot_supply_a_path_for_the_formal_obligation() {
                 .unwrap();
             assert!(next.cursor.readiness_entry().is_none());
             let state = next.cursor.checkpoint().unwrap();
-            assert!(matches!(
-                state["readiness"].as_str(),
-                Some("pending_cli_retries" | "pending_both")
-            ));
+            // One method with a relative entry satisfies neither obligation.
+            assert_eq!(state["readiness"]["pending_distinct"]["cli_retries"], true);
             Ok(())
         },
     )

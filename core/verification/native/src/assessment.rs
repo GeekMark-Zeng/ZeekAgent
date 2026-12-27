@@ -315,6 +315,25 @@ fn restart(c: &Criterion) -> bool {
         && HINT.is_match(&c.requirement)
 }
 
+fn needs_two_assertions(c: &Criterion, repeated: bool) -> bool {
+    c.kind == Kind::DataSemantics
+        || repeated
+        || c.persistent && (touch(c) || c.viewport != Viewport::Any)
+}
+
+impl Plan {
+    /// Disclose exceptions to the single-witness rule without modifying the
+    /// sealed criteria or granting credit for an unexamined reference.
+    pub fn assertion_minima(&self) -> BTreeMap<&str, usize> {
+        let retries = self.keyed_retries();
+        self.criteria
+            .iter()
+            .filter(|c| needs_two_assertions(c, retries.contains(&c.id)))
+            .map(|c| (c.id.as_str(), 2))
+            .collect()
+    }
+}
+
 struct Evidence<'a, 'b> {
     plan: &'a Plan,
     index: &'a Index<'b>,
@@ -445,11 +464,7 @@ impl Evidence<'_, '_> {
         }
         let tapped = touch(c);
         let repeated = self.keyed_retries.contains(&c.id);
-        if (c.kind == Kind::DataSemantics
-            || repeated
-            || c.persistent && (tapped || c.viewport != Viewport::Any))
-            && row.assertions.len() < 2
-        {
+        if row.assertions.len() < 2 && needs_two_assertions(c, repeated) {
             row.issue(Issue::Duplicate);
         }
         let cli = plan

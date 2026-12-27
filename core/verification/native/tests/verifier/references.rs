@@ -1,6 +1,18 @@
 use super::*;
 
 #[test]
+fn the_catalog_and_gate_agree_on_the_semantic_boundary_minimum() {
+    let (mut plan, facts, submitted) = execution();
+    plan.criteria[0].kind = Kind::DataSemantics;
+    let key = plan.criteria[0].id.clone();
+    let review = assess(&plan, &facts, submitted).unwrap();
+    assert_eq!(plan.assertion_minima().get(key.as_str()), Some(&2));
+    assert!(review.items[0].issues.contains(&Issue::Duplicate));
+    plan.criteria[0].kind = Kind::Behavior;
+    assert!(!plan.assertion_minima().contains_key(key.as_str()));
+}
+
+#[test]
 fn a_review_can_bind_the_exact_frozen_requirement_by_its_unique_id() {
     let (plan, facts, original) = execution();
     let mut short = original.clone();
