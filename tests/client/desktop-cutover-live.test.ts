@@ -3,7 +3,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, stat } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { DiagnosticLog } from "../../apps/desktop/main/diagnostics";
@@ -50,7 +50,7 @@ it.runIf(process.platform === "win32" && process.env.STUDIO_LIVE_RUNTIME === "1"
     paths.runtime = nativeRuntime;
     const current = bundledRuntime(nativeRuntime);
     const target = paths.dataDir + ".native";
-    const legacy = resolve(".venv/Scripts/python.exe");
+    const legacy = join(profile, "prior-writer.exe");
     const options = { windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024 } as const;
     const migration = async (...args: string[]) => {
       const result = await execute(current.migrate, [...args, "--target", target], options);
@@ -68,7 +68,9 @@ it.runIf(process.platform === "win32" && process.env.STUDIO_LIVE_RUNTIME === "1"
       }
     };
     try {
-      await execute(legacy, ["-I", "-B", "tests/compatibility/rust_history/profile.py", profile, "cutover"], options);
+      await execute(process.execPath, [
+        "tests/compatibility/rust_history/fixture.mjs", profile, "cutover", current.migrate,
+      ], options);
       await rename(join(profile, "profile"), paths.dataDir);
       const imported = await migration("import", "--package", join(profile, "package"), "--manifest-sha256",
         (await readFile(join(profile, "transfer.sha256"), "utf8")).trim());

@@ -202,7 +202,7 @@ test(
     const home = join(root, "dev.zeekagent.studio");
     const logical = join(home, "core-dev");
     const target = logical + ".native";
-    const legacy = resolve(".venv/Scripts/python.exe");
+    const legacy = join(home, "prior-writer.exe");
     const run = (file, args) => {
       const out = spawnSync(file, args, { windowsHide: true, timeout: 60000, encoding: "utf8" });
       assert.equal(out.status, 0, out.stderr);
@@ -216,7 +216,9 @@ test(
       }
       const command = (...args) =>
         JSON.parse(run(join(staging, "zeekagent-migrate.exe"), [...args, "--target", target]));
-      run(legacy, ["-I", "-B", "tests/compatibility/rust_history/profile.py", home, "cutover"]);
+      run(process.execPath, [
+        "tests/compatibility/rust_history/fixture.mjs", home, "cutover", join(staging, "zeekagent-migrate.exe"),
+      ]);
       renameSync(join(home, "profile"), logical);
       const original = join(installed, "zeekagent-server.exe");
       const fileId = () => statSync(original, { bigint: true }).ino;

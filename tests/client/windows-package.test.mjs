@@ -8,6 +8,7 @@ import { extractFile, getRawHeader, listPackage } from "@electron/asar";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { parse } from "yaml";
 import { nativePrograms, verifyRuntime } from "../../tooling/packaging/native-runtime.mjs";
+import { verifyService } from "../../tooling/development/service-inventory.mjs";
 
 const studio = resolve(import.meta.dirname, "../..");
 const config = parse(
@@ -21,6 +22,17 @@ const root = resolve(
 const executable = join(root, "zeekagent-studio.exe");
 const resources = join(root, "resources");
 const app = join(resources, "app.asar");
+
+test("the shipped server registers the same methods and paths as the frozen client contract", () => {
+  const inventory = verifyService(join(resources, "core-runtime", "zeekagent-server.exe"));
+  assert.equal(inventory.checkedBinary, true);
+});
+
+test("the packaged runtime contains no retired interpreter, modules or script bundles", () => {
+  const retired = /(?:^|[\\/])(?:python(?:w|\d+(?:_t)?)?\.(?:exe|dll|zip)|[^\\/]+\.(?:py[cwdi]?|pyx|whl|ipynb))$/i;
+  const files = readdirSync(join(resources, "core-runtime"), { recursive: true });
+  assert.deepEqual(files.filter((path) => retired.test(path)), []);
+});
 
 test("packaged service programs have no dependency on a developer runtime", { skip: process.platform !== "win32" }, () => {
   // Clearing PATH still leaves the build machine's VC runtime in System32.
@@ -90,7 +102,6 @@ test("the packaged main process, preload and renderer use the approved archive i
   const maintenance = readFileSync(join(resources, "studio-maintenance.exe"));
   const digest = createHash("sha256").update(maintenance).digest("hex");
   assert.ok(extractFile(app, "dist-desktop/main.cjs").includes(digest));
-  assert.ok(!existsSync(join(core, "python.exe")));
   assert.ok(existsSync(join(resources, "THIRD_PARTY_NOTICES.txt")));
 });
 

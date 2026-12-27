@@ -21,6 +21,16 @@ A visible tool is a possible action. Each call still passes authorization and li
 
 A validation needs a closed set of `input_paths`. Declare only the source files, fixtures and tests the command needs. A literal `["."]` explicitly selects the available tree. Omitting the field cannot silently widen access. Workspace commands keep their own permission and write checks.
 
+| Execution path | Program selection | Files and network |
+| --- | --- | --- |
+| Local validation | A registered program and an argument array. No literal shell. | Frozen inputs and private scratch space. |
+| Windows workspace | A registered program, or an authorized Standard-mode script using an offered shell. | Current workspace policy. Explicit approval for host effects is separate. |
+| Linux container | An executable installed in the selected image. Standard can also use `sh` or `bash`. | Disposable snapshot, guarded publication and an approved list of network destinations. |
+
+Direct local execution does not search the ambient `PATH`. A tool such as Cargo or Go installed in a container is available only in that environment. A container command needs a main task with workspace write access. It cannot serve as an independent read-only check or replace an unavailable local validator.
+
+Windows keeps its system PowerShell and cmd choices. An explicitly selected `shell=pwsh` uses [PowerShell 7](../../adapters/sandbox/native/src/windows/pwsh.rs) only when the verified installation and the current isolated operation permit it. It cannot be selected as a validation program, a Sim script, a restored approval or a fallback to host execution. Local Git Bash and sh are not offered. Their runtime could not start under the tested Windows isolation policy.
+
 ### Before granting access
 
 - Check the effective user, project and agent settings. A later restriction can narrow existing access. A subtask cannot acquire a sibling project's files merely by naming them.
@@ -34,7 +44,16 @@ Connecting an MCP server and running a tool are separate decisions. Check the to
 
 ### Browser checks
 
-Use visible labels or accessible names. For a mobile interaction, require a recorded touch action and its resulting state. Compare scrollable width with the actual viewport. Verify recovery after reload against the expected state. Supported vision models can see the authorized screenshot. A read of an image artifact rechecks the session, visibility and source. Text-only models retain the reference. A screenshot alone cannot stand in for the recorded action.
+| Engine | Choose it for |
+| --- | --- |
+| Chromium | Default desktop execution, including native touch, downloads, uploads, storage fault injection and authorized local services. |
+| WebKit | Explicit `engine=webkit` with `entry_mode=preview` in a paired Studio. Check static pages, interactions and screenshots. |
+
+[Scenario admission](../../adapters/browser/native/src/scenario.rs) rejects unsupported combinations before launch. WebKit runs in a dedicated Windows sandbox with individually verified runtime files. Page resources come from the authorized frozen inputs. [Evidence validation](../../core/verification/native/src/browser.rs) checks the actual engine and grant. A passing receipt from a different engine cannot satisfy the request.
+
+Use visible labels or accessible names. For a mobile interaction, require a recorded touch action and its resulting state. Compare scrollable width with the actual viewport. Verify recovery after reload against the expected state.
+
+Only a successful screenshot step can automatically provide an authorized image to a vision model. A downloaded image requires an explicit artifact read, which rechecks the session, visibility and source. Text-only models retain the reference. A screenshot alone cannot stand in for the recorded action.
 
 [Review results](verification.md) · [Workspace changes](../guides/review.md)
 

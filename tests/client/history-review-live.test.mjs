@@ -89,11 +89,9 @@ for (const scenario of ["note", "managed"]) {
       context.diagnostic("Synthetic evidence in " + directory);
       const source = join(directory, "source");
       const target = join(directory, "review");
-      const capture = invoke(join(root, ".venv/Scripts/python.exe"), [
-        "-B",
-        "tests/compatibility/rust_history/profile.py",
-        source,
-        ...(scenario === "managed" ? ["managed"] : []),
+      const capture = invoke(process.execPath, [
+        "tests/compatibility/rust_history/fixture.mjs",
+        source, scenario === "managed" ? "managed" : "answer", binary("migrate"),
       ]);
       const report = invoke(binary("migrate"), [
         "import",
