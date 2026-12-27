@@ -18,6 +18,14 @@ export const emptyModel = (): ModelProfile => ({
   image_media_types: [],
   capability_source: "declared",
 });
+export function modelDraftIssue(model: ModelProfile) {
+  if (!model.name.trim()) return "A model ID is required.";
+  if (!model.context_window_tokens && !model.max_output_tokens)
+    return "No token limits are available. Check the model ID or enter the limits published for this deployment.";
+  if (!model.context_window_tokens) return "Enter the context limit published for this deployment.";
+  if (!model.max_output_tokens) return "Enter the output limit published for this deployment.";
+  return modelProfileIssues(model)[0] ?? "";
+}
 export function profile(value: unknown): ModelProfile {
   const model = record(value);
   return {

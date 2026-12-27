@@ -4,7 +4,7 @@ export interface BuiltinPreset {
   baseUrl?: string;
 }
 
-// Connection conveniences only. Model IDs and capabilities come from account discovery or user input.
+// Connection presets do not select models or grant capabilities.
 export const builtinPresets: Record<string, BuiltinPreset> = {
   chatopenai: { label: "OpenAI", protocol: "openai_responses" },
   chatanthropic: { label: "Anthropic", protocol: "anthropic_messages" },

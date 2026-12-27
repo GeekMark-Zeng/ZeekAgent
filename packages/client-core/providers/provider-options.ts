@@ -76,7 +76,7 @@ export function modelIdentityHint(definition: RecordValue) {
     return "Enter the configured OCI model ID; identity and compartment are configured separately.";
   if (id === "chatapplefoundationmodels")
     return "Apple exposes the local system model on a supported host.";
-  return "Declare the model limits and capabilities for your endpoint; discovery does not verify them.";
+  return "Available limits and capabilities are filled automatically. Review them before saving.";
 }
 export function supportsModelDiscovery(definition: RecordValue) {
   if (text(definition.integration_id) === "azurechatopenai") return false;

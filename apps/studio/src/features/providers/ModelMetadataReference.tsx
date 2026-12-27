@@ -47,13 +47,15 @@ export function ModelMetadataReference({
         </div>
         {!sources.length && (
           <p>
-            No reference metadata is available. Fill unknown values explicitly.
+            This endpoint has no matching model metadata. Check the model ID or enter the missing limits.
           </p>
         )}
         {sources.map((source, index) => (
           <div className="model-metadata-source" key={index}>
             <strong>
-              {source.kind === "sdk" ? "SDK reference" : "Provider model API"}
+              {source.kind === "official" ? "Provider documentation" :
+                source.kind === "catalog" ? "Offline reference (models.dev)" :
+                source.kind === "sdk" ? "SDK reference" : "Provider model API"}
             </strong>
             {source.kind === "sdk" && (
               <span data-no-i18n>

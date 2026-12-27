@@ -841,6 +841,54 @@ async fn embedding_rejects_reordered_non_numeric_and_incomplete_vectors() {
 }
 
 #[tokio::test]
+async fn discovery_retains_provider_limits_modalities_and_effort_on_compatible_endpoints() {
+    let stub = Stub::serve(vec![document(json!({"data":[{
+        "id":"acme.chat", "context_window":96000, "max_output_tokens":8192,
+        "input_modalities":["text","image"], "image_media_types":["image/jpeg"],
+        "capabilities":{"tool_calling":true,"structured_output":false,"reasoning":true},
+        "reasoning_effort_levels":["low","high"],"reasoning_effort_default":"high"
+    }]}))])
+    .await;
+    let listing = client(&openai(&stub.url), Gate::default())
+        .discover(&invocation("discover"), &Cancellation::new())
+        .await
+        .unwrap();
+    let model = &listing.models[0];
+    assert_eq!(model["context_window_tokens"], 96000);
+    assert_eq!(model["max_output_tokens"], 8192);
+    assert_eq!(model["vision"], true);
+    assert_eq!(model["image_media_types"], json!(["image/jpeg"]));
+    assert_eq!(model["structured_output"], false);
+    assert_eq!(model["tool_calling"], true);
+    assert_eq!(model["reasoning_effort_default"], "high");
+    assert_eq!(model["reasoning_effort_levels"], json!(["low", "high"]));
+    assert_eq!(model["metadata_sources"][0]["kind"], "provider");
+    stub.done().await;
+}
+
+#[tokio::test]
+async fn discovery_maps_capability_lists_without_treating_omissions_as_refusals() {
+    let stub = Stub::serve(vec![document(json!({"data":[{
+        "id":"acme.research","capabilities":["vision","tools","thinking"],
+        "supported_parameters":["structured_outputs"],"limit":{"input":12000,"output":9000}
+    },{"id":"acme.text","capabilities":["tools"],"max_tokens":1000}]}))])
+    .await;
+    let listing = client(&openai(&stub.url), Gate::default())
+        .discover(&invocation("discover"), &Cancellation::new())
+        .await
+        .unwrap();
+    let model = &listing.models[0];
+    assert_eq!(model["vision"], true);
+    assert_eq!(model["tool_calling"], true);
+    assert_eq!(model["structured_output"], true);
+    assert_eq!(model["reasoning"], true);
+    assert_eq!(model["context_window_kind"], "input");
+    assert!(listing.models[1]["vision"].is_null());
+    assert!(listing.models[1]["max_output_tokens"].is_null());
+    stub.done().await;
+}
+
+#[tokio::test]
 async fn discovery_follows_only_encoded_tokens_and_preserves_explicit_api_observations() {
     let stub=Stub::serve(vec![
         document(json!({"data":[{"id":"model-b","max_input_tokens":10000,"max_tokens":9000,"capabilities":{

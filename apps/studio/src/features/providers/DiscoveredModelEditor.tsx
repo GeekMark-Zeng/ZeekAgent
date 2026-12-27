@@ -1,16 +1,17 @@
 import { bindTabIndicator } from "../../../../../packages/design-system/tab-indicator";
 import { useState } from "react";
-import { modelProfileIssues } from "../../../../../packages/client-core/settings/model-rules";
 import { Button } from "../../../../../packages/design-system/ui";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { ModelProfileFields } from "./ModelProfileFields";
-import type { ModelProfile } from "../../../../../packages/client-core/providers/model-profiles";
+import { modelDefaults } from "../../../../../packages/client-core/providers/model-defaults";
+import { modelDraftIssue, type ModelProfile } from "../../../../../packages/client-core/providers/model-profiles";
 import { record, type RecordValue } from "../../../../../packages/client-core/records";
 import { ModelMetadataReference } from "./ModelMetadataReference";
 import { discoveredProfile } from "../../../../../packages/client-core/providers/discovered-profile";
 
 export function DiscoveredModelEditor({
   models,
+  definition,
   baselines,
   onChange,
   onSave,
@@ -19,6 +20,7 @@ export function DiscoveredModelEditor({
   error,
 }: {
   models: ModelProfile[];
+  definition: RecordValue;
   baselines: RecordValue[];
   onChange: (models: ModelProfile[]) => void;
   onSave: () => void;
@@ -30,16 +32,10 @@ export function DiscoveredModelEditor({
   const [issue, setIssue] = useState("");
   const t = useTranslation();
   const save = () => {
-    const invalid = models.findIndex(
-      (model) => !model.name.trim() || modelProfileIssues(model).length > 0,
-    );
+    const invalid = models.findIndex(model => !!modelDraftIssue(model));
     if (invalid >= 0) {
       setActive(invalid);
-      setIssue(
-        !models[invalid].name.trim()
-          ? "A model ID is required."
-          : modelProfileIssues(models[invalid])[0],
-      );
+      setIssue(modelDraftIssue(models[invalid]));
       return;
     }
     onSave();
@@ -48,8 +44,7 @@ export function DiscoveredModelEditor({
     <Localized>
       <div className="modal-body model-discovery-configuration">
         <p className="muted small">
-          Review each selected model. Unknown limits must be filled before
-          saving.
+          Available limits and capabilities are filled automatically. Review them before saving.
         </p>
         <div className="model-discovery-editor">
           <nav aria-label="Selected models" ref={bindTabIndicator}>
@@ -86,6 +81,9 @@ export function DiscoveredModelEditor({
               }}
             />
             <ModelProfileFields
+              key={active}
+              resolveDefaults={candidate => modelDefaults(definition, candidate)}
+              discovery
               value={models[active]}
               onChange={(value) => {
                 onChange(

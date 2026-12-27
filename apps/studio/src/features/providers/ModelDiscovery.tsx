@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useClient } from "../../state/client-context";
 import {
@@ -15,6 +15,7 @@ import { useModalFocus } from "../shared/use-modal-focus";
 import { replaceProfile, type ModelProfile } from "../../../../../packages/client-core/providers/model-profiles";
 import { providerDefinitionIssues } from "../../../../../packages/client-core/providers/provider-definition";
 import { discoveredProfile } from "../../../../../packages/client-core/providers/discovered-profile";
+import { modelDefaults } from "../../../../../packages/client-core/providers/model-defaults";
 import { ModelDiscoveryList } from "./ModelDiscoveryList";
 import { DiscoveredModelEditor } from "./DiscoveredModelEditor";
 import "./model-discovery.css";
@@ -41,6 +42,14 @@ export function ModelDiscovery({
   const generation = useRef(0);
   const base = useRef(provider);
   const panel = useRef<HTMLElement>(null);
+  const selectedDefaults = useMemo(() => {
+    if (!models || !selected.size) return [];
+    const byName = new Map(models.map(candidate => [text(candidate.name), candidate]));
+    return [...selected].flatMap(name => {
+      const candidate = byName.get(name);
+      return candidate ? [modelDefaults(record(base.current.definition), candidate)] : [];
+    });
+  }, [selected, models]);
   useEffect(() => {
     generation.current++;
     setOpen(false);
@@ -202,9 +211,8 @@ export function ModelDiscovery({
                 {drafts ? (
                   <DiscoveredModelEditor
                     models={drafts}
-                    baselines={[...selected].map((name) =>
-                      record(models?.find((model) => model.name === name)),
-                    )}
+                    baselines={selectedDefaults}
+                    definition={record(base.current.definition)}
                     onChange={setDrafts}
                     onSave={() => void save()}
                     onBack={() => {
@@ -267,10 +275,6 @@ export function ModelDiscovery({
                           )}
                         </>
                       )}
-                      <p className="muted small">
-                        Discovery returns candidates. Configure limits and
-                        capabilities before using a model.
-                      </p>
                     </div>
                     <footer>
                       <span className="muted small">
@@ -295,18 +299,7 @@ export function ModelDiscovery({
                           !connected ||
                           record(base.current.source).writable === false
                         }
-                        onClick={() =>
-                          setDrafts(
-                            [...selected].flatMap((name) => {
-                              const candidate = models?.find(
-                                (model) => model.name === name,
-                              );
-                              return candidate
-                                ? [discoveredProfile(candidate)]
-                                : [];
-                            }),
-                          )
-                        }
+                        onClick={() => setDrafts(selectedDefaults.map(discoveredProfile))}
                       >
                         Configure selected models
                       </Button>

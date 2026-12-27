@@ -29,7 +29,7 @@ export function discoveredProfile(candidate: RecordValue): ModelProfile {
     candidate.max_output_tokens > 0
   )
     value.max_output_tokens = candidate.max_output_tokens;
-  if (Array.isArray(candidate.image_media_types))
+  if (value.vision && Array.isArray(candidate.image_media_types))
     value.image_media_types = candidate.image_media_types.filter(
       (item): item is string => typeof item === "string",
     );

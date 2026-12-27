@@ -229,3 +229,49 @@ it("blocks a context window that leaves no room for input in the model editor", 
   expect(screen.getByRole("alert").textContent).toContain("larger than");
   expect(save).not.toHaveBeenCalled();
 });
+it("fills a manual model and restores documented defaults while leaving saved edits intact", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor initial={{}} definition={{integration_id:"chatdeepseek",base_url:"https://api.deepseek.com"}}
+        onSave={save} onCancel={vi.fn()} error="" />
+    </PreferencesProvider>,
+  );
+  fireEvent.change(screen.getByPlaceholderText("e.g. custom-model-v2"), {target:{value:"deepseek-v4-pro"}});
+  const limit = screen.getByRole("spinbutton", {name:"Model output ceiling"}) as HTMLInputElement;
+  expect(limit.value).toBe("393216");
+  fireEvent.change(limit, {target:{value:"32768"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save model"}));
+  expect(save.mock.calls[0][0]).toMatchObject({
+    name:"deepseek-v4-pro",max_output_tokens:32768,reasoning_effort:"high",vision:false,
+  });
+  fireEvent.click(screen.getByRole("button",{name:"Restore model defaults"}));
+  expect(limit.value).toBe("393216");
+});
+
+it("retains explicit changes when local API metadata arrives after the model ID", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({language:"en"}));
+  const save = vi.fn();
+  const props = { initial:{}, definition:{protocol:"openai_chat",base_url:"https://private.example/v1"},
+    onSave:save, onCancel:vi.fn(),error:"" };
+  const view = render(<PreferencesProvider><ModelEditor {...props} /></PreferencesProvider>);
+  fireEvent.change(screen.getByPlaceholderText("e.g. custom-model-v2"), {target:{value:"private-chat"}});
+  fireEvent.change(screen.getByRole("spinbutton",{name:"Model output ceiling"}),{target:{value:"2048"}});
+  const candidates = [{name:"private-chat",context_window_tokens:32000,max_output_tokens:8192,
+    reasoning_effort_default:"low",tool_calling:true,structured_output:false}];
+  view.rerender(<PreferencesProvider><ModelEditor {...props} candidates={candidates} /></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Save model"}));
+  expect(save.mock.calls[0][0]).toMatchObject({context_window_tokens:32000,max_output_tokens:2048,
+    tool_calling:true,reasoning:true,reasoning_effort:"low",structured_output:false});
+});
+
+it("does not rewrite overrides when reopening an existing model", () => {
+  localStorage.setItem("zeek-studio-appearance",JSON.stringify({language:"en"}));
+  const save=vi.fn();
+  const initial={...model,name:"gpt-6.1-terra",reasoning_effort:"low",structured_output:false};
+  render(<PreferencesProvider><ModelEditor initial={initial} definition={{base_url:"https://api.openai.com/v1",
+    protocol:"openai_responses"}} onSave={save} onCancel={vi.fn()} error="" /></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Save model"}));
+  expect(save.mock.calls[0][0]).toMatchObject(initial);
+});

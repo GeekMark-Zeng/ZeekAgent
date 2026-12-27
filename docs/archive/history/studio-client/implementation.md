@@ -9,6 +9,7 @@ reviewed: 2026-12-27
 
 | Change | Verified behavior |
 | --- | --- |
+| Model defaults | Discovery and manual entry share provider-scoped defaults. Tests covered explicit restrictions across integrations, incomplete metadata, private aliases, late discovery results and restoring overrides. Local cache replay needed no edits for 46 general GPT models. |
 | Packaged maintenance | The unpacked Windows app selected the isolated installed profile and preserved it on cancellation. Packaging checks matched the helper digest to the desktop host and verified static MSVC linkage. |
 | Factory reset on Windows | The isolated production renderer handed off to the native review before the last window was destroyed. Cancellation kept the project registration. A confirmed reset removed one registration and one managed backup. Both the external README and manual export retained their hashes. Reopening the same profile created an empty database with clean integrity and foreign key checks. Separate regressions cover WAL preview, migration refusal and a session-only Windows vault entry. No daily or migrated production database was erased. |
 | Root workspace | Studio, desktop, client core and IPC have separate owners. Type checks, sandboxed preload builds, message and browser bridge regressions passed. |

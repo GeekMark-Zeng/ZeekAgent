@@ -9,6 +9,8 @@ import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { providerProtocols } from "../../../../../packages/client-core/providers/provider-definition";
 import { useClient } from "../../state/client-context";
 import { ProviderTargetFields } from "./ProviderTargetFields";
+import { ModelProviderContext } from "./ModelProfileFields";
+import { modelDefaults } from "../../../../../packages/client-core/providers/model-defaults";
 import { targetKeys } from "../../../../../packages/client-core/providers/provider-options";
 import { ProviderSelect } from "./ProviderSelect";
 import type { WriteScope } from "../../../../../packages/client-sdk/generated/models/WriteScope";
@@ -240,28 +242,30 @@ export function ProviderCreateFields({
               />
             </Field>
           )}
-          <SchemaFields
-            schema={advancedSchema}
-            label="Models and capabilities"
-            value={Object.fromEntries(
-              Object.entries(definition).filter(
-                ([key]) => !connectionKeys.includes(key),
-              ),
-            )}
-            onChange={(next) =>
-              onChange({
-                ...value,
-                definition: {
-                  ...Object.fromEntries(
-                    Object.entries(definition).filter(([key]) =>
-                      connectionKeys.includes(key),
+          <ModelProviderContext.Provider value={candidate => modelDefaults(definition, candidate)}>
+            <SchemaFields
+              schema={advancedSchema}
+              label="Models and capabilities"
+              value={Object.fromEntries(
+                Object.entries(definition).filter(
+                  ([key]) => !connectionKeys.includes(key),
+                ),
+              )}
+              onChange={(next) =>
+                onChange({
+                  ...value,
+                  definition: {
+                    ...Object.fromEntries(
+                      Object.entries(definition).filter(([key]) =>
+                        connectionKeys.includes(key),
+                      ),
                     ),
-                  ),
-                  ...record(next),
-                },
-              })
-            }
-          />
+                    ...record(next),
+                  },
+                })
+              }
+            />
+          </ModelProviderContext.Provider>
         </details>
       </div>
     </Localized>

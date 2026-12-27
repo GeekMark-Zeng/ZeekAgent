@@ -63,10 +63,11 @@ afterEach(() => {
   bridge.request.mockReset();
 });
 
-function setup(catalog: Record<string, unknown>[] = candidates) {
+function setup(catalog: Record<string, unknown>[] = candidates, definition = provider.definition) {
   const context = clientContext();
-  context.api.set("listProviders", {}, { items: [provider] });
-  context.api.set("getProvider", { path: { provider_id: "p1" } }, provider);
+  const configured = { ...provider, definition };
+  context.api.set("listProviders", {}, { items: [configured] });
+  context.api.set("getProvider", { path: { provider_id: "p1" } }, configured);
   context.api.set(
     "listProviderModels",
     { path: { provider_id: "p1" } },
@@ -436,4 +437,23 @@ it("prefills sourced capacities and effort levels while keeping the user's edits
   expect(write?.[1].body.definition.model_profiles[1]).not.toHaveProperty(
     "metadata_sources",
   );
+});
+it("saves an ID-only cached model with its documented defaults without typing any fields", async () => {
+  const name = "gpt-6.3-astra";
+  setup([{kind:"discovered",name}], {
+    ...provider.definition, protocol:"openai_responses",base_url:"https://api.openai.com/v1",
+  });
+  bridge.request.mockResolvedValue({status:200,headers:{},data:provider});
+  fireEvent.click(screen.getByRole("button", { name: "Discover models" }));
+  const dialog = within(await screen.findByRole("dialog", {name:"Discover models"}));
+  fireEvent.click(await dialog.findByRole("checkbox",{name}));
+  fireEvent.click(dialog.getByRole("button",{name:"Configure selected models"}));
+  fireEvent.click(dialog.getByRole("button",{name:"Save selected models"}));
+  expect(bridge.request.mock.calls.find(([op]) => op==="patchProvider")?.[1].body.definition.model_profiles[1])
+    .toMatchObject({
+      name, context_window_tokens:1050000, max_output_tokens:128000, vision:true,
+      tool_calling:true, structured_output:true,reasoning:true,
+      reasoning_effort_levels:["low","medium","high","xhigh","max"],
+      image_media_types:["image/png","image/jpeg","image/webp","image/gif"],
+    });
 });

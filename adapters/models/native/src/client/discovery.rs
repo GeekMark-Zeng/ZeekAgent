@@ -2,6 +2,7 @@
 //! No discovered entry becomes executable until the user creates a concrete profile.
 use std::collections::{BTreeMap, BTreeSet};
 
+mod metadata;
 mod reference;
 
 use serde_json::{Value, json};
@@ -213,6 +214,7 @@ fn observe(def: &ProviderDefinition, row: &Value) -> Option<Value> {
         }
         _ => (),
     }
+    metadata::fill(row, &mut item);
     if item["max_input_tokens"].is_u64() && item["context_window_tokens"].is_null() {
         item["context_window_tokens"] = item["max_input_tokens"].clone();
         item["context_window_kind"] = json!("input");

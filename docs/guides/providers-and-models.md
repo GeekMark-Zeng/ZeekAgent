@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Connect a model
@@ -17,8 +17,16 @@ flowchart LR
 
 1. Open **Settings → Providers & Models**. Choose an integration supported on this machine. Check the protocol, endpoint and account region. Chat Completions, Responses and Messages use different request formats.
 2. Save credentials in Studio. Use an environment or cloud identity only when the integration supports it. Keep keys out of prompts, repository files and screenshots.
-3. Discover models or enter the exact identifier. Set the context window and output limit from the actual deployment. Discovery can omit capabilities. An input-only limit and a shared context window mean different things.
-4. Enable only the features the endpoint supports. Test the saved model and choose it under model assignments or in the composer. A real probe may incur provider charges.
+3. Discover a model or enter its exact ID. Studio fills in known limits, image support and formats, tool calling, structured output, and reasoning settings. Check the values and save.
+4. Choose the model under model assignments or in the composer. Testing a model is optional and may incur charges.
+
+### Where the defaults come from
+
+Studio uses the provider's model API first, including explicit restrictions. For missing fields it checks documented settings for the matching service and model, then available SDK and offline [models.dev](https://models.dev/) references. The editor shows the sources. Typing a model ID uses local data and never sends your credentials to a reference site.
+
+For private deployments and new models, enter any missing limits from the deployment settings. Distinguish an input-only limit from a shared context window. Leave reasoning effort at the provider default when no specific value is published. Editing a saved profile keeps its overrides. Use **Restore model defaults** to replace them and review the values before saving.
+
+Maintainers can update documented entries in `packages/client-core/providers/reference/official.ts`. To rebuild the offline reference, save the [public catalog](https://models.dev/api.json) locally and run `node tooling/codegen/model-defaults.mjs <local-file>`. Append `--check` to verify the generated data without writing.
 
 **HyperAgent.** Choosing a coordination model binds the provider identity. If a provider is deleted and another takes its name, the old choice stays visible with a warning. Open the model menu to select the intended provider again or choose **Follow user default**. Editing other settings cannot transfer this choice.
 

@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { Localized } from "../../../../../packages/design-system/i18n";
 import { Button, Glyph } from "../../../../../packages/design-system/ui";
-import { record } from "../../../../../packages/client-core/records";
-import { modelProfileIssues } from "../../../../../packages/client-core/settings/model-rules";
-import { profile, type ModelProfile } from "../../../../../packages/client-core/providers/model-profiles";
+import { record, type RecordValue } from "../../../../../packages/client-core/records";
+import { modelDraftIssue, profile, type ModelProfile } from "../../../../../packages/client-core/providers/model-profiles";
 import { ModelProfileFields } from "./ModelProfileFields";
+import { modelDefaults } from "../../../../../packages/client-core/providers/model-defaults";
 
 export function ModelEditor({
   initial,
+  definition,
+  candidates,
   onSave,
   onCancel,
   error,
   busy = false,
 }: {
   initial: unknown;
+  definition?: RecordValue;
+  candidates?: RecordValue[];
   onSave: (model: ModelProfile) => void;
   onCancel: () => void;
   error: string;
@@ -34,6 +38,9 @@ export function ModelEditor({
         </div>
         <fieldset className="model-editor-fields" disabled={busy}>
           <ModelProfileFields
+            resolveDefaults={candidate => modelDefaults(definition ?? {}, candidate)}
+            candidates={candidates}
+            existing={!!record(initial).name}
             value={model}
             onChange={(value) => {
               setModel(value);
@@ -51,8 +58,8 @@ export function ModelEditor({
             primary
             disabled={busy}
             onClick={() => {
-              const issues = modelProfileIssues(model);
-              if (issues.length) setIssue(issues[0]);
+              const problem = modelDraftIssue(model);
+              if (problem) setIssue(problem);
               else onSave(model);
             }}
           >

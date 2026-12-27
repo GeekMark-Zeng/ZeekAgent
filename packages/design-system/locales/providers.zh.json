@@ -1,4 +1,12 @@
 {
+  "No token limits are available. Check the model ID or enter the limits published for this deployment.": "\u672a\u83b7\u53d6\u5230 Token \u4e0a\u9650\u3002\u8bf7\u6838\u5bf9\u6a21\u578b ID\uff0c\u6216\u586b\u5199\u90e8\u7f72\u65b9\u516c\u5e03\u7684\u4e0a\u4e0b\u6587\u548c\u8f93\u51fa\u4e0a\u9650\u3002",
+  "Enter the context limit published for this deployment.": "\u8bf7\u8865\u5145\u90e8\u7f72\u65b9\u516c\u5e03\u7684\u4e0a\u4e0b\u6587\u4e0a\u9650\u3002",
+  "Enter the output limit published for this deployment.": "\u8bf7\u8865\u5145\u90e8\u7f72\u65b9\u516c\u5e03\u7684\u8f93\u51fa\u4e0a\u9650\u3002",
+  "Available limits and capabilities are filled automatically. Review them before saving.": "\u81ea\u52a8\u586b\u5165\u5df2\u77e5\u7684\u6a21\u578b\u4e0a\u9650\u548c\u80fd\u529b\uff0c\u53ef\u5728\u4fdd\u5b58\u524d\u8c03\u6574\u3002",
+  "This endpoint has no matching model metadata. Check the model ID or enter the missing limits.": "\u672a\u627e\u5230\u4e0e\u5f53\u524d\u670d\u52a1\u5546\u548c\u578b\u53f7\u5339\u914d\u7684\u53c2\u6570\u3002\u8bf7\u6838\u5bf9\u6a21\u578b ID\uff0c\u6216\u8865\u5145\u7f3a\u5931\u7684\u4e0a\u9650\u3002",
+  "Provider documentation": "\u670d\u52a1\u5546\u5b98\u65b9\u6587\u6863",
+  "Offline reference (models.dev)": "\u79bb\u7ebf\u53c2\u8003\uff08models.dev\uff09",
+  "Restore model defaults": "\u6062\u590d\u6a21\u578b\u9ed8\u8ba4\u503c",
   "Cancel check": "\u53d6\u6d88\u68c0\u67e5",
   "Check local adapter": "\u68c0\u67e5\u672c\u5730\u9002\u914d\u5668",
   "Check the selected protocol without contacting the provider.": "\u5728\u672c\u673a\u68c0\u67e5\u6240\u9009\u534f\u8bae\uff0c\u65e0\u9700\u8fde\u63a5\u670d\u52a1\u5546\u3002",

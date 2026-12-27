@@ -6,5 +6,5 @@
     "composite": true,
     "tsBuildInfoFile": "../.dev/studio-client/cache/client-core.tsbuildinfo"
   },
-  "include": ["client-core/**/*.ts", "client-sdk/**/*.ts", "client-sdk/**/*.json"]
+  "include": ["client-core/**/*.ts", "client-core/providers/reference/*.json", "client-sdk/**/*.ts", "client-sdk/**/*.json"]
 }

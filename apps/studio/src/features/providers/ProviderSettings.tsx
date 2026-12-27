@@ -54,6 +54,23 @@ export function ProviderSettings({
     originalName?: string;
     base: RecordValue;
   } | null>(null);
+  const [candidates, setCandidates] = useState<RecordValue[]>([]);
+  const editingProvider = editor?.base;
+  useEffect(() => {
+    setCandidates([]);
+    if (!editingProvider || !supportsModelDiscovery(record(editingProvider.definition))) return;
+    let active = true;
+    // Only read local observations. Never start a provider request on a keystroke.
+    void api.list("listProviderModels", {
+      path: { provider_id: text(editingProvider.id) },
+      query: { limit: 200 },
+    })
+      .then(rows => {
+        if (active) setCandidates(rows.filter(row => row.kind === "discovered"));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [api, editingProvider]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [connectionDirty, setConnectionDirty] = useState(false);
@@ -341,6 +358,8 @@ export function ProviderSettings({
                         <ModelEditor
                           key={editor.originalName || "new"}
                           initial={editor.model}
+                          definition={record(editor.base.definition)}
+                          candidates={candidates}
                           onSave={(model) => void saveModel(model)}
                           onCancel={() => setEditor(null)}
                           error={error}

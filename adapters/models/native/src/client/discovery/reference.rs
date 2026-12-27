@@ -38,7 +38,7 @@ fn catalog(provider: &ProviderDefinition) -> Option<&'static Catalog> {
     slot.get_or_init(|| serde_json::from_str(raw).ok()).as_ref()
 }
 
-fn effort(value: &Value) -> bool {
+pub(super) fn effort(value: &Value) -> bool {
     value.as_str().is_some_and(|label| {
         (1..=32).contains(&label.len())
             && label.as_bytes()[0].is_ascii_lowercase()

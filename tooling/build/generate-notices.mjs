@@ -4,6 +4,9 @@ import { execFileSync } from "node:child_process";
 const root = resolve(import.meta.dirname, "../..");
 const lock = JSON.parse(await readFile(resolve(root, "package-lock.json"), "utf8"));
 const sections = ["ZeekAgent Studio third-party notices", "Generated from the locked production dependencies. Electron, Rust, Microsoft eXecution Container and Node notices are included alongside the respective binaries."];
+sections.push("Offline model metadata from https://models.dev", await readFile(
+  resolve(root, "packages/client-core/providers/reference/LICENSE"), "utf8",
+));
 for (const [location, entry] of Object.entries(lock.packages).sort(([a], [b]) => a.localeCompare(b))) {
   if (!location.startsWith("node_modules/") || entry.link || entry.dev) continue;
   const directory = resolve(root, location);
