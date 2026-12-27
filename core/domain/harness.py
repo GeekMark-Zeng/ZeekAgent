@@ -26,7 +26,7 @@ class HarnessPolicy(StrictModel):
 
     model_config = ConfigDict(frozen=True)
     # Version 1 is part of existing development and checkpoint digests.
-    version: Literal[1, 2] = 1
+    version: Literal[1, 2, 3] = 1
     mode: HarnessMode
     source: HarnessSource
     disabled: tuple[HarnessFeature, ...] = Field(default=(), exclude_if=lambda value: not value)
@@ -34,7 +34,7 @@ class HarnessPolicy(StrictModel):
     @field_validator("version", mode="before")
     @classmethod
     def supported_version(cls, value: object) -> object:
-        if type(value) is not int or value not in (1, 2):
+        if type(value) is not int or value not in (1, 2, 3):
             raise ValueError("This harness policy version cannot be resumed.")
         return value
 
@@ -47,7 +47,7 @@ class HarnessPolicy(StrictModel):
 
     @property
     def single_agent(self) -> bool:
-        return self.sim and self.version == 2
+        return self.sim and self.version in (2, 3)
 
     @property
     def compact_sim(self) -> bool:
@@ -84,6 +84,7 @@ class HarnessPolicy(StrictModel):
             if mode == "sim" and "sim_harness" in disabled and source != "draft":
                 return cls(mode="standard", source="default", disabled=disabled)
             return cls(
+                # The archived Python fixture can read native v3, but only creates v2 snapshots.
                 version=2 if mode == "sim" else 1,
                 mode="sim" if mode == "sim" else "standard",
                 source=source,

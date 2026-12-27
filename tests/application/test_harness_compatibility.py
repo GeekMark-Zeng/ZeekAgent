@@ -34,7 +34,14 @@ def test_only_fresh_sim_developments_use_the_single_agent_policy():
     assert not HarnessPolicy.select("standard", {}, {}, ()).single_agent
 
 
-@pytest.mark.parametrize("version", [0, 3, True, "1", 2.0])
+def test_autonomous_policy_round_trips_without_enabling_delegation():
+    stored = {"mode": "sim", "source": "workspace", "version": 3}
+    policy = HarnessPolicy.model_validate(stored)
+    assert policy.model_dump(mode="json") == stored
+    assert policy.single_agent
+
+
+@pytest.mark.parametrize("version", [0, 4, True, "1", 2.0])
 def test_unknown_execution_policy_is_not_guessed(version):
     with pytest.raises(ValidationError, match="version"):
         RunConfiguration.model_validate(

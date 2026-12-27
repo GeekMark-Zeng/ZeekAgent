@@ -149,9 +149,37 @@ def reviewed_extensions(root: Path, baseline: dict, observed: dict) -> dict[str,
     old["properties"]["sdk_runtime_ref"]["description"] = (
         "Optional historical SDK reference. Native adapters do not install or execute an SDK."
     )
-    if observed["schemas"].get("ProviderDefinition") != digest(old):
-        return {}
-    return {"schemas/ProviderDefinition": "Optional historical SDK references for native adapters"}
+    reviewed = {}
+    if observed["schemas"].get("ProviderDefinition") == digest(old):
+        reviewed["schemas/ProviderDefinition"] = (
+            "Optional historical SDK references for native adapters"
+        )
+    # Both schemas must match their original frozen digests after removing
+    # just the new enum member. Never accept a default or authority change.
+    path = "contracts/runtime/harness.schema.json"
+    definitions = [
+        ("interfaces", path, read(root / path)),
+        (
+            "schemas",
+            "HarnessPolicy",
+            read(root / "contracts/api/openapi/openapi.json")["components"]["schemas"][
+                "HarnessPolicy"
+            ],
+        ),
+    ]
+    for group, name, schema in definitions:
+        if observed[group].get(name) != digest(schema):
+            break
+        version = schema.get("properties", {}).get("version", {})
+        if version.get("enum") != [1, 2, 3]:
+            break
+        version["enum"] = [1, 2]
+        if digest(schema) != baseline[group][name]:
+            break
+    else:
+        for group, name, _ in definitions:
+            reviewed[f"{group}/{name}"] = "Version 3 identifies a self-directed Sim task"
+    return reviewed
 
 
 def compare_surface(baseline: dict, actual: dict) -> dict[str, list[str]]:

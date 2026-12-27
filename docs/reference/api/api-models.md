@@ -2761,7 +2761,7 @@ Additional properties `false` · Conditions none
 
 | Field | Required | Type | Description and constraints |
 |---|---|---|---|
-| version | no | `1 \| 2` | default: 1 |
+| version | no | `1 \| 2 \| 3` | default: 1 |
 | mode | yes | `"standard" \| "sim"` |  |
 | source | yes | `"draft" \| "workspace" \| "user" \| "default"` |  |
 | disabled | no | `Array<"sim_harness" \| "compact_prompts" \| "dynamic_tools" \| "working_context" \| "resource_feedback" \| "automatic_evidence_binding" \| "simplified_execution">` | default: [] |

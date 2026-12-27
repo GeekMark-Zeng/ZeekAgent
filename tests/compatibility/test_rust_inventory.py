@@ -18,16 +18,31 @@ from tooling.rust_inventory import (
 BASE = {"operations": {"GET /a": "readA B/service digest", "POST /b": "writeB B/service digest"}}
 
 
-def test_only_the_reviewed_provider_extension_differs_from_the_frozen_inventory():
+def test_only_the_reviewed_provider_and_harness_extensions_differ_from_the_frozen_inventory():
     baseline, current = read(BASELINE), inventory(ROOT)
-    assert divergences(baseline, current) == ["schemas/ProviderDefinition"]
-    assert list(reviewed_extensions(ROOT, baseline, current)) == ["schemas/ProviderDefinition"]
+    expected = [
+        "interfaces/contracts/runtime/harness.schema.json",
+        "schemas/HarnessPolicy",
+        "schemas/ProviderDefinition",
+    ]
+    assert divergences(baseline, current) == expected
+    assert sorted(reviewed_extensions(ROOT, baseline, current)) == expected
 
 
 def test_unreviewed_provider_changes_still_fail_the_frozen_contract_check():
     baseline, current = read(BASELINE), inventory(ROOT)
     current["schemas"]["ProviderDefinition"] = "other-schema"
-    assert not reviewed_extensions(ROOT, baseline, current)
+    assert "schemas/ProviderDefinition" not in reviewed_extensions(ROOT, baseline, current)
+
+
+@pytest.mark.parametrize(
+    "group, key",
+    [("interfaces", "contracts/runtime/harness.schema.json"), ("schemas", "HarnessPolicy")],
+)
+def test_the_harness_extension_requires_both_exact_schemas(group, key):
+    baseline, current = read(BASELINE), inventory(ROOT)
+    current[group][key] = "another-change"
+    assert list(reviewed_extensions(ROOT, baseline, current)) == ["schemas/ProviderDefinition"]
 
 
 def test_all_desktop_requests_need_a_behavior_review_including_recovery_overrides():

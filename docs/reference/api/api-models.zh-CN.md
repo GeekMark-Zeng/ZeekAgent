@@ -2761,7 +2761,7 @@ reviewed: 2026-12-19
 
 | 字段 | 必填 | 类型 | 说明与约束 |
 |---|---|---|---|
-| version | 否 | `1 \| 2` | default: 1 |
+| version | 否 | `1 \| 2 \| 3` | default: 1 |
 | mode | 是 | `"standard" \| "sim"` |  |
 | source | 是 | `"draft" \| "workspace" \| "user" \| "default"` |  |
 | disabled | 否 | `Array<"sim_harness" \| "compact_prompts" \| "dynamic_tools" \| "working_context" \| "resource_feedback" \| "automatic_evidence_binding" \| "simplified_execution">` | default: [] |

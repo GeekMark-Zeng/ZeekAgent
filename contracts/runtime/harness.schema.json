@@ -42,7 +42,8 @@
       "default": 1,
       "enum": [
         1,
-        2
+        2,
+        3
       ],
       "title": "Version",
       "type": "integer"
