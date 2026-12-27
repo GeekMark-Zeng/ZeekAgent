@@ -15,61 +15,61 @@ reviewed: 2026-12-27
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-22 | 755085a061a8 |
-| [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-19 | 77755a124a5b |
+| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-27 | 81e181a0739d |
+| [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-27 | 2601124a0d7d |
 
 ## architecture
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-27 | 90409dd6aeed |
-| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-27 | c3c9d5c5ad2e |
-| [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-22 | d2527e89694b |
-| [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-22 | f1b58ceb68cb |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-27 | 47bf8699de8e |
+| [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-27 | d99606fde90d |
+| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-27 | f034fb02e939 |
+| [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-27 | 4d072b422c8e |
+| [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-27 | 9050e6549dd8 |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-27 | b3b4a4a6baac |
 
 ## guides
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-19 | 337141458062 |
-| [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
-| [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
+| [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-27 | 2a2feaa522bd |
+| [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-27 | 2f1d440f088d |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-26 | 6a5b745a55d3 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-27 | 9e1e3e3d5116 |
-| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 566c6c1d79bc |
-| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-26 | 2d631a860abf |
-| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-26 | c20c7d7f45b8 |
-| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-27 | 076b664af0a5 |
-| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-27 | 4887cd5a0005 |
-| [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-27 | f11097fb9f7b |
+| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-27 | ebb23a4af643 |
+| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-27 | 47bce22c61e3 |
+| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-27 | a3fe5f3929c9 |
+| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-27 | 79852962919f |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-27 | 4d12a26c566e |
+| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-27 | 5d16379fdf94 |
+| [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-27 | 1402dbeff77d |
 
 ## implementation/core-service
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [安全地注册工具](implementation/core-service/tool-contracts.zh-CN.md) | 现行 | 2026-12-22 | 6628650d1216 |
+| [安全地注册工具](implementation/core-service/tool-contracts.zh-CN.md) | 现行 | 2026-12-27 | 972da8789155 |
 
 ## overview
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-22 | 0258cf995d42 |
+| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-27 | c7614896ceef |
 
 ## reference
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [桌面桥接](reference/studio-ipc.zh-CN.md) | 现行 | 2026-12-22 | 03046925a6f6 |
-| [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-22 | eb08cb24a5e6 |
+| [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-27 | 52cea13bb423 |
 
 ## reference/api
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-19 | a1594dad0df5 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | a195d35af476 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | b4e8c5201f92 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-22 | 5fa10f5dc98f |
 | [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 94886f8225d1 |
 
@@ -77,20 +77,20 @@ reviewed: 2026-12-27
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-22 | 377d3b38d138 |
+| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-27 | d66ac46339ff |
 
 ## roadmap
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-27 | 205ad9dd5d04 |
-| [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-19 | dbe56b8b07cd |
+| [发布核对与回退](roadmap/core-service-rust-migration.zh-CN.md) | 现行 | 2026-12-27 | 9e9b8fb10f00 |
+| [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-27 | 6b6a0f226a0d |
 
 ## verification
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-26 | 39e99b5ee7b6 |
-| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-27 | 3e63816a1a7c |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-27 | c35b51eaebd7 |
-| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-27 | 1d0b36e38752 |
+| [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-27 | 116896e4b46d |
+| [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-27 | a8b972a9c452 |
+| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-27 | 6a0347ef6dee |

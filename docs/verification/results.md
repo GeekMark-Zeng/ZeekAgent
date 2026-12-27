@@ -14,7 +14,7 @@ Each direct session starts in a separate empty workspace with the same [request]
 | Model and mode | Active s | Tools OK | Processes OK | Input + output | Cached / input | Last formal result | Independent checks |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
 | gpt-6.1-terra · Standard | 378.56 | 28/28 | 10/10 | 170,897 + 21,449 | 78.46% | Blocked, 13/18 | 30/30 |
-| gpt-6.1-terra · Goal | 372.82 | 24/25 | 9/10 | 143,625 + 22,723 | 78.12% | Blocked, 1/19 | 30/30 |
+| gpt-6.1-terra · Goal | 372.82 | 24/25 | 9/10 | 143,625 + 22,723 | 78.11% | Blocked, 1/19 | 30/30 |
 | gpt-6.1-terra · Sim | 103.74 | 9/10 | 3/3 | 39,572 + 6,836 | 76.55% | Autonomous | 30/30 |
 | gpt-6.3-astra · Sim | 117.77 | 10/10 | 5/5 | 54,946 + 6,500 | 81.76% | Autonomous | 30/30 |
 
@@ -23,6 +23,64 @@ Each direct session starts in a separate empty workspace with the same [request]
 **What the reviewer missed.** Both formal runs used three reviews. A test file named `test.mjs` was missed. Local helpers could obscure the identity of a second CLI invocation. The runtime now recognizes the source and real relaunches, and signals insufficient distinct cases before review. Replaying the two suites exposed three named tests per suite. Running many operations in one test does not provide a separate observation for every criterion. The stored verdicts are unchanged.
 
 **What failed during execution.** A Goal probe attempted to book an already occupied leap-day interval in the same database. Refusal was correct. One Sim command omitted its input manifest. The runtime now explains how to specify the inputs. Neither event implies a product failure on the independent suite.
+
+## Reruns after test recognition and provider fixes
+
+These are new sessions, not continuations. Each starts with one user message in a new, empty project. There were no steering inputs or manual retries. Tool success counts include negative probes.
+
+| Model and mode | Active s | Tools OK | Processes OK | Input + output | Cached / input | Last formal result | Independent checks |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| gpt-6.1-terra · Standard | 282.29 | 26/26 | 8/8 | 191,429 + 19,320 | 75.81% | Passed, 18/18 | 30/30 |
+| gpt-6.1-terra · Goal | 210.86 | 14/15 | 5/6 | 96,682 + 12,359 | 71.26% | Blocked, 18/19 | 30/30 |
+
+Both suites now exposed seven named tests. Standard took 25.4% less active time than its first complete run and used 9.6% more tokens. Its first independent reviewer mistyped the last character of the eighth requirement ID. The second reviewer closed all items. The [review adapter](../../apps/server/src/review/criteria.rs) subsequently gained assignment-local references that restore the complete canonical ID before recording a new response. Unknown IDs still block acceptance.
+
+Goal took 43.4% less time. Its one nonzero exit came from a probe with four fractional digits. The CLI documented and enforced its three-digit precision limit. The first reviewer correctly left the independent combination open. The test compared two computed lists after several mutations without specifying what the surviving records and times should be. The separate CLI checks cannot replace that missing assertion. No product repair was admitted in either recorded rerun.
+
+| Measurement | Initial executions | Rerun executions | Interpretation |
+| --- | ---: | ---: | --- |
+| Standard | 4 | 2 | Two distinct input manifests. No further benchmark in review. |
+| Goal | 3 | 2 | Developer and independent reviewer used the same inputs. Each measured once. |
+| Sim, Terra / Astra | 1 / 2 | — | Astra changed its inputs between measurements. |
+
+### Last Goal sample
+
+| Work completed | Observations |
+| --- | --- |
+| gpt-6.1-terra, new Goal session | 274.12 s active, 15/15 model requests, 19/19 tools and 7/7 processes. No automatic product repair. |
+| Usage | 143,696 input and 16,902 output tokens. 112,451 cached input tokens, or 78.26%. The sample took 30.0% more time and used 47.3% more tokens than the previous Goal run. |
+| Deliverable | All 30 independent CLI checks passed. The developer started with six named cases and added a seventh for reconstruction. Only one of twelve simultaneous processes acquired the same room and slot. |
+| Benchmark | The developer and reviewer each ran 10,000 reservations on the same inputs. They observed 20.351 s and 19.375 s. The second measurement still cost time. |
+| Formal result | **18/19, blocked.** The combined scenario now supplied an expected state. Reusing the failure recovery assertion as independent evidence of duplicate ID handling left `entity_identity` unproven. |
+
+**After the sample.** The previous repair path handled a missing combined assertion only. [Two isolated service tests](../../tests/compatibility/runtime/goal-supplement.test.mjs) now exercise the combination and unique-ID cases separately. In each, a local model fixture and real Node.js processes run six tests, append a case in the verified file, run seven tests and submit the new snapshot to a fresh reviewer. Application code stays byte-identical. The new rule covers a single eligible non-browser gap with remaining repair capacity. It gives neither automatic credit nor another attempt after exhaustion. The live result stays at 18/19.
+
+## Sol dispatch and messages
+
+The initial gpt-6.2-sol request was rejected upstream in 1.90 s before dispatch. The response did not establish the exact cause. In the next session both agents used Sol. The coordinator received a single order with a named recipient and the same development request.
+
+| Observed event | Seconds after submission |
+| --- | ---: |
+| One work item recorded | 13.32 |
+| Workspace execution started | 13.34 |
+| Environment check reported | 27.75 |
+| Request for a decision | 72.97 |
+| Workspace result | 82.11 |
+| Execution summary and blocked status | 136.07 |
+
+The worker checked the empty workspace and the SQLite module. A policy proposal misread the registered name as a required nested directory and blocked the first file. No deliverable, benchmark or passing review followed. The workspace used 116,153 tokens, with 11/12 successful tools. Dispatch used 2,107 tokens and a review of the blocker used 979. Total use was 119,239 tokens. The three workspace reports were recorded without a separate summarization request.
+
+The issue and result reached the conversation without refresh. Opening the workspace and selecting the sender returned to the exact original request. A duplicate rendering of the result obscured earlier progress. [Scope replay](../../tests/compatibility/coordination/routing.test.mjs) now checks root creation and a genuine same-named subdirectory constraint separately. The client keys progress, decisions and results by event identity. These changes were made after this sample.
+
+Reopening the recorded conversation in the fixed Windows client displayed one progress report, one decision request, one workspace result and one unsuccessful outcome, in that order. Both directions of navigation preserved the exact original user text. This checks the display of recorded events. The historical run remains blocked.
+
+### Final Sol session
+
+The operator submitted the same single order with a new workspace name. The coordinator created one ticket after 13.78 s. The workspace received the instruction about 20 ms later. At 24.06 s the chat showed the checked Node.js and SQLite versions. At 64.86 s it showed the request for a decision. At 74.98 s the user question arrived. The client needed no refresh. Opening the question and selecting the sender returned to the exact original order.
+
+The worker spent 61.16 s active, with 11/11 model calls, 8/9 tool attempts and one successful process. It used 88,349 tokens. Dispatch and blocker evaluation cost 2,155 and 983 tokens respectively. Including both agents, use was 86,564 input and 4,923 output tokens, with 85.83% cache hits. The progress message reused a recorded observation without another model request.
+
+**Still waiting for input.** The write-scope request returned HTTP 200 but its local decision failed. No file, final delivery or benchmark followed. The old record lacks the raw proposal. The exact field that failed cannot be recovered. The [local service replay](../../tests/compatibility/coordination/routing.test.mjs) exercises workspace-only instructions, a narrower path, an omitted field, invalid release IDs and fabricated or incomplete evidence. It checks file admission and holds, not a new live delivery. New standalone checks record the failure category without copying private prompts or model arguments.
 
 ## Check the actual files
 
@@ -33,6 +91,6 @@ Each direct session starts in a separate empty workspace with the same [request]
 
 The first 22 checks include interval boundaries, malformed input, atomic changes, replay and two simultaneous writers on new and existing databases. Seven more exercise parallel rooms, dates, identifiers and invalid changes. A thirtieth check removes a recognized projection from a scratch copy and tests replay from the log. Report it as untested if the projection cannot be identified or cleared.
 
-All four projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. One sample per mode cannot establish a model ranking.
+All four initial projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. Seven delivered projects across all sessions passed the same 30 independent checks. The two initial Sim samples show a trade-off. Astra took 13.5% longer and used 32.4% more tokens than Terra while handling both extras. This sample cannot establish a model ranking.
 
 [Runtime comparison](rust-port.md) · [Load checks](stability.md)

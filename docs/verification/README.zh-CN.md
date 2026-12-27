@@ -51,6 +51,21 @@ npm run eval:load -- --screenshots
 
 如需在桌面操作期间验证取消后继续，可使用[交互浏览器驱动](../../tests/client/helpers/run-mixed-load.mjs)。准备内置服务后执行 `npm run build`，设置 `STUDIO_MIXED_RECOVERY=1` 并运行 `node tests/client/helpers/run-mixed-load.mjs`。在驱动输出的临时目录中，将 `{"action":"start"}` 写入 `command.json`。第一张工单完成两轮浏览器操作后会三次读取不存在的文件，在确认暂停后由驱动取消并继续。等待 `run-state.json` 中五张工单全部结束，再写入 `{"action":"finish"}`。核对已完成操作的标识、进程数和项目文件摘要。服务接受继续请求后，需等工作线程领取才会推进运行版本。这些操作不改变 24 并发负载。
 
+### 复现跨工作区检查
+
+这些 Windows 检查使用本机回环模型、隔离资料目录和真实运行时，保留正常权限检查。先运行 `npm run prepare:sidecar`。以下命令分开执行，避免不同场景共用工作区或记录。
+
+| 命令 | 核对要点 |
+| --- | --- |
+| `node tests/compatibility/archives/projects.mjs --reference` | 五个项目并行执行，七项要求都需有效证据。归档来源后，依赖它的结论必须失效。 |
+| `node tests/compatibility/archives/projects.mjs --reference --mode missing-keyboard` | 把窄屏按键替换为点击，即便最终画面一致也不能结案。 |
+| `node tests/compatibility/archives/council.mjs --reference` | 七份只读核对和一份联合发布决定。缺乏支持的引用必须阻止联合结论通过。 |
+| `node tests/compatibility/browser/handoff.mjs --reference` | 核查模块交接、接收方和撤销授权。本地页面检查无法证明已经访问另一个服务。 |
+| `node tests/compatibility/browser/replay.mjs --reference` | 在真实浏览器中检查桌面、窄屏、触摸操作、存档和故障对照。 |
+| `node --test tests/compatibility/runtime/missing-browser-proof.test.mjs` | 仅有核心逻辑测试通过，不能满足明确要求的浏览器交互。 |
+
+`--reference` 使用可复现的样例。要检查某一次历史交付，请查看对应驱动的 `--help` 并提供有权使用的归档。文件缺失、摘要不符时，该对比无效。[真实模型结果](results.zh-CN.md)单独统计。
+
 ## 对比负载
 
 先运行 `node evals/runners/runtime.mjs`，核对当前源码与打包的运行时是否一致。[负载驱动](../../tests/benchmarks/workload.mjs)使用独立数据库和真实 Electron 浏览器，本地模型不会访问外部服务商。测试期间保持源码、发行包和主机条件不变。运行时清单摘要发生变化时，样本无效。

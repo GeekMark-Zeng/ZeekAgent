@@ -51,6 +51,21 @@ After preparing the runtime, run `node --test --test-concurrency=1 tests/compati
 
 The [interactive browser driver](../../tests/client/helpers/run-mixed-load.mjs) can also exercise cancellation during desktop use. Prepare the sidecar, run `npm run build`, set `STUDIO_MIXED_RECOVERY=1` and start `node tests/client/helpers/run-mixed-load.mjs`. In the temporary directory printed by the driver, write `{"action":"start"}` to `command.json`. After the second browser cycle the first task reads a missing file three times to trigger a confirmed pause. The driver cancels and continues that task. Wait for all five tasks to finish in `run-state.json`, then write `{"action":"finish"}`. Check the completed operation identities, process count and source hashes. An accepted continuation may wait for a worker before its run version advances. These controls do not change the 24-slot workload.
 
+### Reproduce cross-workspace checks
+
+These Windows checks use a local model simulator, an isolated data directory and the real runtime. Keep the original permission checks enabled. Start with `npm run prepare:sidecar`. Run the following commands separately so that workspaces and recordings never cross scenarios.
+
+| Command | What to check |
+| --- | --- |
+| `node tests/compatibility/archives/projects.mjs --reference` | Five projects run concurrently. All seven requirements need current evidence. Archiving a source invalidates dependent findings. |
+| `node tests/compatibility/archives/projects.mjs --reference --mode missing-keyboard` | Replacing narrow-screen keystrokes with clicks must prevent completion even when the visible state matches. |
+| `node tests/compatibility/archives/council.mjs --reference` | Seven read-only reviews and one joint release decision. An unsupported citation must block the decision. |
+| `node tests/compatibility/browser/handoff.mjs --reference` | Inspect the transferred module, the recipient and revocation. A local page check cannot prove contact with a separate service. |
+| `node tests/compatibility/browser/replay.mjs --reference` | Check desktop and narrow views, touch input, saved data and fault controls in the browser. |
+| `node --test tests/compatibility/runtime/missing-browser-proof.test.mjs` | Passing a logic suite alone cannot satisfy explicit browser interaction requirements. |
+
+`--reference` selects controlled examples. To check a specific archived delivery, use the corresponding driver's `--help` and supply an authorized archive. A missing file or a mismatched digest invalidates the comparison. Keep real provider results [separate](results.md).
+
 ## Compare workloads
 
 Run `node evals/runners/runtime.mjs` to check the installed runtime against the checkout. The [load driver](../../tests/benchmarks/workload.mjs) uses a private database and a real Electron browser. The local model never contacts a provider. Keep code, package and host conditions fixed. A change to the runtime manifest invalidates a sample.
