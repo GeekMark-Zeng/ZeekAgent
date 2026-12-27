@@ -7,7 +7,7 @@ reviewed: 2026-12-27
 
 [简体中文](rust-port.zh-CN.md) · [Handbook](../README.md) · [Migration criteria](../roadmap/core-service-rust-migration.md) · [Architecture](../architecture/core-service-rust.md)
 
-**The live service has not switched.** These results distinguish candidate components, the legacy baseline and end-to-end release checks. The candidate uses separate data and never mirrors outbound requests.
+**The Windows development profile is active on Rust.** The installed application uses a separate profile. The release checks and isolated rehearsals below retain their original scope.
 
 ## Release status · 2026-12-27
 
@@ -18,7 +18,15 @@ reviewed: 2026-12-27
 | Desktop latency | All 20 orders completed at 32 Hz. Expansion P95 was 62.2 ms, above the 60 ms limit. Details took 62.3 ms, within 100 ms. |
 | Four live tasks | [Meeting room](results.md) · The two formal runs stayed open. The second reached 9/14. The two autonomous runs completed in 158.33 and 180.25 s without a formal verdict. |
 | External environments | A clean Windows installation, trusted Azure CLI identity, supported live provider paths, and a linked guard with a real Linux engine still need evidence. Apple Foundation and SpendGuard have separate platform requirements. |
-| Production data | No live activation. Keep the matching old runtime, the original profile, and recovery materials. Any future switch starts with a new consistent export, never this rehearsal copy. |
+| Development data | A fresh cold export of `current-26` passed review and paired activation. Keep both data directories, the original and native runtimes, the guard and the recovery materials during observation. |
+
+### Development cutover · 27 December 2026
+
+The [offline procedure](../guides/recovery.md) preserved all workspace identities, session permissions, model bindings and message links. One interrupted provider probe was archived without dispatch. Its outcome and usage remain unknown. Open HyperAgent objectives require a recovery review. No historical run restarted.
+
+`npm run desktop:dev` reached `service_ready` through the default `core-dev` entry. Studio opened an existing session, checkpoint timeline and file diff. The service could open all retained credential references under the original Windows account. An online OpenAI model refresh succeeded without a generation request. Other providers were checked locally only.
+
+The native service recorded configuration writes and an external operation. The automatic rollback barrier is active. Keep `core-dev.native` and the retired `core-dev` together. During observation, updates to either bound runtime are restricted and new native backups support read-only review. See [cutover and recovery](../guides/recovery.md) before updating.
 
 ## A · Baseline and four prototypes
 

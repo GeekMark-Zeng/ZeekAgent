@@ -83,7 +83,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-27 | 079267f83274 |
+| [CoreService 2.0 migration plan for Rust](roadmap/core-service-rust-migration.md) | planned | 2026-12-27 | bc364710be94 |
 | [Scope decisions](roadmap/decisions.md) | current | 2026-12-19 | 3148c4d3067d |
 
 ## verification
@@ -92,5 +92,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-26 | 5bbe47a158fd |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-27 | ce04b7251d8a |
-| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-27 | e11a0a7f3165 |
+| [Verification record for the native CoreService](verification/rust-port.md) | current | 2026-12-27 | b07618185e7d |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-20 | f263acaccf00 |
