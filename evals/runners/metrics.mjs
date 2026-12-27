@@ -15,9 +15,10 @@ const runStates = [
   "cancelled",
   "failed",
   "paused",
-  "waiting_for_input",
-  "waiting_for_approval",
-  "interrupted",
+  "waiting_input",
+  "waiting_approval",
+  "cancelling",
+  "recovery_required",
 ];
 const attemptStates = ["succeeded", "cancelled", "failed", "running", "interrupted", "skipped", "blocked"];
 const toolNames = [
@@ -43,7 +44,7 @@ const toolNames = [
   "spawn_agent_task",
   "manage_context",
 ];
-const phaseNames = ["context", "intent", "plan", "execute", "verify", "repair", "response"];
+const phaseNames = ["context", "intent", "execute", "verify", "fix", "response"];
 const clocks = [
   "wall_ms",
   "span_ms",

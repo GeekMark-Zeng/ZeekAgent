@@ -370,3 +370,19 @@ test("the cache fraction is available only for complete provider usage", (t) => 
     assert.equal(report.cache_read_fraction, estimated ? null : 0.6);
   }
 });
+
+test("an incomplete run keeps its public reason for waiting and its fix phase", (t) => {
+  for (const status of ["waiting_input", "waiting_approval", "cancelling", "recovery_required"]) {
+    const output = success(
+      store(t, {
+        change({ run }) {
+          run.status = status;
+          run.phases.push({ phase: "fix", generation: 2, iteration: 1, status: "started" });
+        },
+      })(),
+    );
+    assert.equal(output.status, status);
+    assert.equal(output.phase_timings.at(-1).phase, "fix");
+    assert.equal(output.time_excluding_model_wait.net_elapsed_ms, null);
+  }
+});
