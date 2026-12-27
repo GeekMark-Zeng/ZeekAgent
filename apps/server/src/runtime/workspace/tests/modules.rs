@@ -39,6 +39,43 @@ fn broker(store: &Arc<Store>) -> Result<(Runs, watch::Sender<u64>)> {
     Ok((host, send))
 }
 
+#[tokio::test]
+async fn a_new_path_with_a_replacement_digest_returns_creation_guidance_without_writing() {
+    let root = tempfile::tempdir().unwrap();
+    fixture::run(
+        Some(root.path()),
+        "workspace_full",
+        async |host, owner, actor| {
+            let (runs, _guard) = broker(&host.store)?;
+            let proposal = ToolCall {
+                name: "write_file".into(),
+                call_id: "new_file".into(),
+                arguments: json!({
+                    "path":"new.txt", "content":"first",
+                    "expected_digest":zeekagent_verification::bytes_digest(b"")
+                })
+                .as_object()
+                .unwrap()
+                .clone(),
+            };
+            let observed = TaskHost::inspect(
+                &runs,
+                owner,
+                actor,
+                &proposal,
+                "write/new",
+                &Cancellation::new(),
+            )
+            .await?;
+            assert!(!root.path().join("new.txt").exists());
+            let error = observed["error"].as_str().unwrap_or_default();
+            assert!(error.contains("omit expected_digest"), "{observed}");
+            Ok(())
+        },
+    )
+    .await;
+}
+
 async fn issue(
     host: &Runs,
     lease: &Arc<Lease>,

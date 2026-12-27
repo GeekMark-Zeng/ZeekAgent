@@ -85,6 +85,31 @@ fn responses_strict_omission_false_and_null_stay_distinct() {
 }
 
 #[test]
+fn optional_tool_inputs_stay_optional_on_responses_with_structured_output_enabled() {
+    let b = binding(&config(Protocol::OpenaiResponses, None, OPENAI));
+    let mut req = job();
+    let mut write = tool(Parameter::Omitted);
+    write.name = "write_file".into();
+    write.parameters = json!({
+        "type":"object","additionalProperties":false,
+        "properties":{"path":{"type":"string"},"content":{"type":"string"},"expected_digest":{"type":"string"}},
+        "required":["path","content"]
+    }).as_object().unwrap().clone();
+    req.tools = vec![write];
+    let wire = payload::prepare(&b, &req).unwrap();
+    assert_eq!(wire.body()["tools"][0]["strict"], false);
+    assert_eq!(
+        wire.body()["tools"][0]["parameters"]["required"],
+        json!(["path", "content"])
+    );
+    req.tools[0].strict = Parameter::Value(true);
+    assert_eq!(
+        payload::prepare(&b, &req).unwrap().body()["tools"][0]["strict"],
+        true
+    );
+}
+
+#[test]
 fn explicit_profile_opt_out_prevents_implicit_tool_strictness() {
     let mut raw = config(Protocol::OpenaiResponses, None, OPENAI);
     raw["model_profiles"][0]["structured_output"] = json!(false);

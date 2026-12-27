@@ -426,7 +426,7 @@ impl Surface {
             if self.local_selections() && matches!(public, "edit" | "write") {
                 tool.parameters["properties"]["expected_digest"] = json!({
                     "type":"string", "pattern":"^(?:sha256:[a-f0-9]{64}|rev:[a-f0-9]{16})$",
-                    "description":"Use the latest revision_ref shown for this path or its full SHA-256."
+                    "description":"Only for existing files. Use the latest revision_ref or full SHA-256 for this path."
                 });
             }
             if public == "read" {

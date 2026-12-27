@@ -372,7 +372,18 @@ impl Runs {
                 }
                 _ => executor.prepare(&target.tree, raw),
             }
-            .map_err(message)?;
+            .map_err(|error| {
+                if name == "write_file" && matches!(error, native::Error::FileConflict) {
+                    // A failed replacement must never be retried as an unconditional write.
+                    Error::new(422, "invalid_request", concat!(
+                        "Write precondition failed. List the parent to check the path. ",
+                        "For a new file omit expected_digest entirely (even the digest of empty bytes). ",
+                        "For an existing file read it and supply its current whole-file digest."
+                    ))
+                } else {
+                    message(error)
+                }
+            })?;
             Ok::<_, Error>(Prepared {
                 plan: Engine::Native(plan),
                 request,

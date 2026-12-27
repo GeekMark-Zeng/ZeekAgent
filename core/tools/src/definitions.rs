@@ -95,7 +95,7 @@ pub(super) fn catalog() -> Vec<Entry> {
         ),
         Entry::new(
             "read_file",
-            "Read UTF-8 from one-based lines. Use base64 with byte offsets for binary files.",
+            "Read UTF-8 with start_line/max_lines or base64 with offset/max_bytes. Omit the other pair.",
             json!({"path":path,"start_line":{"type":"integer","minimum":1},
                 "max_lines":{"type":"integer","minimum":1,"maximum":2000},"offset":offset,"expected_digest":digest,
                 "max_bytes":{"type":"integer","minimum":1,"maximum":32768},"encoding":{"type":"string","enum":["utf-8","base64"]}}),
@@ -115,7 +115,7 @@ pub(super) fn catalog() -> Vec<Entry> {
         ),
         Entry::new(
             "write_file",
-            "Create a file. For replacement supply the latest whole-file expected_digest.",
+            "For a new file omit expected_digest. To replace a file supply its latest whole-file digest.",
             json!({"path":path,"content":text,"encoding":{"type":"string","enum":["utf-8","base64"]},"expected_digest":digest}),
             &["path", "content"],
         ),

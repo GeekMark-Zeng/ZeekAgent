@@ -1,6 +1,32 @@
 use super::channels::Blocks;
 use super::*;
 
+// Responses may make optional fields mandatory when strict is omitted. Preserve
+// the tool's declared required subset, including nested edit/selector objects.
+fn has_optional_inputs(schema: &serde_json::Map<String, Value>) -> bool {
+    let optional = schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .is_some_and(|props| {
+            schema
+                .get("required")
+                .and_then(Value::as_array)
+                .is_some_and(|required| {
+                    props
+                        .keys()
+                        .any(|key| !required.iter().any(|name| name == key))
+                })
+                || props
+                    .values()
+                    .any(|value| value.as_object().is_some_and(has_optional_inputs))
+        });
+    optional
+        || schema
+            .get("items")
+            .and_then(Value::as_object)
+            .is_some_and(has_optional_inputs)
+}
+
 fn tools(request: &ModelRequest, profile: &ModelProfile, protocol: Protocol) -> Result<Vec<Value>> {
     let mut list = Vec::new();
     for tool in &request.tools {
@@ -35,9 +61,9 @@ fn tools(request: &ModelRequest, profile: &ModelProfile, protocol: Protocol) -> 
                 match protocol {
                     Protocol::OpenaiResponses => {
                         spec["type"] = json!("function");
-                        // Retain the existing explicit opt-out for profiles that forbid structured
-                        // output. For capable profiles even an omitted strict flag stays omitted.
-                        if !profile.structured_output && matches!(tool.strict, Parameter::Omitted) {
+                        if matches!(tool.strict, Parameter::Omitted)
+                            && (!profile.structured_output || has_optional_inputs(&tool.parameters))
+                        {
                             spec["strict"] = json!(false);
                         }
                         list.push(spec);
