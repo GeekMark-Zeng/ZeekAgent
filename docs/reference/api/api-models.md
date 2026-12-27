@@ -2173,7 +2173,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | version | yes | `number` | minimum: 1 |
-| progress_in_conversation | no | `boolean` | default: false |
+| progress_in_conversation | no | `boolean` | default: true |
 | stage_badge | no | `boolean` | default: true |
 
 ## HyperNotificationPreferencesPatch

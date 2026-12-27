@@ -43,6 +43,12 @@ function reviewedHash(key, value, expected) {
     assert.deepEqual(value, old);
     return;
   }
+  if (key === "HyperNotificationPreferences") {
+    // Fresh native profiles show progress. Stored user choices remain explicit.
+    const progress = value.properties.progress_in_conversation;
+    assert.equal(progress.default, true);
+    value = { ...value, properties: { ...value.properties, progress_in_conversation: { ...progress, default: false } } };
+  }
   if (key === "contracts/runtime/harness.schema.json" || key === "HarnessPolicy") {
     assert.deepEqual(value.properties.version.enum, [1, 2, 3]);
     value = structuredClone(value);

@@ -418,7 +418,7 @@ HyperNotificationPreferences:
     progress_in_conversation:
       type: boolean
       title: Progress In Conversation
-      default: false
+      default: true
     stage_badge:
       type: boolean
       title: Stage Badge

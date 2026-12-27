@@ -2173,7 +2173,7 @@ reviewed: 2026-12-19
 |---|---|---|---|
 | database_epoch | 是 | `string` | minLength: 1; maxLength: 256 |
 | version | 是 | `number` | minimum: 1 |
-| progress_in_conversation | 否 | `boolean` | default: false |
+| progress_in_conversation | 否 | `boolean` | default: true |
 | stage_badge | 否 | `boolean` | default: true |
 
 ## HyperNotificationPreferencesPatch
