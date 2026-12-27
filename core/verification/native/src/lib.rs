@@ -10,6 +10,7 @@ mod command;
 mod contract;
 mod decision;
 mod inspection;
+mod javascript;
 mod markdown;
 mod measurement;
 mod readiness;

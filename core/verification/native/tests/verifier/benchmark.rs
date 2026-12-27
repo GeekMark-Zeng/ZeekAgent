@@ -16,30 +16,28 @@ fn select(
     )
 }
 
-const SCRIPT: &str = r#"import json
-import time
-from order import save
-
-def main():
-    started = time.perf_counter()
-    completed = sum(save(i) for i in range(800))
-    duration = time.perf_counter() - started
-    print(json.dumps({"count": completed, "latency": duration, "machine": "test"}))
-
-if __name__ == "__main__":
-    main()
+const SCRIPT: &str = r#"import { performance } from 'node:perf_hooks';
+import { save } from './order.mjs';
+let completed = 0;
+const started = performance.now();
+for (let i = 0; i < 800; i++) completed += save(i);
+const duration = (performance.now() - started) / 1000;
+console.log(JSON.stringify({count: completed, latency: Number(duration.toFixed(3)), machine: 'test'}));
 "#;
 
 fn script_sample(source: &str, stdout: &str) -> (Plan, Facts, Value) {
-    script_inputs(source, stdout, &["bench/throughput.py", "bench/order.py"])
+    script_inputs(source, stdout, &["bench/throughput.mjs", "bench/order.mjs"])
 }
 
 fn script_inputs(source: &str, stdout: &str, inputs: &[&str]) -> (Plan, Facts, Value) {
     let (mut plan, mut facts, _) = execution();
-    let script = "bench/throughput.py";
+    let script = "bench/throughput.mjs";
     plan.snapshot.manifest.directories.insert("bench".into());
     for (path, code) in [
-        ("bench/order.py", "def save(i): return True\n"),
+        (
+            "bench/order.mjs",
+            "export const save = i => Number(i >= 0);",
+        ),
         (script, source),
     ] {
         plan.snapshot
@@ -52,7 +50,7 @@ fn script_inputs(source: &str, stdout: &str, inputs: &[&str]) -> (Plan, Facts, V
     let process = &mut facts.processes[0];
     process.input_paths = inputs.iter().map(|s| (*s).to_owned()).collect();
     process.arguments = json!({
-        "program":"python", "argv":["-B","throughput.py"], "cwd":"bench",
+        "program":"node", "argv":["throughput.mjs"], "cwd":"bench",
         "input_paths":process.input_paths,"timeout_seconds":120
     });
     process.command_digest = digest(&process.arguments);
@@ -102,7 +100,7 @@ fn a_scoped_directory_can_identify_the_same_closed_measurement() {
 #[test]
 fn directory_reuse_checks_every_file_and_current_access() {
     let (plan, facts, request) = script_inputs(SCRIPT, METRICS, &["bench"]);
-    for changed in ["bench/order.py", "bench/new.py"] {
+    for changed in ["bench/order.mjs", "bench/new.mjs"] {
         let mut edited = plan.clone();
         edited.readable.insert(changed.into());
         edited
@@ -113,7 +111,7 @@ fn directory_reuse_checks_every_file_and_current_access() {
         assert!(select(&edited, &facts, &request, None).is_none());
     }
     let mut restricted = plan;
-    restricted.readable.remove("bench/order.py");
+    restricted.readable.remove("bench/order.mjs");
     assert!(select(&restricted, &facts, &request, None).is_none());
 }
 
@@ -141,7 +139,7 @@ fn a_read_only_collector_can_reference_a_closed_script_measurement() {
 #[test]
 fn a_developer_receipt_requires_the_same_interpreter_flags() {
     let (plan, facts, mut request) = script_sample(SCRIPT, METRICS);
-    request["argv"] = json!(["throughput.py"]);
+    request["argv"] = json!(["--no-warnings", "throughput.mjs"]);
     assert!(collected_script(&plan, &facts, &request, &facts.processes[0].input_paths).is_none());
 }
 
@@ -216,8 +214,8 @@ fn original_fresh_execution_instructions_override_a_matching_measurement() {
 #[test]
 fn clock_calls_do_not_turn_a_literal_report_into_a_measurement() {
     let source = SCRIPT.replace(
-        "completed, \"latency\": duration",
-        "800, \"latency\": 22.99",
+        "completed, latency: Number(duration.toFixed(3))",
+        "800, latency: 22.99",
     );
     let (plan, facts, request) = script_sample(&source, METRICS);
     assert!(select(&plan, &facts, &request, None).is_none());
@@ -233,7 +231,7 @@ fn script_collection_requires_independent_read_only_access_to_the_developers_pro
     changed.observer.invocation_id = plan.developer.invocation_id.clone();
     assert!(select(&changed, &facts, &request, None).is_none());
     changed = plan.clone();
-    changed.readable.remove("bench/order.py");
+    changed.readable.remove("bench/order.mjs");
     assert!(select(&changed, &facts, &request, None).is_none());
     let mut missing = facts.clone();
     missing.reusable.clear();
@@ -287,7 +285,7 @@ fn a_script_requires_the_same_scope_closed_files_policy_and_deadline() {
         .snapshot
         .manifest
         .files
-        .insert("bench/order.py".into(), FileVersion::new(b"edited", false));
+        .insert("bench/order.mjs".into(), FileVersion::new(b"edited", false));
     assert!(select(&stale, &facts, &request, None).is_none());
     let mut different = request.clone();
     different["cwd"] = json!("other");
@@ -300,11 +298,15 @@ fn a_script_requires_the_same_scope_closed_files_policy_and_deadline() {
 #[test]
 fn a_special_name_or_json_report_alone_is_not_a_measurement() {
     for source in [
-        "print('{\"count\":800,\"latency\":22.99}')".into(),
-        SCRIPT.replace("time.perf_counter()", "0"),
-        SCRIPT.replace("json.dumps", "str"),
-        format!("import unittest\n{SCRIPT}"),
-        format!("{SCRIPT}\ndef test_save(): pass\n"),
+        "console.log('{\"count\":800,\"latency\":22.99}');".into(),
+        SCRIPT.replace("performance.now()", "0"),
+        SCRIPT.replace("JSON.stringify", "String"),
+        format!("import 'node:test';\n{SCRIPT}"),
+        format!("{SCRIPT}\nfunction test_save() {{}}"),
+        format!("/*{SCRIPT}*/"),
+        SCRIPT.replace("Number(duration.toFixed(3))", "Number(started)"),
+        SCRIPT.replace("from 'node:perf_hooks'", "from './untrusted.mjs'"),
+        SCRIPT.replace("console.log", "if (false) console.log"),
     ] {
         let (plan, facts, request) = script_sample(&source, METRICS);
         assert!(select(&plan, &facts, &request, None).is_none(), "{source}");

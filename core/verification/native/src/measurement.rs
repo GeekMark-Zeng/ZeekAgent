@@ -2,7 +2,7 @@
 //! A reference never supplies a new receipt, assertion or independent execution.
 use crate::{
     ExecutionOutput, Facts, Manifest, Plan, ProcessReceipt, Role, Strategy, TestIndex,
-    bytes_digest, cli, command::python_arguments, receipts::binding,
+    bytes_digest, cli, command::python_arguments, javascript, receipts::binding,
 };
 use regex::Regex;
 use rustpython_ast::{self as ast, Expr, ExprContext, Visitor};
@@ -65,7 +65,8 @@ fn selectors(request: &Value) -> Option<Vec<&str>> {
 /// A standalone script has one literal entry inside a declared input scope.
 /// No module dispatch, directory launches, flags or user arguments.
 fn script_path(request: &Value) -> Option<String> {
-    if !matches!(request["program"].as_str(), Some("python" | "python3"))
+    let node = request["program"] == "node";
+    if !node && !matches!(request["program"].as_str(), Some("python" | "python3"))
         || request.as_object()?.keys().any(|key| {
             !matches!(
                 key.as_str(),
@@ -78,10 +79,18 @@ fn script_path(request: &Value) -> Option<String> {
     }
     let arg = match request["argv"].as_array()?.as_slice() {
         [file] => file.as_str()?,
-        [flag, file] if flag == "-B" => file.as_str()?,
+        [flag, file] if !node && flag == "-B" => file.as_str()?,
         _ => return None,
     };
-    let stem = arg.rsplit('/').next()?.strip_suffix(".py")?;
+    let basename = arg.rsplit('/').next()?;
+    let stem = if node {
+        if !javascript::script(arg) || crate::regression::test_source(arg) {
+            return None;
+        }
+        basename.rsplit_once('.')?.0
+    } else {
+        basename.strip_suffix(".py")?
+    };
     if arg.starts_with('-')
         || !crate::path(arg)
         || stem.starts_with("test_")
@@ -216,28 +225,16 @@ fn recorded_script(
     // and matched the digest including all directory members. Never use a
     // path prefix alone as evidence that the script was actually captured.
     if facts.current_views.get(&record.operation_id) != Some(&record.capture_digest)
-        || closed
-            .files
-            .keys()
-            .any(|p| matches!(p.rsplit('/').next(), Some("json.py" | "time.py")))
+        || !javascript::script(path)
+            && closed
+                .files
+                .keys()
+                .any(|p| matches!(p.rsplit('/').next(), Some("json.py" | "time.py")))
     {
         return None;
     }
     let source = facts.sources.get(path)?;
     if !closed.files.get(path)?.matches(source.as_bytes()) {
-        return None;
-    }
-    let mut script = Script::default();
-    for stmt in cli::parse(source)? {
-        script.visit_stmt(stmt);
-    }
-    if script.mixed
-        || script.time != 1
-        || script.json != 1
-        || script.clocks < 2
-        || script.printing != 1
-        || script.reports != 1
-    {
         return None;
     }
     let ExecutionOutput::Command {
@@ -261,6 +258,23 @@ fn recorded_script(
         return None;
     }
     let report = zeekagent_domain::strict_json(stdout).ok()?;
+    if javascript::script(path) {
+        javascript::recorded(source, &report)?;
+    } else {
+        let mut script = Script::default();
+        for stmt in cli::parse(source)? {
+            script.visit_stmt(stmt);
+        }
+        if script.mixed
+            || script.time != 1
+            || script.json != 1
+            || script.clocks < 2
+            || script.printing != 1
+            || script.reports != 1
+        {
+            return None;
+        }
+    }
     let fields = report.as_object()?;
     let mut numbers = 0;
     for (key, value) in fields {
