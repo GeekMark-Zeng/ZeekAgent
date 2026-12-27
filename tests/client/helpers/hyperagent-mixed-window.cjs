@@ -7,6 +7,7 @@ const http = require("node:http");
 const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { installMixedViews } = require("./hyperagent-mixed-views.cjs");
+const { observedWait } = require("./hyperagent-mixed-timing.cjs");
 
 const studio = path.resolve(__dirname, "../../..");
 const root = process.env.STUDIO_LOAD_ROOT;
@@ -31,30 +32,6 @@ if (background) {
 function outsideDesktop() {
   return Math.min(...screen.getAllDisplays().map(({ bounds }) => bounds.x)) - 3000;
 }
-function observedWait(sample, requests) {
-  const start = sample.clickStartMs;
-  delete sample.clickStartMs;
-  const end = start + sample.detailMs;
-  let until = start;
-  let wait = 0;
-  let count = 0;
-  for (const line of requests) {
-    const from = Math.max(until, line.start);
-    const to = Math.min(end, line.end ?? end);
-    if (to > from) {
-      wait += to - from;
-      until = to;
-    }
-    if (to > start && line.start <= end) ++count;
-  }
-  return {
-    ...sample,
-    serviceWaitMs: wait,
-    taskRequests: count,
-    renderWaitMs: Math.max(0, sample.detailMs - sample.contentMs),
-    otherMs: Math.max(0, sample.detailMs - wait),
-  };
-}
 const messageReads = new Map();
 const httpRequest = http.request;
 http.request = function (...args) {
@@ -63,15 +40,20 @@ http.request = function (...args) {
   const route = args[0].pathname.replace(/\b[a-z]+_[0-9a-f]{32}\b/g, ":id");
   const start = performance.now();
   const records = opened;
-  const timed = records && args[0].pathname.startsWith("/api/v1/hyperagent/tasks/" + records.id)
-    ? { start: performance.timeOrigin + start } : null;
+  const path = args[0].pathname;
+  const detail = records && "/api/v1/hyperagent/tasks/" + records.id;
+  const timed = detail && (path === detail || path.startsWith(detail + "/"))
+    ? { start, detail: path === detail } : null;
   if (timed) records.requests.push(timed);
   request.once("response", (response) =>
     response.once("end", () => {
       if (response.statusCode === 200 && route.startsWith("/api/v1/") && !route.includes("browser-")) {
         connection.resolve(args[0].origin);
       }
-      if (timed) timed.end = performance.timeOrigin + performance.now();
+      if (timed) {
+        timed.end = performance.now();
+        timed.status = response.statusCode;
+      }
       const total = (requestTotals[route] ??= { count: 0, ms: 0, maxMs: 0 });
       const elapsed = performance.now() - start;
       ++total.count;
@@ -169,11 +151,13 @@ async function run(contents) {
     const samples = [];
     for (const outcome of [...outcomes, ...outcomes.slice(0, 4)]) {
       const { id, ...position } = await call("prepareClick", outcome);
-      opened = { id, requests: [] };
       contents.sendInputEvent({ type: "mouseMove", ...position });
+      opened = { id, requests: [] };
+      const start = performance.now();
       contents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...position });
       contents.sendInputEvent({ type: "mouseUp", button: "left", clickCount: 1, ...position });
-      samples.push(observedWait(await call("measured"), opened.requests));
+      const measurement = await call("measured");
+      samples.push(observedWait(measurement, opened.requests, { start, end: performance.now() }));
       opened = undefined;
       await sleep(80);
     }

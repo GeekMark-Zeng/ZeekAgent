@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # 文档索引
@@ -26,7 +26,7 @@ reviewed: 2026-12-27
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-27 | f034fb02e939 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-27 | 4d072b422c8e |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-27 | 9050e6549dd8 |
-| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-27 | b3b4a4a6baac |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-28 | 687d6ea71c54 |
 
 ## guides
 
@@ -41,9 +41,9 @@ reviewed: 2026-12-27
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-27 | 47bce22c61e3 |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-27 | a3fe5f3929c9 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-27 | 79852962919f |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-27 | 4d12a26c566e |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-28 | 3b020417d6d2 |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-27 | 5d16379fdf94 |
-| [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-27 | 1402dbeff77d |
+| [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-28 | eb42aceb0a93 |
 
 ## implementation/core-service
 
@@ -90,7 +90,7 @@ reviewed: 2026-12-27
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-27 | 1d0b36e38752 |
-| [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-27 | 116896e4b46d |
-| [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-27 | a8b972a9c452 |
-| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-27 | 6a0347ef6dee |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-28 | 2072d53e00fc |
+| [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-28 | 47b5da60f184 |
+| [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-28 | 2f6741044f58 |
+| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-28 | f6dfaeced1d1 |

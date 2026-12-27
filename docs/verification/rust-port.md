@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # CoreService compatibility record
@@ -53,6 +53,12 @@ An isolated Studio profile used real file operations and controlled local model 
 | Desktop history | The final profile inspections completed 13 and 18 read-only calls with unchanged data. The two-window expansion check remains above target on this display. See [measurements](stability.md). |
 
 The Rust workspace run recorded 1,921 passes, four failures and 26 opt-in cases. The four failures passed on targeted reruns after correcting validation input, container approval fixtures and pinned workflow handling. The client run recorded 1,812 passes and 74 skipped cases. A separate desktop run passed 46 tests. A previous service compatibility run passed 181 cases. These runs cover different builds and overlapping behavior. They are not a single final-build pass count.
+
+### 28 December · follow-up on Windows
+
+The two [live attempts](results.md) ran before the evidence and diagnostic fixes. On the rebuilt native runtime `08e15263b63f`, a controlled review of the same Goal files passed 19/19 after adding one independent test. The original 18/19 verdict remained intact. A lost model response stayed unresolved through restart. No provider fallback, checkpoint replay or duplicate submission occurred.
+
+The final Studio archive `05377dda9f2a` passed seven package checks. Reopening the original records showed 27 Goal checkpoints and nine Sol checkpoints. The Sol work item, workspace conversation and original dispatch were linked in both directions. The [two-window check](stability.md) still missed the 60 ms expansion target on this display.
 
 ## Restore safely
 

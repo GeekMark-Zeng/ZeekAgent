@@ -3,7 +3,20 @@ import assert from "node:assert/strict";
 import { mixedPrompt, startMixedModel } from "../client/helpers/mixed-load-model.mjs";
 import { continueBrowserRun } from "../client/helpers/mixed-load-controls.mjs";
 import { distribution, panelCommits } from "./studio.mjs";
+import { observedWait } from "../client/helpers/hyperagent-mixed-timing.cjs";
 import { keepScope } from "./release-model.mjs";
+
+test("instruction traffic cannot hide a missing, stale or repeated detail read", () => {
+  const detail = { start: 20, end: 24, detail: true, status: 200 };
+  const history = { ...detail, detail: false };
+  const sample = (...requests) => observedWait({ detailMs: 62, contentMs: 30 }, requests, { start: 10, end: 72 });
+  assert.equal(sample(detail, history).verifiedDetail, true);
+  assert.equal(sample(history, history).verifiedDetail, false);
+  assert.equal(sample({ ...detail, start: 1, end: 4 }, history).verifiedDetail, false);
+  assert.equal(sample({ ...detail, status: 409 }).verifiedDetail, false);
+  assert.equal(sample({ ...detail, end: 80 }).verifiedDetail, false);
+  assert.equal(sample(detail, detail).verifiedDetail, false);
+});
 
 async function fixture(t, options) {
   const model = await startMixedModel({ cycles: 12, recovery: false, ...options });
@@ -35,6 +48,20 @@ test("interactive replay keeps the offered tool scope before issuing browser act
   const call = await model.call([], ["resolve_task_scope"]);
   assert.equal(call.name, "resolve_task_scope");
   assert.deepEqual(call.args, keepScope);
+});
+
+test("a renderer clock offset cannot hide host requests or change the frame gate", () => {
+  // Two overlapping reads, a request already closed before active measurement,
+  // and a read still outstanding when the client returned the measured detail.
+  const reads = [{ start: 240, end: 241 }, { start: 251, end: 253 }, { start: 252, end: 255 }, { start: 310 }];
+  for (const clickStartMs of [226, 266, 250]) {
+    const result = observedWait({ clickStartMs, detailMs: 62, contentMs: 32, expandedMs: 61 },
+      reads, { start: 250, end: 312 });
+    assert.equal(result.taskRequests, 3);
+    assert.equal(result.serviceWaitMs, 6);
+    assert.equal(result.expandedMs, 61);
+    assert.equal(result.detailMs, 62);
+  }
 });
 
 test("the two-window gate measures the upper percentile over all 24 trusted clicks", () => {

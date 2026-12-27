@@ -1,6 +1,6 @@
-import { useContext, useState, type ReactNode } from "react";
+import { memo, useContext, useState, type ReactNode } from "react";
 import type { CoreApi } from "../../../../../packages/client-core/api";
-import { AssignmentNavigation, PlanRequirements } from "./assignment-navigation";
+import { AssignmentNavigation, PlanRequirements, type AssignmentSelection } from "./assignment-navigation";
 import { compactRequirement } from "../../../../../packages/client-core/hyperagent/requirement-text";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import {
@@ -83,27 +83,33 @@ export function isOfferedAnswer(value: string, row: RecordValue): boolean {
   ].some((reference) => reference && terms.has(labelKey(reference))));
 }
 
-function RegisteredTarget({
-  row,
-  activity,
-  children,
-}: {
+type TargetProps = {
   row: RecordValue;
   activity?: string;
   children: ReactNode;
+};
+
+function RegisteredTarget(props: TargetProps) {
+  const nav = useContext(AssignmentNavigation);
+  return <TargetCard {...props} open={nav?.open} selected={nav?.selected === props.row.work_item_id} />;
+}
+
+// The selection context changes for every card. Only the old and new
+// selection need to re-render the assignment, criteria and disclosure.
+const TargetCard = memo(function TargetCard({ row, activity, children, open, selected }: TargetProps & {
+  open?: (item: AssignmentSelection) => void;
+  selected: boolean;
 }) {
   const t = useTranslation();
   const workspace = record(row.workspace);
   const [expanded, setExpanded] = useState(false);
   const received = row.instruction_received === true;
-  const nav = useContext(AssignmentNavigation);
   const requirements = useContext(PlanRequirements);
   const label = text(workspace.name) || text(row.workspace_reference) || text(workspace.root_path);
   const task = text(row.work_item_id);
   const requirement = text(requirements.find(item => item.owner_task_id === task &&
     item.state !== "joint_evidence_required" && item.state !== "joint_verified" &&
     records(item.participants).length <= 1)?.text);
-  const linked = !!nav && !!task;
   const state = activity && activityLabels[activity] ? activityAppearance(activity) : undefined;
   const receiptLabel = received ? "Workspace received" : "Work item registered";
   const stateLabel = t(state && activity ? activityLabels[activity] : receiptLabel);
@@ -150,10 +156,10 @@ function RegisteredTarget({
           )}
           {children}
         </div>;
-  if (linked) return <div className="hyper-assignment hyper-linked-assignment" data-selected={nav.selected === task}>
+  if (open && task) return <div className="hyper-assignment hyper-linked-assignment" data-selected={selected}>
     <button type="button" className="hyper-assignment-link" aria-label={text(row.outcome) + " · " + label}
       aria-description={stateLabel}
-      onClick={() => nav.open({ id: task, workspace: label, outcome: text(row.outcome), requirement,
+      onClick={() => open({ id: task, workspace: label, outcome: text(row.outcome), requirement,
         rootPath: text(workspace.root_path) })}>
       {summary}
       {requirement && requirement !== row.outcome && <span className="hyper-assignment-criterion"
@@ -170,7 +176,7 @@ function RegisteredTarget({
   return <details className="hyper-assignment" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{summary}</summary>{details}
   </details>;
-}
+});
 
 function OriginalReference({ reference, newTask = false }: { reference: string; newTask?: boolean }) {
   const t = useTranslation();

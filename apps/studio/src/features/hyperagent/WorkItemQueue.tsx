@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { useClient } from "../../state/client-context";
-import { useQuery } from "../../state/queries";
+import { useTaskDetail } from "./use-task-detail";
 import { number, record, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { Glyph } from "../../../../../packages/design-system/ui";
 import { MenuSelect } from "../shared/MenuSelect";
@@ -91,14 +91,9 @@ function Dependencies({ id, goal }: { id: string; goal: string }) {
 export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; goal: string; focused?: boolean }) {
   const client = useClient();
   const t = useTranslation();
-  const { api } = client;
   const id = text(row.id);
-  const options = { path: { task_id: id }, query: { objective_id: goal } };
-  const info = useQuery("getHyperTask", options);
-  const key = api.key("getHyperTask", options);
-  useEffect(() => () => api.evict("getHyperTask", options), [api, key]);
-  if (info.error)
-    return <QueryError message={info.error.message} retry={info.reload} />;
+  const info = useTaskDetail({ id, goal });
+  if (info.problem) return <QueryError message={info.problem} retry={info.reload} />;
   if (!info.loaded)
     return (
       <Localized>

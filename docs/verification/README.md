@@ -104,7 +104,7 @@ Use `node evals/runners/assess.mjs <journal.jsonl>` to read current or archived 
 
 ### Check two Studio windows
 
-The [two-window workload](../../tests/benchmarks/studio.mjs) verifies the installed bundle and runtime before and after measurement. One window opens 481 messages and an 80,000-line diff. A second handles 20 read-only work orders across five workspaces. The driver holds five model replies during 24 trusted clicks, then verifies all results. Report display refresh and frame intervals alongside the 60 ms expansion and 100 ms detail P95 thresholds. The windows run offscreen. Foreground interaction is a separate check.
+The [two-window workload](../../tests/benchmarks/studio.mjs) verifies the installed bundle and runtime before and after measurement. One window opens 481 messages and an 80,000-line diff. A second handles 20 read-only work orders across five workspaces. The driver holds five model replies during 24 trusted clicks, then verifies all results. Report display refresh and frame intervals alongside the 60 ms expansion and 100 ms detail P95 thresholds. Every click must produce exactly one HTTP 200 detail read for the selected task. An instruction lookup or a loading heading cannot stand in for the requested detail. The windows run offscreen. Foreground interaction is a separate check.
 
 ## Compare coding results
 

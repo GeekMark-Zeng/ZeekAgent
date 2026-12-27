@@ -1,5 +1,6 @@
 import { bindTabIndicator } from "../../../../../packages/design-system/tab-indicator";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore,
+  type ComponentProps, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -40,6 +41,7 @@ import { AssignmentNavigation, type AssignmentSelection } from "./assignment-nav
 import { CoordinationAttention } from "./CoordinationAttention";
 import { compactRequirement } from "../../../../../packages/client-core/hyperagent/requirement-text";
 import { WorkspaceActivity, type ActivitySelection } from "./WorkspaceActivity";
+import { taskDetailOptions } from "./use-task-detail";
 import type { NoticeFocus } from "./coordination-notices";
 import "./objectives.css";
 import "./coordination-console.css";
@@ -248,16 +250,22 @@ function ConversationLayout({ entry, panel, compact, drawer, setDrawer, delivery
   children: ReactNode;
 }) {
   const [inspection, setInspection] = useState<{ entry: ActivityEntry; item: ActivitySelection | null }>();
+  const { api, connected } = useClient();
   // A new conversation or an explicit destination supersedes even a local
   // selection made on an earlier visit to the same objective.
   const selected = inspection?.entry === entry ? inspection.item : entry.initial;
-  function select(item: ActivitySelection | null) {
+  const select = useCallback((item: ActivitySelection | null) => {
+    // Start the exact read on activation, while React is switching panels.
+    // The mounted view subscribes to the same in-flight request.
+    if (connected && item?.kind === "task") {
+      void api.read("getHyperTask", taskDetailOptions(item)).catch(() => {});
+    }
     setInspection({ entry, item });
-  }
-  function open(item: AssignmentSelection) {
+  }, [api, connected, entry]);
+  const open = useCallback((item: AssignmentSelection) => {
     select({ kind: "task", id: item.id, goal: panel.objective, title: item.outcome });
     if (compact) setDrawer(true);
-  }
+  }, [select, compact, setDrawer, panel.objective]);
   const activity = <WorkspaceActivity {...panel} selected={selected} select={select} />;
   return (
     <AssignmentNavigation.Provider value={{ open, selected: selected?.id, delivery }}>

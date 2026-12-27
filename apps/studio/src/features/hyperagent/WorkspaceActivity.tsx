@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
+import { useTranslation } from "../../../../../packages/design-system/i18n";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
@@ -14,6 +14,8 @@ import { workspaceReplyProse } from "./WorkspaceReplyContent";
 import { briefWorkspaceSummary } from "./WorkspaceSummary";
 import { TaskControls } from "./TaskControls";
 import { TaskDetail } from "./WorkItemQueue";
+import { useTaskDetail } from "./use-task-detail";
+import { QueryError } from "./QueryError";
 import { activityAppearance, activityLabels } from "./work-item-activity";
 import { useTranscriptHistory } from "./use-transcript-history";
 import { openNoticeWorkspace } from "./workspace-navigation";
@@ -88,12 +90,11 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
   const t = useTranslation();
   const client = useClient();
   const id = selected.id, goal = selected.goal;
-  const options = { path: { task_id: id }, query: { objective_id: goal } };
-  const task = useQuery("getHyperTask", options);
+  const task = useTaskDetail(selected);
   const row = task.row;
-  const linked = task.loaded && !task.error && !!row.session_id && !!row.workspace_id;
+  const linked = task.loaded && !task.problem && !!row.session_id && !!row.workspace_id;
   const receipts = useTranscriptHistory("listHyperTaskInstructions", {
-    path: options.path, query: { objective_id: goal, limit: 20, include_replies: true },
+    path: task.path, query: { objective_id: goal, limit: 20, include_replies: true },
   }, linked, epoch);
   const execution = record(row.execution);
   const delivery = record(execution.delivery);
@@ -102,10 +103,13 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
     run_id: row.run_id, generation: execution.generation, workspace_name: row.workspace_name, task_id: id };
   const activity = text(row.activity || row.state);
   const appearance = activityAppearance(activity);
-  if (task.error) return <div className="hyper-activity-error" role="alert">
-    <span>{task.error.message}</span><Button onClick={() => void task.reload()}>{t("Retry")}</Button>
-  </div>;
-  if (!task.loaded || row.id !== id || row.objective_id !== goal) return <p role="status">{t("Loading…")}</p>;
+  if (task.problem) return <QueryError message={task.problem} retry={task.reload} />;
+  if (!task.loaded) return <header className="hyper-activity-task-heading" aria-busy="true">
+    <span className="hyper-activity-task-state" role="status">
+      <Glyph name="clock" size={14} />{t("Loading…")}
+    </span>
+    {selected.title && <h3 data-no-i18n>{selected.title}</h3>}
+  </header>;
   const instructions = [...receipts.rows].reverse();
   const title = text(row.outcome) || selected.title;
   const titleInFirstInstruction = !receipts.hasOlder && !instructions[0]?.source_excerpt &&
@@ -302,7 +306,7 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
     }
   }, [selected]);
   let lastDay = "";
-  return <Localized><section className="hyper-activity-panel" role="complementary" aria-label={t("Activity")}>
+  return <section className="hyper-activity-panel" role="complementary" aria-label={t("Activity")}>
     <header className="hyper-activity-header">
       {selected && <IconButton icon="back" label="Back to activity" onClick={() => select(null)} />}
       {!selected && <Glyph name="activity" size={17} className="hyper-activity-emblem" />}
@@ -319,12 +323,12 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
         : <TargetActivity selected={selected} epoch={epoch} enabled={enabled} openTask={select} />) : <>
         {!!choices.size && <section className="hyper-activity-group" aria-label={t("Needs input")}>
           {[...choices.values()].map(choice => <button type="button" className="hyper-activity-row"
-            key={choice.id} data-activity-id={choice.id} title={choice.title} onClick={() => open(choice)}>
+            key={choice.id} data-activity-id={choice.id} data-tooltip={choice.title} onClick={() => open(choice)}>
             <span><strong data-no-i18n>{choice.title}</strong><small data-tone="attention">{t("Choose a workspace")}</small></span>
             <span className="hyper-activity-icon" data-tone="attention"><Glyph name="folder" size={18} /></span>
           </button>)}
         </section>}
-        {tasks.error && <p role="alert">{tasks.error.message} <Button onClick={() => void tasks.reload()}>{t("Retry")}</Button></p>}
+        {tasks.error && <QueryError message={tasks.error.message} retry={tasks.reload} />}
         {tasks.loading && <p role="status">{t("Loading…")}</p>}
         {rows.map(row => {
           const id = text(row.id), goal = text(row.objective_id), title = text(row.outcome),
@@ -334,7 +338,7 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
           lastDay = day;
           return <div key={id} className="hyper-activity-item">
             {showDay && <h3><ActivityDate value={row.created_at} day /></h3>}
-            <button type="button" className="hyper-activity-row" data-activity-id={id} title={title}
+            <button type="button" className="hyper-activity-row" data-activity-id={id} data-tooltip={title}
               onClick={() => open({ kind: "task", id, goal, title })}>
               <span className="hyper-activity-icon" data-tone={appearance.tone}>
                 <Glyph name={appearance.icon} size={18} className={appearance.busy ? "hyper-spinning" : undefined} />
@@ -357,7 +361,7 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
         {tasks.hasOlder && <Button type="button" disabled={tasks.loadingOlder} onClick={() => void tasks.loadOlder()}>
           {t(tasks.loadingOlder ? "Loading…" : "Load more activity")}
         </Button>}
-        {tasks.olderError && <p role="alert">{tasks.olderError}</p>}
+        {tasks.olderError && <p role="alert">{t(tasks.olderError)}</p>}
         {controls && <details key={controlScope} className="hyper-activity-tools" open={management}
           onToggle={event => setDisclosure({ scope: controlScope, open: event.currentTarget.open })}>
           <summary>
@@ -371,5 +375,5 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
         </details>}
       </>}
     </div>
-  </section></Localized>;
+  </section>;
 }

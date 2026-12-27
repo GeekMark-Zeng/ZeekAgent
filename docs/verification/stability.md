@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Windows stability checks
@@ -68,5 +68,22 @@ On 27 December the [two-window test](../../tests/benchmarks/studio.mjs) opened 4
 | Detail after a rendering opportunity | 62.1 ms | Passed ≤ 100 ms |
 
 The display reported 32 Hz. Median idle frame spacing was 31.2 ms. The original gate waits for another frame after observing a visible panel, so two refresh intervals alone can cost about 62.5 ms on this desktop. A [separate observer](../../tests/client/helpers/hyperagent-mixed-views.cjs) times document updates without forcing layout. Those timings do not replace the original gate. The result for expansion remains open.
+
+### 28 December · six runs on the final archive
+
+On the same 32 Hz desktop, three runs of `a13222b6c401` preceded six runs of the final archive `05377dda9f2a` with native runtime `08e15263b63f`. Each value in the middle columns is the median of the per-run P95 measurements. These sequential samples cannot establish a speedup.
+
+| Time from trusted input | Earlier, 3 runs | Final, 6 runs | Final target |
+| --- | ---: | ---: | --- |
+| Panel updated in the document | 7.8 ms | 7.7 ms | Diagnostic |
+| Verified detail in the document | 8.7 ms | 9.25 ms | Diagnostic |
+| Expansion after a rendering opportunity | 61.9 ms | **61.75 ms** | **Missed** ≤ 60 ms in all six |
+| Detail after a rendering opportunity | 61.9 ms | **61.8 ms** | Passed ≤ 100 ms in all six |
+
+The six expansion P95s were 61.8, 61.7, 62.0, 61.6, 61.3 and 61.9 ms. Across 144 clicks, the slowest document update for verified details took 14.8 ms. The first visible panel was observed at 34.6–36.4 ms at P95. The next observation still waits for a separate frame. Idle frames were about 31.2 ms apart. No long animation frames were recorded. CSS containment yielded no consistent benefit and was removed. The display settings, frame checks and thresholds were unchanged.
+
+Each activation starts one shared read. The heading is available immediately, while links, instructions and controls depend on a matching task and objective. All 144 clicks returned exactly one matching successful detail request, including 24 reopens. All 120 background work orders completed. The [request observer](../../tests/client/helpers/hyperagent-mixed-timing.cjs) now uses a single host clock and counts overlapping waits once. Older request counts could miss reads due to clock skew. They cannot establish a reduction in traffic.
+
+A separate 24-slot check on this build completed 28/28 orders in 5.65 s. It reached 24 active runs and 10 concurrent model requests, with 142 loopback requests overall. Writer queue P95 was 124.71 ms and claim P95 was 51.30 ms. The service working set peaked at 120.67 MiB and measured 112.55 MiB after release. This is one run with the original timeouts.
 
 [Native compatibility](rust-port.md) · [Real sessions](results.md)

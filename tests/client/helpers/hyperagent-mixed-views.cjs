@@ -218,7 +218,6 @@ function installMixedViews() {
                 resolve({
                   outcome,
                   trusted: event.isTrusted,
-                  clickStartMs: performance.timeOrigin + event.timeStamp,
                   queueMs,
                   shellCommitMs,
                   detailCommitMs,

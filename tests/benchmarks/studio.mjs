@@ -336,6 +336,7 @@ async function clicks(root, build, observer, model, history, first, client, chec
       concurrent: 5,
       releaseSeconds: rounded(elapsed / 1000),
       httpRequests: samples.reduce((n, sample) => n + sample.taskRequests, 0),
+      verifiedDetails: samples.filter(sample => sample.verifiedDetail).length,
       electron: first.electron,
       displayHz: second.refreshHz,
       idleFrameMs: distribution(
@@ -385,7 +386,7 @@ export async function studio(scratch, observer) {
       requests: model.count,
       appHash: build.appHash,
     });
-    assert.ok(result.httpRequests > 0, "The paired windows must read task records");
+    assert.equal(result.verifiedDetails, 24, "Each click needs exactly one successful current detail read");
     assert.ok(result.expandedMs.p95 <= 60 && result.detailMs.p95 <= 100, JSON.stringify(result));
     return result;
   } finally {

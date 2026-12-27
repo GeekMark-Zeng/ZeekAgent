@@ -155,6 +155,18 @@ it("starts only the selected deferred work item using its observed version", asy
   });
 });
 
+it("withholds queue controls for a task detail belonging to another objective", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockImplementation(async op => ({ status: 200, headers: {},
+    data: op === "getHyperTask" ? { ...task, objective_id: "other" } : { items: [] } }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <TaskDetail row={task} goal={task.objective_id} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(await screen.findByText("Source unavailable")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open workspace conversation" })).toBeNull();
+  expect(bridge.request.mock.calls.map(([op]) => op)).toEqual(["getHyperTask"]);
+});
+
 it("opens only the active browser belonging to the work item's run and generation", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const client = clientContext();

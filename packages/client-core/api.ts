@@ -224,7 +224,10 @@ export class CoreApi {
       const query = this.queries.get(key);
       if (!query || query.count <= 1) {
         this.queries.delete(key);
-        if (operation === "getHyperNotificationPreferences" || operation === "getHyperLatestProgressReport" ||
+        // Task details can contain active questions, grants and session links.
+        // Once unwatched they no longer receive scoped invalidations.
+        if (operation === "getHyperTask" ||
+          operation === "getHyperNotificationPreferences" || operation === "getHyperLatestProgressReport" ||
           operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
           operation === "listHyperContextSources" || operation === "listHyperContextInputPassages" ||
           operation === "getHyperMemory" || operation === "getMessage" ||

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Documentation index
@@ -26,7 +26,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-27 | 15adf7d0a4a3 |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-27 | 3265dd3257ee |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-27 | 271b2977b9f8 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-27 | a44167f07103 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-28 | e8801dbfd433 |
 
 ## guides
 
@@ -41,9 +41,9 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-27 | bcd4056370de |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-27 | 40e6d5d319b9 |
 | [Review a change](guides/review.md) | current | 2026-12-27 | 03c9a3c73223 |
-| [Your first workspace session](guides/studio-client.md) | current | 2026-12-27 | e24bd4636c20 |
+| [Your first workspace session](guides/studio-client.md) | current | 2026-12-28 | ae17228da44d |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-27 | 9b4142f419fa |
-| [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-27 | 88d8c1ac7e47 |
+| [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-28 | 9123da9e1538 |
 
 ## implementation/core-service
 
@@ -90,7 +90,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-27 | a6f223e93637 |
-| [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-27 | 8c25b1617a60 |
-| [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-27 | 5b3cdc3ee748 |
-| [Windows stability checks](verification/stability.md) | current | 2026-12-27 | ee81c293a1da |
+| [Choose a verification path](verification/README.md) | current | 2026-12-28 | a483a533737b |
+| [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-28 | fc6184c9b04e |
+| [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-28 | 6d83f5c34728 |
+| [Windows stability checks](verification/stability.md) | current | 2026-12-28 | d176d5ae987b |

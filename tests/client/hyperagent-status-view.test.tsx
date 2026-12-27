@@ -624,6 +624,91 @@ it("opens a work card with its own evidence and keeps management behind a separa
     .getAttribute("aria-expanded")).toBe("false");
 });
 
+it("preserves a workspace activity title verbatim in the Chinese tooltip", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const task = { id: "task", objective_id: "goal", outcome: "Running", state: "queued" };
+  bridge.request.mockImplementation(async op => ({ status: 200, headers: {},
+    data: { items: op === "listHyperTasks" ? [task] : [] } }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkspaceActivity conversation="chat" objective="goal" epoch="epoch" enabled
+      selected={null} select={() => {}} />
+  </ClientTestContext></PreferencesProvider>);
+  const row = (await screen.findByText("Running")).closest("button")!;
+  expect(row.getAttribute("data-tooltip")).toBe("Running");
+});
+
+it("keeps the selected title visible while loading a task but waits for its verified controls", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const selected = { kind: "task" as const, id: "ledger", goal: "release", title: "Check the ledger" };
+  let resolve!: (value: unknown) => void;
+  const promise = new Promise<unknown>(finish => { resolve = finish; });
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {}, data: op === "getHyperTask" ? await promise : { items: [] },
+  }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkspaceActivity conversation="chat" objective="release" epoch="epoch" enabled
+      selected={selected} select={() => {}} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByRole("heading", { name: selected.title })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open workspace conversation" })).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTaskInstructions")).toBe(false);
+  await act(async () => resolve({
+    id: selected.id, objective_id: selected.goal, outcome: "Verified ledger title",
+    session_id: "session", workspace_id: "w",
+  }));
+  expect(await screen.findByRole("heading", { name: "Verified ledger title" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open workspace conversation" })).toBeTruthy();
+  expect(bridge.request.mock.calls.filter(([op]) => op === "getHyperTask")).toHaveLength(1);
+});
+
+it("reopening a closed activity checks its current state before revealing workspace actions", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const item = { id: "ledger", objective_id: "release", outcome: "Check the ledger", activity: "running" };
+  const selected = { kind: "task" as const, id: item.id, goal: item.objective_id, title: item.outcome };
+  let linked = true;
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {},
+    data: op === "listHyperTasks" ? { items: [item] }
+      : op === "getHyperTask" ? linked ? { ...item, workspace_id: "w", session_id: "old" }
+        : { ...item, activity: "session_unavailable" }
+      : { items: [] },
+  }));
+  const view = (open: boolean) => <PreferencesProvider><ClientTestContext value={context}>
+    <WorkspaceActivity conversation="chat" objective="release" epoch="epoch" enabled
+      selected={open ? selected : null} select={() => {}} />
+  </ClientTestContext></PreferencesProvider>;
+  const screenView = render(view(true));
+  await screen.findByRole("button", { name: "Open workspace conversation" });
+  screenView.rerender(view(false));
+  linked = false;
+  bridge.request.mockClear();
+  screenView.rerender(view(true));
+  expect(screen.queryByRole("button", { name: "Open workspace conversation" })).toBeNull();
+  await screen.findByRole("heading", { name: item.outcome });
+  expect(bridge.request.mock.calls.filter(([op]) => op === "getHyperTask")).toHaveLength(1);
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTaskInstructions")).toBe(false);
+});
+
+it("never reads instructions for a mismatched activity detail response", async () => {
+  const context = clientContext();
+  const selected = { kind: "task" as const, id: "ledger", goal: "release", title: "Check the ledger" };
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {},
+    data: op === "getHyperTask" ? { id: "ledger", objective_id: "other", workspace_id: "w", session_id: "old" }
+      : { items: [] },
+  }));
+  await act(async () => {
+    render(<PreferencesProvider><ClientTestContext value={context}>
+      <WorkspaceActivity conversation="chat" objective="release" epoch="epoch" enabled
+        selected={selected} select={() => {}} />
+    </ClientTestContext></PreferencesProvider>);
+  });
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperTask")).toBe(true);
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTaskInstructions")).toBe(false);
+  expect(screen.getByRole("alert")).toBeTruthy();
+});
+
 it("updates an open work item when an unrelated ordinary run takes the last slot", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext();
