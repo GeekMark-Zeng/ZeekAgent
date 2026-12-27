@@ -38,7 +38,6 @@ struct Start {
     id: String,
     snapshot: Value,
     roots: BTreeSet<String>,
-    delivery: Option<Value>,
     journal: Option<Journal>,
 }
 
@@ -53,55 +52,22 @@ struct Journal {
     incomplete_chain: bool,
 }
 
-fn delivery(db: &Connection, lease: &Lease) -> Result<Option<Value>> {
-    let task = &lease.configuration["mandate"];
-    if task.is_null() {
-        return Ok(None);
-    }
-    let name: Option<String> = db
-        .prepare_cached(
-            "SELECT w.display_name FROM zeek_hyper_inputs i JOIN zeek_hyper_work_items t
-          ON t.objective_id=i.objective_id AND t.id=?1 AND t.run_id=?2 AND t.session_id=?3
-         JOIN zeek_workspaces w ON w.id=t.workspace_id AND w.id=?4 AND w.deleted_at IS NULL
-         JOIN json_each(i.delivery_json,'$.deliveries') d
-           ON json_extract(d.value,'$.work_item_id')=t.id
-           AND json_extract(d.value,'$.workspace_id')=t.workspace_id
-           AND json_extract(d.value,'$.session_id')=t.session_id
-           AND json_extract(d.value,'$.state')='delivered'
-           AND json_extract(d.value,'$.workspace_name')=w.display_name
-         WHERE i.id=?5 AND i.objective_id=?6 GROUP BY t.id HAVING count(*)=1",
-        )?
-        .query_row(
-            params![
-                task["task_id"].as_str(),
-                lease.run_id,
-                lease.session_id,
-                lease.workspace_id,
-                task["input_id"].as_str(),
-                task["objective_id"].as_str()
-            ],
-            |r| r.get(0),
-        )
-        .optional()?;
-    Ok(name.map(|name| {
-        json!({"name":name,"work_item_id":task["task_id"],
-        "dispatch_receipt":{"state":"delivered","session_bound":true}})
-    }))
+struct Validation {
+    process_id: String,
+    roots: BTreeSet<String>,
 }
 
 impl Start {
     fn select(
         db: &Connection,
         origin: &OriginRequest,
+        scope: &RunScope,
         candidates: BTreeSet<String>,
-        valid: BTreeSet<String>,
+        valid: &BTreeMap<String, Validation>,
     ) -> Result<Option<Self>> {
-        let scope = origin.authorize(db)?.scope;
         let lease = &origin.lease;
         let current = &origin.request.snapshot_id;
-        if !lease.configuration["historical_boundary"].is_null()
-            || !lease.configuration["replay_preview_id"].is_null()
-        {
+        if candidates.is_empty() {
             return Ok(None);
         }
         let policy = delegations::constraints(db, lease)?
@@ -147,13 +113,11 @@ impl Start {
             return Ok(None);
         };
         let snapshot: Value = serde_json::from_str(&raw)?;
-        let registered = delivery(db, lease)?;
-        let journal = Journal::collect(db, &scope, &roots, &valid)?;
+        let journal = Journal::collect(db, scope, &roots, valid, None)?;
         Ok(Some(Self {
             id,
             snapshot,
             roots,
-            delivery: registered,
             journal,
         }))
     }
@@ -194,9 +158,6 @@ impl Start {
         }
         if !absent.is_empty() {
             result["absent_from_capture"] = json!(absent);
-        }
-        if let Some(link) = self.delivery {
-            result["registered_workspace"] = link;
         }
         if empty.len() + absent.len() == self.roots.len()
             && let Some(journal) = self.journal
@@ -329,7 +290,8 @@ impl Journal {
         db: &Connection,
         scope: &RunScope,
         roots: &BTreeSet<String>,
-        valid: &BTreeSet<String>,
+        valid: &BTreeMap<String, Validation>,
+        developer: Option<&str>,
     ) -> Result<Option<Self>> {
         let mut stmt=db.prepare_cached(
             "SELECT o.id,o.generation,o.status,o.snapshot_json,p.native_digest,p.permission_revision,
@@ -341,8 +303,9 @@ impl Journal {
              LEFT JOIN zeek_messages m ON m.attempt_id=t.id AND m.role='tool' AND m.invocation_id=i.id
                AND m.owner_session_id=?2 AND m.status='completed'
              WHERE o.run_id=?1 AND json_extract(o.snapshot_json,'$.normalized_action.tool') IS NOT 'model_request'
+               AND (?3 IS NULL OR json_extract(o.snapshot_json,'$.invocation_id')=?3)
              ORDER BY o.created_at,o.rowid LIMIT 4097")?;
-        let mut rows = stmt.query(params![scope.run_id, scope.session_id])?;
+        let mut rows = stmt.query(params![scope.run_id, scope.session_id, developer])?;
         let mut seen = BTreeSet::new();
         let mut counts = Self {
             readings: Some([0; 3]),
@@ -403,7 +366,13 @@ impl Journal {
                         .files
                         .insert(path.into(), field(result, "digest")?.into());
                 }
-                "run_command" if action["adapter"] == "run_validation" && valid.contains(&id) => {
+                "run_command" if action["adapter"] == "run_validation" => {
+                    if !valid
+                        .get(&id)
+                        .is_some_and(|record| record.roots.is_subset(roots))
+                    {
+                        return Ok(None);
+                    }
                     let cwd = args.get("cwd").unwrap_or(&Value::Null);
                     if cwd.is_null() || cwd == "." {
                         counts.isolated += 1;
@@ -503,10 +472,17 @@ impl Materialized {
         lease: Arc<Lease>,
     ) -> Result<Option<Value>> {
         let plan = self.plan();
+        if !lease.configuration["historical_boundary"].is_null()
+            || !lease.configuration["replay_preview_id"].is_null()
+        {
+            return Ok(None);
+        }
+        let managed = lease.configuration["mandate"].is_object();
         let mut roots = plan
             .changed_paths
             .iter()
-            .filter_map(|path| path.split_once('/').map(|v| v.0.to_owned()))
+            .filter(|path| managed || path.contains('/'))
+            .map(|path| top(path).to_owned())
             .collect::<BTreeSet<_>>();
         for path in plan
             .changed_paths
@@ -517,9 +493,17 @@ impl Materialized {
                 roots.remove(top(path));
             }
         }
-        if roots.is_empty() {
+        if roots.is_empty() && !managed {
             return Ok(None);
         }
+        let directories = plan
+            .changed_paths
+            .iter()
+            .filter_map(|path| path.split_once('/').map(|v| v.0))
+            .filter(|dir| roots.contains(*dir))
+            .map(str::to_owned)
+            .collect();
+        let developer = plan.developer.invocation_id.clone();
         let scope = plan.scope.clone();
         let origin = self.origin(req, lease);
         let valid = self
@@ -530,6 +514,7 @@ impl Materialized {
                 let id = &record.operation_id;
                 record.scope == scope
                     && record.actor == plan.developer
+                    && !record.reconciled
                     && record.successful()
                     && self.facts.authorized.contains(id)
                     && record.environment_digest == plan.snapshot.environment_digest
@@ -551,26 +536,87 @@ impl Materialized {
                                 && inputs.digest() == record.input_digest
                         })
             })
-            .map(|r| r.operation_id.clone())
-            .collect();
-        let (origin, start) = store
+            .map(|r| {
+                (
+                    r.operation_id.clone(),
+                    Validation {
+                        process_id: r.process_id.clone(),
+                        roots: r.input_paths.iter().map(|p| top(p).to_owned()).collect(),
+                    },
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let (origin, start, link, journal, valid) = store
             .read(move |db| {
-                let start = Start::select(db, &origin, roots, valid)?;
-                Ok((origin, start))
+                let scope = origin.authorize(db)?.scope;
+                let start = Start::select(db, &origin, &scope, directories, &valid)?;
+                let link = if managed {
+                    crate::hyper::dispatch_receipt(db, &origin.lease, &developer)?
+                } else {
+                    None
+                };
+                let journal = if link.is_some() && !roots.is_empty() {
+                    Journal::collect(db, &scope, &roots, &valid, Some(&developer))?
+                } else {
+                    None
+                };
+                Ok((origin, start, link, journal, valid))
             })
             .await?;
-        let Some(start) = start else { return Ok(None) };
-        let dir = store.directory().to_owned();
-        let meta = start.snapshot["manifest"].clone();
-        let initial = tokio::task::spawn_blocking(move || resolve::manifest(&dir, &meta))
-            .await
-            .map_err(|_| Error::unavailable())??;
-        let result = start.describe(initial, &plan.snapshot.manifest);
-        if result.is_some() {
-            // Loading a manifest can outlive the invocation or its permission.
-            store
-                .read(move |db| origin.authorize(db).map(|_| ()))
-                .await?;
+        let mut result = if let Some(start) = start {
+            let dir = store.directory().to_owned();
+            let meta = start.snapshot["manifest"].clone();
+            let initial = tokio::task::spawn_blocking(move || resolve::manifest(&dir, &meta))
+                .await
+                .map_err(|_| Error::unavailable())??;
+            let observed = start.describe(initial, &plan.snapshot.manifest);
+            if observed.is_some() || link.is_some() {
+                // Loading a manifest can outlive the invocation or its permission.
+                store
+                    .read(move |db| origin.authorize(db).map(|_| ()))
+                    .await?;
+            }
+            observed
+        } else {
+            None
+        };
+        if let Some(mut link) = link {
+            // The active work order is independent of any initial subdirectory.
+            // A changed top-level file does not imply the workspace was empty.
+            if let Some(journal) = journal
+                && !journal.incomplete_chain
+                && journal.files.iter().all(|(p, hash)| {
+                    plan.readable.contains(p)
+                        && plan
+                            .snapshot
+                            .manifest
+                            .files
+                            .get(p)
+                            .is_some_and(|f| &f.digest == hash)
+                })
+                && journal.validations == valid.len()
+            {
+                let mut operations = json!({
+                    "file_edits":journal.edits,
+                    "snapshot_validations":journal.validations,
+                    "scope":concat!(
+                        "All recorded developer file edits and validations were bound to this registered workspace ",
+                        "and its working copy. This excludes other runs and unobserved activity."
+                    )
+                });
+                // Link only already shareable receipts. Independent authorship
+                // is checked on the actual assertion, never inferred from a link.
+                if valid.len() <= 32
+                    && valid
+                        .values()
+                        .all(|v| self.facts.reusable.contains(&v.process_id))
+                {
+                    operations["validation_process_ids"] =
+                        json!(valid.values().map(|r| &r.process_id).collect::<Vec<_>>());
+                }
+                link["developer_operations"] = operations;
+            }
+            result.get_or_insert_with(|| json!({}))["registered_workspace"] = link;
         }
         Ok(result)
     }
