@@ -36,7 +36,7 @@ pub(super) fn journal_position(
     digest(&Value::String(raw))
 }
 
-fn inflight(db: &Connection, run: &Run) -> Result<bool> {
+pub(super) fn inflight(db: &Connection, run: &Run) -> Result<bool> {
     has_unfinished(db, run, false)
 }
 

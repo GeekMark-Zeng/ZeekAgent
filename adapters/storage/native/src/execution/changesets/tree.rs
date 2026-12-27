@@ -22,7 +22,7 @@ fn parents(path: &str) -> impl Iterator<Item = &str> {
     path.match_indices('/').map(|(i, _)| &path[..i])
 }
 
-fn nodes(manifest: &Value, skip_archived: bool) -> Result<States> {
+pub(in crate::execution) fn nodes(manifest: &Value, skip_archived: bool) -> Result<States> {
     let excluded = |path: &str| {
         skip_archived
             && path

@@ -30,6 +30,7 @@ pub(crate) mod restore;
 pub use replay::{replay_request, replay_source};
 mod runs;
 mod streams;
+mod terminal;
 mod usage;
 #[cfg(windows)]
 mod workspace;
@@ -73,6 +74,7 @@ pub(crate) use runs::{managed_source, owns_receipt};
 pub use streams::{
     Delta, append_delta, append_deltas, complete_assistant, finish_message, publish_message,
 };
+pub use terminal::{continue_request, verify_continuation};
 pub use zeekagent_kernel::{Action, JobLease, Lease, Limits, Outcome, Phase, PhaseState, Status};
 
 use crate::{Call, Error, Result};

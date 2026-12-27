@@ -114,6 +114,11 @@ impl Runs {
     }
 
     async fn run(&self, owner: Arc<Lease>, stop: &Cancellation) -> Result<()> {
+        if owner.run["checkpoint_ref"].is_object()
+            && !execution::verify_continuation(&self.store, &owner, stop).await?
+        {
+            return Ok(());
+        }
         #[cfg(windows)]
         if owner.configuration["workflow"].is_object() {
             return crate::tasks::workflow(self, &self.store, owner, stop).await;

@@ -280,13 +280,24 @@ pub fn replace_debug_checkpoint(
     publish(db, req, run, state)
 }
 
-pub(super) fn publish(db: &Connection, req: &Call, mut run: Run, state: Value) -> Result<Value> {
+pub(super) fn publish(db: &Connection, req: &Call, run: Run, state: Value) -> Result<Value> {
+    publish_recovery(db, req, run, state, Value::Null)
+}
+
+pub(super) fn publish_recovery(
+    db: &Connection,
+    req: &Call,
+    mut run: Run,
+    state: Value,
+    guard: Value,
+) -> Result<Value> {
     let previous = read(db, &run, false)?;
     let revision = super::change_record::pin(db, &run)?;
     let verification = crate::verification::checkpoint(db, &run.id)?;
     let journal = super::recovery::watermark(db, &run)?;
     let authority = super::permission_revision(db, &run.session)?;
     if let Some(latest) = &previous
+        && latest["terminal_boundary"] == guard
         && latest["generation"] == run.generation
         && latest["state"] == state
         && latest["verification"] == verification
@@ -330,6 +341,9 @@ pub(super) fn publish(db: &Connection, req: &Call, mut run: Run, state: Value) -
     });
     record["state"] = state;
     record["verification"] = verification;
+    if !guard.is_null() {
+        record["terminal_boundary"] = guard;
+    }
     let hash = digest(&record)?;
     db.execute(
         "INSERT INTO zeek_run_checkpoints(checkpoint_id,run_id,generation,thread_id,parent_id,config_digest,

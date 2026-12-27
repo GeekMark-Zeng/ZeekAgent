@@ -3,14 +3,16 @@
 use super::*;
 use crate::{
     Error, effects,
-    execution::{permission_revision, runs::Run},
+    execution::{Lease, permission_revision, runs::Run},
 };
 use zeekagent_models::client::Cancellation;
 
 #[derive(Clone)]
 pub(crate) enum Source {
     Job(Box<JobLease>),
+    Claimed(Box<Lease>),
     Replay {
+        continuation: bool,
         run: String,
         version: i64,
         generation: i64,
@@ -31,11 +33,34 @@ pub(crate) struct Review {
     pub(crate) manifest: Value,
 }
 
+/// A comparison-only read must never store newly observed workspace bytes.
+pub(crate) struct Inspection {
+    capture: Capture,
+    target: CopyTarget,
+    pub(crate) manifest: Value,
+    pub(crate) digest: String,
+}
+
+impl Inspection {
+    pub(crate) fn verify(&self, db: &Connection) -> Result<()> {
+        if self.capture.target(db)? != self.target {
+            return Err(mismatch());
+        }
+        verified_root(&self.target)
+    }
+}
+
 impl Capture {
     pub(crate) fn target(&self, db: &Connection) -> Result<CopyTarget> {
         let mut call = Call::new("review");
         call.epoch = self.epoch.clone();
         let mut current = match &self.source {
+            Source::Claimed(lease) => {
+                let mut target =
+                    capture_target(db, &call, effects::Owner::Run(lease), CaptureStage::Current)?;
+                target.snapshot_id.clone_from(&self.id);
+                target
+            }
             Source::Job(lease) => {
                 let mut target =
                     capture_target(db, &call, effects::Owner::Job(lease), CaptureStage::Current)?;
@@ -50,6 +75,7 @@ impl Capture {
                 target
             }
             Source::Replay {
+                continuation,
                 run,
                 version,
                 generation,
@@ -58,6 +84,9 @@ impl Capture {
             } => {
                 let owner = Run::load(db, run)?;
                 crate::execution::replay::guard(db, &owner)?;
+                if *continuation {
+                    owner.validate_binding(db)?;
+                }
                 owner.check_generation(*generation)?;
                 if owner.version != *version {
                     return Err(mismatch());
@@ -94,7 +123,10 @@ impl Capture {
                     snapshot_id: self.id.clone(),
                     root_path: row.get::<_, String>(0)?.into(),
                     root_identity: identity,
-                    settings: capture_settings(settings::read(db)?["working_copies"].clone())?,
+                    settings: capture_settings(captures::constrained_settings(
+                        db,
+                        continuation.then_some(&owner.config["working_copies"]),
+                    )?)?,
                     permission: PermissionLevel::WorkspaceReadonly,
                     permission_revision: permission_revision(db, &owner.session)?,
                     execution_mode: row.get(2)?,
@@ -160,13 +192,36 @@ impl Review {
     }
 }
 
-#[cfg(windows)]
 pub(crate) async fn read(store: &Store, capture: Capture, stop: &Cancellation) -> Result<Review> {
+    let (observed, prepared) = scan(store, capture, stop, true).await?;
+    Ok(Review {
+        capture: observed.capture,
+        prepared: prepared.ok_or_else(mismatch)?,
+        manifest: observed.manifest,
+    })
+}
+
+pub(crate) async fn inspect(
+    store: &Store,
+    capture: Capture,
+    stop: &Cancellation,
+) -> Result<Inspection> {
+    Ok(scan(store, capture, stop, false).await?.0)
+}
+
+#[cfg(windows)]
+async fn scan(
+    store: &Store,
+    capture: Capture,
+    stop: &Cancellation,
+    prepare: bool,
+) -> Result<(Inspection, Option<PreparedCopy>)> {
     let view = store.view.clone();
     let commits = store.subscribe();
     let cancellation = zeekagent_processes::StopToken::default();
     let signal = cancellation.clone();
-    let mut worker = tokio::task::spawn_blocking(move || run(view, commits, capture, signal));
+    let mut worker =
+        tokio::task::spawn_blocking(move || run(view, commits, capture, signal, prepare));
     tokio::select! {
         biased;
         _=stop.wait()=>{cancellation.cancel();let _=worker.await;Err(mismatch())}
@@ -180,7 +235,8 @@ fn run(
     commits: crate::CommitSignal,
     capture: Capture,
     stop: zeekagent_processes::StopToken,
-) -> Result<Review> {
+    prepare: bool,
+) -> Result<(Inspection, Option<PreparedCopy>)> {
     use std::{io, time::SystemTime};
     use zeekagent_processes::{Authority, Binding, Decision, FileScope, HardLimit, Worktree};
     let runtime = tokio::runtime::Handle::current();
@@ -207,6 +263,7 @@ fn run(
         .timeout;
     let generation = match &capture.source {
         Source::Job(lease) => lease.attempt,
+        Source::Claimed(lease) => lease.generation,
         Source::Replay { generation, .. } => *generation,
     };
     let auth = Authority {
@@ -260,7 +317,21 @@ fn run(
         return Err(mismatch());
     }
     let manifest = serde_json::to_value(frozen.manifest())?;
-    let mut sink = prepare_view(&view, original, manifest.clone(), frozen.digest())?;
+    let observed = Inspection {
+        capture,
+        target: original,
+        manifest,
+        digest: frozen.digest().to_owned(),
+    };
+    if !prepare {
+        return Ok((observed, None));
+    }
+    let mut sink = prepare_view(
+        &view,
+        observed.target.clone(),
+        observed.manifest.clone(),
+        frozen.digest(),
+    )?;
     frozen
         .visit_files(&auth.binding, |entry, bytes| {
             if stop.is_cancelled() {
@@ -269,18 +340,15 @@ fn run(
             sink.file(&entry.path, bytes).map_err(io::Error::other)
         })
         .map_err(|_| mismatch())?;
-    Ok(Review {
-        capture,
-        prepared: sink.finish()?,
-        manifest,
-    })
+    Ok((observed, Some(sink.finish()?)))
 }
 
 #[cfg(not(windows))]
-pub(crate) async fn read(
+async fn scan(
     _store: &Store,
     _capture: Capture,
     _stop: &Cancellation,
-) -> Result<Review> {
+    _prepare: bool,
+) -> Result<(Inspection, Option<PreparedCopy>)> {
     Err(Error::unavailable())
 }

@@ -7,6 +7,37 @@ use zeekagent_tools::Invalid;
 fn cursor() -> Cursor {
     Cursor::start("run", 1, "actor", false).unwrap()
 }
+
+#[test]
+fn a_rejected_request_consumes_only_its_own_identity_and_never_skips_a_pending_tool() {
+    let mut execution = Cursor::start("run", 1, "actor", true).unwrap();
+    let mut saved = execution.checkpoint().unwrap();
+    let rejected = execution.model_key();
+    assert_eq!(
+        execution.skip_rejected_request("other"),
+        Err(Error::Invalid)
+    );
+    execution.skip_rejected_request(&rejected).unwrap();
+    saved["cycle"] = json!(1);
+    assert_eq!(execution.checkpoint().unwrap(), saved);
+    assert_eq!(
+        execution.skip_rejected_request(&rejected),
+        Err(Error::Invalid)
+    );
+    execution
+        .accepted(
+            &response(vec![call("read", json!({"path":"a.txt"}))]),
+            "reply",
+        )
+        .unwrap();
+    let proposal = execution.checkpoint().unwrap();
+    assert_eq!(
+        execution.skip_rejected_request(&execution.model_key()),
+        Err(Error::Invalid)
+    );
+    assert_eq!(execution.checkpoint().unwrap(), proposal);
+}
+
 fn call(name: &str, args: Value) -> ToolCall {
     ToolCall {
         call_id: "call1".into(),

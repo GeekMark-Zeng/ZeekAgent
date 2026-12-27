@@ -362,6 +362,9 @@ async fn invoke(
         {
             return zeekagent_storage::execution::replay_request(&app.store, call, key).await;
         }
+        if call.operation == "resumeRun" && call.body["action"] == "continue" {
+            return zeekagent_storage::execution::continue_request(&app.store, call, key).await;
+        }
         let (call, key) = if matches!(
             call.operation.as_str(),
             "createSessionFromMessage" | "createTurn" | "retryTurn"

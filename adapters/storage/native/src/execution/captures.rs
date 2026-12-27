@@ -99,6 +99,33 @@ fn bind_stage(
     Ok(())
 }
 
+pub(super) fn constrained_settings(db: &Connection, issued: Option<&Value>) -> Result<Value> {
+    let mut selected = settings::read(db)?["working_copies"].clone();
+    if let Some(issued) = issued {
+        for name in [
+            "max_file_bytes",
+            "max_files",
+            "max_total_bytes",
+            "prepare_timeout_seconds",
+            "capture_attempts",
+        ] {
+            selected[name] = json!(super::limit(&selected, name)?.min(super::limit(issued, name)?));
+        }
+        let exclude = selected["exclude"].as_array_mut().ok_or_else(mismatch)?;
+        for pattern in issued["exclude"].as_array().ok_or_else(mismatch)? {
+            if !exclude.contains(pattern) {
+                exclude.push(pattern.clone());
+            }
+        }
+        let include = issued["include"].as_array().ok_or_else(mismatch)?;
+        selected["include"]
+            .as_array_mut()
+            .ok_or_else(mismatch)?
+            .retain(|entry| include.contains(entry));
+    }
+    Ok(selected)
+}
+
 pub fn capture_target(
     db: &Connection,
     req: &Call,
@@ -169,30 +196,13 @@ pub fn capture_target(
         owner.job()
     ])?;
     let row = rows.next()?.ok_or_else(mismatch)?;
-    let mut selected = settings::read(db)?["working_copies"].clone();
-    if let Owner::Run(lease) = owner {
-        let issued = &lease.configuration["working_copies"];
-        for name in [
-            "max_file_bytes",
-            "max_files",
-            "max_total_bytes",
-            "prepare_timeout_seconds",
-            "capture_attempts",
-        ] {
-            selected[name] = json!(super::limit(&selected, name)?.min(super::limit(issued, name)?));
-        }
-        let exclude = selected["exclude"].as_array_mut().ok_or_else(mismatch)?;
-        for pattern in issued["exclude"].as_array().ok_or_else(mismatch)? {
-            if !exclude.contains(pattern) {
-                exclude.push(pattern.clone());
-            }
-        }
-        let include = issued["include"].as_array().ok_or_else(mismatch)?;
-        selected["include"]
-            .as_array_mut()
-            .ok_or_else(mismatch)?
-            .retain(|entry| include.contains(entry));
-    }
+    let selected = constrained_settings(
+        db,
+        match owner {
+            Owner::Run(lease) => Some(&lease.configuration["working_copies"]),
+            _ => None,
+        },
+    )?;
     let mut target = CopyTarget {
         workspace_id: row.get(0)?,
         session_id: row.get(1)?,

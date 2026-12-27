@@ -486,6 +486,7 @@ fn plan(db: &Connection, req: &Call) -> Result<Plan> {
             epoch: req.epoch.clone(),
             id: new_id("snapshot"),
             source: review::Source::Replay {
+                continuation: false,
                 run: run.id.clone(),
                 version: run.version,
                 generation: run.generation,

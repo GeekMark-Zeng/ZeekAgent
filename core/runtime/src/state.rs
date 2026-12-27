@@ -406,6 +406,16 @@ impl Cursor {
     pub fn model_key(&self) -> String {
         format!("model/{}/{}/{}", self.generation, self.actor, self.cycle)
     }
+    /// Consume only the request identity of a confirmed provider rejection.
+    /// The caller proves the receipt, journal and explicit user continuation.
+    /// This is not a model response: retain the review, context and pending hints.
+    pub fn skip_rejected_request(&mut self, key: &str) -> Result<(), Error> {
+        if self.step != Step::Model || !self.expected.is_empty() || key != self.model_key() {
+            return Err(Error::Invalid);
+        }
+        self.cycle = self.cycle.checked_add(1).ok_or(Error::Invalid)?;
+        Ok(())
+    }
     pub fn tool_key(&self) -> String {
         format!(
             "tool/{}/{}/{}/{}",

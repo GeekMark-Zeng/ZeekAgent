@@ -430,6 +430,59 @@ impl Run {
         if previous != plan.status {
             zeekagent_kernel::validate(previous, plan.status).map_err(refusal)?;
         }
+        self.persist_transition(db, req, plan, worker, reason)
+    }
+
+    /// Only the explicit, separately verified checkpoint path can revisit a
+    /// failed or cancelled execution. Normal worker transitions remain terminal.
+    pub(super) fn reopen(
+        &mut self,
+        db: &Connection,
+        req: &Call,
+        _proof: super::terminal::Permit,
+    ) -> Result<()> {
+        if !matches!(self.status, Status::Cancelled | Status::Failed)
+            || self.slot
+            || self.worker.is_some()
+        {
+            return Err(refusal(Rejected::InvalidContinuation));
+        }
+        if db.execute(
+            "UPDATE zeek_development_executions SET status='queued'
+             WHERE run_id=? AND development_id=? AND epoch=? AND status='settled'",
+            params![
+                self.id,
+                field(&self.config, "development_id")?,
+                self.config["development_epoch"].as_i64()
+            ],
+        )? != 1
+        {
+            return Err(conflict("The development permit has changed."));
+        }
+        self.activate(db, req)?;
+        self.persist_transition(
+            db,
+            req,
+            Decision {
+                status: Status::RecoveryRequired,
+                owns_session: true,
+                owns_worker: false,
+                awaiting_children: false,
+            },
+            None,
+            Some("Explicit continuation approved. Waiting for the original execution slot."),
+        )
+    }
+
+    fn persist_transition(
+        &mut self,
+        db: &Connection,
+        req: &Call,
+        plan: Decision,
+        worker: Option<String>,
+        reason: Option<&str>,
+    ) -> Result<()> {
+        let previous = self.status;
         if plan.owns_session != self.slot {
             let before = self.slot.then_some(&self.id);
             let after = plan.owns_session.then_some(&self.id);
@@ -487,7 +540,10 @@ impl Run {
                 crate::memory::extract_completed(db, req, &self.id)?;
             }
         }
-        if !self.snapshot["execution_limit"].is_null() && previous != self.status {
+        if !self.snapshot["execution_limit"].is_null()
+            && previous != self.status
+            && !previous.terminal()
+        {
             crate::hyper::transition(db, req, &self.snapshot, &self.config)?;
         }
         self.event(
