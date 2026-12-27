@@ -32,6 +32,7 @@ import { ThemeSettings } from "./ThemeSettings";
 import { userSettingsTarget, type SettingsTarget } from "./SettingsScope";
 import { WorkspaceScopedSettings } from "./WorkspaceScopedSettings";
 import { CoordinationAvailability } from "./CoordinationAvailability";
+import { FactoryReset } from "./FactoryReset";
 
 interface SettingsPageProps {
   theme: ThemePreference;
@@ -220,6 +221,7 @@ function SettingsContents({
                   Manage connection
                 </Button>
               </div>
+              <FactoryReset managed={client.connected && client.serviceConnection?.mode === "managed"} />
             </section>
           </div>
         ) : tab === "Providers & models" ? (

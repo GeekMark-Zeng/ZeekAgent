@@ -123,6 +123,7 @@ ipcRenderer.on("studio:resized", () => {
   for (const callback of resized) callback();
 });
 const bridge: DesktopBridge = {
+  reviewFactoryReset: (language) => ipcRenderer.invoke("studio:review-factory-reset", language),
   browsing: {
     request: (request) => call("browsing", crypto.randomUUID(), { request }),
     onChanged: (callback) => {

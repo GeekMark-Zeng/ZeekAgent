@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Protect and recover data
@@ -13,6 +13,23 @@ reviewed: 2026-12-26
 | Recover project files | Check Git, task changes and project backups. Restoring the service database cannot undo external actions. |
 | Move from the legacy service to Rust | Import, review and switch to a separate profile below. Studio never migrates on startup. |
 | Already using the native service | See [Back up and restore a native profile](#back-up-and-restore-a-native-profile). |
+
+## Reset Studio on Windows
+
+Use **Settings → General → Local service → Factory reset** while connected to the built-in service. Finish running tasks and save any exports outside Studio storage. Resetting a profile permanently removes its history and local recovery options. A database backup alone may be unusable without its credential keys.
+
+1. Choose **Review reset**, type `RESET` and select **Exit and review**. Studio closes its browser, service and database. No data has been erased at this point.
+2. Check the path and counts in the separate Windows dialog. **No** is the default. Choose **Yes** only for the intended profile. Do not launch another instance during maintenance.
+3. Wait for the success message, then open Studio again with the same profile. Register your projects and configure model connections again.
+
+| Scope | Result |
+| --- | --- |
+| Active profile | Clears the local database, sessions, attachments, checkpoints, workspace registrations, encrypted credentials, managed logs, browser state and preferences. |
+| Migrated database | Checks the independent receipt and completes observation through the bundled migration tool before retiring both databases. Automatic rollback ends. |
+| Backups and keys | Removes identified automatic upgrade and cutover backups. Only matching Windows vault entries for an unshared default profile are eligible. Isolated profiles keep potentially shared system keys. A second installation sharing the data home keeps shared connection settings. |
+| Outside this profile | Preserves project files, programs, external services, other profiles, manual exports and unrecognized backups. Deleting a saved connection does not revoke a provider key. |
+
+If the review detects a busy service, outstanding SQLite journal, overlapping project, link or unverifiable migration, stop and resolve it first. Keep program reservations, original receipts and any remaining `.studio-reset-*` folders if cleanup was interrupted. A partial cleanup message means some files or keys may remain. Do not assume that closing the window completed a reset.
 
 ## Identify the physical data directory
 

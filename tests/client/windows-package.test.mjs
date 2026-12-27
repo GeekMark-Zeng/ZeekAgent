@@ -32,8 +32,9 @@ test("packaged service programs have no dependency on a developer runtime", { sk
   ], options).split(/\r?\n/).find((name) => name && existsSync(name));
   assert.ok(tool, "Install the Windows x64 MSVC build tools to inspect the shipped binaries.");
   const imports = [];
-  for (const name of [...nativePrograms, "wxc-exec.exe", "browser_sdk/node.exe"]) {
-    const output = execFileSync(tool, ["/nologo", "/dependents", join(resources, "core-runtime", name)], options);
+  const bundled = [...nativePrograms, "wxc-exec.exe", "browser_sdk/node.exe"].map(name => join("core-runtime", name));
+  for (const name of [...bundled, "studio-maintenance.exe"]) {
+    const output = execFileSync(tool, ["/nologo", "/dependents", join(resources, name)], options);
     assert.match(output, /kernel32\.dll/i, name);
     for (const dll of output.match(/^\s*(?:vcruntime|msvcp\d|msvcr\d|concrt|python|node)\S*\.dll\s*$/gim) ?? [])
       imports.push([name, dll.trim()]);
@@ -86,6 +87,9 @@ test("the packaged main process, preload and renderer use the approved archive i
     trusted,
   );
   assert.ok(verifyRuntime(core, trusted.sourceHash));
+  const maintenance = readFileSync(join(resources, "studio-maintenance.exe"));
+  const digest = createHash("sha256").update(maintenance).digest("hex");
+  assert.ok(extractFile(app, "dist-desktop/main.cjs").includes(digest));
   assert.ok(!existsSync(join(core, "python.exe")));
   assert.ok(existsSync(join(resources, "THIRD_PARTY_NOTICES.txt")));
 });

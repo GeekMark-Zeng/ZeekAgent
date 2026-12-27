@@ -45,6 +45,7 @@ export interface DesktopWindow {
   onResized(callback: () => void): Promise<() => void>;
 }
 export interface DesktopBridge {
+  reviewFactoryReset?(language: "en" | "zh-CN"): Promise<void>;
   readonly browsing?: {
     request(request: BrowserTabRequest): Promise<BrowserTabsState>;
     onChanged(callback: (state: BrowserTabsState) => void): () => void;

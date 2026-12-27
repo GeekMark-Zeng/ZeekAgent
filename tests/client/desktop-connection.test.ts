@@ -110,14 +110,29 @@ function fixture(
     false,
     "",
   );
-  host.install();
+  const review = vi.fn();
+  host.install(review);
   const invoke = (method: string, args: object, id = randomUUID()) =>
     probe.handlers.get("studio:call")!(
       { sender: contents, senderFrame: frame },
       { version: 1, id, method, args },
     );
-  return { invoke, key, local, dataDir, host, manager };
+  return { invoke, key, local, dataDir, host, manager, review, contents, frame };
 }
+
+it("rejects maintenance IPC from a different frame", async () => {
+  const { contents, frame, review } = fixture();
+  const open = probe.handlers.get("studio:review-factory-reset")!;
+  await expect(open({ sender: contents, senderFrame: { ...frame } }, "en")).rejects.toThrow();
+  expect(review).not.toHaveBeenCalled();
+});
+
+it("does not accept renderer-selected reset paths", async () => {
+  const { contents, frame, review } = fixture();
+  const open = probe.handlers.get("studio:review-factory-reset")!;
+  await expect(open({ sender: contents, senderFrame: frame }, "en", "custom")).rejects.toThrow();
+  expect(review).not.toHaveBeenCalled();
+});
 
 it.each(["drain", "connect", "attach"] as const)(
   "settles a closing desktop without publishing a connection interrupted during %s",

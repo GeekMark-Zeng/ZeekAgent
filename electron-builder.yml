@@ -17,6 +17,8 @@ fileOptions:
     - '!**/*.map'
     - '!node_modules/**'
   extraResources:
+    - from: desktop-resources/studio-maintenance.exe
+      to: studio-maintenance.exe
     - from: desktop-resources/THIRD_PARTY_NOTICES.txt
       to: THIRD_PARTY_NOTICES.txt
     - from: desktop-resources/core-runtime

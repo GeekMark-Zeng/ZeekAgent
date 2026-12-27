@@ -78,6 +78,7 @@ async function start() {
     desktop = child;
     if (debug) console.log("Starting Studio renderer debugger on port 9222");
     let reopen = false;
+    let maintenance;
     let requested = false;
     child.on("message", (message) => {
       if (!built && !closing && message === "studio:vite" && !requested) {
@@ -85,9 +86,20 @@ async function start() {
         void startRenderer(child);
       }
       if (message === "studio:reopen") reopen = true;
+      if (message === "studio:maintenance:en" || message === "studio:maintenance:zh-CN")
+        maintenance = message.slice("studio:maintenance:".length);
     });
     const [code] = await once(child, "exit");
     process.exitCode = code ?? 1;
+    if (code === 0 && !closing && maintenance) {
+      const directory = join(root, "desktop-resources");
+      const review = spawn(join(directory, "studio-maintenance.exe"), [
+        "development", maintenance, String(child.pid),
+      ], { cwd: directory, env: environment, stdio: "ignore" });
+      const [result] = await once(review, "exit");
+      process.exitCode = result ?? 1;
+      break;
+    }
     if (code !== 0 || !reopen) break;
   }
 }

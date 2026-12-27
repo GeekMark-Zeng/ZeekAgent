@@ -49,6 +49,8 @@ const pageTerms: Partial<Record<SettingsCategory, string[]>> = {
     "Local service",
     "CoreService connection",
     "Manage connection",
+    "Factory reset",
+    "Review reset",
   ],
   Workspace: [
     "Workspaces",

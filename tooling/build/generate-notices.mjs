@@ -1,5 +1,6 @@
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
 const root = resolve(import.meta.dirname, "../..");
 const lock = JSON.parse(await readFile(resolve(root, "package-lock.json"), "utf8"));
 const sections = ["ZeekAgent Studio third-party notices", "Generated from the locked production dependencies. Electron, Rust, Microsoft eXecution Container and Node notices are included alongside the respective binaries."];
@@ -12,6 +13,21 @@ for (const [location, entry] of Object.entries(lock.packages).sort(([a], [b]) =>
   for (const file of files) {
     const content = await readFile(resolve(directory, file), "utf8").catch(() => "");
     if (content) sections.push(`${file}\n${content}`);
+  }
+}
+if (process.platform === "win32") {
+  const metadata = JSON.parse(execFileSync("cargo", [
+    "metadata", "--locked", "--format-version", "1", "--filter-platform", "x86_64-pc-windows-msvc",
+    "--manifest-path", resolve(root, "apps/desktop/maintenance/Cargo.toml"),
+  ], { encoding: "utf8", windowsHide: true, maxBuffer: 8 * 1024 * 1024 }));
+  sections.push("Studio maintenance dependencies");
+  for (const pkg of metadata.packages.filter(pkg => pkg.source)) {
+    sections.push(`\n${pkg.name}@${pkg.version}\nLicense: ${pkg.license}`);
+    const directory = dirname(pkg.manifest_path);
+    for (const name of (await readdir(directory)).sort()) {
+      if (/^(licen[sc]e|notice|copyright)/i.test(name))
+        sections.push(await readFile(resolve(directory, name), "utf8"));
+    }
   }
 }
 await mkdir(resolve(root, "desktop-resources"), { recursive: true });

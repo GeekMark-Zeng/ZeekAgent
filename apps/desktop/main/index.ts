@@ -15,6 +15,7 @@ import {
   type StudioWindow,
 } from "./window";
 import { reportStartupFailure } from "./startup-failure";
+import { prepareMaintenance } from "./maintenance";
 
 app.setName("ZeekAgent Studio");
 app.setAppUserModelId("dev.zeekagent.studio");
@@ -47,6 +48,8 @@ let quitting = false;
 let quitReady = false;
 let reopen = false;
 let exitOnly = false;
+let maintenance: (() => Promise<void>) | undefined;
+let reviewing = false;
 const activate = "studio:activate";
 
 function stop() {
@@ -133,6 +136,9 @@ else {
         elapsed_ms: Math.round((performance.now() - started) * 100) / 100,
       });
       await diagnostic.flush();
+      // Destroying the last window can synchronously re-enter app.quit().
+      // Finish the handoff while before-quit still guards the event loop.
+      if (maintenance) await maintenance();
       quitReady = true;
       if (window && !window.isDestroyed()) window.destroy();
       await reopenAfterShutdown();
@@ -269,7 +275,18 @@ else {
         process.env.STUDIO_STATE_IMPORT ||
           join(dirname(paths.userData), "client-state-transfer.json"),
       );
-      host.install();
+      host.install(async (language) => {
+        if (quitting || reviewing || process.env.STUDIO_STATE_IMPORT) throw new Error("Maintenance unavailable.");
+        reviewing = true;
+        try {
+          const launch = await prepareMaintenance(paths, app.isPackaged, language);
+          if (quitting) throw new Error("Studio is closing.");
+          maintenance = launch;
+          stop();
+        } finally {
+          reviewing = false;
+        }
+      });
       main.on("close", (event) => {
         if (!quitReady) {
           event.preventDefault();

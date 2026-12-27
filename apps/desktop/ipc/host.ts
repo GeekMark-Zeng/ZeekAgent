@@ -98,8 +98,15 @@ export class DesktopHost {
     if (this.closing || this.window.isDestroyed())
       throw failure("studio_exiting", "Studio is shutting down.");
   }
-  install() {
+  install(reviewReset?: (language: "en" | "zh-CN") => Promise<void>) {
     this.menus.install();
+    if (reviewReset) ipcMain.handle("studio:review-factory-reset", async (event, language, ...extra) => {
+      this.authorize(event);
+      if ((language !== "en" && language !== "zh-CN") || extra.length || this.connecting)
+        throw failure("invalid_request", "Invalid maintenance request.");
+      this.manager.runtimePaths(this.getClient().endpoint.href);
+      await reviewReset(language);
+    });
     ipcMain.handle("studio:call", async (event, value): Promise<IpcResult> => {
       let call: IpcCall | undefined;
       try {
