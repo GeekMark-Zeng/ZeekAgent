@@ -23,6 +23,8 @@ mod references;
 mod review_submissions;
 #[path = "verifier/source_policy.rs"]
 mod source_policy;
+#[path = "verifier/web_contract.rs"]
+mod web_contract;
 
 const README: &str = "README.md";
 const TEXT: &str = "\u{feff}Header\r\nBookings are final.\r\nReview before closing.\u{2028}Footer.";

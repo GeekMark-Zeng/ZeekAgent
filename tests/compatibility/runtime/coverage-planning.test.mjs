@@ -49,3 +49,16 @@ test("mentioning a database in a chat does not start test planning", async (t) =
   const chat = "What is a relational database? Explain in one sentence.";
   assert.doesNotMatch(await opening(t, "standard", "standard", chat), /input_types|failure_recovery/);
 });
+
+test("rendered checks expose the real control and viewport requirements before development", async (t) => {
+  const plan = await opening(
+    t,
+    "standard",
+    "standard",
+    "Build a web page with keyboard navigation on desktop and touch controls on phones.",
+  );
+  assert.match(plan, /browser_checks/);
+  assert.match(plan, /keyboard.{1,18}desktop/);
+  assert.match(plan, /touch.{1,18}narrow/);
+  assert.doesNotMatch(plan, /input_types/);
+});

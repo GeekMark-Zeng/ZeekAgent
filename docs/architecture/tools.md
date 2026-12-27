@@ -51,7 +51,16 @@ Connecting an MCP server and running a tool are separate decisions. Check the to
 
 [Scenario admission](../../adapters/browser/native/src/scenario.rs) rejects unsupported combinations before launch. WebKit runs in a dedicated Windows sandbox with individually verified runtime files. Page resources come from the authorized frozen inputs. [Evidence validation](../../core/verification/native/src/browser.rs) checks the actual engine and grant. A passing receipt from a different engine cannot satisfy the request.
 
-Use visible labels or accessible names. For a mobile interaction, require a recorded touch action and its resulting state. Compare scrollable width with the actual viewport. Verify recovery after reload against the expected state.
+Use visible labels or accessible names. Compare scrollable width with the actual viewport. [Assigned interaction checks](../../core/verification/native/src/requirements/rendered.rs) preserve the requested input method and screen size.
+
+| Requested result | Evidence on the assigned viewport |
+| --- | --- |
+| Desktop and narrow screens | Use `browser_resize` before testing each width. Desktop starts at 768 CSS px. Narrow ends at 480 CSS px. |
+| Keyboard | Press the key or key sequence and assert the resulting state before any other interaction. A mouse click cannot substitute. |
+| Touch | Use a native tap with a trusted touch receipt and an assertion on the visible result. A narrow window alone does not imply a touchscreen requirement. |
+| Restore a corrupt save | Download a populated backup, damage the stored state, reload and verify protection. Import the original download, verify restoration and check it again after reopening. Keep a viewport-specific sequence together. |
+
+Different requirements can target different devices. Desktop keyboard control and phone touch control need two corresponding demonstrations. A shared requirement for both views needs evidence in both. A rejected invalid import alone does not demonstrate recovery from a damaged save.
 
 Only a successful screenshot step can automatically provide an authorized image to a vision model. A downloaded image requires an explicit artifact read, which rechecks the session, visibility and source. Text-only models retain the reference. A screenshot alone cannot stand in for the recorded action.
 

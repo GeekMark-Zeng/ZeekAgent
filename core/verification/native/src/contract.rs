@@ -229,6 +229,9 @@ pub enum Strategy {
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Behavior,
+    /// Internal checks derived from a rendered deliverable and its assigned text.
+    Rendered,
+    Keyboard,
     Touch,
     Navigation,
     Editing,

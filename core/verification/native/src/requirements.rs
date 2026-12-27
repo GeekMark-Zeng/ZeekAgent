@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 mod observed;
+mod rendered;
 mod retries;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -254,6 +255,7 @@ impl Requirements {
         if data {
             self.data_coverage(strategy, rendered);
         }
+        rendered::protect(self, rendered)?;
         let backup = self.criteria.iter().any(|c| c.kind == Kind::BackupRestore);
         if rendered && (backup || data && self.criteria.iter().any(|c| c.persistent)) {
             self.require("saved_backup_recovery","Export populated data, corrupt the stored JSON, reload and prove unreadable bytes are protected. Import the exact backup and verify recovery immediately and after reopening.",true,!backup);
@@ -434,6 +436,9 @@ static INSPECTION: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn execution_requested(text: &str) -> bool {
+    if rendered::explicit_browser_run(text) {
+        return true;
+    }
     if !EXECUTION.is_match(text) {
         return false;
     }

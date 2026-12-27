@@ -30,7 +30,12 @@ fn requires_launch(plan: &Plan) -> bool {
             rule.viewport != Viewport::Any
                 || matches!(
                     rule.kind,
-                    Kind::Navigation | Kind::Appearance | Kind::Touch | Kind::BackupRestore
+                    Kind::Navigation
+                        | Kind::Appearance
+                        | Kind::Touch
+                        | Kind::BackupRestore
+                        | Kind::Rendered
+                        | Kind::Keyboard
                 )
         })
         && !plan.original.values().any(|text| {

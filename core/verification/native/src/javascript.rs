@@ -12,6 +12,54 @@ pub(super) fn script(path: &str) -> bool {
     matches!(path.rsplit_once('.'), Some((_, "js" | "cjs" | "mjs")))
 }
 
+/// Count only a direct observation in the returned expression of a page
+/// probe. Comments, quoted selectors and earlier discarded reads do not count.
+pub(super) fn observes_document(function: &str) -> bool {
+    if function.len() > 16 * 1024 || !function.contains("document") {
+        return false;
+    }
+    parse(&format!("({function})"), |s| {
+        let expression = only(s.nodes[0])?;
+        let probe = unwrap(only(expression)?)?;
+        if !matches!(probe.kind(), "arrow_function" | "function_expression")
+            || children(field(probe, "parameters")?).next().is_some()
+            || field(probe, "name").is_some()
+        {
+            return None;
+        }
+        let mut body = field(probe, "body")?;
+        if body.kind() == "statement_block" {
+            let statement = only(body)?;
+            if statement.kind() != "return_statement" {
+                return None;
+            }
+            body = only(statement)?;
+        }
+        let mut read = false;
+        for node in s
+            .nodes
+            .iter()
+            .filter(|n| body.start_byte() <= n.start_byte() && n.end_byte() <= body.end_byte())
+        {
+            match node.kind() {
+                "function_expression"
+                | "arrow_function"
+                | "sequence_expression"
+                | "assignment_expression"
+                | "augmented_assignment_expression"
+                | "update_expression" => return None,
+                "member_expression" | "subscript_expression" => {
+                    let object = field(*node, "object")?;
+                    read |= object.kind() == "identifier" && s.value(object) == "document";
+                }
+                _ => {}
+            }
+        }
+        read.then_some(())
+    })
+    .is_some()
+}
+
 pub(super) fn parse<T>(text: &str, inspect: impl FnOnce(Source<'_>) -> Option<T>) -> Option<T> {
     if text.len() > 256 * 1024 || text.contains('\0') {
         return None;

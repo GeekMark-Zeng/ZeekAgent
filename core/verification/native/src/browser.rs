@@ -380,6 +380,35 @@ impl<'a> BrowserProof<'a> {
                 .is_some_and(|i| self.taps.contains(&i))
     }
 
+    // Only an observation after a genuine key dispatch can demonstrate the
+    // keyboard path. A click, page script, reload or resize severs that link.
+    fn keyed(&self, index: usize, viewport: Viewport) -> bool {
+        let check = &self.calls[index];
+        let Some(step) = self.calls[..index]
+            .iter()
+            .rposition(|call| !passive(tool(call)) || tool(call) == "browser_verify_expression")
+        else {
+            return false;
+        };
+        let key = &self.calls[step];
+        let valid = |v: &Value| v.as_str().is_some_and(|s| !s.trim().is_empty());
+        let pressed = self.in_view(step, viewport)
+            && match tool(key) {
+                "browser_press_key" => valid(&key["arguments"]["key"]),
+                "browser_press_keys" => key["arguments"]["keys"]
+                    .as_array()
+                    .is_some_and(|values| !values.is_empty() && values.iter().all(valid)),
+                _ => false,
+            };
+        pressed
+            && (visible(tool(check))
+                || tool(check) == "browser_verify_expression"
+                    && check["arguments"].get("expected").is_some()
+                    && check["arguments"]["function"]
+                        .as_str()
+                        .is_some_and(crate::javascript::observes_document))
+    }
+
     fn in_view(&self, index: usize, viewport: Viewport) -> bool {
         match viewport {
             Viewport::Any => true,
@@ -430,19 +459,20 @@ impl<'a> BrowserProof<'a> {
         }
         let eligible = |idx| self.in_view(idx, criterion.viewport);
         if criterion.kind == Kind::BackupRestore {
-            return self.recovery(cited);
+            return self.recovery_at(cited, criterion.viewport);
         }
         let pairs = self.reload_pairs(cited);
         let persistent = criterion.persistent
             && matches!(
                 criterion.kind,
-                Kind::Behavior | Kind::Touch | Kind::Transaction
+                Kind::Behavior | Kind::Touch | Kind::Transaction | Kind::Rendered | Kind::Keyboard
             );
         if persistent {
             return pairs.iter().any(|&(first, last)| {
                 eligible(first)
                     && eligible(last)
                     && (!touch || self.touched(first))
+                    && (criterion.kind != Kind::Keyboard || self.keyed(first, criterion.viewport))
                     && (criterion.kind != Kind::Transaction
                         || self.calls[self.start(first)..first]
                             .iter()
@@ -466,6 +496,11 @@ impl<'a> BrowserProof<'a> {
             let script =
                 |call: &Value| matches!(tool(call), "browser_evaluate" | "browser_add_init_script");
             match criterion.kind {
+                Kind::Keyboard => {
+                    if self.keyed(idx, criterion.viewport) {
+                        return true;
+                    }
+                }
                 Kind::Navigation => {
                     let last = segment
                         .iter()
@@ -532,6 +567,10 @@ impl<'a> BrowserProof<'a> {
     }
 
     pub fn recovery(&self, cited: &BTreeSet<usize>) -> bool {
+        self.recovery_at(cited, Viewport::Any)
+    }
+
+    fn recovery_at(&self, cited: &BTreeSet<usize>, viewport: Viewport) -> bool {
         if !cited.is_subset(&self.asserted) {
             return false;
         }
@@ -541,6 +580,14 @@ impl<'a> BrowserProof<'a> {
             }
             let key = &fault["arguments"]["key"];
             let download = &fault["arguments"]["download_step"];
+            if viewport != Viewport::Any
+                && (!self.in_view(i, viewport)
+                    || download
+                        .as_u64()
+                        .is_none_or(|d| d < self.start(i) as u64 || d >= i as u64))
+            {
+                continue;
+            }
             enum Phase {
                 Enter,
                 Protect,
@@ -555,6 +602,7 @@ impl<'a> BrowserProof<'a> {
             for (idx, call) in self.calls.iter().enumerate().skip(i + 1) {
                 let args = &call["arguments"];
                 match tool(call) {
+                    "browser_resize" if viewport != Viewport::Any => break,
                     "browser_evaluate"
                     | "browser_add_init_script"
                     | "browser_corrupt_saved_json" => break,

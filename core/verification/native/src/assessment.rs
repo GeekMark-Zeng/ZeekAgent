@@ -493,7 +493,9 @@ impl Evidence<'_, '_> {
             || c.viewport != Viewport::Any
             || matches!(
                 c.kind,
-                Kind::Navigation
+                Kind::Rendered
+                    | Kind::Keyboard
+                    | Kind::Navigation
                     | Kind::Editing
                     | Kind::Transaction
                     | Kind::Appearance

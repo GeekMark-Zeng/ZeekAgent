@@ -95,7 +95,8 @@ pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Optio
         input,
         serde_json::from_value(policy["strategy"].clone())?,
     );
-    if rows.is_empty() || !automatic(&settings::read(db)?) {
+    let browser = super::Requirements::browser_outline(input);
+    if rows.is_empty() && browser.is_empty() || !automatic(&settings::read(db)?) {
         return Ok(None);
     }
     let names = |conditional| {
@@ -105,11 +106,22 @@ pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Optio
             .collect::<Vec<_>>()
     };
     let mut outline = serde_json::json!({
-        "distinct_checks": names(false),
-        "if_applicable": names(true),
-        "unit": "A different named test or browser assertion per applicable behavior. A rerun counts once.",
-        "failure_recovery": "Check preserved state, then a successful change and reopening where applicable."
+        "distinct_checks": names(false), "if_applicable": names(true),
+        "unit": "A different named test or browser assertion per applicable behavior. A rerun counts once."
     });
+    if !browser.is_empty() {
+        outline["browser_checks"] = serde_json::json!(browser);
+        outline["browser_evidence"] = serde_json::json!(concat!(
+            "Use run_browser. Resize before each requested view (desktop >=768, narrow <=480 CSS px). ",
+            "Verify the visible result directly after the requested input. For backup_restore keep download, ",
+            "corruption, protection, original upload, restoration and reload in the same view."
+        ));
+    }
+    if rows.iter().any(|row| row.id == "failure_recovery") {
+        outline["failure_recovery"] = serde_json::json!(
+            "Check preserved state, then a successful change and reopening where applicable."
+        );
+    }
     if rows.iter().any(|row| row.id == "independent_composition") {
         outline["independent_composition"] = serde_json::json!(concat!(
             "In a distinct combination test compare the final state to independently derived expected values. ",
