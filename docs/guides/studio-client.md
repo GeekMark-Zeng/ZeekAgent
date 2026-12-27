@@ -13,6 +13,8 @@ Start [Studio](studio-development.md) and [test a model](providers-and-models.md
 
 ### Choose the task mode
 
+To use one model for a project, open **Settings → Workspace → Model assignments** and check the folder name before saving **Default session model**. This leaves other workspaces unchanged. The coordinator model is chosen separately in HyperAgent.
+
 Select **Sim** for a single agent that decides how to test, repair and finish. Read the final reply for what it actually checked. Choose **Standard** for delegation or formal review. Enabling **Goal** selects Standard for the new task. Turning Goal off before sending restores your draft selection. A follow-up keeps the existing task’s policy and permissions.
 
 ### Read before writing

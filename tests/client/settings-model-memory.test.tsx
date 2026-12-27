@@ -85,6 +85,22 @@ function choose(label: string, option: string) {
   fireEvent.click(screen.getByRole("option", { name: option }));
 }
 
+it("keeps model search usable when a detached window cannot receive the selection", async () => {
+  const { change } = show("models");
+  vi.stubGlobal("zeekDesktop", {
+    menus: { onClosed: () => () => {}, prepare: () => new Promise<void>(() => {}) },
+  });
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Default session model" }));
+    const search = await screen.findByRole("textbox", { name: "Search models" });
+    fireEvent.change(search, { target: { value: "fast" } });
+    fireEvent.click(screen.getByRole("option", { name: "fast · Primary" }));
+    expect(change).toHaveBeenCalledWith({ default_model_ref: "provider-a/fast" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("distinguishes an unset service default from auxiliary model inheritance", () => {
   show("models");
   expect(

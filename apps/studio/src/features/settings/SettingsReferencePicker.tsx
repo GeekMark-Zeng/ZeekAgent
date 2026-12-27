@@ -34,6 +34,7 @@ export function SettingsReferencePicker({
     });
   return (
     <MenuSelect
+      renderInWindow
       label={label}
       value={value}
       options={choices}

@@ -9,6 +9,7 @@ reviewed: 2026-12-27
 
 | Change | Verified behavior |
 | --- | --- |
+| Workspace model selection | Selecting a model in Settings stays in the owning window. The saved override was confirmed for a single test workspace while the global default remained unset. |
 | Model selection | A separate popup could lose the click during activation. Session and coordinator model search now use the same window as the message editor. Verified the selected model in Studio and in the saved session. |
 | Model defaults | Discovery and manual entry share provider-scoped defaults. Tests covered explicit restrictions across integrations, incomplete metadata, private aliases, late discovery results and restoring overrides. Local cache replay needed no edits for 46 general GPT models. |
 | Packaged maintenance | The unpacked Windows app selected the isolated installed profile and preserved it on cancellation. Packaging checks matched the helper digest to the desktop host and verified static MSVC linkage. |
