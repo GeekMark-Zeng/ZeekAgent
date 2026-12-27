@@ -75,6 +75,7 @@ export function CoordinatorModel({
     <div className="hyper-model-control">
       <MenuSelect
         label="Coordination model"
+        renderInWindow
         icon={state.row.model_status === "unavailable" ? "warning" : "cpu"}
         value={reselect ? null : catalogModelRef(providers, selected)}
         options={[

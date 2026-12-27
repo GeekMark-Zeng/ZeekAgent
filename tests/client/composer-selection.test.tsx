@@ -126,6 +126,21 @@ function setup(run: Record<string, unknown> = {}) {
   return { ...view, context, session, mutate };
 }
 
+it("keeps model search in the composer window when an external popup cannot receive input", async () => {
+  setup();
+  const menus = { onClosed: () => () => {}, prepare: async () => { throw Error("Popup unavailable"); } };
+  vi.stubGlobal("zeekDesktop", { menus });
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+    const search = await screen.findByRole("textbox", { name: "Search models" });
+    await waitFor(() => expect(document.activeElement === search).toBe(true));
+    fireEvent.change(search, { target: { value: "code" } });
+    expect(screen.getByRole("option", { name: "code-model" })).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps permissions and the searchable model selector without an agent mode", async () => {
   const { container, mutate } = setup();
   const toolbar = container.querySelector(".composer-toolbar")!;

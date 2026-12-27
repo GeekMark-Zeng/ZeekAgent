@@ -165,6 +165,7 @@ export function ComposerSettings({
   const controls = (
     <MenuSelect
       label="Session model"
+      renderInWindow
       icon="cpu"
       className="model-picker"
       value={modelRef}
