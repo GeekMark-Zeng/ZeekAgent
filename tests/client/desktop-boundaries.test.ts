@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  diagnosticOperation,
   validateCall,
   trustedAppUrl,
   externalUrl,
@@ -44,6 +45,14 @@ const call = (method: string, args = {}) => ({
   id: randomUUID(),
   method,
   args,
+});
+
+it("labels service failures only with a public operation name", () => {
+  const service = (operation: unknown) => call("service", { request: { operation, path: { session_id: "private" } } });
+  expect(diagnosticOperation(service("getSession"))).toBe("getSession");
+  expect(diagnosticOperation(service("private input"))).toBeUndefined();
+  expect(diagnosticOperation(call("sdk", { request: { operation: "getSession" } }))).toBeUndefined();
+  expect(diagnosticOperation(undefined)).toBeUndefined();
 });
 
 it("records a shutdown stage duration while preserving its original failure", async () => {

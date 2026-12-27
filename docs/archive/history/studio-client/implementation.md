@@ -57,5 +57,6 @@ reviewed: 2026-12-27
 | 2026-12-27 · Self-directed workspace replies | Goal selects Standard only for a new draft. The conversation shows the authorized reply excerpt and source link. An execution-only completion has no outstanding formal checklist. The eight affected UI groups passed 165 tests including the live layout case. |
 | 2026-12-27 · Read markers | Matched native notification IDs to visible message anchors without changing the stored identity. After the fix, 88 client checks passed. Reopening the packaged client cleared the visible result only, left two unopened conversations unread and preserved the reply link, changes and 23 checkpoints. |
 | 2026-12-27 · Built-in connection | Distinguished legacy data from paired and unidentified database failures. Exposed the client diagnostic log and clarified the help command. Verified 37 client tests, type checking and the Chinese dialog on an isolated legacy profile. |
+| 2026-12-27 · Request diagnostics | Failure events identify an operation from the public contract without recording request arguments or session IDs. All 41 desktop boundary tests passed. In Studio an optional title job returned 404 while the original conversation and checkpoints remained available. |
 
 See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

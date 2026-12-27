@@ -28,7 +28,7 @@ import {
 } from "../transport/service";
 import { validateIdentity } from "../transport/contract";
 import { ActivityRegistry } from "./activity";
-import { externalUrl, trustedAppUrl, validateCall } from "./validation";
+import { diagnosticOperation, externalUrl, trustedAppUrl, validateCall } from "./validation";
 import { writeVerificationMarkdown } from "./verification-markdown";
 import {
   desktopProtocolVersion,
@@ -101,11 +101,14 @@ export class DesktopHost {
   install() {
     this.menus.install();
     ipcMain.handle("studio:call", async (event, value): Promise<IpcResult> => {
+      let call: IpcCall | undefined;
       try {
         this.authorize(event);
-        return { ok: true, value: await this.call(validateCall(value)) };
+        call = validateCall(value);
+        return { ok: true, value: await this.call(call) };
       } catch (error) {
         this.log.record("desktop_request_failed", {
+          operation: diagnosticOperation(call),
           code: errorDetail(error).code,
         });
         return { ok: false, error: errorDetail(error) };

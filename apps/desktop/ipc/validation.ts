@@ -1,3 +1,4 @@
+import operations from "../../../packages/client-sdk/generated/operations.json";
 import { desktopProtocolVersion, type IpcCall } from "../../../contracts/ipc/bridge";
 import { failure } from "../transport/errors";
 import { validateIdentity } from "../transport/contract";
@@ -19,6 +20,13 @@ const methods: Record<string, readonly string[]> = {
   browser: ["action", "request"],
   browsing: ["request"],
 };
+// Never record renderer-supplied arguments, IDs, URLs or unrecognized operation names.
+export function diagnosticOperation(call: IpcCall | undefined) {
+  if (call?.method !== "service") return undefined;
+  const request = call.args.request as Record<string, unknown> | undefined;
+  return operations.find(({ id }) => id === request?.operation)?.id;
+}
+
 export function validateCall(value: unknown): IpcCall {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw failure("invalid_ipc", "Invalid desktop request.");
