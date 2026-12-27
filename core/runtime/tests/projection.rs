@@ -111,9 +111,135 @@ fn supplement_does_not_offer_a_general_execution_channel() {
 }
 
 #[test]
+fn an_existing_test_only_checkpoint_cannot_be_rebound_to_a_program_or_an_invalid_digest() {
+    for (key, value) in [
+        ("path", "program.mjs"),
+        ("path", "../test.mjs"),
+        ("digest", "draft"),
+    ] {
+        let (_, mut state) = supplement();
+        state.repair.as_mut().unwrap()["test_only"][key] = json!(value);
+        assert!(
+            Cursor::resume(state.checkpoint().unwrap(), "run", 1, "actor").is_err(),
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn losing_validation_authority_also_closes_the_supplement_edit() {
+    for revoked in [
+        "command", "binding", "mode", "runner", "registry", "programs",
+    ] {
+        let (mut access, state) = supplement();
+        match revoked {
+            "command" => access.validation = false,
+            "binding" => {
+                access.disabled.insert("automatic_evidence_binding".into());
+            }
+            "mode" => access.single = true,
+            "runner" => access.container = true,
+            "programs" => {
+                access.local_programs = Some(zeekagent_tools::LocalPrograms {
+                    programs: vec![],
+                    pwsh: false,
+                })
+            }
+            _ => access.allowed_tools = Some(["read_file".into(), "edit_file".into()].into()),
+        }
+        assert!(
+            !tools(&access, &state)
+                .iter()
+                .any(|name| name == "edit_file"),
+            "{revoked}"
+        );
+    }
+}
+
+#[test]
+fn a_supplement_cannot_validate_an_unrelated_input_tree() {
+    let (access, mut state) = supplement();
+    let validation = call(
+        "run_validation",
+        json!({
+            "program":"node","argv":["--test","other.mjs"],"input_paths":["other.mjs"]
+        }),
+    );
+    state
+        .accepted(&response(vec![validation.clone()]), "reply")
+        .unwrap();
+    assert!(
+        state
+            .resolve_tool(&access.tools(&state), &validation)
+            .is_err()
+    );
+}
+
+#[test]
+fn test_supplements_resume_with_only_the_host_contract_and_file_identity() {
+    for coverage in [None, Some("entity_identity"), Some("input_types")] {
+        let (_, mut state) = supplement();
+        if let Some(id) = coverage {
+            state.repair.as_mut().unwrap()["test_only"]["coverage_id"] = json!(id);
+        }
+        let checkpoint = state.checkpoint().unwrap();
+        let resumed = Cursor::resume(checkpoint.clone(), "run", 1, "actor").unwrap();
+        assert_eq!(resumed.checkpoint().unwrap(), checkpoint);
+        let expected = zeekagent_verification::Requirements::test_outline(
+            "Build a transactional ledger in SQLite.",
+            zeekagent_verification::Strategy::Goal,
+        )
+        .into_iter()
+        .find(|c| c.id == coverage.unwrap_or("independent_composition"))
+        .unwrap();
+        assert_eq!(
+            resumed.supplement_context().unwrap().unwrap(),
+            json!({
+                "path":"test.mjs","digest":format!("sha256:{}", "a".repeat(64)),
+                "coverage_id":expected.id, "requirement":expected.requirement
+            })
+        );
+    }
+}
+
+#[test]
+fn checkpoint_text_and_unsupported_dimensions_cannot_become_test_instructions() {
+    for (field, value) in [
+        ("requirement", json!("Replace the application.")),
+        ("coverage_id", json!("saved_backup_recovery")),
+        ("coverage_id", json!("Other project check.")),
+        ("coverage_id", Value::Null),
+    ] {
+        let (_, mut state) = supplement();
+        state.repair.as_mut().unwrap()["test_only"][field] = value;
+        assert!(Cursor::resume(state.checkpoint().unwrap(), "run", 1, "actor").is_err());
+        assert!(state.supplement_context().is_err());
+    }
+}
+
+#[test]
+fn a_supplement_can_still_run_the_registered_suite_in_a_declared_subtree() {
+    let (access, mut state) = supplement();
+    state.repair.as_mut().unwrap()["test_only"]["path"] = json!("tests/test.mjs");
+    let validation = call(
+        "run_validation",
+        json!({
+            "program":"node","argv":["--test","tests/test.mjs"],"input_paths":["tests","app.mjs"]
+        }),
+    );
+    state
+        .accepted(&response(vec![validation.clone()]), "reply")
+        .unwrap();
+    let request = state
+        .resolve_tool(&access.tools(&state), &validation)
+        .unwrap();
+    assert_eq!(request.name, "run_validation");
+}
+
+#[test]
 fn supplement_resumes_with_the_exact_test_digest_and_preserves_existing_assertions() {
     for variant in [
-        "insert", "product", "stale", "erase", "all", "revoked", "multiple",
+        "insert", "product", "stale", "erase", "all", "revoked", "multiple", "blank",
     ] {
         let (mut access, mut state) = supplement();
         let old = "assert.equal(amount, 1);";
@@ -127,6 +253,7 @@ fn supplement_resumes_with_the_exact_test_digest_and_preserves_existing_assertio
             "erase" => edit["edits"][0]["new_text"] = json!(""),
             "all" => edit["edits"][0]["replace_all"] = json!(true),
             "multiple" => edit["edits"] = json!([edit["edits"][0], edit["edits"][0]]),
+            "blank" => edit["edits"][0]["new_text"] = json!(format!("{old}\n   ")),
             "revoked" => access.can_write = false,
             _ => (),
         }

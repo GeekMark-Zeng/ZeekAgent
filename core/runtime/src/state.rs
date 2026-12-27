@@ -186,13 +186,8 @@ impl Cursor {
             return Err(Error::Identity);
         }
         if !data.valid_bindings()
-            || data.test_supplement().is_some_and(|bound| {
-                !data.formal
-                    || data.reviewed.is_none()
-                    || serde_json::from_value::<zeekagent_verification::TestSupplement>(
-                        bound.clone(),
-                    )
-                    .is_err()
+            || data.test_supplement().is_some_and(|_| {
+                !data.formal || data.reviewed.is_none() || data.supplement_target().is_err()
             })
             || data
                 .readiness_entry

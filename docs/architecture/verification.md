@@ -73,13 +73,15 @@ A second independent reviewer can receive [evidence gaps](../../adapters/storage
 
 [The review host](../../apps/server/src/review.rs) keys each action to the input snapshot and decision. Restoring a checkpoint cannot replenish the allowed rounds. A confirmed failure takes precedence over an incomplete reference.
 
-### A missing independent expectation in Goal
+### One missing named check in Goal
 
-Comparing two calculations inside the same product can mask a shared error. For a high-risk sequence, derive the expected records and totals independently and assert those values in a distinct named case.
+Two behaviors can require different assertions. For example, checking that a rejected duplicate leaves the data intact can establish failure recovery. To establish identity separately, a distinct named test can distinguish duplicate entities from legal repeated references. Rerunning the same method supplies no additional assertion.
 
-[One bounded supplement](../../core/verification/native/src/decision.rs) is possible when the first independent reviewer finds this single gap and the submitted process references identify exactly one changed test file with a passing witness. A browser-only requirement, missing original, product failure, unavailable permission, exhausted repair allowance or absence of another reviewer does not qualify.
+The [decision](../../core/verification/native/src/decision.rs) can allow one test addition when the first independent reviewer reports a single blocked, built-in non-browser dimension. A passed item in the same execution must identify exactly one changed, readable test file. Any cited method must match that verified file and process. Conditional dimensions require an explicit matching assertion. Inspection, an unsupported applicability claim, a stale receipt, a product failure or an exhausted repair or review limit cannot authorize this edit.
 
-The service rechecks authorization before reserving the existing repair allowance. The [developer cursor](../../core/runtime/src/shortcuts/mod.rs) carries the test path and exact digest. One insertion can preserve and extend the matching text. File replacement, product edits, shell execution, delegation and external tools remain closed. The test has to execute on current inputs and the next independent reviewer still has to decide. See the [service replay](../../tests/compatibility/runtime/goal-supplement.test.mjs).
+The service rechecks authority and charges the existing repair allowance. The [developer cursor](../../core/runtime/src/shortcuts/mod.rs) binds the path, file digest and coverage key. The host supplies the [canonical requirement](../../core/verification/native/src/requirements.rs) without copying reviewer prose. Earlier checkpoints with only a path and digest still mean an independent combination check. Resuming preserves the original operation key.
+
+The developer can insert lines once while preserving the matched text, then run the affected suite with the test in its input snapshot. File replacement, product edits, shell execution, delegation and extensions remain unavailable. The next read-only reviewer must verify the changed inputs. See the [decision tests](../../core/verification/native/tests/verifier/finalization.rs) and [service replay](../../tests/compatibility/runtime/goal-supplement.test.mjs).
 
 ## Expensive measurements
 

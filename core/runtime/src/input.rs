@@ -120,6 +120,20 @@ impl Access {
         }
         if cursor.test_supplement().is_some() {
             available.retain(|name| super::shortcuts::supplement_tool(name));
+            if self
+                .local_programs
+                .as_ref()
+                .is_some_and(|local| local.programs.is_empty())
+            {
+                available.remove("run_validation");
+            }
+            if self.single
+                || self.container
+                || self.disabled.contains("automatic_evidence_binding")
+                || !available.contains("run_validation")
+            {
+                available.remove("edit_file");
+            }
             // Do not carry extensions, shell tools, aliases or cached selections
             // from general development into a single-file test supplement.
             return zeekagent_standard::surface(available, &cursor.loaded)

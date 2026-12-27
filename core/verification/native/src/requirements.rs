@@ -277,6 +277,19 @@ impl Requirements {
         outline.coverage
     }
 
+    /// Only dimensions owned by the built-in test policy can authorize a
+    /// supplement. Derive the wording from the policy, never a review note.
+    pub(crate) fn test_rule(id: &str) -> Option<&'static Coverage> {
+        static RULES: LazyLock<Vec<Coverage>> = LazyLock::new(|| {
+            let mut defaults = Requirements::default();
+            defaults.data_coverage(Strategy::Goal, false);
+            defaults.coverage
+        });
+        RULES
+            .iter()
+            .find(|rule| rule.id == id && !rule.browser_required)
+    }
+
     fn data_coverage(&mut self, strategy: Strategy, rendered: bool) {
         self.require(
             "input_types",

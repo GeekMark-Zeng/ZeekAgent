@@ -251,7 +251,7 @@ fn verdict(
         frame.cursor.formal = true;
         frame.cursor.reviewed = Some(version);
         if let Some(target) = decision.test_only {
-            // Only a host-selected path and pinned digest cross this boundary.
+            // Only the host's coverage key, test path and pinned digest cross this boundary.
             // The previous reviewer's prose is not a new developer instruction.
             frame.cursor.repair = Some(json!({"test_only":target}));
             return Ok(None);

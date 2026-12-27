@@ -10,7 +10,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use zeekagent_model_api::{ModelProfile, ToolCall};
 use zeekagent_tools::{Invalid, Request, Surface};
-use zeekagent_verification::digest;
+use zeekagent_verification::{Coverage, TestSupplement, digest};
 
 pub(crate) fn supplement_tool(name: &str) -> bool {
     matches!(
@@ -36,10 +36,11 @@ fn supplements_existing_text(edit: &serde_json::Value) -> bool {
     };
     edit["replace_all"] != true
         && !old.trim().is_empty()
-        && (new
-            .strip_prefix(old)
-            .is_some_and(|s| s.starts_with('\n') || s.starts_with("\r\n"))
-            || new.strip_suffix(old).is_some_and(|s| s.ends_with('\n')))
+        && (new.strip_prefix(old).is_some_and(|s| {
+            (s.starts_with('\n') || s.starts_with("\r\n")) && !s.trim().is_empty()
+        }) || new
+            .strip_suffix(old)
+            .is_some_and(|s| s.ends_with('\n') && !s.trim().is_empty()))
 }
 
 #[derive(Default)]
@@ -280,17 +281,56 @@ impl Cursor {
         self.repair.as_ref()?.get("test_only")
     }
 
+    pub(crate) fn supplement_target(
+        &self,
+    ) -> Result<(TestSupplement, &'static Coverage), crate::Error> {
+        let value = self.test_supplement().ok_or(crate::Error::Invalid)?;
+        if value.get("coverage_id").is_some_and(|v| !v.is_string()) {
+            return Err(crate::Error::Invalid);
+        }
+        let target: TestSupplement =
+            serde_json::from_value(value.clone()).map_err(|_| crate::Error::Invalid)?;
+        let policy = target.rule().ok_or(crate::Error::Invalid)?;
+        Ok((target, policy))
+    }
+
+    /// Reconstruct instructions from local policy even on resumption. Never
+    /// read a requirement or a model's explanation from the saved proposal.
+    pub fn supplement_context(&self) -> Result<Option<serde_json::Value>, crate::Error> {
+        if self.test_supplement().is_none() {
+            return Ok(None);
+        }
+        let (target, policy) = self.supplement_target()?;
+        Ok(Some(json!({
+            "coverage_id":policy.id, "requirement":policy.requirement,
+            "path":target.path, "digest":target.digest
+        })))
+    }
+
     pub fn resolve_tool(&self, surface: &Surface, call: &ToolCall) -> Result<Request, Invalid> {
         self.verify(call).map_err(|_| Invalid::Arguments)?;
-        if let Some(target) = self.test_supplement() {
+        if self.test_supplement().is_some() {
+            let (target, _) = self.supplement_target().map_err(|_| Invalid::Unavailable)?;
             let action = surface.resolve(call)?;
             if !supplement_tool(&action.name) {
                 return Err(Invalid::Unavailable);
             }
+            if action.name == "run_validation"
+                && !action.arguments["input_paths"]
+                    .as_array()
+                    .is_some_and(|paths| {
+                        paths
+                            .iter()
+                            .filter_map(serde_json::Value::as_str)
+                            .any(|p| target.covered_by(p))
+                    })
+            {
+                return Err(Invalid::Unavailable);
+            }
             if action.name == "edit_file" {
                 let args = &action.arguments;
-                if args["path"] != target["path"]
-                    || args["expected_digest"] != target["digest"]
+                if args["path"] != target.path
+                    || args["expected_digest"] != target.digest
                     || !args["edits"].as_array().is_some_and(|edits| {
                         edits.len() == 1 && supplements_existing_text(&edits[0])
                     })

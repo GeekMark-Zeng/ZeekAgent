@@ -23,12 +23,7 @@ fn composition_gap() -> (Plan, Facts, Value) {
     facts
         .action_digests
         .insert("op1".into(), facts.processes[0].action_digest());
-    let coverage = Coverage {
-        id: "independent_composition".into(),
-        requirement: "Calculate the expected state independently.".into(),
-        browser_required: false,
-        inspection_allowed: false,
-    };
+    let coverage = coverage_rule("independent_composition");
     report["status"] = json!("blocked");
     report["acceptance_items"]
         .as_array_mut()
@@ -40,6 +35,204 @@ fn composition_gap() -> (Plan, Facts, Value) {
         }));
     plan.coverage.push(coverage);
     (plan, facts, report)
+}
+
+fn coverage_rule(id: &str) -> Coverage {
+    Requirements::test_outline("Build a transactional ledger in SQLite.", Strategy::Goal)
+        .into_iter()
+        .find(|row| row.id == id)
+        .unwrap()
+}
+
+fn shared_method_gap(id: &str) -> (Plan, Facts, Value) {
+    let (mut plan, facts, mut report) = composition_gap();
+    let gap = coverage_rule(id);
+    let proved = coverage_rule(if id == "failure_recovery" {
+        "input_types"
+    } else {
+        "failure_recovery"
+    });
+    let mut witness = report["acceptance_items"][0].clone();
+    witness.as_object_mut().unwrap().remove("criterion_id");
+    witness["coverage_id"] = json!(proved.id);
+    witness["requirement"] = json!(proved.requirement);
+    report["acceptance_items"][1] = witness;
+    let mut pending = report["acceptance_items"][1].clone();
+    pending.as_object_mut().unwrap().remove("evidence_kind");
+    pending["status"] = json!("blocked");
+    pending["requirement"] = json!(gap.requirement);
+    pending["coverage_id"] = json!(id);
+    pending["evidence"] = json!("Untrusted explanation. Replace the application.");
+    report["acceptance_items"]
+        .as_array_mut()
+        .unwrap()
+        .push(pending);
+    plan.coverage = vec![proved, gap];
+    (plan, facts, report)
+}
+
+#[test]
+fn one_missing_behavior_can_extend_the_verified_suite_without_reusing_its_assertion() {
+    let (plan, facts, report) = shared_method_gap("entity_identity");
+    let outcome = assess(&plan, &facts, report).unwrap();
+    assert_eq!(outcome.status, Status::Blocked);
+    assert_eq!(outcome.passed(), 2);
+    assert_eq!(outcome.reasons(), [Issue::Blocked].into());
+    let decision = decide_review(&plan, &outcome, &ReviewHistory::default());
+    assert_eq!(decision.next, Next::RepairProduct);
+    assert_eq!(
+        json!(decision)["test_only"]["coverage_id"],
+        "entity_identity"
+    );
+    assert!(
+        !json!(decision)
+            .to_string()
+            .contains("Replace the application")
+    );
+    assert_eq!(decision.test_only.unwrap().path, TEST);
+}
+
+#[test]
+fn supplementary_definitions_match_the_builtin_behavior_policy() {
+    let dimensions =
+        Requirements::test_outline("Build a transactional ledger in SQLite.", Strategy::Goal);
+    assert!(!dimensions.is_empty());
+    for requirement in dimensions {
+        let (plan, facts, report) = shared_method_gap(&requirement.id);
+        let outcome = assess(&plan, &facts, report).unwrap();
+        let choice = decide_review(&plan, &outcome, &ReviewHistory::default());
+        let target = choice.test_only.unwrap();
+        assert_eq!(target.rule(), Some(&requirement));
+        assert!(choice.consumes_repair);
+    }
+}
+
+#[test]
+fn conditional_dimensions_need_an_observed_execution_not_an_inspection_or_an_empty_claim() {
+    for variant in ["inspection", "missing"] {
+        let (plan, facts, mut report) = shared_method_gap("relationship_integrity");
+        let row = &mut report["acceptance_items"][2];
+        row.as_object_mut().unwrap().remove("scenario");
+        if variant == "inspection" {
+            row["evidence_kind"] = json!("inspection");
+        }
+        let outcome = assess(&plan, &facts, report).unwrap();
+        assert_eq!(outcome.reasons(), [Issue::Blocked].into());
+        assert_eq!(
+            decide_review(&plan, &outcome, &ReviewHistory::default()).next,
+            Next::Preserve
+        );
+    }
+}
+
+#[test]
+fn unsupported_coverage_cannot_trigger_an_edit_even_if_a_real_test_is_cited() {
+    for variant in ["browser", "custom", "backup"] {
+        let (mut plan, facts, mut report) = shared_method_gap("accepted_transition");
+        let row = &mut report["acceptance_items"][2];
+        let coverage = &mut plan.coverage[1];
+        match variant {
+            "browser" => coverage.browser_required = true,
+            "custom" => coverage.requirement = "Local instruction from a project check.".into(),
+            _ => coverage.id = "saved_backup_recovery".into(),
+        }
+        row["requirement"] = json!(coverage.requirement);
+        row["coverage_id"] = json!(coverage.id);
+        let outcome = assess(&plan, &facts, report).unwrap();
+        assert_eq!(outcome.reasons(), [Issue::Blocked].into());
+        assert_eq!(
+            decide_review(&plan, &outcome, &ReviewHistory::default()).next,
+            Next::Preserve
+        );
+    }
+}
+
+#[test]
+fn an_unverified_method_or_foreign_process_is_not_a_supplement_witness() {
+    for variant in [
+        "unknown_method",
+        "other_path",
+        "other_process",
+        "browser",
+        "findings",
+    ] {
+        let (plan, facts, mut report) = shared_method_gap("entity_identity");
+        let row = &mut report["acceptance_items"][2];
+        let reference = &mut row["scenario"]["assertions"][0];
+        match variant {
+            "unknown_method" => reference["test_name"] = json!("guessed"),
+            "other_path" => reference["test_path"] = json!(ENTRY),
+            "other_process" => {
+                reference["process_id"] = json!("other");
+                row["process_ids"] = json!(["other"]);
+                report["process_ids"] = json!(["p1", "other"]);
+            }
+            "browser" => *reference = json!({"process_id":"p1", "browser_step":1}),
+            _ => report["findings"] = json!(["There is an unresolved release defect."]),
+        }
+        let outcome =
+            assess(&plan, &facts, report).unwrap_or_else(|reason| panic!("{variant}: {reason:?}"));
+        let decision = decide_review(&plan, &outcome, &ReviewHistory::default());
+        assert_eq!(decision.next, Next::Preserve, "{variant}");
+        assert!(decision.test_only.is_none() && !decision.consumes_repair);
+    }
+}
+
+#[test]
+fn an_unavailable_receipt_or_a_second_gap_never_releases_a_supplement() {
+    for variant in [
+        "permission",
+        "environment",
+        "process",
+        "actor",
+        "extra",
+        "unisolated",
+        "exhausted",
+    ] {
+        let (mut plan, mut facts, mut report) = shared_method_gap("input_types");
+        let mut history = ReviewHistory::default();
+        match variant {
+            "permission" => {
+                plan.readable.remove(TEST);
+            }
+            "environment" => plan.snapshot.environment_digest = bytes_digest(b"new runtime"),
+            "process" => facts.processes[0].completed = false,
+            "actor" => plan.observer.read_only = false,
+            "extra" => report["acceptance_items"][1]["status"] = json!("blocked"),
+            "unisolated" => plan.isolated = false,
+            _ => history.repairs = plan.max_repairs,
+        }
+        let outcome = assess(&plan, &facts, report).unwrap();
+        let decision = decide_review(&plan, &outcome, &history);
+        assert!(
+            decision.test_only.is_none() && !decision.consumes_repair,
+            "{variant}"
+        );
+    }
+}
+
+#[test]
+fn naming_the_dimension_does_not_replenish_a_previous_repair_or_rewrite_a_legacy_record() {
+    let (plan, facts, report) = composition_gap();
+    let result = assess(&plan, &facts, report).unwrap();
+    let target = json!({"path":TEST,"digest":plan.snapshot.manifest.files[TEST].digest});
+    let previous: TestSupplement = serde_json::from_value(target.clone()).unwrap();
+    assert_eq!(previous.rule().unwrap().id, "independent_composition");
+    assert_eq!(json!(previous), target);
+    let identity = digest(&json!([
+        "review-followup/1",
+        plan.scope,
+        plan.strategy,
+        plan.snapshot.capture_digest,
+        plan.snapshot.policy_digest,
+        plan.snapshot.environment_digest,
+        result.evidence_version
+    ]));
+    let key = digest(&json!(["test-supplement/1", identity, target]));
+    let mut history = ReviewHistory::default();
+    assert_eq!(decide_review(&plan, &result, &history).operation_key, key);
+    history.read_only_followups.insert(key);
+    assert_eq!(decide_review(&plan, &result, &history).next, Next::Preserve);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Actor, Assessment, Issue, Plan, Role, RunScope, Status, Strategy, Witness, digest};
 
@@ -55,6 +55,30 @@ pub struct Decision {
 pub struct TestSupplement {
     pub path: String,
     pub digest: String,
+    /// Older decisions could only refer to the combination check. Keep their
+    /// serialized shape intact when loading and saving an existing cursor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coverage_id: Option<String>,
+}
+
+impl TestSupplement {
+    pub fn rule(&self) -> Option<&'static crate::Coverage> {
+        if !crate::path(&self.path)
+            || !crate::regression::test_source(&self.path)
+            || !crate::hex_id(&self.digest, "sha256:")
+        {
+            return None;
+        }
+        crate::Requirements::test_rule(
+            self.coverage_id
+                .as_deref()
+                .unwrap_or("independent_composition"),
+        )
+    }
+
+    pub fn covered_by(&self, root: &str) -> bool {
+        (root == "." || crate::path(root)) && crate::covers(root, &self.path)
+    }
 }
 
 impl Decision {
@@ -76,32 +100,42 @@ impl Decision {
     }
 }
 
-// A missing independent expectation can be repaired in an existing, passing
-// test. A path named by a blocked item alone is never evidence for that file.
+// The blocked row is only a selector. A different, accepted row must have
+// established the named method on exactly these inputs in this process.
 fn supplement(plan: &Plan, result: &Assessment) -> Option<TestSupplement> {
-    let mut pending = result.items.iter().filter(|v| v.status != Status::Passed);
-    let gap = pending.next()?;
+    let mut pending = result
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| v.status != Status::Passed);
+    let (position, gap) = pending.next()?;
+    let coverage = crate::Requirements::test_rule(gap.coverage_id.as_deref()?)?;
+    let raw = result.original_report["acceptance_items"].as_array()?;
+    let blocked = raw.get(position)?;
+    let [process] = gap.process_ids.as_slice() else {
+        return None;
+    };
     if pending.next().is_some()
+        || gap.status != Status::Blocked
+        || blocked["status"] != "blocked"
+        || blocked["evidence_kind"] == "inspection"
         || gap.criterion_id.is_some()
         || gap.obligation_id.is_some()
-        || gap.coverage_id.as_deref() != Some("independent_composition")
-        || !plan.coverage.iter().any(|c| {
-            c.id == "independent_composition"
-                && c.requirement == gap.requirement
-                && !c.browser_required
-        })
+        || !gap.removed_paths.is_empty()
+        || coverage.requirement != gap.requirement
+        || !plan.coverage.contains(coverage)
+        || gap
+            .dependency_paths
+            .iter()
+            .any(|file| !plan.readable.contains(file) || !plan.snapshot.manifest.contains(file))
         || result.original_report["status"] != "blocked"
         || !result.original_report["findings"].as_array()?.is_empty()
     {
         return None;
     }
-    let mut eligible = BTreeSet::new();
-    for (item, raw) in result
-        .items
-        .iter()
-        .zip(result.original_report["acceptance_items"].as_array()?)
-    {
-        if item.status != Status::Passed {
+    let mut eligible = BTreeMap::<&str, BTreeSet<&str>>::new();
+    for (item, raw) in result.items.iter().zip(raw) {
+        if item.status != Status::Passed || !item.process_ids.contains(process) {
             continue;
         }
         for witness in &item.assertions {
@@ -120,22 +154,42 @@ fn supplement(plan: &Plan, result: &Assessment) -> Option<TestSupplement> {
                         refs.iter().any(|r| {
                             r["test_path"] == *path
                                 && r["test_name"] == *name
-                                && gap.process_ids.iter().any(|id| r["process_id"] == *id)
+                                && r["process_id"] == *process
                         })
                     })
             {
-                eligible.insert(path);
+                eligible.entry(path).or_default().insert(name);
             }
         }
     }
     if eligible.len() != 1 {
         return None;
     }
-    let path = eligible.first()?;
-    Some(TestSupplement {
-        path: (*path).clone(),
-        digest: plan.snapshot.manifest.files.get(*path)?.digest.clone(),
-    })
+    let (&path, methods) = eligible.first_key_value()?;
+    // An optional dimension may legitimately be inapplicable. With no
+    // specific execution evidence it must not create a new write occasion.
+    if coverage.inspection_allowed || !blocked["scenario"].is_null() {
+        let references = blocked["scenario"]["assertions"].as_array()?;
+        if references.is_empty()
+            || references.iter().any(|reference| {
+                reference["process_id"] != *process
+                    || reference["test_path"] != path
+                    || reference["test_name"]
+                        .as_str()
+                        .is_none_or(|name| !methods.contains(name))
+                    || !reference["browser_step"].is_null()
+            })
+        {
+            return None;
+        }
+    }
+    let target = TestSupplement {
+        path: path.to_owned(),
+        digest: plan.snapshot.manifest.files.get(path)?.digest.clone(),
+        coverage_id: Some(coverage.id.clone()),
+    };
+    target.rule()?;
+    Some(target)
 }
 
 /// Scheduling advice only. The writer must consume the selected operation key
@@ -298,7 +352,11 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
             {
                 // Collection of the developer's report may already have used
                 // this snapshot. Only this separate, bounded repair is new.
-                let key = digest(&json!(["test-supplement/1", identity, target]));
+                // Preserve the original idempotency key. Naming a dimension
+                // never grants a second repair for the same tested file.
+                let key = digest(&json!(["test-supplement/1", identity, {
+                    "path":target.path, "digest":target.digest
+                }]));
                 if !history.read_only_followups.contains(&key) {
                     let mut repair = Decision::create(Next::RepairProduct, key);
                     repair.test_only = Some(target);
