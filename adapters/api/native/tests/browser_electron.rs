@@ -20,6 +20,9 @@ use zeekagent_domain::new_id;
 use zeekagent_sandbox::{CaptureSettings, Files, StopToken};
 use zeekagent_security::{Authority, Binding, Decision, PathTarget, PermissionLevel};
 
+#[path = "browser_electron/desktop_scenarios.rs"]
+mod desktop_scenarios;
+
 const BUILD: &str = r#"
 const fs = require("node:fs");
 require("esbuild").buildSync({

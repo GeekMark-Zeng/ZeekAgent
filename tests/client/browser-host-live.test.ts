@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
   mkdtemp,
@@ -16,8 +16,21 @@ import { build } from "esbuild";
 import { PNG } from "pngjs";
 import { it, expect } from "vitest";
 
-it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
-  "legacy HTTP baseline runs Chromium input, persistence and isolation through the paired host",
+function scenarioServer() {
+  const log = execFileSync("cargo", [
+    "test", "--locked", "--offline", "-p", "zeekagent-api", "--test", "browser_electron",
+    "--no-run", "--message-format=json-render-diagnostics",
+  ], { encoding: "utf8", maxBuffer: 24 * 1024 * 1024, windowsHide: true });
+  const files = log.trim().split(/\r?\n/).map(line => JSON.parse(line))
+    .filter(row => row.target?.name === "browser_electron" && row.executable && row.profile?.test);
+  if (files.length !== 1) throw new Error("Expected a unique browser integration test binary.");
+  return files[0].executable as string;
+}
+
+// Cold compilation is setup work. Keep it outside the host's live input deadline.
+const scenarioBinary = process.env.STUDIO_LIVE_RUNTIME === "1" ? scenarioServer() : undefined;
+it.runIf(scenarioBinary)(
+  "native HTTP pairing runs Chromium input, persistence and isolation through the desktop host",
   async () => {
     const temporary = resolve(".dev/studio-client/tmp/browser-host-live");
     await mkdir(temporary, { recursive: true });
@@ -270,9 +283,10 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
         outfile: app,
       });
       service = spawn(
-        resolve(".venv/Scripts/python.exe"),
-        [resolve("tests/client/helpers/browser-host-service.py"), root],
-        { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] },
+        scenarioBinary!,
+        ["--exact", "desktop_scenarios::paired_host", "--ignored", "--nocapture"],
+        { windowsHide: true, stdio: ["pipe", "ignore", "pipe"],
+          env: { ...process.env, ZEEK_DESKTOP_SCENARIOS: root } },
       );
       service.stdin?.end(secret, "ascii");
       let errors = "";
@@ -346,11 +360,11 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
           originalViewport: true,
         },
       });
-      expect(reports[2]._process_exit_code).toBe(1);
+      expect(reports[2].security.manual_intervention).toBe(true);
       expect(reports[2].error).toContain("fresh automatic verification");
       expect(reports[2].steps).toHaveLength(2);
       expect(reports[3]).toMatchObject({ _cancelled: true });
-      expect(reports[3].reason).toContain("reconcile");
+      expect(reports[3].reason).toContain("reconciliation");
       expect(
         reports
           .slice(4, 6)
@@ -375,7 +389,7 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
         const download = downloaded.artifacts.find(
           (file: { filename: string }) => file.filename.startsWith("download-"),
         );
-        const downloadBytes = await readFile(join(root, download.filename));
+        const downloadBytes = await readFile(join(root, download.artifact_id));
         expect(JSON.parse(downloadBytes.toString())).toEqual({
           items: [{ id: "tea", stock: 7 }],
           total: 0.3,
@@ -392,11 +406,11 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
         .find((file: { filename: string }) =>
           file.filename.endsWith("page.png"),
         );
-      const png = await readFile(join(root, image.filename));
+      const png = await readFile(join(root, image.artifact_id));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([390, 844]);
       const background = reports[1].steps.flatMap((step: { artifacts: { filename: string }[] }) => step.artifacts)
         .find((file: { filename: string }) => file.filename.endsWith("background.png"));
-      const capture = PNG.sync.read(await readFile(join(root, background.filename)));
+      const capture = PNG.sync.read(await readFile(join(root, background.artifact_id)));
       expect([capture.width, capture.height]).toEqual([1280, 720]);
       const marker = 4 * (capture.width * 5 + capture.width - 5);
       expect([...capture.data.subarray(marker, marker + 4)]).toEqual([25, 108, 145, 255]);
@@ -417,6 +431,8 @@ function tick(){window.paintedFrames++;requestAnimationFrame(tick)}tick();</scri
         JSON.parse(await readFile(join(root, "cleanup.json"), "utf8")),
       ).toEqual({ remaining: 0, studioAlive: true });
       expect(await readdir(join(root, "scratch"))).toEqual([]);
+      await writeFile(join(root, "retire"), "");
+      expect((await once(service, "exit"))[0], errors).toBe(0);
     } finally {
       browser?.kill();
       service?.kill();
