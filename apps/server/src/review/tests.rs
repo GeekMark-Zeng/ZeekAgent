@@ -131,6 +131,15 @@ impl ReviewHost for Host {
             };
             let assigned = parse_submission(data).unwrap();
             assert_eq!(assigned["assigned"][0]["requirement"], PROMPT);
+            let reference = assigned["assigned"][0]["criterion_id"].as_str().unwrap();
+            assert!(reference.starts_with('C') && reference.len() <= 16);
+            let submit = request
+                .tools
+                .iter()
+                .find(|tool| tool.name == prompt::SUBMIT)
+                .unwrap();
+            let field = &submit.parameters["properties"]["observations"]["items"]["properties"]["criterion_id"];
+            assert_eq!(field["enum"], json!([reference]));
             assert!(matches!(
                 request.messages.last(),
                 Some(Message::Tool { failed: false, .. })
@@ -406,4 +415,177 @@ async fn repeated_prohibited_writes_do_not_reach_the_host() {
         Ok(())
     })
     .await
+}
+
+fn assignment() -> Value {
+    let assigned = (1..=8)
+        .map(|ordinal| {
+            json!({
+                "label":format!("p{ordinal}"), "criterion_id":format!("criterion:{ordinal:064x}"),
+                "requirement":format!("Check {ordinal}"),
+            })
+        })
+        .collect::<Vec<_>>();
+    let eighth = &assigned[7]["criterion_id"];
+    json!({
+        "assigned":assigned,
+        "checks":[{"id":eighth,"requirement":"Check 8"}],
+        "post_recovery_write":[eighth],
+        "minimum_distinct_assertions_by_criterion":{ (eighth.as_str().unwrap()):2 },
+        "keyed_retries":{"criteria":[eighth]},
+    })
+}
+
+#[test]
+fn the_same_passage_has_one_reference_across_checks_and_recovery_obligations() {
+    let mut description = assignment();
+    let canonical = description["assigned"][7]["criterion_id"].clone();
+    let refs = criteria::Criteria::offer(true, "actor", &mut description);
+    let id = description["assigned"][7]["criterion_id"].as_str().unwrap();
+    assert!(id.starts_with("C8-"));
+    assert_eq!(description["assigned"][7]["label"], "p8");
+    assert_eq!(description["checks"][0]["id"], id);
+    assert_eq!(description["post_recovery_write"][0], id);
+    assert_eq!(
+        description["minimum_distinct_assertions_by_criterion"][id],
+        2
+    );
+    assert_eq!(description["keyed_retries"]["criteria"][0], id);
+    let mut submission = json!({"acceptance_items":[{
+        "criterion_id":id,"source_passage_ids":["p2"],"requirement":"Different text",
+        "evidence":id,"scenario":{"assertions":[id]}
+    }]});
+    let mut expected = submission.clone();
+    expected["acceptance_items"][0]["criterion_id"] = canonical;
+    refs.resolve(submission.as_object_mut().unwrap());
+    assert_eq!(submission, expected);
+}
+
+#[test]
+fn a_stale_or_mistyped_criterion_is_never_repaired_using_the_passage_number() {
+    let mut first = assignment();
+    let mut repeat = first.clone();
+    let mut separate = first.clone();
+    let refs = criteria::Criteria::offer(true, "actor-1", &mut first);
+    criteria::Criteria::offer(true, "actor-1", &mut repeat);
+    criteria::Criteria::offer(true, "actor-2", &mut separate);
+    assert_eq!(first, repeat);
+    let current = first["assigned"][7]["criterion_id"].as_str().unwrap();
+    let stale = separate["assigned"][7]["criterion_id"].as_str().unwrap();
+    assert_ne!(current, stale);
+    let mut wrong = format!("criterion:{:064x}", 8);
+    wrong.pop();
+    wrong.push('b');
+    for id in [
+        wrong.as_str(),
+        stale,
+        &current.replacen("C8-", "C7-", 1),
+        "p8",
+        "C8",
+        "criterion:",
+    ] {
+        let mut proposal = json!({"observations":[{"criterion_id":id,"finding":"Check 8"}]});
+        refs.resolve(proposal.as_object_mut().unwrap());
+        assert_eq!(proposal["status"], "blocked");
+        assert_eq!(proposal["acceptance_items"], json!([]));
+    }
+}
+
+#[test]
+fn an_exact_long_id_remains_a_valid_spelling_even_when_the_provider_uses_short_ids() {
+    let mut assignment = assignment();
+    let mut proposal =
+        json!({"criterion_id":assignment["assigned"][7]["criterion_id"], "finding":"Unchanged."});
+    let original = proposal.clone();
+    let refs = criteria::Criteria::offer(true, "actor", &mut assignment);
+    refs.resolve(proposal.as_object_mut().unwrap());
+    assert_eq!(proposal, original);
+}
+
+#[test]
+fn conflicting_definitions_cannot_produce_an_ambiguous_abbreviation() {
+    let mut description = assignment();
+    description["checks"][0]["requirement"] = json!("A different obligation");
+    let original = description.clone();
+    criteria::Criteria::offer(true, "actor", &mut description);
+    assert_eq!(description, original);
+}
+
+#[test]
+fn explicit_binding_preserves_the_unabridged_assignment_and_schema() {
+    let mut description = assignment();
+    let refs = criteria::Criteria::offer(false, "actor", &mut description);
+    assert_eq!(description, assignment());
+    for inspection in [true, false] {
+        let mut submit = ToolDefinition {
+            name: prompt::SUBMIT.into(),
+            description: String::new(),
+            parameters: submission_schema(inspection, false)
+                .as_object()
+                .unwrap()
+                .clone(),
+            strict: Parameter::Omitted,
+        };
+        refs.schema(&mut submit, inspection);
+        assert_eq!(
+            Value::Object(submit.parameters),
+            submission_schema(inspection, false)
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_shortened_model_offer_keeps_the_previous_canonical_step_identity() {
+    fixture(false, async |host, lease, parent| {
+        let initial = resolve(host, &host.store, lease.clone(), parent, None).await?;
+        conclude(&host.store, lease.clone(), initial, prompt::block("Awaiting review."), false).await?;
+        let req = call(&host.store, "admitReview");
+        let owner = lease.clone();
+        let source = parent.to_owned();
+        let admission = host.store.write(move |db| {
+            verification::review_admission(db, &req, &owner, &source)
+        }).await?;
+        let actor = admission.snapshot["id"].as_str().unwrap().to_owned();
+        let view = resolve(host, &host.store, lease.clone(), &actor, None).await?;
+        let tools = prompt::allowed(host, &lease, &view);
+        let stop = Cancellation::new();
+        let mut journal =
+            journal::Journal::new(&host.store, lease.clone(), &view, offers::Origin::Workspace, &stop);
+        let request = journal.request(&tools, None, None);
+        let mut names = Vec::new();
+        for tool in &request.model.tools {
+            let schema = if tool.name == prompt::SUBMIT {
+                let prior = submission_schema(true, true);
+                assert_ne!(prior, Value::Object(tool.parameters.clone()));
+                prior
+            } else {
+                Value::Object(tool.parameters.clone())
+            };
+            names.push((&tool.name, schema));
+        }
+        let original_protocol = json!(["model", names]);
+        assert_eq!(request.protocol, original_protocol);
+
+        // Reserve and confirm using only the pre-projection schema. A restart
+        // must find the original fingerprint and return the same long ID.
+        let previous = json!({"observations":[{"criterion_id":view.plan().passages[0].criterion_id(),
+            "finding":"A signed manifest is mandatory.",
+            "citations":[{"path":SOURCE,"quote":"signed manifest"}]}]});
+        let prior = previous.clone();
+        let req = call(&host.store, "confirmReviewStep");
+        let fingerprint = digest(&json!([context(&view), original_protocol]));
+        host.store.write(move |db| {
+            let verification::Resume::Begin(slot) = verification::reserve_step(
+                db, &req, &lease, &actor, 0, &fingerprint
+            )? else {return Err(invalid())};
+            verification::settle_step(db, &req, &lease, slot, &json!({"terminal":prior}))
+        }).await?;
+        let journal::Answer::Terminal(recovered) = journal.generate(host,&request).await? else {
+            return Err(invalid());
+        };
+        assert_eq!(recovered, previous);
+        assert_eq!(host.requests.load(Ordering::SeqCst),0);
+        Ok(())
+    })
+    .await;
 }

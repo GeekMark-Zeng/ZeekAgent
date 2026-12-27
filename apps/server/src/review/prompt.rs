@@ -43,12 +43,19 @@ pub(super) fn block(reason: &str) -> Value {
            "affected_paths":[],"acceptance_items":[]})
 }
 
+pub(super) struct Request {
+    pub model: ModelRequest,
+    pub protocol: Value,
+    pub criteria: criteria::Criteria,
+}
+
 pub(super) fn request(
     surface: &Surface,
     view: &Materialized,
+    context: &str,
     initial: Option<Value>,
     test_changes: Option<Value>,
-) -> ModelRequest {
+) -> Request {
     let plan = view.plan();
     let sources=plan.passages.iter().enumerate().map(|(index,source)|json!({
         "label":format!("p{}",index+1),"criterion_id":source.criterion_id(),"requirement":source.text,
@@ -123,6 +130,8 @@ pub(super) fn request(
     if let Some(start) = initial {
         description["task_start"] = start;
     }
+    let criteria =
+        criteria::Criteria::offer(view.abbreviations_allowed(), context, &mut description);
     let procedure = if plan.requires_process {
         concat!(
             "Verify behavior on the frozen inputs. Reuse valid named tests or real browser assertions. ",
@@ -147,6 +156,7 @@ pub(super) fn request(
         Message::user(description.to_string()),
     ]);
     request.tools = surface.offered();
+    let submit = request.tools.len();
     request.tools.push(submit_tool(
         !plan.requires_process,
         view.abbreviations_allowed(),
@@ -161,7 +171,20 @@ pub(super) fn request(
         .clone(),
         strict: Parameter::Omitted,
     });
-    request
+    // Keep the canonical contract in the journal, including for a replay
+    // that started before provider-side shorthands were supported.
+    let names = request
+        .tools
+        .iter()
+        .map(|t| (&t.name, &t.parameters))
+        .collect::<Vec<_>>();
+    let protocol = json!(["model", names]);
+    criteria.schema(&mut request.tools[submit], !plan.requires_process);
+    Request {
+        model: request,
+        protocol,
+        criteria,
+    }
 }
 
 pub(super) fn report(call: &ToolCall) -> Result<Value> {

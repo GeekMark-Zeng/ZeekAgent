@@ -59,8 +59,8 @@ async fn ask(
         ));
     }
     let tools = prompt::allowed(host, &lease, view);
-    let mut request = prompt::request(&tools, view, None, None);
-    checks.include(view, &mut request);
+    let mut request = journal.request(&tools, None, None);
+    checks.include(view, &mut request.model);
     inspect(host, tools, request, journal).await
 }
 

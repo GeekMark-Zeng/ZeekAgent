@@ -42,7 +42,7 @@ impl<'a> Journal<'a> {
         }
     }
 
-    async fn begin(&mut self, identity: Value) -> Result<(String, Resume)> {
+    async fn begin(&mut self, identity: &Value) -> Result<(String, Resume)> {
         if self.cancel.cancelled() {
             return Err(invalid());
         }
@@ -73,17 +73,21 @@ impl<'a> Journal<'a> {
             .await
     }
 
+    pub fn request(
+        &self,
+        surface: &Surface,
+        initial: Option<Value>,
+        changes: Option<Value>,
+    ) -> prompt::Request {
+        prompt::request(surface, self.original, &self.context, initial, changes)
+    }
+
     pub async fn generate(
         &mut self,
         host: &impl ReviewHost,
-        request: &ModelRequest,
+        request: &prompt::Request,
     ) -> Result<Answer> {
-        let names = request
-            .tools
-            .iter()
-            .map(|t| (&t.name, &t.parameters))
-            .collect::<Vec<_>>();
-        let (key, resume) = self.begin(json!(["model", names])).await?;
+        let (key, resume) = self.begin(&request.protocol).await?;
         let response = match resume {
             Resume::Recorded(reply) => reply,
             Resume::Begin(slot) => {
@@ -91,7 +95,7 @@ impl<'a> Journal<'a> {
                     .generate(
                         self.lease.clone(),
                         &self.invocation,
-                        request,
+                        &request.model,
                         &key,
                         self.cancel,
                     )
@@ -109,15 +113,21 @@ impl<'a> Journal<'a> {
                 // provider transport payloads belong in the progress log.
                 let data = match response.completion {
                     Completion::Completed { tool_calls } if tool_calls.is_empty() => {
-                        let terminal = parse_submission(&response.text).unwrap_or_else(|_| {
+                        let mut terminal = parse_submission(&response.text).unwrap_or_else(|_| {
                             prompt::block("The reviewer did not submit a structured result.")
                         });
+                        if let Some(proposal) = terminal.as_object_mut() {
+                            request.criteria.resolve(proposal);
+                        }
                         json!({"terminal":terminal})
                     }
                     Completion::Completed { tool_calls } => {
                         let calls = tool_calls
                             .into_iter()
-                            .map(|call| {
+                            .map(|mut call| {
+                                if call.name == prompt::SUBMIT {
+                                    request.criteria.resolve(&mut call.arguments);
+                                }
                                 json!({
                                     "id":call.call_id,"name":call.name,"arguments":call.arguments
                                 })
@@ -193,7 +203,7 @@ impl<'a> Journal<'a> {
             Some(name) => json!(["project", name, tool.call_id, signature]),
             None => json!(["inspect", tool.call_id, signature]),
         };
-        let (mut key, resume) = self.begin(identity).await?;
+        let (mut key, resume) = self.begin(&identity).await?;
         if let Some(name) = project {
             key.push_str("/project-check/");
             key.push_str(name);

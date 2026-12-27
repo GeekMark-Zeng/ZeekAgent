@@ -16,6 +16,7 @@ use zeekagent_storage::{
 use zeekagent_tools::{Mode, Surface};
 use zeekagent_verification::{ReadinessEntry, digest, parse_submission, submission_schema};
 mod configured;
+mod criteria;
 mod journal;
 mod offers;
 mod prompt;
@@ -193,8 +194,8 @@ async fn ask(
     } else {
         None
     };
-    let mut request = prompt::request(&tools, view, initial, changes);
-    checks.include(view, &mut request);
+    let mut request = journal.request(&tools, initial, changes);
+    checks.include(view, &mut request.model);
     inspect(host, tools, request, journal).await
 }
 
@@ -228,9 +229,12 @@ pub(crate) async fn module(
         // a generated explanation of the command output.
         return Ok(Value::Null);
     }
-    let mut request = prompt::request(&tools, view, None, None);
+    let mut request = journal.request(&tools, None, None);
     if let Some(approved) = work.instructions() {
-        request.messages.insert(0, Message::System(approved.into()));
+        request
+            .model
+            .messages
+            .insert(0, Message::System(approved.into()));
     }
     inspect(host, tools, request, journal).await
 }
@@ -238,7 +242,7 @@ pub(crate) async fn module(
 async fn inspect(
     host: &impl ReviewHost,
     tools: Surface,
-    mut request: ModelRequest,
+    mut request: prompt::Request,
     mut journal: journal::Journal<'_>,
 ) -> Result<Value> {
     loop {
@@ -257,7 +261,7 @@ async fn inspect(
                 prompt::block("A report cannot cite a tool call that has not yet executed.")
             });
         }
-        request.messages.push(Message::Assistant {
+        request.model.messages.push(Message::Assistant {
             text: String::new(),
             calls: calls.clone(),
         });
@@ -265,7 +269,7 @@ async fn inspect(
             let Some(reply) = journal.inspect(host, &tools, &call).await? else {
                 return Ok(prompt::block("The same check produced no new evidence."));
             };
-            request.messages.push(reply);
+            request.model.messages.push(reply);
         }
     }
 }
