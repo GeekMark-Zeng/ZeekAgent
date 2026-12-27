@@ -91,6 +91,6 @@ reviewed: 2026-12-28
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-28 | 2072d53e00fc |
-| [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-28 | 47b5da60f184 |
-| [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-28 | 2f6741044f58 |
-| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-28 | f6dfaeced1d1 |
+| [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-28 | 32cd4715aaca |
+| [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-28 | 542e49e07ace |
+| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-28 | a30d6649a05a |

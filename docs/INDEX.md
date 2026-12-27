@@ -91,6 +91,6 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-28 | a483a533737b |
-| [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-28 | fc6184c9b04e |
-| [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-28 | 6d83f5c34728 |
-| [Windows stability checks](verification/stability.md) | current | 2026-12-28 | d176d5ae987b |
+| [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-28 | 25a2f5a82a62 |
+| [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-28 | b936f11834ba |
+| [Windows stability checks](verification/stability.md) | current | 2026-12-28 | ee2950b733f4 |

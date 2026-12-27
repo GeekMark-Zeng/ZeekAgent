@@ -82,7 +82,7 @@ The worker spent 61.16 s active, with 11/11 model calls, 8/9 tool attempts and o
 
 **Still waiting for input.** The write-scope request returned HTTP 200 but its local decision failed. No file, final delivery or benchmark followed. The old record lacks the raw proposal. The exact field that failed cannot be recovered. The [local service replay](../../tests/compatibility/coordination/routing.test.mjs) exercises workspace-only instructions, a narrower path, an omitted field, invalid release IDs and fabricated or incomplete evidence. It checks file admission and holds, not a new live delivery. New standalone checks record the failure category without copying private prompts or model arguments.
 
-## 28 December · two fresh live attempts
+## 28 December · fourth sample
 
 The Windows build used service `da5f0c1c2720` and Studio archive `c867394d96de`. Each test used a new project under ZeekTest, workspace write permission and exactly one user input. Both projects started empty. The Sol project received only its local model reference before dispatch. The development prompt was unchanged. Only the destination name in the dispatch envelope changed. Neither run received guidance or a manual retry. The two runs overlapped. The elapsed times describe individual samples, so differences cannot be attributed to code changes alone.
 
@@ -114,6 +114,37 @@ The CLI passed the independent checks. Tests, benchmark and README were missing.
 
 After the sample, [routing tests](../../tests/compatibility/providers/routing.test.mjs) checked these failure categories with loopback responses. A [restart replay](../../tests/compatibility/coordination/reports.test.mjs) kept one progress update and one linked blocker without forwarding or repeating the uncertain request. This does not establish successful live delivery.
 
+## 28 December · fifth sample
+
+**Both projects passed all 30 external checks. Neither live run closed.** Studio used service `08e15263b63f` and archive `05377dda9f2a`. Each task started in a new ZeekTest directory and a separate session. Each received one unchanged request with no follow-up or manual retry. Sol used the same dispatch prefix with the new destination and a project-local model reference. The two runs overlapped.
+
+| Observation | gpt-6.1-terra · Goal | gpt-6.2-sol · HyperAgent and workspace |
+| --- | ---: | ---: |
+| Formal result | 1/19, blocked | 18/19, blocked |
+| Files delivered · independent checks | 4/4 · 30/30 | 4/4 · 30/30 |
+| Active workspace time | 334.50 s | 319.75 s |
+| Model requests OK | 17/17 | 1/1 coordinator and 18/18 worker |
+| Tools OK · processes OK | 25/25 · 10/10 | 22/22 · 5/5 |
+| Input + output | 132,601 + 20,334 | 204,458 + 21,543 |
+| Total tokens · cached input | 152,935 · 73.14% | 226,001 · 74.45% |
+| Runs of the same 10,000-request benchmark | 3 | 2 |
+
+**Terra.** In `rust-1228-r5-terra-goal`, the developer printed seven successful labels through a custom runner. A twelve-process race produced one winner. A timer measured 9,946 successful requests and 54 conflicts in 18.761 s. Neither the printed labels nor repeated processes bound named tests to the requirements. Only the inspection of an inapplicable dimension passed. The verifier also received test evidence before documenting its own prediction. Relative to the fourth sample, elapsed time grew 47.1% and tokens grew 9.6%.
+
+**Sol.** In `rust-1228-r5-sol-hyper`, one work item was created after 10.90 s. The coordinator used 1,876 tokens and the worker used 224,125. Stage, file and review updates appeared in the conversation without a refresh or a separate summary request. The 10 registered tests passed, including a synchronized two-process race. The developer measured 10,000 non-overlapping bookings in 19.52 s. The two benchmarks used different distributions. After 330.68 s the coordinator surfaced the blocked result. The workspace verifier had no proof of dispatch count, identity and exclusive scope for the first requirement. The host had attached that information only to initial subdirectory observations. This project used the registered root.
+
+### What the fixes prove
+
+The [Goal readiness test](../../tests/compatibility/runtime/goal-supplement.test.mjs) now catches a custom script that exits successfully without registered assertions. A separate prediction precedes inspection when Goal requires an independently derived combination. It uses one model request in each eligible review. No additional review is granted.
+
+| Windows replay with service `40f19f807e23` | Result |
+| --- | --- |
+| Terra copy | The original script triggered a readiness reminder before review. The controlled developer registered the cases with `node:test` and added boundary assertions in the test copy. The other three files were unchanged. The first reviewer recorded its own expected result before inspection. All 19 items passed. |
+| Sol copy | All four files matched the live outputs byte for byte. The [dispatch receipt](../architecture/verification.md#work-assigned-through-hyperagent) identified the sole assignment, four edits, three validation processes and two report types. A reviewer bound the product assertions to the requested work. All 19 items passed and the objective closed. Each of the four notification types appeared once. |
+| Reordered inputs | The reviewer requested the same benchmark with the two file paths reversed. Before the fix the replay started a second process. After it the service returned the original process ID and identical output. Replay time fell from 42.65 s to 23.94 s in this pair. A newer unsuccessful execution prevents reuse. |
+
+The replays used scripted loopback responses and real isolated processes. They tested the host and evidence flow. Neither model has independently performed these corrections on the new build. Both original verdicts stand.
+
 ## Check the actual files
 
 1. Run `npm run eval:room -- --direct` to display the prompt. Send it in a fresh, authorized workspace. Do not send follow-ups. Wait for the task to finish or explicitly block.
@@ -123,6 +154,6 @@ After the sample, [routing tests](../../tests/compatibility/providers/routing.te
 
 The first 22 checks include interval boundaries, malformed input, atomic changes, replay and two simultaneous writers on new and existing databases. Seven more exercise parallel rooms, dates, identifiers and invalid changes. A thirtieth check removes a recognized projection from a scratch copy and tests replay from the log. Report it as untested if the projection cannot be identified or cleared.
 
-All four initial projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. Eight complete projects and the partial Sol CLI passed all 30 checks. In round four only Sol accepted `+00:00`. Neither project repopulated the deleted projection. The two initial Sim samples show a trade-off. Astra took 13.5% longer and used 32.4% more tokens than Terra while handling both extras. This sample cannot establish a model ranking.
+All four initial projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. Ten complete projects and the partial Sol CLI passed all 30 checks. In round four only Sol accepted `+00:00`. Neither project repopulated the deleted projection. In round five both projects required the UTC `Z` form and returned the replayed list without repopulating the table. The two initial Sim samples show a trade-off. Astra took 13.5% longer and used 32.4% more tokens than Terra while handling both extras. This sample cannot establish a model ranking.
 
 [Runtime comparison](rust-port.md) · [Load checks](stability.md)

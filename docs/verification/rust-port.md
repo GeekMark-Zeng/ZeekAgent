@@ -54,11 +54,17 @@ An isolated Studio profile used real file operations and controlled local model 
 
 The Rust workspace run recorded 1,921 passes, four failures and 26 opt-in cases. The four failures passed on targeted reruns after correcting validation input, container approval fixtures and pinned workflow handling. The client run recorded 1,812 passes and 74 skipped cases. A separate desktop run passed 46 tests. A previous service compatibility run passed 181 cases. These runs cover different builds and overlapping behavior. They are not a single final-build pass count.
 
-### 28 December · follow-up on Windows
+### 28 December · fourth sample on Windows
 
 The two [live attempts](results.md) ran before the evidence and diagnostic fixes. On the rebuilt native runtime `08e15263b63f`, a controlled review of the same Goal files passed 19/19 after adding one independent test. The original 18/19 verdict remained intact. A lost model response stayed unresolved through restart. No provider fallback, checkpoint replay or duplicate submission occurred.
 
-The final Studio archive `05377dda9f2a` passed seven package checks. Reopening the original records showed 27 Goal checkpoints and nine Sol checkpoints. The Sol work item, workspace conversation and original dispatch were linked in both directions. The [two-window check](stability.md) still missed the 60 ms expansion target on this display.
+Studio archive `05377dda9f2a` passed seven package checks. Reopening the original records showed 27 Goal checkpoints and nine Sol checkpoints. The Sol work item, workspace conversation and original dispatch were linked in both directions. The [two-window check](stability.md) still missed the 60 ms expansion target on this display.
+
+### 28 December · fifth sample on Windows
+
+The next two [live attempts](results.md#28-december--fifth-sample) used that fourth build. Terra Goal finished with 1/19 items accepted. Sol produced all four files and finished with 18/19. Both runs remained blocked.
+
+Studio archive `65491f0d6680` with native service `40f19f807e23` passed seven package checks. In the rebuilt Windows client, navigating between the two sessions showed 18 Terra checkpoints and 22 Sol checkpoints with matching verdicts. The Sol detail identified the missing dispatch evidence. Opening its sender led to the exact original request and the link on the conclusion led back to the same workspace. No task was resumed. Both controlled offline replays passed 19/19 under the conditions in the [comparison](results.md#what-the-fixes-prove).
 
 ## Restore safely
 

@@ -71,7 +71,7 @@ The display reported 32 Hz. Median idle frame spacing was 31.2 ms. The original 
 
 ### 28 December · six runs on the final archive
 
-On the same 32 Hz desktop, three runs of `a13222b6c401` preceded six runs of the final archive `05377dda9f2a` with native runtime `08e15263b63f`. Each value in the middle columns is the median of the per-run P95 measurements. These sequential samples cannot establish a speedup.
+On the same 32 Hz desktop, three runs of `a13222b6c401` preceded six runs of the fourth archive `05377dda9f2a` with native runtime `08e15263b63f`. Each value in the middle columns is the median of the per-run P95 measurements. These sequential samples cannot establish a speedup.
 
 | Time from trusted input | Earlier, 3 runs | Final, 6 runs | Final target |
 | --- | ---: | ---: | --- |
