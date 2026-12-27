@@ -334,6 +334,17 @@ fn recorded_script(
     (numbers >= 2).then_some(())
 }
 
+// Only the declared roots form a set. Never rewrite a receipt or reorder
+// command arguments, and never replace a file list with a covering directory.
+fn script_roots(args: &Value) -> Option<BTreeSet<&str>> {
+    let roots = args["input_paths"].as_array()?;
+    let set = roots
+        .iter()
+        .map(Value::as_str)
+        .collect::<Option<BTreeSet<_>>>()?;
+    (set.len() == roots.len() && !set.is_empty()).then_some(set)
+}
+
 fn same_command(issued: &Value, requested: &Value) -> bool {
     if issued == requested {
         return true;
@@ -346,6 +357,13 @@ fn same_command(issued: &Value, requested: &Value) -> bool {
     };
     let mut replay = issued.clone();
     replay["timeout_seconds"] = requested["timeout_seconds"].clone();
+    if issued["input_paths"] != requested["input_paths"]
+        && script_path(requested).is_some()
+        && let Some(roots) = script_roots(requested)
+        && script_roots(issued).as_ref() == Some(&roots)
+    {
+        replay["input_paths"] = requested["input_paths"].clone();
+    }
     replay == *requested
 }
 
@@ -454,7 +472,10 @@ fn select(
         return None;
     }
     let selected = if script.is_some() {
-        if plan.strategy != Strategy::Standard
+        // The caller's resolved list must still match the current request
+        // exactly. binding() separately authenticates the original order.
+        if request["input_paths"] != serde_json::to_value(inputs).ok()?
+            || plan.strategy != Strategy::Standard
             || !plan.automatic
             || remeasure.is_some()
             || !facts.unresolved_failures.is_empty()
@@ -506,7 +527,7 @@ fn select(
         && facts.reusable.contains(&record.process_id);
     if !record.successful()
         || remeasure == Some(record.process_id.as_str())
-        || record.input_paths != inputs
+        || (script.is_none() && record.input_paths != inputs)
         || (!peer && (record.actor != plan.developer || !same_command(&record.arguments, request)))
         || facts
             .processes

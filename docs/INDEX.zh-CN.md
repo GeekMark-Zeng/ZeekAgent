@@ -26,7 +26,7 @@ reviewed: 2026-12-28
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-27 | f034fb02e939 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-27 | 4d072b422c8e |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-27 | 9050e6549dd8 |
-| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-28 | 1a25fa808171 |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-28 | b0a88fd81255 |
 
 ## guides
 

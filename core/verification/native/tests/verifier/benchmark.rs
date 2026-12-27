@@ -402,6 +402,70 @@ fn a_named_suite_is_not_reusable_when_it_also_contains_unmeasured_tests() {
 }
 
 #[test]
+fn reordering_a_closed_script_input_set_can_reference_the_same_run() {
+    let (plan, facts, mut requested) = script_sample(SCRIPT, METRICS);
+    let record = &facts.processes[0];
+    let mut inputs = record.input_paths.clone();
+    inputs.reverse();
+    requested["input_paths"] = json!(inputs);
+    let sample = collected_script(&plan, &facts, &requested, &inputs).expect("same closed inputs");
+    assert_eq!(sample.process_id, record.process_id);
+    assert_eq!(sample.validation_snapshot_digest, record.input_digest);
+    assert!(sample.reused_measurement && !sample.new_process_started);
+}
+
+#[test]
+fn reordered_roots_do_not_allow_ambiguous_declarations_or_another_execution_contract() {
+    let (plan, facts, mut requested) = script_sample(SCRIPT, METRICS);
+    let original = &facts.processes[0].input_paths;
+    let mut inputs = original.clone();
+    inputs.reverse();
+    requested["input_paths"] = json!(inputs);
+    assert!(collected_script(&plan, &facts, &requested, original).is_none());
+    for (key, value) in [
+        ("argv", json!(["throughput.mjs", "extra"])),
+        ("cwd", json!(".")),
+        ("timeout_seconds", json!(23)),
+        ("extra", json!("ignored")),
+    ] {
+        let mut altered = requested.clone();
+        altered[key] = value;
+        assert!(
+            collected_script(&plan, &facts, &altered, &inputs).is_none(),
+            "{key}"
+        );
+    }
+    let mut goal = plan.clone();
+    goal.strategy = Strategy::Goal;
+    assert!(collected_script(&goal, &facts, &requested, &inputs).is_none());
+    let mut stale = plan.clone();
+    stale.scope.permission_revision += 1;
+    assert!(collected_script(&stale, &facts, &requested, &inputs).is_none());
+    for roots in [
+        vec!["bench".to_owned()],
+        vec![inputs[0].clone(), inputs[1].clone(), inputs[0].clone()],
+    ] {
+        requested["input_paths"] = json!(roots);
+        assert!(collected_script(&plan, &facts, &requested, &roots).is_none());
+    }
+}
+
+#[test]
+fn a_newer_failed_run_with_the_same_reordered_files_also_supersedes_a_sample() {
+    let (plan, mut facts, requested) = script_sample(SCRIPT, METRICS);
+    let mut next = facts.processes[0].clone();
+    next.input_paths.reverse();
+    next.arguments["input_paths"] = json!(next.input_paths);
+    next.command_digest = digest(&next.arguments);
+    next.sequence += 1;
+    next.process_id = "p2".into();
+    next.operation_id = "op2".into();
+    next.exit_code = Some(3);
+    facts.processes.push(next);
+    assert!(collected_script(&plan, &facts, &requested, &facts.processes[0].input_paths).is_none());
+}
+
+#[test]
 fn reuse_retains_the_original_process_for_a_stricter_timeout() {
     let (plan, facts, _) = measured();
     let mut request = facts.processes[0].arguments.clone();

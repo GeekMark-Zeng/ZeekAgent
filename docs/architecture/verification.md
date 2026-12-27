@@ -97,7 +97,7 @@ The developer can insert lines once while preserving the matched text, then run 
 
 ## Expensive measurements
 
-Keep a fixed-seed benchmark separate from ordinary tests. Store the seed, work count and numeric result in the program output. When the [measurement selector](../../core/verification/native/src/measurement.rs) can prove the same invocation, input manifest, command, environment and valid execution boundary, an eligible ordinary collection may reuse a measurement. The stored duration must fit the old and new deadlines. Goal review and explicit remeasurement have separate rules.
+Keep a fixed-seed benchmark separate from ordinary tests. Store the seed, work count and numeric result in the program output. When the [measurement selector](../../core/verification/native/src/measurement.rs) can prove the same invocation, input manifest, command, environment and valid execution boundary, an eligible ordinary collection may reuse a measurement. Only a standalone benchmark may match a permutation of the same unique input paths. Each list stays bound to its original request. A containing directory is a different declaration and argument order still matters. A newer failed or unconfirmed execution with the same files supersedes the old measurement in either order. The stored duration must fit the old and new deadlines. Goal review and explicit remeasurement have separate rules.
 
 A measurement alone cannot replace a behavior assertion. `reused_measurement=true` with `new_process_started=false` points to the original process. Count that process once. Changed files, a new seed, incomplete output or an explicit request for fresh measurement can require a new process.
 
