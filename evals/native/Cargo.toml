@@ -1,0 +1,31 @@
+[package]
+name = "zeekagent-eval"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "zeekagent-replay-job"
+path = "src/job.rs"
+
+[[bin]]
+name = "zeekagent-grade"
+path = "src/grade.rs"
+required-features = ["grading"]
+
+[features]
+default = ["grading"]
+grading = ["dep:zeekagent-sandbox", "dep:zeekagent-security", "dep:serde_json"]
+
+[target.'cfg(windows)'.dependencies]
+zeekagent-sandbox = { workspace = true, optional = true }
+zeekagent-security = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
