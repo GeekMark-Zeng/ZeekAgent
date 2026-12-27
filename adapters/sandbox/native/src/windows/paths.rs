@@ -217,6 +217,22 @@ impl Pins {
         {
             return Err(Error::Invalid("A native executable is required."));
         }
+        self.pin_image(path, expected)
+    }
+
+    pub fn library(&mut self, path: &Path) -> Result<(Target, [u8; 32])> {
+        let path = absolute(path)?;
+        if path.extension() != Some(OsStr::new("dll")) {
+            return Err(Error::Invalid("A native library is required."));
+        }
+        self.pin_image(path, None)
+    }
+
+    fn pin_image(
+        &mut self,
+        path: PathBuf,
+        expected: Option<[u8; 32]>,
+    ) -> Result<(Target, [u8; 32])> {
         self.directory(
             path.parent()
                 .ok_or(Error::Invalid("Missing executable parent."))?,

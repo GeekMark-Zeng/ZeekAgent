@@ -57,6 +57,7 @@ struct Backend {
     broker: Target,
     windows: Target,
     programs: BTreeMap<String, Image>,
+    project: Option<application::Runner>,
     _pins: Pins,
 }
 
@@ -74,6 +75,7 @@ impl Sandbox {
             policy::NODE_STARTUP,
             &self.0.windows,
             &self.0.programs,
+            &self.0.project,
             std::env::consts::ARCH,
         ))
         .map_err(io::Error::other)?;
@@ -159,10 +161,15 @@ impl Sandbox {
                 return Err(Error::Unsupported);
             }
         }
+        // This optional image is never a runnable tool or a shell selection.
+        let project = programs
+            .get("python")
+            .and_then(|host| application::Runner::open(&mut pins, &broker, host).ok());
         let backend = Backend {
             broker,
             windows,
             programs,
+            project,
             _pins: pins,
         };
         policy::probe(&backend)?;
@@ -223,6 +230,12 @@ struct Scope {
     denied: Vec<Target>,
 }
 
+enum ImageSource {
+    Registry,
+    Shell(Box<host::Script>),
+    Project,
+}
+
 impl Workspace {
     /// Check the originally admitted identity before binding the workspace to an existing run.
     pub fn require_identity(self, expected: WorkspaceIdentity) -> Result<Self> {
@@ -232,23 +245,21 @@ impl Workspace {
         Ok(self)
     }
 
-    fn image<'a>(
-        &'a self,
-        request: &CommandRequest,
-        script: Option<&'a host::Script>,
-    ) -> Result<&'a Image> {
-        match script {
-            Some(script) => Ok(&script.image),
-            None => self
+    fn image<'a>(&'a self, request: &CommandRequest, source: &'a ImageSource) -> Result<&'a Image> {
+        match source {
+            ImageSource::Shell(script) => Ok(&script.image),
+            ImageSource::Project => self
+                .backend
+                .project
+                .as_ref()
+                .map(|r| &r.image)
+                .ok_or(Error::Unsupported),
+            ImageSource::Registry => self
                 .backend
                 .programs
                 .get(&request.program)
                 .ok_or(Error::Invalid("Unregistered program.")),
         }
-    }
-
-    fn capture(&self, request: &CommandRequest, pins: &mut Pins) -> Result<Scope> {
-        self.capture_command(request, self.image(request, None)?, false, pins)
     }
 
     fn capture_command(
@@ -310,7 +321,7 @@ impl Workspace {
     /// The caller supplies the real worktree or its authorized snapshot. Discovery and
     /// input closure must take place before registering this directory with the adapter.
     pub fn prepare(&self, request: CommandRequest) -> Result<PreparedCommand> {
-        self.prepare_command(request, None, false)
+        self.prepare_command(request, ImageSource::Registry, false)
     }
 
     /// Host and script launches are reserved for a reviewed, unrestricted
@@ -324,16 +335,21 @@ impl Workspace {
         if request.access != Access::WorkspaceWrite {
             return Err(Error::FileScope);
         }
-        let image = script
-            .then(|| host::Script::open(&self.backend, &request.program))
-            .transpose()?;
+        let image = if script {
+            ImageSource::Shell(Box::new(host::Script::open(
+                &self.backend,
+                &request.program,
+            )?))
+        } else {
+            ImageSource::Registry
+        };
         self.prepare_command(request, image, host)
     }
 
     fn prepare_command(
         &self,
         request: CommandRequest,
-        script: Option<host::Script>,
+        source: ImageSource,
         host: bool,
     ) -> Result<PreparedCommand> {
         if !(1..=u32::MAX as u128 - 5000).contains(&request.timeout.as_millis())
@@ -341,16 +357,18 @@ impl Workspace {
         {
             return Err(Error::Invalid("Invalid command timeout or output limit."));
         }
-        let image = self.image(&request, script.as_ref())?;
+        let image = self.image(&request, &source)?;
         let scope = self.capture_command(&request, image, host, &mut Pins::default())?;
-        let line = match &script {
-            Some(script) => script.line(&request)?,
-            None => policy::command(&image.binary.path, &request.arguments)?,
+        let line = match &source {
+            ImageSource::Shell(script) => script.line(&request)?,
+            _ => policy::command(&image.binary.path, &request.arguments)?,
         };
         let fixed = serde_json::to_vec(&(
             if host {
                 "approved-host-v1"
-            } else if script.is_some() {
+            } else if matches!(source, ImageSource::Project) {
+                "browser-project-v1"
+            } else if matches!(source, ImageSource::Shell(_)) {
                 "workspace-script-v1"
             } else {
                 "workspace-command-v2"
@@ -392,7 +410,7 @@ impl Workspace {
         };
         Ok(PreparedCommand {
             snapshot: None,
-            script,
+            source,
             workspace: self.clone(),
             scope,
             line,
@@ -405,7 +423,7 @@ impl Workspace {
 /// A prepared command is immutable and grants no permission by itself.
 pub struct PreparedCommand {
     snapshot: Option<FrozenInputs>,
-    script: Option<host::Script>,
+    source: ImageSource,
     workspace: Workspace,
     scope: Scope,
     line: String,
@@ -423,7 +441,7 @@ impl PreparedCommand {
         if !matches!(self.proposed.effect, Effect::Shell { .. }) {
             return Err(Error::FileScope);
         }
-        let image = self.workspace.image(&self.request, self.script.as_ref())?;
+        let image = self.workspace.image(&self.request, &self.source)?;
         Ok((&image.binary.path, &self.scope.cwd.path))
     }
 
@@ -445,7 +463,7 @@ impl PreparedCommand {
             snapshot.check_owner(grant.binding(), &self.proposed.tool)?;
         }
         let mut pins = Pins::default();
-        let image = self.workspace.image(&self.request, self.script.as_ref())?;
+        let image = self.workspace.image(&self.request, &self.source)?;
         let host = matches!(self.proposed.effect, Effect::Shell { .. });
         if self
             .workspace

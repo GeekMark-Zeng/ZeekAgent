@@ -10,7 +10,7 @@ use std::{io, path::Path};
 pub(super) struct ScriptTool {
     pub directory: std::path::PathBuf,
     pub readable: std::path::PathBuf,
-    digest: [u8; 32],
+    pub digest: [u8; 32],
 }
 
 impl ScriptTool {

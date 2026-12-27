@@ -134,7 +134,7 @@ impl FrozenInputs {
             .require_identity(copy.identity())?;
         let mut command = view.prepare_shell(request, script, false)?;
         let request = &command.request;
-        let image = command.workspace.image(request, command.script.as_ref())?;
+        let image = command.workspace.image(request, &command.source)?;
         // The disposable folder name changes on review. Bind the original
         // root, declared leaves, actual executable and immutable inputs.
         let fingerprint = serde_json::to_vec(&(

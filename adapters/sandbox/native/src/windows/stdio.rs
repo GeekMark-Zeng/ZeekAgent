@@ -63,11 +63,15 @@ impl PreparedStdio {
             snapshot.check_owner(grant.binding(), &work.proposed.tool)?;
         }
         let mut pins = Pins::default();
-        if work.workspace.capture(&work.request, &mut pins)? != work.scope {
+        let image = work.workspace.image(&work.request, &work.source)?;
+        if work
+            .workspace
+            .capture_command(&work.request, image, false, &mut pins)?
+            != work.scope
+        {
             return Err(Error::Denied(Denial::Changed));
         }
         let backend = &work.workspace.backend;
-        let image = &backend.programs[&work.request.program];
         let policy =
             policy::PolicyFile::create(backend, image, &work.scope, &work.request, &work.line)?;
         let mut process = policy::launch_piped(backend, &policy.filename, true)?;

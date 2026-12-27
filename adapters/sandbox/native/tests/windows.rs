@@ -671,16 +671,28 @@ fn validation_cannot_reuse_a_previous_runs_snapshot() {
     ));
 }
 
-fn observed_validation(body: &str) -> Execution {
-    let config =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../.venv/pyvenv.cfg"))
-            .expect("A repository Python installation is required.");
-    let installed = PathBuf::from(
-        config
-            .lines()
-            .find_map(|line| line.strip_prefix("home = "))
-            .unwrap(),
-    );
+fn native_runner() -> &'static [u8] {
+    static IMAGE: OnceLock<Vec<u8>> = OnceLock::new();
+    IMAGE.get_or_init(|| {
+        let directory = tempfile::tempdir().unwrap();
+        let binary = directory.path().join("runner.exe");
+        let status = std::process::Command::new(option_env!("RUSTC").unwrap_or("rustc"))
+            .args(["--edition=2024", "-Ctarget-feature=+crt-static", "-o"])
+            .arg(&binary)
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/validation_process.rs"))
+            .status()
+            .unwrap();
+        assert!(status.success());
+        fs::read(binary).unwrap()
+    })
+}
+
+fn observed_validation(scenario: &str) -> Execution {
+    let base = tempfile::tempdir().unwrap();
+    let installed = base.path().join("native process fixture");
+    fs::create_dir(&installed).unwrap();
+    // Use the image and argument shape recognized by the OS monitor.
+    fs::write(installed.join("python.exe"), native_runner()).unwrap();
     let sandbox = Sandbox::probe(
         &broker(),
         [Toolchain {
@@ -690,15 +702,9 @@ fn observed_validation(body: &str) -> Execution {
         }],
     )
     .unwrap();
-    let base = tempfile::tempdir().unwrap();
     let root = base.path().join("source with spaces");
     fs::create_dir(&root).unwrap();
-    fs::write(root.join("book.py"), "print('saved')\n").unwrap();
-    let fixture = format!(
-        "import unittest, subprocess, sys\nfrom pathlib import Path\nclass Store(unittest.TestCase):\n    def test_save(self):\n        {}\n",
-        body.replace('\n', "\n        ")
-    );
-    fs::write(root.join("test_store.py"), fixture).unwrap();
+    fs::write(root.join("book.py"), b"marker").unwrap();
     let workspace = sandbox.workspace("workspace", &root, &[]).unwrap();
     let requested = workspace
         .files(Default::default())
@@ -717,7 +723,7 @@ fn observed_validation(body: &str) -> Execution {
             &sandbox,
             CommandRequest {
                 program: "python".into(),
-                arguments: ["-B", "-m", "unittest", "-v", "test_store"]
+                arguments: ["-B", "-m", "unittest", "-v", scenario]
                     .into_iter()
                     .map(String::from)
                     .collect(),
@@ -743,9 +749,7 @@ fn observed_validation(body: &str) -> Execution {
 
 #[test]
 fn validation_records_native_restart_inside_the_passing_method() {
-    let result = observed_validation(
-        "script = str(Path(__file__).with_name('book.py'))\nfor _ in range(2):\n    data = subprocess.check_output([sys.executable, '-B', script])\n    self.assertEqual(data.strip(), b'saved')",
-    );
+    let result = observed_validation("direct");
     let stderr = std::str::from_utf8(&result.stderr).unwrap();
     let left = stderr.find(" ... ok").unwrap();
     assert_eq!(result.launches.len(), 2);
@@ -757,16 +761,12 @@ fn validation_records_native_restart_inside_the_passing_method() {
 
 #[test]
 fn validation_rejects_a_command_printed_by_the_test() {
-    let result = observed_validation(
-        "print([sys.executable, str(Path(__file__).with_name('book.py'))])\nself.assertTrue(True)",
-    );
+    let result = observed_validation("output");
     assert!(result.launches.is_empty());
 }
 
 #[test]
-fn validation_rejects_a_python_grandchild_of_the_test_runner() {
-    let result = observed_validation(
-        "script = str(Path(__file__).with_name('book.py'))\nsubprocess.check_call([sys.executable, '-c', 'import sys, subprocess; subprocess.check_call([sys.executable, sys.argv[1]])', script])\nself.assertTrue(True)",
-    );
+fn validation_rejects_a_grandchild_of_the_test_runner() {
+    let result = observed_validation("indirect");
     assert!(result.launches.is_empty());
 }
