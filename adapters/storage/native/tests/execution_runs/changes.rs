@@ -319,6 +319,35 @@ async fn large_projection_preserves_the_ambiguity_cap_and_each_unmodified_input(
 }
 
 #[tokio::test]
+async fn a_paused_run_can_continue_but_the_catalog_cannot_offer_a_second_replay() {
+    setup(async |svc| {
+        svc.start("Pause and continue", None, false).await?;
+        let lease = svc.lease().await?;
+        let cp = svc.checkpoint(&lease, "model").await?;
+        let paused = svc
+            .apply(
+                &lease,
+                Action::Pause {
+                    reason: "Review".into(),
+                },
+            )
+            .await?;
+        let page = query(svc, &lease, "listCheckpoints", &[]).await?;
+        let item = &page["items"][0];
+        assert_eq!(item["checkpoint_ref"], cp["reference"]);
+        assert_eq!(item["recoverable"], false);
+        assert!(item["reason"].as_str().unwrap().contains("paused"));
+        svc.post(svc.command_for(&paused, "cancelRun", json!({})), "stop")
+            .await?;
+        let page = query(svc, &lease, "listCheckpoints", &[]).await?;
+        assert_eq!(page["items"][0]["recoverable"], true);
+        assert!(page["items"][0]["reason"].is_null());
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
 async fn frozen_checkpoint_paths_and_diff_never_follow_a_later_revision() {
     setup(async |svc| {
         let lease = activate(svc).await?;

@@ -10,14 +10,22 @@ pub use preview::{replay_request, replay_source};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 
-pub(super) fn guard(db: &Connection, run: &Run) -> Result<()> {
-    conversations::require_session(db, &run.session, true)?;
-    if !run.status.terminal()||db.prepare_cached(
+pub(super) fn session_busy(db: &Connection, session: &str) -> Result<bool> {
+    Ok(db.prepare_cached(
         "SELECT 1 FROM zeek_sessions WHERE id=?1 AND active_run_id IS NOT NULL
            UNION ALL SELECT 1 FROM zeek_runs WHERE session_id=?1 AND status NOT IN ('succeeded','failed','cancelled')
            LIMIT 1"
-    )?.exists([&run.session])?{
-        return Err(Error::new(409,"session_busy","Finish or cancel active and queued work before replay."));
+    )?.exists([session])?)
+}
+
+pub(super) fn guard(db: &Connection, run: &Run) -> Result<()> {
+    conversations::require_session(db, &run.session, true)?;
+    if !run.status.terminal() || session_busy(db, &run.session)? {
+        return Err(Error::new(
+            409,
+            "session_busy",
+            "Finish or cancel active and queued work before replay.",
+        ));
     }
     let unresolved: Option<String> = db
         .prepare_cached(
