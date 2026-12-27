@@ -103,12 +103,13 @@ fn dynamic(value: &Expr) -> bool {
 }
 
 // Expose pairs of distinct inputs, not a verdict on whether the caller wants to quantize them.
-fn precision_pair(call: &ast::ExprCall) -> Option<Value> {
+fn precision_pair(call: &ast::ExprCall, bindings: &Bindings) -> Option<Value> {
     if !call.keywords.is_empty() {
         return None;
     }
+    let external = |value: &Expr| dynamic(value) && !bindings.internal(value);
     match (&*call.func, call.args.as_slice()) {
-        (Expr::Attribute(a), [x]) if a.attr.as_str() == "fromisoformat" && dynamic(x) => {
+        (Expr::Attribute(a), [x]) if a.attr.as_str() == "fromisoformat" && external(x) => {
             match tail(&a.value) {
                 Some("datetime") => Some(json!([
                     "2000-01-01T00:00:00.1234561+00:00",
@@ -121,11 +122,11 @@ fn precision_pair(call: &ast::ExprCall) -> Option<Value> {
         (Expr::Name(f), [Expr::Call(inner)])
             if f.id.as_str() == "int"
                 && name(&inner.func) == Some("float")
-                && matches!(inner.args.as_slice(),[x] if dynamic(x)) =>
+                && matches!(inner.args.as_slice(),[x] if external(x)) =>
         {
             Some(json!(["9007199254740992", "9007199254740993"]))
         }
-        (Expr::Name(f), [value, digits]) if f.id.as_str() == "round" && dynamic(value) => {
+        (Expr::Name(f), [value, digits]) if f.id.as_str() == "round" && external(value) => {
             let digits = integer(digits).filter(|n| (0..=9).contains(n))?;
             let zeros = "0".repeat(digits as usize);
             Some(json!([format!("1.{zeros}1"), format!("1.{zeros}2")]))
@@ -319,7 +320,7 @@ pub(super) fn inspect(source: &str, body: Vec<Stmt>, tests: bool) -> Vec<Probe> 
             line,
             inputs: json!([null, [], 0, ""]),
             check: concat!(
-                "In valid JSON, replace just the object accessed here, even when nested. ",
+                "In valid JSON, replace one nested object at a time, including adjacent fields. ",
                 "Check a clean rejection, unchanged state and a subsequent valid call."
             ),
         });
@@ -338,7 +339,7 @@ impl Visitor for Walk {
         self.nested(n.body, Bindings::default())
     }
     fn visit_stmt_function_def(&mut self, n: ast::StmtFunctionDef) {
-        let bindings = Bindings::function(n.start().into(), &n.args);
+        let bindings = self.flow.bindings(n.start().into(), &n.args);
         self.nested(n.body, bindings)
     }
     fn visit_stmt_async_function_def(&mut self, n: ast::StmtAsyncFunctionDef) {
@@ -495,8 +496,10 @@ impl Visitor for Walk {
         self.generic_visit_expr_compare(n);
     }
     fn visit_expr_bin_op(&mut self, n: ast::ExprBinOp) {
-        for expr in [&*n.left, &*n.right] {
-            if let Expr::Call(c) = expr {
+        for (expr, base) in [(&*n.left, &*n.right), (&*n.right, &*n.left)] {
+            if let Expr::Call(c) = expr
+                && !self.scope.bindings.internal(base)
+            {
                 self.scope.arithmetic.insert(c.start().into());
             }
         }
@@ -514,7 +517,9 @@ impl Visitor for Walk {
             self.scope.closed.insert(id.into());
         }
         if !self.tests {
-            self.scope.methods.insert(fun.into());
+            if !self.scope.bindings.internal_call(&n) {
+                self.scope.methods.insert(fun.into());
+            }
             let line = self.line(&n);
             self.flow.call(
                 &self.scope.bindings,
@@ -522,7 +527,7 @@ impl Visitor for Walk {
                 line,
                 self.scope.protected.attribute,
             );
-            if let Some(pair) = precision_pair(&n) {
+            if let Some(pair) = precision_pair(&n, &self.scope.bindings) {
                 self.push(
                     Condition::Always,
                     line,

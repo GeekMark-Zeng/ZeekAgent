@@ -17,6 +17,7 @@ enum Origin {
 enum Local {
     Input(Origin),
     Instance(String),
+    Internal,
     Other,
 }
 
@@ -66,9 +67,41 @@ impl Bindings {
         }
     }
 
+    // Avoid proposing user input for a constant origin or an elapsed-time display.
+    pub fn internal(&self, value: &Expr) -> bool {
+        match value {
+            Expr::Constant(_) => true,
+            Expr::Name(n) => matches!(self.names.get(n.id.as_str()), Some(Local::Internal)),
+            Expr::BinOp(v) => self.internal(&v.left) && self.internal(&v.right),
+            Expr::Call(c) => self.internal_call(c),
+            _ => false,
+        }
+    }
+
+    pub fn internal_call(&self, call: &ast::ExprCall) -> bool {
+        if !call.keywords.is_empty() {
+            return false;
+        }
+        let method = match &*call.func {
+            Expr::Attribute(a) => a.attr.as_str(),
+            other => name(other).unwrap_or_default(),
+        };
+        match method {
+            "perf_counter" | "perf_counter_ns" | "monotonic" | "monotonic_ns" | "process_time"
+            | "process_time_ns" => call.args.is_empty(),
+            "date" | "datetime" => {
+                call.args.len() >= 3 && call.args.iter().all(|v| self.internal(v))
+            }
+            "fromisoformat" | "strptime" => call.args.first().is_some_and(|v| self.internal(v)),
+            _ => false,
+        }
+    }
+
     fn binding(&self, target: &Expr, value: &Expr) -> Option<Assignment> {
         let key = name(target)?;
-        let local = if let Some(origin) = self.source(value) {
+        let local = if self.internal(value) {
+            Local::Internal
+        } else if let Some(origin) = self.source(value) {
             Local::Input(origin)
         } else if let Expr::Call(call) = value
             && let Some(class) = name(&call.func)
@@ -139,6 +172,7 @@ impl Bindings {
 #[derive(Default)]
 pub(super) struct Flow {
     definitions: BTreeMap<(String, String), Option<usize>>,
+    receivers: BTreeMap<usize, String>,
     edges: Vec<(Origin, Origin)>,
     accesses: Vec<(Origin, usize)>,
 }
@@ -148,6 +182,9 @@ impl Flow {
         let mut flow = Self::default();
         for statement in suite {
             if let Stmt::ClassDef(c) = statement {
+                if !c.decorator_list.is_empty() {
+                    continue;
+                }
                 for item in &c.body {
                     flow.define(c.name.as_str(), item);
                 }
@@ -155,7 +192,28 @@ impl Flow {
                 flow.define("", statement);
             }
         }
+        for ((class, _), target) in &flow.definitions {
+            if !class.is_empty()
+                && let Some(offset) = target
+            {
+                flow.receivers.insert(*offset, class.clone());
+            }
+        }
         flow
+    }
+
+    // Python binds the first positional parameter of a plain instance method.
+    // Its local name need not be "self", and a later store invalidates it.
+    pub fn bindings(&self, offset: usize, args: &ast::Arguments) -> Bindings {
+        let mut bindings = Bindings::function(offset, args);
+        if let Some(class) = self.receivers.get(&offset)
+            && let Some(first) = args.posonlyargs.iter().chain(&args.args).next()
+        {
+            bindings
+                .names
+                .insert(first.def.arg.to_string(), Local::Instance(class.clone()));
+        }
+        bindings
     }
 
     fn define(&mut self, class: &str, node: &Stmt) {

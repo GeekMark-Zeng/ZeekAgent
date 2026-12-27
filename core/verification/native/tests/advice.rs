@@ -300,3 +300,75 @@ fn only_resolved_local_functions_propagate_decoded_arguments() {
         );
     }
 }
+
+#[test]
+fn decoded_items_reach_a_helper_through_an_instance_receiver() {
+    let src = r#"class Canvas:
+    def import_all(owner, rows):
+        for row in rows:
+            owner.draw(row['part'])
+
+    def draw(owner, part):
+        return part.get("shade")
+
+def load(text):
+    screen = Canvas()
+    screen.import_all(json.loads(text)['layers'])
+"#;
+    let values = python_advice("library.py", src).probes;
+    let hit = values.iter().find(|p| p.kind == "mapping_shape").unwrap();
+    assert_eq!(hit.line, 7);
+    assert!(!json!(hit).to_string().contains("part"));
+    for change in [
+        src.replace("owner.draw", "worker.draw"),
+        src.replace("owner.draw", "owner = replacement\n            owner.draw"),
+        src.replace("    def draw", "    @staticmethod\n    def draw"),
+        src.replace("    def import_all", "    @decorated\n    def import_all"),
+        src.replace(
+            "return part.get",
+            "if not isinstance(part, dict): return\n        return part.get",
+        ),
+    ] {
+        assert!(
+            !python_advice("library.py", &change)
+                .probes
+                .iter()
+                .any(|p| p.kind == "mapping_shape"),
+            "{change}"
+        );
+    }
+}
+
+#[test]
+fn internal_measurements_and_fixed_calendar_origins_are_not_external_inputs() {
+    let body = r#"start = time.perf_counter()
+base = dt.datetime(2000, 1, 1)
+value = base + dt.timedelta(minutes=x)
+duration = time.perf_counter() - start
+print(round(duration, 3))
+return value"#;
+    assert!(kinds(body).is_empty());
+    let active = body
+        .replace(
+            "dt.datetime(2000, 1, 1)",
+            "dt.datetime.strptime(x, '%Y-%m-%d')",
+        )
+        .replace(
+            "print(round(duration, 3))",
+            "duration = float(x)\nprint(round(duration, 3))",
+        );
+    let values = examples(&active);
+    assert!(
+        values
+            .iter()
+            .any(|p| p.kind == "precision_loss" && p.line == 7)
+    );
+    assert!(values.iter().any(|p| p.kind == "date_limit"));
+}
+
+#[test]
+fn derived_dates_do_not_inherit_an_external_origin_from_a_constant_constructor() {
+    let expr = "base = date(2001, 4, 1)\nfirst = base + timedelta(days=delta)\nreturn first + timedelta(days=1)";
+    assert!(kinds(expr).is_empty());
+    assert!(kinds(&expr.replace("2001", "x")).contains(&"date_limit"));
+}
