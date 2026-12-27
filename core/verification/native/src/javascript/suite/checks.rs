@@ -3,6 +3,8 @@
 use super::{Imports, Method, Source, children, field, only, unwrap};
 use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
+mod control;
+use control::Edge;
 
 pub(super) struct Context<'a, 'b> {
     s: &'b Source<'a>,
@@ -12,11 +14,13 @@ pub(super) struct Context<'a, 'b> {
     entry: Option<&'b str>,
     values: BTreeMap<&'a str, Node<'a>>,
     helpers: BTreeMap<&'a str, Node<'a>>,
+    uses: BTreeMap<&'a str, u8>,
     fuel: usize,
 }
 
 #[derive(Default)]
 struct Flow {
+    edge: Edge,
     checks: Method,
     launches: u8,
     rejected: bool,
@@ -76,8 +80,15 @@ impl<'a, 'b> Context<'a, 'b> {
             entry,
             values: BTreeMap::new(),
             helpers: BTreeMap::new(),
+            uses: BTreeMap::new(),
             fuel: 32768,
         };
+        for &node in &s.nodes {
+            if matches!(node.kind(), "identifier" | "shorthand_property_identifier") {
+                let count = checks.uses.entry(s.value(node)).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
         for node in children(s.nodes[0]) {
             if node.kind() == "function_declaration"
                 && let Some(name) = field(node, "name")
@@ -280,6 +291,9 @@ impl<'a, 'b> Context<'a, 'b> {
     }
 
     fn scan(&mut self, node: Node<'a>, flow: &mut Flow, depth: u8) {
+        if flow.edge != Edge::Next {
+            return;
+        }
         if depth > 64 || self.fuel == 0 {
             self.fuel = 0;
             return;
@@ -289,39 +303,31 @@ impl<'a, 'b> Context<'a, 'b> {
             "statement_block" => {
                 for child in children(node) {
                     self.scan(child, flow, depth + 1);
-                    if matches!(
-                        child.kind(),
-                        "return_statement"
-                            | "throw_statement"
-                            | "break_statement"
-                            | "continue_statement"
-                    ) {
+                    if flow.edge != Edge::Next {
                         break;
                     }
                 }
             }
+            "return_statement" => {
+                if let Some(value) = only(node) {
+                    self.scan(value, flow, depth + 1);
+                }
+                flow.edge = Edge::Return;
+            }
+            "throw_statement" => flow.edge = Edge::Throw,
+            "break_statement" | "continue_statement" => flow.edge = Edge::LoopExit,
             "arrow_function"
             | "function_expression"
             | "function_declaration"
             | "class_declaration"
-            | "method_definition"
-            | "throw_statement" => (),
-            "if_statement" | "for_statement" | "for_in_statement" | "while_statement"
-            | "do_statement" | "try_statement" => {
-                for key in ["consequence", "alternative", "body"] {
-                    if let Some(branch) = field(node, key) {
-                        let mut inner = Flow {
-                            rejected: flow.rejected,
-                            ..Default::default()
-                        };
-                        self.scan(branch, &mut inner, depth + 1);
-                        flow.checks.transition |= inner.checks.transition;
-                        flow.checks.checked |= inner.checks.checked;
-                    }
-                }
-                flow.outputs.clear();
+            | "method_definition" => (),
+            "if_statement" => self.conditional(node, flow, depth + 1),
+            "for_statement" | "for_in_statement" | "while_statement" | "do_statement" => {
+                self.loop_body(node, flow, depth + 1)
             }
-            "ternary_expression" | "switch_statement" | "catch_clause" | "else_clause" => (),
+            "try_statement" => self.protected(node, flow, depth + 1),
+            "switch_statement" => self.switch_exit(node, flow),
+            "ternary_expression" | "catch_clause" | "else_clause" => (),
             "binary_expression"
                 if field(node, "operator")
                     .is_some_and(|op| matches!(op.kind(), "&&" | "||" | "??")) => {}
@@ -372,6 +378,9 @@ impl<'a, 'b> Context<'a, 'b> {
                     && let Some(body) = field(*function, "body")
                 {
                     self.scan(body, flow, depth + 1);
+                    if flow.edge == Edge::Return {
+                        flow.edge = Edge::Next;
+                    }
                 }
             }
             _ => {

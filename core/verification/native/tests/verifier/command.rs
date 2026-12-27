@@ -624,6 +624,104 @@ fn an_unreachable_check_cannot_establish_a_cli_launch() {
 }
 
 #[test]
+fn unreachable_branches_and_loops_cannot_add_a_named_check() {
+    for control in [
+        "if(false)",
+        "if(0)",
+        "if(!true)",
+        "if(null)",
+        "if('')",
+        "if(1===2)",
+        "if(true){} else",
+        "while(false)",
+        "for(;false;)",
+        "for(let i=0;i<0;i++)",
+        "for(const v of [])",
+        "for(const key in {})",
+        "for(const c of '')",
+    ] {
+        let body = format!("{control}{{{ASSERT}}}");
+        assert_eq!(launches(&body, "", 0), None, "{control}");
+    }
+}
+
+#[test]
+fn returning_from_a_branch_cannot_credit_later_checks_or_other_children() {
+    for exit in [
+        "if(true)return;",
+        "if(false){}else{return;}",
+        "{return;}",
+        "if(flag)return;",
+        "if(flag){return;}else{return;}",
+        "try{return;}finally{}",
+        "for(const item of [1]){return;}",
+    ] {
+        let body = format!("{INVOKE}{ASSERT}{exit}{INVOKE}{ASSERT}");
+        assert_eq!(launches(&body, "", 2), Some(1), "{exit}");
+    }
+}
+
+#[test]
+fn early_helper_returns_do_not_hide_later_checked_calls_in_the_caller() {
+    let builder = format!("function build(){{if(skip)return;{INVOKE}{ASSERT}}}");
+    let body = format!("build(); {INVOKE}{ASSERT}");
+    assert_eq!(launches(&body, &builder, 2), Some(1));
+}
+
+#[test]
+fn a_guaranteed_branch_checks_only_its_own_calls() {
+    for control in [
+        "if(true)",
+        "if(!false)",
+        "if(false){}else",
+        "if (0) return; else",
+        "if(ok){}else throw new Error();",
+        "for (const input of [1])",
+    ] {
+        let body = format!("{control}{{{INVOKE}{ASSERT}}}");
+        assert_eq!(launches(&body, "", 1), Some(1), "{control}");
+    }
+}
+
+#[test]
+fn nonempty_literal_test_cases_cover_restarts_only_when_the_iteration_completes() {
+    let body = format!("for(const args of [[1],[],[3]]){{{INVOKE}{ASSERT}}}");
+    assert_eq!(launches(&body, "", 2), Some(2));
+    let guarded = format!("for(const args of [[1],[],[3]]){{{INVOKE}{ASSERT}if(done)break;}}");
+    assert_eq!(launches(&guarded, "", 2), Some(1));
+    let empty = format!("for(const args of []){{{INVOKE}{ASSERT}}}");
+    assert_eq!(launches(&empty, "", 2), None);
+}
+
+#[test]
+fn an_immediately_bound_collection_preserves_the_literal_iteration_count() {
+    for (items, count) in [("[]", None), ("[1]", Some(1)), ("[1,2]", Some(2))] {
+        let body = format!("const rows = {items}; for(const item of rows){{{INVOKE}{ASSERT}}}");
+        assert_eq!(launches(&body, "", 2), count, "{items}");
+    }
+    let mutated =
+        format!("const rows = [1]; rows.pop(); for(const item of rows){{{INVOKE}{ASSERT}}}");
+    assert_eq!(launches(&mutated, "", 2), None);
+    let truncated =
+        format!("const rows=[1,2];for(const item of rows){{rows.pop();{INVOKE}{ASSERT}}}");
+    assert_eq!(launches(&truncated, "", 2), Some(1));
+}
+
+#[test]
+fn a_switch_that_can_leave_the_test_does_not_credit_later_children() {
+    for (choice, count) in [
+        ("switch(n){case 1: return; default: break;}", 1),
+        (
+            "switch(n){case 1: map(v=>{return v;}); break; default: break;}",
+            2,
+        ),
+    ] {
+        let body = format!("{INVOKE}{ASSERT}{choice}{INVOKE}{ASSERT}");
+        assert_eq!(launches(&body, "", 2), Some(count), "{choice}");
+    }
+}
+
+#[test]
 fn a_locally_defined_process_object_cannot_replace_the_registered_runtime() {
     let body = format!("{INVOKE}\n{ASSERT}");
     assert_eq!(
