@@ -58,6 +58,7 @@ export function previewAction(
     return {
       operation: "resumeRun",
       title: "Replay reviewed checkpoint",
+      presentation: { kind: "replay", preview: result },
       options: {
         path: { run_id: text(result.source_run_id) || path.run_id },
         headers: versionHeaders({ version: result.source_version }),

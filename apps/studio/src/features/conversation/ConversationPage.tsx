@@ -173,10 +173,9 @@ function SessionConversation({
   const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
     null,
   );
-  const [runId, setRunId] = useState(
-    text(session.active_run_id) ||
-      text(record(api.sessionStart(selectedSessionId)?.run).run_id),
-  );
+  // A creation receipt still identifies the first run after a follow-up
+  // or replay. Reopened idle sessions must resolve their latest turn.
+  const [runId, setRunId] = useState(text(session.active_run_id));
   const [runResolved, setRunResolved] = useState(false);
   const [runLookupError, setRunLookupError] = useState("");
   const [runLookupRetry, setRunLookupRetry] = useState(0);
@@ -705,6 +704,7 @@ function SessionConversation({
               <CheckpointsPanel
                 key={selectedSessionId}
                 sessionId={selectedSessionId}
+                onReplay={setRunId}
                 onOpenChange={openChange}
                 reveal={checkpointReveal}
               />

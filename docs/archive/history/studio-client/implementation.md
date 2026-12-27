@@ -9,6 +9,7 @@ reviewed: 2026-12-27
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-27 · Checkpoint replay | Fixed a stale conversation after a fast replay and removed the inapplicable resume input from its confirmation. In the packaged desktop, a paused 12-checkpoint run continued after restart with the same five tool attempts. Replaying step 2 created a second run. Both replies and all 17 checkpoints appeared without refresh. File contents and modification time were unchanged. 110 focused tests and both type checks passed. |
 | 2026-12-27 · Report previews | Two production notices ended at 180 characters within a filename or sentence. Studio now uses complete sentences or indicates omitted text while retaining failures. All 70 conversation panel tests and both type checks passed. In Windows Studio the Sol record showed four distinct updates and both links led back to the exact request. |
 | Native package and history | The packaged server matched the frozen 243-operation inventory. Two synthetic profiles served 13 and 18 read-only requests with unchanged contents. The real desktop showed 23 checkpoints on a paused run and four paths with 21 operations in a completed run's preview. No paid replay was confirmed. |
 | Workspace model selection | Selecting a model in Settings stays in the owning window. The saved override was confirmed for a single test workspace while the global default remained unset. |

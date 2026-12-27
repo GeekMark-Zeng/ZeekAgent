@@ -18,7 +18,11 @@ export type Page =
   | "settings";
 export interface ActionDialog {
   operation: OperationId;
-  presentation?: "confirmed-checkpoint";
+  presentation?: "confirmed-checkpoint" | {
+    kind: "replay";
+    preview: RecordValue;
+    checkpoint?: RecordValue;
+  };
   options?: RequestOptions;
   initial?: unknown;
   title?: string;

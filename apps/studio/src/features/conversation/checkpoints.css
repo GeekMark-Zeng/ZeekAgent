@@ -392,6 +392,28 @@
   padding-inline-start: 16px;
   margin-block: 8px;
 }
+.modal-body > .checkpoint-impact {
+  padding: 0;
+  border: 0;
+  line-height: 1.6;
+}
+.modal-body > .checkpoint-impact h4 {
+  font-size: var(--detail-size);
+  color: var(--muted);
+}
+.modal-body > .checkpoint-impact .checkpoint-replay-task {
+  margin-block: var(--space-1) var(--space-3);
+  font-weight: 600;
+}
+.modal-body > .checkpoint-impact details {
+  margin-block: var(--space-2);
+}
+.modal-body > .checkpoint-impact .checkpoint-warnings {
+  padding: var(--space-3) var(--space-3) var(--space-3) 28px;
+  background: var(--inspector);
+  border-radius: var(--ui-radius);
+  font-size: var(--label-size);
+}
 .checkpoint-more {
   margin: 8px var(--checkpoint-text-inset);
 }

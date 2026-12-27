@@ -41,6 +41,7 @@ function CheckpointRow({
   latest,
   onToggle,
   onOpenChange,
+  onReplay,
   summaryRef,
   dateFormat,
 }: {
@@ -50,6 +51,7 @@ function CheckpointRow({
   latest: boolean;
   onToggle: () => void;
   onOpenChange?: (change: DeliveryChange) => void;
+  onReplay?: (runId: string) => void;
   summaryRef?: Ref<HTMLButtonElement>;
   dateFormat: Intl.DateTimeFormat;
 }) {
@@ -151,7 +153,7 @@ function CheckpointRow({
                 </dl>
               </details>
               {profileAccess !== "history" &&
-                <CheckpointRecoveryPreview checkpoint={item} sessionId={sessionId} />}
+                <CheckpointRecoveryPreview checkpoint={item} sessionId={sessionId} onReplay={onReplay} />}
             </div>
           </>
         )}
@@ -163,10 +165,12 @@ function CheckpointRow({
 export function CheckpointsPanel({
   sessionId,
   onOpenChange,
+  onReplay,
   reveal,
 }: {
   sessionId: string;
   reveal?: CheckpointTarget;
+  onReplay?: (runId: string) => void;
   onOpenChange?: (change: DeliveryChange) => void;
 }) {
   const t = useTranslation();
@@ -283,6 +287,10 @@ export function CheckpointsPanel({
                     item={row}
                     sessionId={sessionId}
                     onOpenChange={onOpenChange}
+                    onReplay={(id) => {
+                      setSelection(undefined);
+                      onReplay?.(id);
+                    }}
                     expanded={active === id}
                     latest={id === firstId}
                     dateFormat={dateFormat}

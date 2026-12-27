@@ -14,6 +14,15 @@ reviewed: 2026-12-27
 | Move from the legacy service to Rust | Import, review and switch to a separate profile below. Studio never migrates on startup. |
 | Already using the native service | See [Back up and restore a native profile](#back-up-and-restore-a-native-profile). |
 
+## Continue or replay a task
+
+| Starting point | Action | What happens |
+| --- | --- | --- |
+| The run paused at a confirmed boundary | In the conversation, choose **Continue from checkpoint**. | The service rechecks the same run and preserves its completed operations. Resolve any uncertain effect first. |
+| You need a separate run starting at an earlier step | In **Checkpoints**, expand the task and choose **Preview recovery**. Inspect the paths, operations and warnings, then choose **Review replay** and **Start replay**. | A new turn opens in the same conversation. Its context ends at the selected step. It uses the current workspace files. Earlier permits, pending questions and verdicts do not transfer. |
+
+The checkpoint preview does not restore files to an earlier version. A replay may repeat work or incur usage charges. If the preview expires or the work changes, inspect a new preview. When the new run finishes quickly, the conversation follows its accepted ID and keeps the earlier answer in the transcript. [Recovery tests](../verification/README.md#verify-checkpoint-recovery) cover continuation, isolation and stale decisions.
+
 ## Reset Studio on Windows
 
 Use **Settings → General → Local service → Factory reset** while connected to the built-in service. Finish running tasks and save any exports outside Studio storage. Resetting a profile permanently removes its history and local recovery options. A database backup alone may be unusable without its credential keys.

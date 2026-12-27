@@ -21,7 +21,8 @@ import { referenceName } from "./schema-presentation";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
-import { lockedBody } from "./result-actions";
+import { lockedBody, previewBlocked } from "./result-actions";
+import { CheckpointImpact } from "../conversation/CheckpointRecoveryPreview";
 import { useModalFocus } from "./use-modal-focus";
 import { Localized } from "../../../../../packages/design-system/i18n";
 import { ServiceError } from "../../../../../packages/client-sdk/protocol";
@@ -133,7 +134,10 @@ function ActionForm() {
   });
   const signature = JSON.stringify({ body, path, query, headers });
   const protectedFields = dialog.lockedFields || [];
-  const checkpointConfirmation = spec.id === "resumeRun" && dialog.presentation === "confirmed-checkpoint";
+  const replay = spec.id === "resumeRun" && typeof dialog.presentation === "object" &&
+    dialog.presentation.kind === "replay" ? dialog.presentation : undefined;
+  const checkpointConfirmation = !!replay ||
+    (spec.id === "resumeRun" && dialog.presentation === "confirmed-checkpoint");
   const protectedValues = Object.fromEntries(
     protectedFields.map((key) => [key, record(dialog.initial)[key]]),
   );
@@ -207,6 +211,13 @@ function ActionForm() {
   const requestId = useMemo(() => crypto.randomUUID(), [signature]);
   const execute = async () => {
     setError(null);
+    if (replay) {
+      const problem = previewBlocked(replay.preview);
+      if (problem) {
+        setError(new Error(problem));
+        return;
+      }
+    }
     const invalid = [
       ...(panel.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") || []),
     ].find((input) => !input.checkValidity());
@@ -299,7 +310,9 @@ function ActionForm() {
             <IconButton icon="close" label="Close dialog" disabled={blocked} onClick={closeDialog} />
           </header>
           <div className="modal-body">
-            {result === undefined && checkpointConfirmation ? (
+            {result === undefined && replay ? (
+              <CheckpointImpact result={replay.preview} checkpoint={replay.checkpoint} />
+            ) : result === undefined && checkpointConfirmation ? (
               <>
                 <p>Continue the original run with its recorded operation results.</p>
                 <div className="recovery-checkpoint-reference">
@@ -528,7 +541,7 @@ function ActionForm() {
                     : spec.id === "createSessionFromMessage"
                       ? "Start session"
                       : checkpointConfirmation
-                        ? "Continue from checkpoint"
+                        ? replay ? "Start replay" : "Continue from checkpoint"
                         : submitLabels[spec.id] || (spec.method === "PATCH" ? "Save changes" : "Confirm")}
               </Button>
             ) : (
