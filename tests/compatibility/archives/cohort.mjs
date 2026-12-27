@@ -106,9 +106,9 @@ export async function dispatch(client, endpoint, folders, text, { readonly = fal
   }
   return { path, ids, urls, plan };
 }
-export async function readRun(client, url, permission, ms = 8_000) {
-  const started = await wait(client, url, (task) => task.run_id, ms);
-  const run = await finished(client, started.run_id, ms);
+export async function readRun(client, url, permission, runTimeout = 8_000) {
+  const started = await wait(client, url, (task) => task.run_id);
+  const run = await finished(client, started.run_id, runTimeout);
   assert.equal(run.status, "succeeded", run.reason);
   const task = schema("HyperTaskDetail", await client.get(url));
   assert.equal(task.run_permission, permission);

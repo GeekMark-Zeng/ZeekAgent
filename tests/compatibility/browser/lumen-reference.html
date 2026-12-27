@@ -27,48 +27,150 @@
 </form>
 <div id="connection-list"></div>
 <p>Critical path <output id="critical-duration"></output></p>
-<script>
-  // This page implements only the test protocol. It is never a historical submission.
-  const byId = id => document.getElementById(id);
-  const storage = "dependency-fixture";
-  const { tasks, edges } = JSON.parse(localStorage.getItem(storage) || '{"tasks":[],"edges":[]}');
-  const source = byId("prerequisite-select"), destination = byId("dependent-select");
+<p>Tasks <output id="task-count"></output> Connections <output id="connection-count"></output></p>
+<div id="task-list"></div>
+<button id="undo-btn">Undo</button>
+<button id="redo-btn">Redo</button>
+<button id="export-btn">Download</button>
+<button id="import-trigger">Import</button>
+<input id="import-file" type="file" hidden>
+<p id="status"></p>
+<script id="core">
+function duration({tasks, edges}) {
+  const totals = new Map();
   function longest(id, visiting = new Set()) {
     if (visiting.has(id)) throw new Error("Cyclic graph");
+    if (totals.has(id)) return totals.get(id);
+    const task = tasks.find(item => item.id === id);
+    if (!task) throw new Error("Invalid task reference");
     const ancestors = new Set(visiting).add(id);
     const previous = edges.filter(link => link.to === id).map(link => longest(link.from, ancestors));
-    return tasks.find(task => task.id === id).days + Math.max(0, ...previous);
+    const result = task.days + Math.max(0, ...previous);
+    totals.set(id, result);
+    return result;
+  }
+  return Math.max(0, ...tasks.map(item => longest(item.id)));
+}
+duration.modify = (current, update) => {
+  const draft = structuredClone(current);
+  update(draft);
+  duration(draft);
+  return draft;
+};
+if (typeof module !== "undefined") module.exports = duration;
+</script>
+<script id="app">
+  const byId = id => document.getElementById(id);
+  const KEY = "dependency-fixture";
+  const empty = {tasks: [], edges: []};
+  const previous = [], next = [];
+  let current = empty, editing, blocked = false;
+  try {
+    current = JSON.parse(localStorage.getItem(KEY)) ?? empty;
+    duration(current);
+  } catch {
+    current = empty;
+    blocked = true;
+    byId("status").textContent = "Restore a backup to continue.";
+  }
+  const source = byId("prerequisite-select"), destination = byId("dependent-select");
+  function control(label, action) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.setAttribute("aria-label", label);
+    button.onclick = action;
+    return button;
   }
   function render() {
+    const {tasks, edges} = current;
     for (const select of [source, destination]) {
       select.replaceChildren(...tasks.map(task => new Option(task.name, task.id)));
     }
     const label = id => tasks.find(task => task.id === id).name;
     byId("connection-list").replaceChildren(...edges.map((edge, i) => {
-      const button = document.createElement("button");
+      const button = control("Remove " + label(edge.from) + " to " + label(edge.to) + " connection", () =>
+        change(draft => draft.edges.splice(i, 1)));
       button.textContent = label(edge.from) + " \u2192 " + label(edge.to);
-      button.setAttribute("aria-label", "Remove " + label(edge.from) + " to " + label(edge.to) + " connection");
-      button.onclick = () => { edges.splice(i, 1); save(); };
       return button;
     }));
-    byId("critical-duration").textContent = Math.max(0, ...tasks.map(item => longest(item.id))) + " days";
+    byId("task-list").replaceChildren(...tasks.flatMap(task => [
+      control("Edit " + task.name, () => edit(task)),
+      control("Delete " + task.name, () => change(draft => {
+        draft.tasks = draft.tasks.filter(item => item.id !== task.id);
+        draft.edges = draft.edges.filter(link => link.from !== task.id && link.to !== task.id);
+      })),
+    ]));
+    byId("task-count").textContent = tasks.length;
+    byId("connection-count").textContent = edges.length;
+    byId("critical-duration").textContent = duration(current) + " days";
   }
-  function save() {
+  function save(value) {
+    localStorage.setItem(KEY, JSON.stringify(value));
+    current = value;
     render();
-    localStorage.setItem(storage, JSON.stringify({tasks, edges}));
   }
-  byId("new-task-btn").onclick = () => { byId("task-form").hidden = false; };
+  function change(update) {
+    if (blocked) return;
+    let draft;
+    try { draft = duration.modify(current, update); }
+    catch (error) { byId("status").textContent = error.message; return; }
+    previous.push(current);
+    next.length = 0;
+    save(draft);
+  }
+  function edit(task) {
+    editing = task?.id;
+    byId("task-title").value = task?.name ?? "";
+    byId("task-duration").value = task?.days ?? "";
+    byId("task-form").hidden = false;
+  }
+  function move(from, to) {
+    if (blocked || !from.length) return;
+    to.push(current);
+    save(from.pop());
+  }
+  byId("new-task-btn").onclick = () => edit();
   byId("task-form").onsubmit = event => {
     event.preventDefault();
-    tasks.push({id: crypto.randomUUID(), name: byId("task-title").value, days: byId("task-duration").valueAsNumber});
+    const item = {
+      id: editing ?? crypto.randomUUID(),
+      name: byId("task-title").value, days: byId("task-duration").valueAsNumber,
+    };
+    change(draft => {
+      if (editing) draft.tasks[draft.tasks.findIndex(task => task.id === editing)] = item;
+      else draft.tasks.push(item);
+    });
     event.currentTarget.reset();
     event.currentTarget.hidden = true;
-    save();
   };
   byId("connect-form").onsubmit = event => {
     event.preventDefault();
-    edges.push({from: source.value, to: destination.value});
-    save();
+    change(draft => draft.edges.push({from: source.value, to: destination.value}));
+  };
+  document.addEventListener("keydown", event => {
+    if (event.target.matches("input,textarea,select") || !event.ctrlKey || event.key.toLowerCase() !== "z") return;
+    event.preventDefault();
+    if (event.shiftKey) move(next, previous);
+    else move(previous, next);
+  });
+  byId("undo-btn").onclick = () => move(previous, next);
+  byId("redo-btn").onclick = () => move(next, previous);
+  byId("export-btn").onclick = () => {
+    const file = new Blob([JSON.stringify(current)], {type: "application/json"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "graph.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 500);
+  };
+  byId("import-trigger").onclick = () => { byId("import-file").hidden = false; };
+  byId("import-file").onchange = async event => {
+    const data = JSON.parse(await event.target.files[0].text());
+    duration(data);
+    save(data);
+    blocked = false;
+    previous.length = next.length = 0;
+    byId("status").textContent = "Imported";
   };
   render();
 </script>
