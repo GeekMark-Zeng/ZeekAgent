@@ -265,6 +265,24 @@ impl Files {
         })
     }
 
+    /// Only the fixed configuration filename is admissible here. The same
+    /// inherited read scope, pinned parents and single-file identity apply.
+    pub fn instruction(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        if self.external.is_some()
+            || !self.scope.readable(path)
+            || path.rsplit('/').next() != Some("AGENTS.md")
+        {
+            return Err(Error::FileScope);
+        }
+        let guard = Guard::open(&self.root, &self.denied, path, false, OpenAs::Read)?;
+        if guard.existing().is_none() {
+            return Ok(None);
+        }
+        let bytes = guard.bounded_bytes(4 * 1024 * 1024)?;
+        guard.verify_replacement()?;
+        Ok(Some(bytes))
+    }
+
     pub fn prepare_read(&self, path: &str, read: FileRead) -> Result<PreparedRead> {
         let directory = matches!(read, FileRead::Directory { .. });
         if !(if directory {

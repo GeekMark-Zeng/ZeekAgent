@@ -142,6 +142,11 @@ impl Runs {
         mut request: Request,
         stop: &Cancellation,
     ) -> Result<std::result::Result<Prepared, Observation>> {
+        if matches!(request.name.as_str(), "write_file" | "edit_file" | "delete_file")
+            && let Some(response) = self.instruction_gate(job, &target, &request, None).await?
+        {
+            return Ok(Err(response));
+        }
         let mut context = json!({"mode":job.owner.configuration["execution_mode"],"working_copy_id":job.owner.working_copy_id,
             "capture_digest":inputs::capture_digest(&target),"policy_digest":inputs::policy_digest(&target,&job.owner),
             "environment_digest":self.programs().await?.digest});

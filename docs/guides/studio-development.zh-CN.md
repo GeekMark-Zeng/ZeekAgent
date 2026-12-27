@@ -71,6 +71,12 @@ npm run desktop:dev
 
 在 VS Code 中运行 **ZeekAgent: Full stack**，启动桌面宿主并附加本地 Vite 渲染器。调试 Rust 时，在启动完成后选 **CoreService: Attach native**。打开配置目录中的 `logs\studio-dev.log`，找到本次启动的 `service_ready` 事件，填写 `fields.service_pid`。这是本次启动已核对的 `zeekagent-server.exe` 进程号。保留当前构建及 `target\x86_64-pc-windows-msvc\release` 下对应的符号文件。
 
+### 目录指令
+
+即使模型未启用工具，会话也能加载 UTF-8 编码的 `AGENTS.md`。私有规则放在实际服务数据目录。默认先读目录内的 `home/.agents/AGENTS.md`，再读根部的 `AGENTS.md`。独立启动服务并显式设置 `ZEEK_USER_HOME` 时，第一份改从该主目录下的 `.agents/AGENTS.md` 读取。若主目录在服务目录外，请单独备份这份文件。
+
+工作区规则按项目根目录到相关子目录的顺序生效。准备写入时，若出现尚未展示的新规则或内容变化，工具先返回 `instructions_required` 并保持文件不变，下一次模型请求会带上最新规则。递归删除会复用已采集的子树清单。规则不能扩大执行者的读写权限。查看已观测上下文的 `instruction_sources`，可核对当次实际使用的文件版本。
+
 ### 数据目录与程序更新
 
 变更数据库版本或受支持的存储格式时，先在独立副本上验证，再按[离线恢复清单](recovery.zh-CN.md)处理现有开发库，核对其工作区、会话与检查点。Studio 启动时不会自动迁移。

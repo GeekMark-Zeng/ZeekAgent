@@ -37,6 +37,12 @@ impl Runs {
                 cancel,
             )
             .await?;
+        if let Some(response) = self
+            .instruction_gate(job, &target, &request, Some(view.files.manifest()))
+            .await?
+        {
+            return Ok(Err(response));
+        }
         let args = request.arguments.clone();
         let plan = tokio::task::spawn_blocking(move || {
             let path = args["path"].as_str().ok_or(native::Error::FileScope)?;

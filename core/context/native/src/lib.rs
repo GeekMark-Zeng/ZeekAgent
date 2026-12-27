@@ -156,6 +156,19 @@ impl View {
     pub fn groups(&self) -> &[Group] {
         &self.groups
     }
+
+    /// Only complete, retained exchanges can select directory instructions.
+    /// A quoted historical tool result or an applied summary has no authority.
+    pub fn tool_exchanges(&self) -> impl Iterator<Item = &[Message]> {
+        self.groups.iter().filter_map(|group| {
+            (group.category == "tools"
+                && !matches!(
+                    self.state.changes.get(&group.key),
+                    Some(Edit::Released | Edit::Summary { .. })
+                ))
+            .then_some(group.messages.as_slice())
+        })
+    }
     pub fn state(&self) -> &State {
         &self.state
     }

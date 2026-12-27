@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 mod capture;
 mod generation;
+pub mod instructions;
 mod manual;
 use crate::inference::direct as provider;
 mod selection;

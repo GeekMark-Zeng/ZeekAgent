@@ -6,6 +6,7 @@ mod browser;
 mod external;
 mod files;
 mod inputs;
+mod instructions;
 mod isolated;
 mod mcp;
 mod process;

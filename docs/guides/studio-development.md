@@ -71,6 +71,12 @@ npm run desktop:dev
 
 In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the renderer to the local Vite app. To debug Rust, choose **CoreService: Attach native** after startup. Use `fields.service_pid` from this launch’s `service_ready` event in `logs\studio-dev.log` under the profile. This is the verified `zeekagent-server.exe` process. Use matching symbols from `target\x86_64-pc-windows-msvc\release` and keep the build that produced them.
 
+### Directory instructions
+
+A session can use UTF-8 `AGENTS.md` files without enabling a model tool. Keep private guidance in the physical service profile. The service reads the common `home/.agents/AGENTS.md` in that profile, then `AGENTS.md` in the profile root. A server launched with an explicit `ZEEK_USER_HOME` uses `.agents/AGENTS.md` under that home for the common file. Keep an independent copy if that directory is external.
+
+Workspace instructions follow the profile rules. They apply from the project root down to the relevant directory. A write affected by a new or changed rule returns `instructions_required` before changing the file. The next model input includes the current instructions. For recursive deletion, the broker checks the already captured subtree. Rules cannot expand the actor's read or write authority. Check the observed context's `instruction_sources` to identify the exact retained document versions.
+
 ### Data directories and application updates
 
 Treat changes to the database revision or supported stored formats as an offline maintenance operation. Test a separate copy first. Follow [the recovery checklist](recovery.md) for the existing development profile and verify its workspaces, sessions and checkpoints. Studio never runs a migration on startup.

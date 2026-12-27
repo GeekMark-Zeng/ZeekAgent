@@ -25,6 +25,7 @@ pub struct Capture {
     estimate: Value,
     messages: Vec<Value>,
     memory: Vec<Value>,
+    instructions: instructions::Sources,
     digest: String,
     system: u64,
     tools: u64,
@@ -147,6 +148,7 @@ impl Capture {
             estimate,
             messages: Vec::new(),
             memory: Vec::new(),
+            instructions: Default::default(),
             digest: format!("sha256:{:x}", hash.finalize()),
             system,
             tools,
@@ -180,6 +182,10 @@ impl Capture {
         self.memory = items;
         self
     }
+    pub fn with_instructions(mut self, sources: instructions::Sources) -> Self {
+        self.instructions = sources;
+        self
+    }
     pub fn record(
         self,
         db: &Connection,
@@ -206,6 +212,7 @@ impl Capture {
             .saturating_add(self.tools)
             .saturating_add(self.history);
         let mut diagnostics = vec![self.estimate];
+        let instructions = self.instructions.publish(db, req, lease, actor)?;
         if let Some(expected) = &self.summary_digest {
             summaries::validate(db, &lease.session_id, epoch, expected)?;
             diagnostics.push(json!({"code":"context_summary_reused","severity":"info",
@@ -220,7 +227,7 @@ impl Capture {
           "usage":{"estimated":true,"source":"local_estimate","input_tokens":raw},
           "message_ids":self.messages.iter().map(|s|&s["id"]).collect::<Vec<_>>(),"message_sources":self.messages,
           "memory_ids":self.memory.iter().map(|s|&s["id"]).collect::<Vec<_>>(),"memory_sources":self.memory,
-          "skill_names":[]});
+          "instruction_sources":instructions,"skill_names":[]});
         if db
             .prepare_cached("SELECT 1 FROM zeek_invocations WHERE id=? AND parent_id IS NULL")?
             .exists([actor])?

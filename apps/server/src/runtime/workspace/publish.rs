@@ -33,11 +33,18 @@ impl Runs {
         let owner = job.owner.clone();
         let admitted = async {
             let plan = plan::prepare(self, &job, request, cancel).await?;
-            plan::admit(self, job, plan).await
+            if let Some(deferred) = self
+                .command_instruction_gate(&job, &plan.target, &plan.arguments)
+                .await?
+            {
+                return Ok(Err(deferred));
+            }
+            plan::admit(self, job, plan).await.map(Ok)
         }
         .await;
         let (admission, command, target) = match admitted {
-            Ok(value) => value,
+            Ok(Ok(value)) => value,
+            Ok(Err(deferred)) => return Ok(Progress::Skip(deferred)),
             Err(e) if matches!(e.status, 400 | 403 | 404 | 409 | 412 | 422) => {
                 return Ok(Progress::Skip(Observation::error("run_shell", &e.message)));
             }
