@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { handoffModel, serviceInputs, requests, mount } from "./handoff.mjs";
+import { handoffModel, serviceInputs, requests, mount, pageOnly } from "./handoff.mjs";
 import { temporary } from "../archives/lab.mjs";
 
 test("an unapproved service fails before a fixture can start a worker", async () => {
@@ -69,4 +69,13 @@ test("the joint claim cannot be submitted from a saved-only receipt", () => {
     assigned.map((row) => row.source_passage_ids),
     [["p1"], ["p2"]],
   );
+});
+
+test("the local control reproduces the rendered result without mounting a service", () => {
+  const second = requests("Source", "Sink")[1];
+  const local = pageOnly(second);
+  assert.equal(local.entry_mode, "file");
+  assert.ok(!Object.hasOwn(local, "service"));
+  assert.deepEqual(local.input_paths, ["index.html", "adapter.js"]);
+  assert.deepEqual(local.calls, mount("fixture", false, second).calls);
 });

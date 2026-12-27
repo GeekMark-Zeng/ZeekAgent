@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Local control</title></head>
+<body>
+<button id="save">Save record</button>
+<button id="reopen">Reopen record</button>
+<p id="result"></p>
+<script src="adapter.js"></script>
+<script>
+  const output = document.getElementById("result");
+  document.getElementById("save").onclick = () => {
+    sessionStorage.record = recordNumber({record_id: 73});
+    sessionStorage[sessionStorage.record] = "Dock ledger 73";
+    output.textContent = "Saved";
+  };
+  document.getElementById("reopen").onclick = () => {
+    output.textContent = sessionStorage[sessionStorage.record] || "Record unavailable";
+  };
+</script>
+</body>
+</html>
