@@ -23,7 +23,7 @@ const checkLabels: Record<string, string> = {
 const verificationLabels: Record<string, string> = {
   completed: "Verification completed",
   incomplete: "Verification incomplete",
-  not_applicable: "No applicable project checks",
+  not_applicable: "No formal review",
 };
 const reasonLabels: Record<string, string> = {
   execution_failed: "Failure reason",

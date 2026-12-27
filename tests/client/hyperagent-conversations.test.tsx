@@ -142,6 +142,34 @@ it("opens the unread objective from its chat row and acknowledges only the displ
   focus.mockRestore();
 });
 
+it("acknowledges a visible autonomous completion with the native notification identity", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  try {
+    const { chats } = setup();
+    const original = bridge.request.getMockImplementation()!;
+    const marker = { objective_id: "api", message_id: "notice_42", token: "read-result", revision: 1 };
+    const ref = { task_id: "task", workspace_id: "w", workspace_name: "Inventory", session_id: "source" };
+    bridge.request.mockImplementation(async (op, args) => {
+      if (op === "getHyperConversation") return ok({ ...chats[0], unread: [marker] });
+      if (op === "listHyperNotifications" && args.query.conversation_id === "harbor")
+        return ok({ items: [{ id: marker.message_id, objective_id: "api", purpose: "execution_summary",
+          state: "recorded", semantic_revision: 1, published_at: "2026-12-27T10:00:00Z",
+          execution_summary: [{ ...ref, status: "completed", verification_status: "not_applicable" }],
+          stage_previews: [{ ...ref, id: "m", kind: "message", version: 1, label: "Ran seven tests." }],
+        }] });
+      if (op === "markHyperConversationRead") return { status: 204, headers: {}, data: null };
+      return original(op, args);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+    await screen.findByText("Ran seven tests.");
+    await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("markHyperConversationRead",
+      expect.objectContaining({ path: { conversation_id: "harbor" },
+        body: { database_epoch: "epoch", objective_id: "api", token: "read-result" } })));
+  } finally {
+    focus.mockRestore();
+  }
+});
+
 it("acknowledges only the rendered approval revision in a chat with several objectives", async () => {
   const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
   const expose = new Map<Element, () => void>();

@@ -34,7 +34,7 @@ import { ObjectiveHistory } from "./ObjectiveHistory";
 import { ObjectiveRecords } from "./ObjectiveRecords";
 import { ConversationDrawer, ConversationNavigation } from "./ConversationNavigation";
 import { chatKey, readLocation, rememberLocation } from "./conversation-location";
-import { objectiveStatus } from "./objective-status";
+import { executionOnly, objectiveStatus } from "./objective-status";
 import { assessmentDigest } from "../../../../../packages/client-core/hyperagent/settled-workspace-report";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
@@ -188,12 +188,12 @@ function ObjectiveStatus({
             <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} />
             {!!detail.restore_id && <RestoreReview key={text(detail.restore_id)}
               goal={detail} epoch={epoch} enabled={enabled} />}
-            <DeliveryChecklist
+            {!executionOnly(detail) && <DeliveryChecklist
               goal={text(detail.id)}
               initiallyOpen={detail.closure !== "completed" && !assessmentDigest(detail)}
               settled={!!assessmentDigest(detail)}
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
-            />
+            />}
             <ObjectiveRecords objective={detail} epoch={epoch} continueFrom={continueFrom} />
             <details className="hyper-card hyper-disclosure-card hyper-objective-technical">
               <summary>

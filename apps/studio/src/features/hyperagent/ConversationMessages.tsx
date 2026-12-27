@@ -124,6 +124,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   const completed = useMemo(() => completedDeliveries(updates.rows), [updates.rows]);
   const interrupted = useMemo(() => interruptedSummaries(updates.rows), [updates.rows]);
   const deliveryLinks = new Map<string, RecordValue[]>();
+  const notificationIds = new Set<string>();
   // A typed answer still needs a unique pending question. A confirmation button
   // already identifies one exact target and version, even in a batch.
   const choices = new Map(workspaceChoices.filter(item => item.id && item.objective_id === objective &&
@@ -131,6 +132,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   for (const row of updates.rows) {
     const goal = text(row.objective_id);
     if (!goal || !row.id || (!conversation && goal !== objective)) continue;
+    notificationIds.add(text(row.id));
     if (row.purpose === "final" && row.state === "recorded") {
       const id = text(row.id);
       const receipt = deliveries.get(id) || (completion.id === id ? completion : row);
@@ -196,6 +198,9 @@ export const ConversationMessages = memo(function ConversationMessages({
     return !!next || available.some(page => page.loading);
   }
   function resolveAlias(message: string) {
+    // Native unread markers use the stored ID. Quotes and legacy markers may
+    // already have the transcript prefix. Resolve only notices on this page.
+    if (!visibleIds.has(message) && notificationIds.has(message)) message = "notice-" + message;
     if (aliases.has(message)) return aliases.get(message)!;
     if (message.startsWith("notice-") && deliveries.has(message.slice(7))) return "delivery-" + message.slice(7);
     const reply = message.startsWith("reply-");

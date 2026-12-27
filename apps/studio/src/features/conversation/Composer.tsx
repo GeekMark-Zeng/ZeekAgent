@@ -113,7 +113,7 @@ export function Composer({
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const [sending, setSending] = useState(false);
   const modeCommand = harnessCommand(draft);
-  const selectedMode = modeCommand?.mode ?? harness.selected;
+  const selectedMode = goal.draftStrategy ? "standard" : modeCommand?.mode ?? harness.selected;
   const messageText = modeCommand?.text ?? draft;
   const isSlashCommand = !modeCommand && /^ {0,3}\/[\w-]+(?:\s|$)/.test(draft);
   const composerText = sending && !isSlashCommand ? "" : draft;
@@ -253,6 +253,10 @@ export function Composer({
     setSending(true);
     const wasDraft = !sessionId;
     try {
+      if (modeCommand?.mode === "sim" && goal.draftStrategy) {
+        notice("Turn off Goal before selecting Sim.");
+        return;
+      }
       if (selectedMode === "sim" && !harness.sim && (modeCommand || !steering)) {
         notice(simUnavailable);
         return;
@@ -649,7 +653,7 @@ export function Composer({
                     value={selectedMode}
                     inherited={harness.inherited}
                     sim={harness.sim}
-                    disabled={sending || (!sessionId && creationStarted)}
+                    disabled={!!goal.draftStrategy || sending || (!sessionId && creationStarted)}
                     choose={mode => {
                       if (modeCommand) setDraft(modeCommand.text);
                       harness.choose(mode);

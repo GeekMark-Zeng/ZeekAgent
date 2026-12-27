@@ -56,7 +56,7 @@ export function HarnessPicker({ value, inherited, choose, sim, disabled }: {
       ]}
       renderInWindow
       selectCurrent
-      hint="Applies only to the next new task. Permissions and verification stay unchanged."
+      hint="For the next new task only. Goal uses Standard mode."
       footer={value && (
         <button type="button" className="harness-inherit" onClick={() => choose()}>
           {t("Use default mode")}

@@ -42,6 +42,7 @@ npm run desktop:dev
 | 在一个仓库里修复问题 | 打开[工作区会话](docs/guides/studio-client.zh-CN.md)，查看工具执行结果，使用内置浏览器 |
 | 核对前端和接口是否一致 | 让 [HyperAgent](docs/guides/hyperagent.zh-CN.md) 分工，遇到阻塞时回到来源会话 |
 | 看清一次修改影响了哪些文件 | 在[变更和检查点](docs/guides/review.zh-CN.md)之间切换，比较单个步骤或整项任务 |
+| 让一个智能体自主完成任务 | [极简模式](docs/architecture/execution.zh-CN.md)由同一个智能体开发、测试、修复并答复 |
 | 对交付结果进行独立复核 | 使用 [Goal 验收](docs/architecture/verification.zh-CN.md)，检查每项要求的证据 |
 | 复用固定的研发步骤 | 配置[工作流、智能体和技能](docs/guides/automation.zh-CN.md) |
 

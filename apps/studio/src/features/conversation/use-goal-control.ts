@@ -160,7 +160,7 @@ export function useGoalControl(
     hint: t(
       active
         ? "Goal continues independent verification while progress is made."
-        : "Goal will apply to the next task.",
+        : "Goal uses Standard mode for the next task.",
     ),
     draftStrategy: !active && draftGoals.has(scope) ? "goal" : undefined,
     draftTarget:

@@ -22,12 +22,12 @@ export const serviceSections: Record<string, SettingsSection[]> = {
   Execution: [
     {
       title: "New task mode",
-      description: "Applies to new tasks. Permissions and verification stay unchanged.",
+      description: "Applies to new tasks. Workspace permissions stay the same.",
       fields: [{
         path: "harness_mode",
         label: "Default task mode",
         choices: [["standard", "Standard mode"], ["sim", "Sim"]],
-        hint: "Standard supports parallel agents. Sim uses one developer per workspace. Both keep required reviews.",
+        hint: "Sim leaves testing to one agent. Goal and verified handoffs use Standard mode.",
       }],
     },
     {

@@ -106,7 +106,9 @@ function InquiryMessage({ summary, inquiry }: { summary: string; inquiry: Record
   if (inquiry.kind !== "status") return <p>{t("I couldn’t finish checking the reports.")}</p>;
   const snapshot = record(inquiry.snapshot);
   if (snapshot.review_required) return <p>{t("The task needs a recovery review before I can continue.")}</p>;
-  if (snapshot.closure === "completed") return <p>{t("I’ve finished reviewing the work.")}</p>;
+  if (snapshot.closure === "completed") {
+    return <p>{t(snapshot.delivery_id ? "I’ve finished reviewing the work." : "Workspace execution finished")}</p>;
+  }
   if (snapshot.intent === "stopped") return <p>{t("This objective was stopped.")}</p>;
   if (snapshot.intent === "paused") return <p>{t("The task is paused.")}</p>;
   return <p>{t("The task is still open.")}</p>;

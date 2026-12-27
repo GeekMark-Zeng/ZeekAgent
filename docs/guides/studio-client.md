@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Your first workspace session
@@ -10,6 +10,10 @@ reviewed: 2026-12-26
 Start [Studio](studio-development.md) and [test a model](providers-and-models.md). A workspace is a registered folder. A session keeps one conversation in that workspace. A task can span multiple tool calls and checkpoints.
 
 ![Workspaces, conversation and file preview in Studio](../assets/workbench.png)
+
+### Choose the task mode
+
+Select **Sim** for a single agent that decides how to test, repair and finish. Read the final reply for what it actually checked. Choose **Standard** for delegation or formal review. Enabling **Goal** selects Standard for the new task. Turning Goal off before sending restores your draft selection. A follow-up keeps the existing task’s policy and permissions.
 
 ### Read before writing
 

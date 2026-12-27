@@ -137,6 +137,15 @@ export function executionTimeline(rows: RecordValue[]) {
 function ExecutionUpdate({ row, open }: { row: RecordValue; open: boolean }) {
   const t = useTranslation();
   const results = records(row.execution_summary);
+  const previews = records(row.stage_previews);
+  if (previews.length && results.length === previews.length && results.every(result =>
+    result.status === "completed" && result.verification_status === "not_applicable" && result.session_id &&
+    previews.some(source => source.kind === "message" && source.id && source.task_id === result.task_id &&
+      source.session_id === result.session_id && source.workspace_id === result.workspace_id))) {
+    return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
+      <StageFindings sources={previews} />
+    </CoordinatorReply>;
+  }
   const unverified = results.filter(result => result.verification_status === "incomplete");
   if (open && results.length === 1 && unverified[0]?.status === "completed" && unverified[0].session_id) {
     const issue = unverified[0].verification_issue;

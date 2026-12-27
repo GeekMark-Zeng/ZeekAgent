@@ -25,7 +25,7 @@ const pending = {
   source: { id: "approval", kind: "approval", label: "Start ledger service", workspace_id: "Web",
     workspace_name: "Web", session_id: "session-web", run_id: "run", generation: 1, version: 2 },
 };
-function openConsole() {
+function openConsole(closed = false) {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "epoch"]), "g");
   const context = clientContext();
@@ -33,7 +33,8 @@ function openConsole() {
   bridge.request.mockImplementation(async (op, args) => {
     if (op === "getHyperAgent") return reply({ enabled: true, database_epoch: "epoch" });
     if (op === "getHyperObjective") return reply({ id: "g", title: "Ledger", intent: "active",
-      input_revision: 1, requirements_revision: 1, work_item_count: 2, planning: plan });
+      input_revision: 1, requirements_revision: 1, work_item_count: 2, planning: plan,
+      ...(closed && { closure: "completed" }) });
     if (op === "listHyperObjectiveInputs") return reply({ items: [{ id: "input", text: "Test the ledger",
       input_revision: 1, delivery_state: "proposed", planning: plan }] });
     if (op === "listHyperTargetResolutions") return reply({ items: targets });
@@ -57,6 +58,16 @@ function openConsole() {
   </ClientTestContext></PreferencesProvider>);
   return context;
 }
+
+it("shows a finished autonomous task without an outstanding formal checklist", async () => {
+  openConsole(true);
+  const panel = within(await screen.findByRole("complementary", { name: "Activity" }));
+  const summary = await panel.findByText("Manage objective", { selector: "summary" });
+  if (!summary.closest("details")?.open) fireEvent.click(summary);
+  await panel.findByText("Ledger");
+  expect(panel.queryByRole("button", { name: "Delivery checklist" })).toBeNull();
+  expect(panel.getByText("Workspace execution finished")).toBeTruthy();
+});
 
 async function manageObjective() {
   const panel = within(await screen.findByRole("complementary", { name: "Activity" }));

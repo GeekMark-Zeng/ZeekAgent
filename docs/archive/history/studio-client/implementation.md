@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Studio integration checks
@@ -54,5 +54,7 @@ reviewed: 2026-12-26
 | 2026-12-22 · Azure CLI identity | Both Azure integrations distinguish protocol availability from identity support. Studio shows a saved CLI identity read-only, explains the disabled option and blocks submission. Isolated tests confirmed no other identity was selected and no credentials were written. No live CLI was used. |
 | 2026-12-22 · Coordinator provider identity | The model menu asks for a fresh choice if the saved provider was replaced. A name match cannot select the replacement. Three Studio checks covered normal reselection, a stale alias and an explicit patch with the current revision. |
 | 2026-12-26 · Workspace replies | In an isolated Edge component replay at 802 and 372 px, the text-to-status gap fell from 52 to 10 px and from 57 to 15 px. Hover caused no layout shift. The 1226b reply retained its four files and displayed 9/14 with the evidence gaps in place of a runtime alert. No acceptance or retry was issued. 189 targeted UI tests and 11 native checks passed. |
+| 2026-12-27 · Self-directed workspace replies | Goal selects Standard only for a new draft. The conversation shows the authorized reply excerpt and source link. An execution-only completion has no outstanding formal checklist. The eight affected UI groups passed 165 tests including the live layout case. |
+| 2026-12-27 · Read markers | Matched native notification IDs to visible message anchors without changing the stored identity. After the fix, 88 client checks passed. Reopening the packaged client cleared the visible result only, left two unopened conversations unread and preserved the reply link, changes and 23 checkpoints. |
 
 See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

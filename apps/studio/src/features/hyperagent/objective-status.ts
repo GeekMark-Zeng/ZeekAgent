@@ -3,6 +3,10 @@ import type { IconName } from "../../../../../packages/design-system/ui";
 import { planStatus } from "./PlanReceipt";
 import { directoryStatuses } from "./directory-status";
 
+export function executionOnly(detail: RecordValue) {
+  return detail.closure === "completed" && !detail.review_required && !detail.completion;
+}
+
 export function objectiveStatus(
   objective: RecordValue, view: "history" | "detail",
 ): { label: string; tone: string; icon: IconName } {
@@ -10,6 +14,8 @@ export function objectiveStatus(
   if (objective.intent === "paused") return { label: "Paused", tone: "waiting", icon: "pause" };
   if (objective.review_required)
     return { label: "Recovery review required", tone: "attention", icon: "history" };
+  if (view === "detail" && executionOnly(objective))
+    return { label: "Workspace execution finished", tone: "success", icon: "success" };
   if (objective.closure === "completed")
     return { label: "Objective delivered", tone: "success", icon: "success" };
   if (record(objective.synthesis).reason === "workspace_acceptance_incomplete")

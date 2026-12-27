@@ -35,7 +35,7 @@ export function TaskSettings({ permission, goal, disabled, onPermission, onGoal 
     panelWidth={340}
     closeOnSelect={false}
     renderInWindow
-    hint="Applies to an independent new task."
+    hint="For new tasks only. Goal uses Standard mode."
     footer={<button
       type="button"
       className="hyper-task-goal-switch"

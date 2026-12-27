@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Coordinate several workspaces
@@ -42,6 +42,6 @@ A changed-file check, an evidence gap being investigated or a repair can generat
 
 Open a work item in Activity to inspect its instructions and replies. Back returns to your place in the list. On a narrow window, use Open activity to bring up the same controls.
 
-Independent work may run concurrently within capacity and workspace limits. Dependent work waits for its input. An ordinary execution summary can contain unfinished work. Check [formal acceptance](../architecture/verification.md) for an explicit review, Goal or a handoff.
+Independent work may run concurrently within capacity and workspace limits. A Sim task returns a short excerpt with a link to the workspace conversation. **Workspace execution finished** means the answer is available. Open it to see what ran and what remains. No formal verdict is issued. Choose Standard for [formal verification](../architecture/verification.md). A new Goal or a handoff requiring evidence uses Standard. Follow-ups keep the original policy.
 
 For an open, ordinary goal with one workspace, the reply distinguishes failed checks, missing evidence and stale results. For a single work item, matching failure and summary notifications appear as one reply. Conflicting results stay visible. Select the workspace name for the original answer. Older summaries without a recorded reason show only that verification is incomplete. Archiving the session or workspace hides the link and the reason.

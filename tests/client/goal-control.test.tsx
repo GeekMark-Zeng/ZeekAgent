@@ -72,6 +72,25 @@ it("applies a standalone Sim command locally on the first Enter", async () => {
   expect(bridge.request.mock.calls.map(call => call[0])).not.toContain("createSessionFromMessage");
 });
 
+it("selects Standard for a Goal draft and restores Sim when Goal is turned off", async () => {
+  setup();
+  const input = screen.getByRole("textbox", { name: "Message" });
+  const send = (value: string) => {
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: "Enter" });
+  };
+  const mode = () => screen.getByRole("button", { name: "New task mode" });
+  send("/sim");
+  await waitFor(() => expect(mode().textContent).toContain("Sim"));
+  send("/goal on");
+  const goal = await screen.findByRole("button", { name: "Turn off Goal" });
+  expect(mode().textContent).toContain("Standard mode");
+  expect(mode().hasAttribute("disabled")).toBe(true);
+  fireEvent.click(goal);
+  await waitFor(() => expect(mode().textContent).toContain("Sim"));
+  expect(mode().hasAttribute("disabled")).toBe(false);
+});
+
 it("recognizes only complete trusted Goal commands and rejects unsupported arguments", () => {
   expect(goalCommand(" /goal ")).toBe("on");
   expect(goalCommand("/goal off")).toBe("off");

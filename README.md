@@ -42,6 +42,7 @@ Workspace data lives on this machine. A remote model can receive your prompt and
 | Fix a bug in one repository | A [workspace session](docs/guides/studio-client.md) with tools, terminal results and a browser |
 | Check that the API and the UI agree | [HyperAgent](docs/guides/hyperagent.md) to delegate, track blockers and return to each source |
 | Compare revisions | [Changes and checkpoints](docs/guides/review.md) to inspect one step or a whole task |
+| Let one agent build and check the result | [Sim mode](docs/architecture/execution.md) for autonomous testing, repair and delivery |
 | Ask for stronger evidence | [Goal verification](docs/architecture/verification.md) and its independent checks |
 | Reuse a procedure | [Workflows, agents and skills](docs/guides/automation.md) |
 

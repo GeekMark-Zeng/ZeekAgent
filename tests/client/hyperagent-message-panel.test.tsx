@@ -460,6 +460,23 @@ it.each([
   expect(bridge.request.mock.calls.some(([op]) => op === "getHyperTask")).toBe(false);
 });
 
+it("shows a self-checked reply without claiming a formal pass or loading another task", async () => {
+  const result = { ...settledRooms.execution_summary[0], verification_status: "not_applicable" };
+  const summary = { ...settledRooms, execution_summary: [result], stage_previews: [
+    { ...result, id: "m", version: 1, kind: "message", label: "Fixed the import and ran eight tests." },
+  ] };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [summary] : [],
+  }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", closure: "completed", input_revision: 1 }} />);
+  const log = within(screen.getByRole("log"));
+  await log.findByText("Fixed the import and ran eight tests.");
+  expect(log.getByRole("button", { name: "Open workspace conversation \u00b7 Rooms" })).toBeTruthy();
+  expect(log.queryByText(/verification|verified|passed/i)).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => ["getMessage", "getHyperTask"].includes(op))).toBe(false);
+});
+
 it("keeps contradictory single-task outcomes visible for review", async () => {
   const blocked = { ...modelFailure, source: {
     ...modelFailure.source, label: "Verification did not establish all requirements.",
