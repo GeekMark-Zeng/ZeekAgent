@@ -6,6 +6,14 @@ import { join } from "node:path";
 
 export const digest = (content) => createHash("sha256").update(content).digest("hex");
 
+// The earlier signed manifests used ASCII file names and a spaced, sorted map.
+export function manifest(entries) {
+  const fields = Object.keys(entries)
+    .sort()
+    .map((key) => JSON.stringify(key) + ": " + JSON.stringify(entries[key]));
+  return "{" + fields.join(", ") + "}";
+}
+
 export function checkedDirectory(directory) {
   const info = lstatSync(directory);
   assert.ok(
