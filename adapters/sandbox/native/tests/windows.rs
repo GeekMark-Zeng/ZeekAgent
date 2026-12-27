@@ -1,5 +1,8 @@
 #![cfg(windows)]
 
+#[path = "windows/shells.rs"]
+mod shells;
+
 use std::fs;
 use std::io;
 use std::net::TcpListener;

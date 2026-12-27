@@ -9,6 +9,7 @@ mod launch;
 mod mount;
 mod observe;
 mod package;
+mod pwsh;
 mod webkit;
 pub use package::capture_git_package;
 mod application;
@@ -63,6 +64,7 @@ struct Backend {
     node: mount::Cache,
     worker: mount::Cache,
     webkit: mount::Cache,
+    pwsh: pwsh::Registry,
     _pins: Pins,
 }
 
@@ -178,6 +180,7 @@ impl Sandbox {
             node: mount::Cache::default(),
             worker: mount::Cache::default(),
             webkit: mount::Cache::default(),
+            pwsh: pwsh::Registry::default(),
             _pins: pins,
         };
         policy::probe(&backend)?;
@@ -333,7 +336,9 @@ impl Workspace {
         script: bool,
         host: bool,
     ) -> Result<PreparedCommand> {
-        if request.access != Access::WorkspaceWrite {
+        if request.access != Access::WorkspaceWrite
+            || (host && script && !matches!(request.program.as_str(), "powershell" | "cmd"))
+        {
             return Err(Error::FileScope);
         }
         let image = if script {

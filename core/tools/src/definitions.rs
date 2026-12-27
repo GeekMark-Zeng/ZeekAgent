@@ -2,7 +2,7 @@ use super::Entry;
 use serde_json::json;
 
 pub(super) const VALIDATION: &str = concat!(
-    "Offline validation requires input_paths listing the files or directories for its read-only snapshot. ",
+    "Use a registered program and argv for offline validation. List files or directories in input_paths for its read-only snapshot. ",
     "Write only to its system temp directory (ZEEK_VALIDATION_SCRATCH)."
 );
 
@@ -48,7 +48,7 @@ pub(super) fn catalog() -> Vec<Entry> {
         "description":"Return a process ID while the command runs. Wait with get_process. The workspace stays reserved until exit."});
     shell["argv"]["maxItems"] = json!(256);
     shell["command"] = json!({"type":"string","minLength":1,"maxLength":32768,"pattern":r"\S"});
-    shell["shell"] = json!({"type":"string","enum":["default","powershell","cmd"]});
+    shell["shell"] = json!({"type":"string","enum":["default","powershell","cmd","pwsh"]});
     shell["sandbox_permissions"] = json!({"type":"string","enum":["use_default","require_escalated"],
         "description":"A host command requires a separate one-time review and a justification."});
     shell["justification"] =
@@ -160,14 +160,14 @@ pub(super) fn catalog() -> Vec<Entry> {
         ),
         Entry::from_schema(
             "run_shell",
-            "Use program with argv, or a literal command (PowerShell by default). Runs in workspace isolation unless separately approved.",
+            "Use a registered program with argv, or a literal command with an offered Windows shell (Windows PowerShell by default). No PATH lookup. Host access always requires separate approval.",
             json!({"type":"object","properties":shell,"additionalProperties":false,
                 "oneOf":[
                     {"required":["program"],"not":{"required":["command"]},"properties":{"shell":{"const":"default"}}},
                     {"required":["command"],"not":{"required":["program"]},"properties":{"argv":{"maxItems":0}}}
                 ],
                 "if":{"required":["sandbox_permissions"],"properties":{"sandbox_permissions":{"const":"require_escalated"}}},
-                "then":{"required":["justification"]}
+                "then":{"required":["justification"],"properties":{"shell":{"enum":["default","powershell","cmd"]}}}
             }),
         ),
         Entry::new(

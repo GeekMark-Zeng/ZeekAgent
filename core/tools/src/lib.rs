@@ -159,10 +159,16 @@ static ISOLATED_COMMAND: LazyLock<Entry> = LazyLock::new(|| {
     parameters.as_object_mut().unwrap().remove("then");
     Entry::from_schema(
         "run_shell",
-        "Run a program with argv or a literal sh command in the selected Linux image. Use a relative cwd.",
+        "Use a program installed in the selected Linux image, or a literal sh or bash command. Use a relative cwd in the disposable workspace snapshot. Network destinations require approval.",
         parameters,
     )
 });
+
+#[derive(Clone, Default)]
+pub struct LocalPrograms {
+    pub programs: Vec<String>,
+    pub pwsh: bool,
+}
 
 #[derive(Clone)]
 pub struct Surface {
@@ -171,6 +177,7 @@ pub struct Surface {
     abbreviate: bool,
     python: bool,
     container: bool,
+    local: Option<LocalPrograms>,
     tool_timeout_seconds: Option<u64>,
     available: BTreeSet<String>,
     selected: BTreeSet<String>,
@@ -327,6 +334,27 @@ impl Surface {
         self
     }
 
+    pub fn with_local_programs(mut self, local: Option<&LocalPrograms>) -> Self {
+        self.local = local.cloned();
+        self
+    }
+
+    fn supports_pwsh(&self) -> bool {
+        self.mode == Mode::Standard
+            && !self.container
+            && self.local.as_ref().is_some_and(|local| local.pwsh)
+    }
+
+    fn description(&self, name: &str) -> &str {
+        if self.mode == Mode::Single && name == "run_shell" {
+            if self.container {
+                return "Use target workspace and direct argv for a program installed in the selected Linux image. Runs in a disposable workspace snapshot. Network destinations require approval.";
+            }
+            return "Use target workspace with a registered program and direct argv. No literal shell or PATH lookup.";
+        }
+        &self.entry(name).description
+    }
+
     fn entry(&self, name: &str) -> &Entry {
         if name == "write_file"
             && (self.external_reads_only || !self.available.contains("read_file"))
@@ -369,6 +397,7 @@ impl Surface {
             abbreviate: true,
             python: false,
             container: false,
+            local: None,
             tool_timeout_seconds: None,
             available,
             selected,
@@ -421,6 +450,21 @@ impl Surface {
         for name in &self.selected {
             let public = self.public(name);
             let mut tool = self.entry(name).to_model(public);
+            if !self.container && matches!(name.as_str(), "run_validation" | "run_shell") {
+                let properties = &mut tool.parameters["properties"];
+                if let Some(native) = &self.local {
+                    properties["program"]["enum"] = json!(native.programs);
+                }
+                if name == "run_shell" {
+                    if self.supports_pwsh() {
+                        properties["shell"]["description"] = json!(
+                            "Choose pwsh explicitly for PowerShell 7 in workspace isolation only."
+                        );
+                    } else {
+                        properties["shell"]["enum"] = json!(["default", "powershell", "cmd"]);
+                    }
+                }
+            }
             if matches!(
                 name.as_str(),
                 "run_validation" | "run_shell" | "run_browser"
@@ -454,15 +498,13 @@ impl Surface {
                     .into_iter()
                     .filter_map(|(k, v)| self.selected.contains(k).then_some(v))
                     .collect();
-                tool.description = if self.container {
-                    "Use target workspace and direct program arguments in the selected Linux image. Default network access is denied.".into()
-                } else if self.selected.contains("run_validation") {
+                tool.description = if self.selected.contains("run_validation") {
                     format!(
                         "{} Workspace commands require explicit target workspace.",
                         definitions::VALIDATION
                     )
                 } else {
-                    "Workspace commands require explicit target workspace.".into()
+                    self.description("run_shell").into()
                 };
                 // The compact alias uses direct argv throughout. Literal shell
                 // syntax belongs to the standard tool, not to validation.
@@ -585,6 +627,16 @@ impl Surface {
         if !self.entry(name).validator.is_valid(&args) {
             return Err(Invalid::Arguments);
         }
+        if !self.container && matches!(name, "run_shell" | "run_validation") {
+            if args["shell"] == "pwsh" && !self.supports_pwsh() {
+                return Err(Invalid::Unavailable);
+            }
+            if let (Some(local), Some(program)) = (&self.local, args["program"].as_str())
+                && !local.programs.iter().any(|name| name == program)
+            {
+                return Err(Invalid::Unavailable);
+            }
+        }
         if name == "write_file"
             && let Some(source) = args["source_path"].as_str()
         {
@@ -621,12 +673,11 @@ impl Surface {
             .available
             .iter()
             .filter(|name| {
-                let item = self.entry(name);
                 let haystack = format!(
                     "{} {} {}",
                     name,
                     self.public(name),
-                    item.description.to_ascii_lowercase()
+                    self.description(name).to_ascii_lowercase()
                 );
                 term.split_whitespace().all(|p| haystack.contains(p))
             })
@@ -651,9 +702,7 @@ impl Surface {
             .into_iter()
             .take(args["limit"].as_u64().unwrap_or(3) as usize)
         {
-            let entry = self.entry(name);
-            let mut item =
-                json!({"name":name,"call_as":self.public(name),"description":entry.description});
+            let mut item = json!({"name":name,"call_as":self.public(name),"description":self.description(name)});
             if args["include_schema"] == true && Some(name) == exact {
                 let mut discovery = self.clone();
                 discovery.selected.insert(name.clone());
@@ -662,6 +711,7 @@ impl Surface {
                     .into_iter()
                     .find(|x| x.name == self.public(name))
                     .ok_or(Invalid::Unavailable)?;
+                item["description"] = json!(schema.description);
                 item["parameters"] = Value::Object(schema.parameters);
             }
             items.push(item);

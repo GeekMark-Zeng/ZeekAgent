@@ -96,6 +96,84 @@ fn proposal(name: &str, args: Value) -> ToolCall {
     }
 }
 
+fn local(mode: Mode, pwsh: bool) -> Surface {
+    let tools = std::collections::BTreeSet::from([
+        "run_shell".into(),
+        "run_validation".into(),
+        "search_tools".into(),
+    ]);
+    let native = zeekagent_tools::LocalPrograms {
+        programs: vec!["node".into()],
+        pwsh,
+    };
+    Surface::new(mode, tools.clone(), tools).with_local_programs(Some(&native))
+}
+
+#[test]
+fn powershell_seven_requires_a_current_explicit_contained_script_offer() {
+    let command = json!({"shell":"pwsh","command":"Get-ChildItem"});
+    let accepted = proposal("run_shell", command.clone());
+    let enabled = local(Mode::Standard, true);
+    assert!(enabled.resolve(&accepted).is_ok());
+    let tools = enabled.offered();
+    let commands = tools.iter().find(|t| t.name == "run_shell").unwrap();
+    assert_eq!(
+        commands.parameters["properties"]["program"]["enum"],
+        json!(["node"])
+    );
+    assert_eq!(
+        commands.parameters["properties"]["shell"]["enum"],
+        json!(["default", "powershell", "cmd", "pwsh"])
+    );
+    let mut host = command;
+    host["sandbox_permissions"] = json!("require_escalated");
+    host["justification"] = json!("review");
+    assert!(enabled.resolve(&proposal("run_shell", host)).is_err());
+    for tool in ["run_shell", "run_validation"] {
+        assert!(
+            enabled
+                .resolve(&proposal(
+                    tool,
+                    json!({"program":"pwsh","argv":[],"input_paths":["."]})
+                ))
+                .is_err()
+        );
+    }
+    let restored = local(Mode::Standard, false);
+    assert!(restored.resolve(&accepted).is_err());
+    let (found, _) = restored
+        .search(&json!({"query":"run_shell","include_schema":true}))
+        .unwrap();
+    assert!(!found.to_string().contains("pwsh"));
+}
+
+#[test]
+fn compact_local_and_container_programs_keep_separate_invocation_contracts() {
+    let compact = local(Mode::Single, true);
+    let (summary, _) = compact.search(&json!({"query":"run_shell"})).unwrap();
+    assert!(!summary.to_string().contains("PowerShell"));
+    assert!(summary.to_string().contains("target workspace"));
+    let tools = compact.offered();
+    let props = &tools.iter().find(|t| t.name == "run").unwrap().parameters["properties"];
+    assert!(props.get("shell").is_none() && props.get("command").is_none());
+    assert_eq!(props["program"]["enum"], json!(["node"]));
+    let script = proposal(
+        "run",
+        json!({"target":"workspace","shell":"pwsh","command":"Get-Date"}),
+    );
+    assert!(compact.resolve(&script).is_err());
+    let linux = proposal(
+        "run",
+        json!({"target":"workspace","program":"cargo","argv":["test"]}),
+    );
+    assert!(compact.resolve(&linux).is_err());
+    let container = compact.with_container(true);
+    assert!(container.resolve(&linux).is_ok());
+    let tools = container.offered();
+    let props = &tools.iter().find(|t| t.name == "run").unwrap().parameters["properties"];
+    assert!(props["program"].get("enum").is_none());
+}
+
 #[test]
 fn packaged_webkit_is_an_explicit_local_browser_choice_in_both_modes() {
     for mode in [Mode::Single, Mode::Standard] {

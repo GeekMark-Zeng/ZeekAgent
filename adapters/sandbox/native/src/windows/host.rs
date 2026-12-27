@@ -6,7 +6,7 @@ use std::{io, path::Path};
 
 /// Shell PATH and read rights are bound to explicit install roots or
 /// a single executable. Never include an ambient PATH entry.
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone)]
 pub(super) struct ScriptTool {
     pub directory: std::path::PathBuf,
     pub readable: std::path::PathBuf,
@@ -52,6 +52,21 @@ pub(super) struct Script {
 impl Script {
     pub fn open(workspace: &super::Workspace, name: &str) -> Result<Self> {
         let backend = &workspace.backend;
+        if name == "pwsh" {
+            let pinned = backend.pwsh.resolve()?;
+            let mut tools = ScriptTool::registered(workspace)?;
+            tools.extend_from_slice(&pinned.dependencies);
+            return Ok(Self {
+                image: Image {
+                    binary: pinned.binary.clone(),
+                    sha256: pinned.digest,
+                    installation: None,
+                    bundled_bootstrap: None,
+                    tools,
+                },
+                _pins: Pins::default(),
+            });
+        }
         let binary = match name {
             "powershell" => r"System32\WindowsPowerShell\v1.0\powershell.exe",
             "cmd" => r"System32\cmd.exe",

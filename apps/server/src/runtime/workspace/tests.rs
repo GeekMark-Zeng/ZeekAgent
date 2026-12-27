@@ -80,6 +80,7 @@ mod owned;
 mod readiness;
 mod reconciliation;
 mod repository;
+mod shells;
 mod tool_images;
 const EXEC: &str = "browser_stoppable";
 

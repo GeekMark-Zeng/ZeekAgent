@@ -15,6 +15,16 @@ pub(super) async fn run_mode(
     mode: &str,
     test: impl AsyncFnOnce(&Runs, Arc<Lease>, &str) -> Result<()>,
 ) {
+    run_with_harness(project, permission, mode, None, test).await
+}
+
+pub(super) async fn run_with_harness(
+    project: Option<&std::path::Path>,
+    permission: &str,
+    mode: &str,
+    harness: Option<&str>,
+    test: impl AsyncFnOnce(&Runs, Arc<Lease>, &str) -> Result<()>,
+) {
     let tmp = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(tmp.path().join("profile")).await.unwrap());
     if mode == "isolated" {
@@ -59,6 +69,9 @@ pub(super) async fn run_mode(
     req.body = json!({"workspace_id":workspace,"permission_level":permission,
         "execution_mode":mode,"model_ref":"fixture/model",
         "input":{"content_blocks":[{"type":"text","text":"Inspect the local fixture."}]}});
+    if let Some(mode) = harness {
+        req.body["harness_mode"] = json!(mode);
+    }
     let key = RequestKey::new("POST", "sessions", "message", &req).unwrap();
     let (req, key) = conversations::refresh_for_admission(&store, req, key)
         .await

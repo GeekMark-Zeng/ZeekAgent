@@ -300,6 +300,25 @@ impl Runs {
         remote: Option<String>,
     ) -> Result<Progress> {
         let name = request.name.clone();
+        if name == "run_shell"
+            && request.arguments["shell"] == "pwsh"
+            && (job.read_only
+                || job.suite_source.is_some()
+                || job
+                    .public_call
+                    .as_ref()
+                    .is_none_or(|(_, name)| name != "run_shell")
+                || job.owner.configuration["execution_mode"] != "trusted_local"
+                || job.owner.configuration["harness"]["mode"] == "sim"
+                || !job.owner.configuration["historical_boundary"].is_null()
+                || !job.owner.configuration["replay_preview_id"].is_null()
+                || effects::host::requested(&request.arguments))
+        {
+            return Ok(Progress::Skip(Observation::error(
+                &name,
+                "PowerShell 7 requires an explicit local script in workspace isolation.",
+            )));
+        }
         if matches!(name.as_str(), "run_validation" | "run_browser")
             && job.owner.configuration["execution_mode"] != "trusted_local"
         {

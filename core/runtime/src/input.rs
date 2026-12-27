@@ -17,6 +17,7 @@ pub struct Access {
     pub validation: bool,
     pub python: bool,
     pub command: bool,
+    pub local_programs: Option<zeekagent_tools::LocalPrograms>,
     pub tool_timeout_seconds: Option<u64>,
     pub container: bool,
     pub browser: bool,
@@ -137,6 +138,7 @@ impl Access {
             zeekagent_standard::surface(available, selected)
         }
         .with_container(self.container)
+        .with_local_programs(self.local_programs.as_ref())
         .with_python(self.python)
         .with_tool_timeout(self.tool_timeout_seconds)
         .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))

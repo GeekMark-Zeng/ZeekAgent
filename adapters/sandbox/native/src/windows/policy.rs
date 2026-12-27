@@ -195,6 +195,16 @@ pub(super) fn environment(
     if read_only {
         entries.push(format!("ZEEK_VALIDATION_SCRATCH={temp}"));
     }
+    if program
+        .binary
+        .path
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("pwsh.exe"))
+    {
+        entries.push("POWERSHELL_TELEMETRY_OPTOUT=1".into());
+        entries.push("POWERSHELL_UPDATECHECK=Off".into());
+        entries.push("DOTNET_MULTILEVEL_LOOKUP=0".into());
+    }
     if let Some((file, root)) = node_startup {
         let flags = if read_only {
             "--preserve-symlinks --preserve-symlinks-main "

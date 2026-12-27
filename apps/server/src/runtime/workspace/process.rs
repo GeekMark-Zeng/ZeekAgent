@@ -79,6 +79,12 @@ pub(super) fn command(req: &Request, access: CommandAccess) -> native::Result<Co
         let shell = match args["shell"].as_str().unwrap_or("default") {
             "default" | "powershell" => "powershell",
             "cmd" => "cmd",
+            "pwsh"
+                if access == CommandAccess::WorkspaceWrite
+                    && args["sandbox_permissions"] != "require_escalated" =>
+            {
+                "pwsh"
+            }
             _ => return Err(bad()),
         };
         (shell.to_owned(), vec![body.to_owned()])

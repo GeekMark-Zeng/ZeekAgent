@@ -46,7 +46,7 @@ impl Runs {
         let browser =
             local && zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
         #[cfg(windows)]
-        let (command, python) = if owner.workspace_id.is_some() {
+        let (command, python, local_programs) = if local && owner.workspace_id.is_some() {
             let programs = self.programs().await?;
             (
                 self.executable(),
@@ -54,12 +54,22 @@ impl Runs {
                     .sandbox
                     .as_ref()
                     .is_some_and(|s| s.programs().any(|name| name == "python")),
+                programs
+                    .sandbox
+                    .as_ref()
+                    .map(|sandbox| zeekagent_tools::LocalPrograms {
+                        programs: sandbox.programs().map(str::to_owned).collect(),
+                        pwsh: owner.configuration["historical_boundary"].is_null()
+                            && owner.configuration["replay_preview_id"].is_null()
+                            && owner.configuration["harness"]["mode"] != "sim"
+                            && sandbox.has_pwsh(),
+                    }),
             )
         } else {
-            (false, false)
+            (false, false, None)
         };
         #[cfg(not(windows))]
-        let (command, python) = (false, false);
+        let (command, python, local_programs) = (false, false, None);
         self.store
             .read(move |db| {
                 let (permission, mut steered) = execution::proposal_access(db, &req, &owner)?;
@@ -93,6 +103,7 @@ impl Runs {
                     review: workspace && !zeekagent_storage::verification::self_directed(&owner.configuration),
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: local && command,
+                    local_programs,
                     tool_timeout_seconds: owner.configuration["limits"]["tool_timeout_seconds"].as_u64(),
                     command: if local {command} else {cfg!(windows) && workspace && owner.run["execution_limit"].is_null()},
                     container:owner.configuration["execution_mode"]=="isolated",
