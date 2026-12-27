@@ -285,6 +285,8 @@ pub fn transfer(db: &Connection, source: &Path, package: &Path) -> Result<BTreeM
     for name in [
         "config.yaml",
         "mcp.json",
+        "AGENTS.md",
+        "home/.agents/AGENTS.md",
         "agents",
         "skills",
         "mcp",
@@ -311,7 +313,14 @@ pub fn transfer(db: &Connection, source: &Path, package: &Path) -> Result<BTreeM
             }
         }
         if !missing {
-            assets.config(name, !matches!(name, "config.yaml" | "mcp.json"), 0)?;
+            assets.config(
+                name,
+                !matches!(
+                    name,
+                    "config.yaml" | "mcp.json" | "AGENTS.md" | "home/.agents/AGENTS.md"
+                ),
+                0,
+            )?;
         }
     }
     Ok(assets.files)

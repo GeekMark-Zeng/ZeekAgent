@@ -36,6 +36,52 @@ fn protected(verb: &str) -> Command {
 }
 
 #[tokio::test]
+async fn a_native_backup_includes_both_profile_owned_instruction_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let profile = temp.path().join("prior");
+    let backup = temp.path().join("backup");
+    let target = temp.path().join("restored");
+    Store::open(profile.clone())
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+    fs::create_dir_all(profile.join("home/.agents")).unwrap();
+    fs::write(profile.join("home/.agents/AGENTS.md"), "Common").unwrap();
+    fs::write(profile.join("AGENTS.md"), "Local").unwrap();
+    let result = success(
+        protected("backup")
+            .arg("--source")
+            .arg(&profile)
+            .arg("--target")
+            .arg(&backup)
+            .output()
+            .unwrap(),
+    );
+    let receipt = success(
+        protected("restore")
+            .arg("--backup")
+            .arg(&backup)
+            .arg("--backup-sha256")
+            .arg(result["backup_sha256"].as_str().unwrap())
+            .arg("--target")
+            .arg(&target)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(receipt["stage"], "review");
+    assert_eq!(
+        fs::read_to_string(target.join("home/.agents/AGENTS.md")).unwrap(),
+        "Common"
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("AGENTS.md")).unwrap(),
+        "Local"
+    );
+}
+
+#[tokio::test]
 async fn compaction_reclaims_free_pages_only_on_a_validated_inactive_copy() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

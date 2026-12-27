@@ -115,6 +115,26 @@ fn exports_a_stopped_copy_without_carrying_the_private_signing_key() {
 }
 
 #[test]
+fn the_transfer_preserves_profile_and_common_instructions_as_distinct_sources() {
+    let sample = Copy::new();
+    let target = sample._folder.path().join("candidate");
+    fs::create_dir_all(sample.assets.join("home/.agents")).unwrap();
+    fs::write(sample.assets.join("home/.agents/AGENTS.md"), "Common rule").unwrap();
+    fs::write(sample.assets.join("AGENTS.md"), "Profile rule").unwrap();
+    let hash = sample.publish();
+    let report = history::import(&sample.output, &target, &hash).unwrap();
+    assert_eq!(report["stage"], "review");
+    assert_eq!(
+        fs::read_to_string(target.join("AGENTS.md")).unwrap(),
+        "Profile rule"
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("home/.agents/AGENTS.md")).unwrap(),
+        "Common rule"
+    );
+}
+
+#[test]
 fn refuses_a_service_path_even_when_it_has_closed() {
     let mut sample = Copy::new();
     let direct = sample.path.with_file_name("zeek.db");

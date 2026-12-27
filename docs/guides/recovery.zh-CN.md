@@ -67,7 +67,7 @@ flowchart LR
 以下 PowerShell 示例在已验证的新构建仓库根目录逐段执行，适用于开发版。使用本机固定磁盘上的绝对路径，确保维护目录与服务目录、受控工作区相互独立，留足临时空间。冷备和导入包包含私有历史，按原库权限保护。任一步失败即停止。
 
 1. 保留原安装包、整份原数据冷备和系统密钥环。已登记切换的资料库请先查 `cutover-status`。不要删除 `service.lock`、`restore.pending.json` 或 SQLite 旁文件。
-2. 确认 `zeek.db` 没有 `-wal`、`-shm`、`-journal`，再单独复制为 `cold.db`。复制件须与原文件字节一致，禁止硬链接和目录联接。另建纯数据目录，按原相对路径复制已有的 `blobs/`、`config.yaml`、`mcp.json`、`agents/`、`skills/`、`mcp/`、`commands/`、`home/.agents/skills/`、`workflows/`、`plugins/`。这里不放数据库、服务锁和维护日志。
+2. 确认 `zeek.db` 没有 `-wal`、`-shm`、`-journal`，再单独复制为 `cold.db`。复制件须与原文件字节一致，禁止硬链接和目录联接。另建纯数据目录，按原相对路径复制已有的 `blobs/`、`config.yaml`、`mcp.json`、`AGENTS.md`、`home/.agents/AGENTS.md`、`agents/`、`skills/`、`mcp/`、`commands/`、`home/.agents/skills/`、`workflows/`、`plugins/`。这里不放数据库、服务锁和维护日志。
 3. 在独立安装位置准备完整原生构建，保留旧程序不动。开发版用 `npm run prepare:sidecar` 和 `npm run build` 预先装配并核查 `desktop-resources/core-runtime`。若原运行目录仍被保护，换到已验证的独立源码副本装配。安装版请把示例中的 `core-dev` 改为 `core`，把 `$runtime` 指向该安装的 `resources/core-runtime`。
 4. 确认凭据使用受保护的引用。导出器会拒绝结构化设置中直接嵌入的密钥，并排除原事件签名密钥。导出失败时无法激活迁移包，须经原安装环境核对并重新制作冷备。
 

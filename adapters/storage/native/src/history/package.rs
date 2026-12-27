@@ -123,18 +123,20 @@ pub(super) fn check_file(name: &str, object: &Object) -> Result<()> {
             return Err(invalid());
         }
     } else if object.size > 64 * 1024 * 1024
-        || !matches!(name, "config.yaml" | "mcp.json")
-            && ![
-                "agents/",
-                "skills/",
-                "mcp/",
-                "commands/",
-                "home/.agents/skills/",
-                "workflows/",
-                "plugins/",
-            ]
-            .iter()
-            .any(|p| name.starts_with(p))
+        || !matches!(
+            name,
+            "config.yaml" | "mcp.json" | "AGENTS.md" | "home/.agents/AGENTS.md"
+        ) && ![
+            "agents/",
+            "skills/",
+            "mcp/",
+            "commands/",
+            "home/.agents/skills/",
+            "workflows/",
+            "plugins/",
+        ]
+        .iter()
+        .any(|p| name.starts_with(p))
     {
         return Err(invalid());
     }

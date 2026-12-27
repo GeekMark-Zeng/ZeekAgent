@@ -274,6 +274,8 @@ pub(super) fn assets(root: &Path, manifest: &Manifest) -> Result<()> {
     for sub in [
         "config.yaml",
         "mcp.json",
+        "AGENTS.md",
+        "home/.agents/AGENTS.md",
         "agents",
         "skills",
         "mcp",
