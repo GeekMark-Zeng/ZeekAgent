@@ -38,7 +38,7 @@ If the review detects a busy service, outstanding SQLite journal, overlapping pr
 | Development | `core-dev` | `core-dev.native` |
 | Installed | `core` | `core.native` |
 
-The default parent is `%LOCALAPPDATA%\dev.zeekagent.studio`. If you set `STUDIO_PROFILE_DIR`, check the selected parent. After switching, the entry retains `zeek.db` and the retired writer marker. Its sibling holds `native.sqlite3`, settings, credential references and attachments. Studio's connection dialog shows the physical data directory. **Keep both original directories in place**. If one goes missing, the binding changes or review is pending, inspect the offline status before proceeding. Never create an empty replacement.
+The default parent is `%LOCALAPPDATA%\dev.zeekagent.studio`. If you set `STUDIO_PROFILE_DIR`, check the selected parent. After switching, the entry retains `zeek.db` and the retired writer marker. Its sibling holds `native.sqlite3`, settings, credential references and attachments. The connection dialog shows the physical data directory. **Keep both original directories in place**. If one goes missing, the binding changes or review is pending, inspect the offline status before proceeding. Never create an empty replacement.
 
 ~~~mermaid
 flowchart LR
@@ -51,16 +51,25 @@ flowchart LR
   F -->|Checks passed| H[Complete]
 ~~~
 
-## Prepare the legacy profile and transfer package
+## Prepare a private transfer package
+
+The [offline Rust command](../../tooling/migration/native/src/export/mod.rs) reads a stopped copy, validates the [source layout](../../tooling/migration/native/src/export/layouts.json) and exports data without launching an older service. A transfer package contains private history in readable form. Store it separately from your projects with locally restricted access.
+
+| Source | Handling |
+| --- | --- |
+| `native.sqlite3` | Use [native backup and restore](#back-up-and-restore-a-native-profile). |
+| `zeek.db` at `current-26` | Export a separate cold copy read-only. The tool refuses the active database filename, hard links, redirects and pending journals. |
+| `current-10` through `current-25` | The tool verifies a temporary copy, converts earlier layouts to the current record format and deduplicates checkpoint blocks. The original stays unchanged. |
+| Unknown layout, unfinished restoration or corrupt checkpoint | Stop. Preserve the database, side files and keys. Review the original installation before making another cold copy. |
 
 Rehearse on an isolated copy. Before the actual switch, stop admitting work and record workspace, session, message and checkpoint counts. Check long-running tasks, delegates, approvals, write leases and process ownership. Close every Studio instance using the profile, stop any separately managed service, and confirm that supervisors and maintenance tools have exited. Take a **fresh cold backup**. Keep the rehearsal copy separate from the profile that will take over.
 
 Run the following PowerShell blocks separately at the root of the verified native source tree. The example targets development. Use absolute paths on a local fixed disk. Keep maintenance areas separate from service roots and managed workspaces, and allow room for temporary copies. The cold backup and transfer package contain private history. Protect them as you would the original profile. Stop on any failure.
 
-1. Preserve the complete legacy runtime, a cold copy of the whole profile and the original system keyring. Use the legacy service's maintenance command to check `database --data-dir <entry> status`. For an unfinished legacy restore, consult that version's help and journal before selecting `recover finish` or `recover rollback`. For an existing cutover registration, use `cutover-status`. Keep `service.lock`, `restore.pending.json` and all SQLite side files intact.
+1. Preserve the complete previous installation, a cold copy of the whole profile and the original system keyring. For an existing cutover registration, inspect `cutover-status`. Keep `service.lock`, `restore.pending.json` and SQLite side files intact.
 2. Confirm `zeek.db` has no `-wal`, `-shm` or `-journal` files. Make a separate, byte-identical `cold.db` copy without hard links or directory junctions. In a separate data-only directory, copy existing `blobs/`, `config.yaml`, `mcp.json`, `agents/`, `skills/`, `mcp/`, `commands/`, `home/.agents/skills/`, `workflows/` and `plugins/` at their original relative paths. Exclude databases, service locks and maintenance journals.
 3. Prepare a complete native build in a separate installation and keep the previous runtime intact. For development, run `npm run prepare:sidecar` and `npm run build` in advance and verify `desktop-resources/core-runtime`. If the existing runtime directory is protected, use an independently verified copy of the source tree. For an installed build, replace `core-dev` with `core` and point `$runtime` at the installation's `resources/core-runtime`.
-4. The locked legacy Python environment is only for offline export. The exporter reads `current-26` directly, backs up, validates and upgrades `current-11` through `current-25` on a temporary copy, compacts `current-10` first and rejects unknown revisions.
+4. Confirm that credentials are represented by protected references. The exporter rejects embedded keys in structured settings and retires event-signing material. A rejected export cannot be activated. Resolve the issue through the owning installation, then take a fresh copy.
 
 ~~~powershell
 $profileRoot = if ($env:STUDIO_PROFILE_DIR) {
@@ -74,11 +83,10 @@ $runtime = (Resolve-Path -LiteralPath '.\desktop-resources\core-runtime' -ErrorA
 $migrate = Join-Path $runtime 'zeekagent-migrate.exe'
 $server = Join-Path $runtime 'zeekagent-server.exe'
 $legacy = Read-Host 'Original service executable'
-$python = Read-Host 'Locked legacy development Python executable'
 $copy = Read-Host 'Cold copy of zeek.db'
 $assets = Read-Host 'Data-only assets directory'
 $package = Read-Host 'New transfer directory'
-& $python -I -B tooling/migration/profile_export.py --stopped-copy $copy --assets $assets --output $package
+& $migrate export --stopped-copy $copy --assets $assets --output $package
 if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
 ~~~
 
@@ -89,6 +97,7 @@ $manifest = Read-Host 'Saved manifest_sha256'
 & $migrate import --package $package --target $candidate --manifest-sha256 $manifest
 if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 & $migrate status --target $candidate
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect candidate' }
 ~~~
 
 ## Review the candidate
@@ -131,7 +140,7 @@ The **Read only** status has a tooltip with the service value `read_only_review`
 
 As the original OS user, confirm `blockers=[]` and make sure the previous service is still stopped. Set `$legacy` to the actual legacy service executable and `$server` to the exact executable the desktop will start during observation. A separate copy from `target/release` cannot substitute for it even with the same digest. Keep both programs and profile directories, the stopped original database, the cold copy and credentials intact. Avoid rebuilds and program replacements during observation.
 
-For a Studio `core-runtime`, keep the complete installation and `studio-runtime.json` in place. The maintenance tool checks the native receipt against every shipped file. For the old Python build it records the installed tree, including application code, launchers and dependencies. A modified or new bytecode cache blocks a switch. A version-tagged cache with its original source may be absent. Linked files and directory junctions require a separately verified, self-contained installation before preparation. Keep the old desktop and SDK tools closed throughout observation because they may run setup before opening the database.
+For a Studio `core-runtime`, keep the complete installation and `studio-runtime.json` in place. The maintenance tool checks the current receipt against every shipped file and records the previous installation’s inventory. A changed file or linked program can block the switch. Keep the old installation closed throughout observation.
 
 Keep `legacy_runtime_sha256` and `server_runtime_sha256` with the other preparation results when present. Older registrations and standalone development binaries retain their executable binding. For these, preserve and verify the corresponding application source and dependency environment separately.
 
@@ -139,6 +148,7 @@ Keep `legacy_runtime_sha256` and `server_runtime_sha256` with the other preparat
 $operatorName = Read-Host 'Operator'
 & $migrate cutover-prepare --source $entry --target $candidate --backup-copy $copy `
   --legacy-program $legacy --service-program $server --operator $operatorName --review-sha256 $review
+if ($LASTEXITCODE -ne 0) { throw 'Cannot register cutover' }
 ~~~
 
 Save the complete result independently, including `binding_sha256`, `manifest_sha256`, `source_epoch_sha256`, `target_epoch_sha256` and `server_sha256`. The entry's `restore.pending.json` now carries a `zeekagent.retired-writer.v1` marker to fence the legacy writer. **Never run legacy `recover` against this marker.** If preparation was interrupted, check the registration first. Only an identical repeat of the same preparation can repair a missing guard.
@@ -157,12 +167,14 @@ If an earlier registration requires reimport, stop the switch. Check `cutover-st
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)
 & $migrate cutover-verify @pair
+if ($LASTEXITCODE -ne 0) { throw 'Cutover verification failed' }
 ~~~
 
 Both `cutover-verify` and `cutover-activate` recheck the original user's credentials, programs, directory identities, source and backup. Confirm `verified` and make a separate activation decision. The standalone `activate` command for restored copies cannot replace this step.
 
 ~~~powershell
 & $migrate cutover-activate @pair
+if ($LASTEXITCODE -ne 0) { throw 'Activation failed' }
 ~~~
 
 After `active`, launch the bound build through the usual entry. For development, `npm run desktop:run` uses the prepared build. If `npm run desktop:dev` reports a runtime replacement is needed, stop and inspect the build. Check the physical directory and open existing workspaces, sessions and checkpoints. Exit Studio and review `first_write`, `first_effect` and `rollback_barrier` in `cutover-status`. Loading settings for the first time can cause a real write.
@@ -235,6 +247,7 @@ Set `$migrate` to the verified `zeekagent-migrate.exe`. Stop the service normall
 $active = Read-Host 'Stopped native profile directory'
 $backup = Read-Host 'New protected backup directory'
 & $migrate backup --source $active --target $backup
+if ($LASTEXITCODE -ne 0) { throw 'Backup failed' }
 ~~~
 
 Save `backup_sha256` separately, preserve the original and restore to a fresh directory. To continue eligible unfinished work, use the exact sibling path `$active + '.recovered'` for `$restored`. Choose it at restore time. Moving the restored files later breaks their identity.
@@ -245,6 +258,7 @@ $sealed = Read-Host 'Saved backup_sha256'
 if ($LASTEXITCODE -ne 0) { throw 'Backup validation failed' }
 $restored = Read-Host 'New inactive profile directory'
 & $migrate restore --backup $backup --target $restored --backup-sha256 $sealed
+if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 ~~~
 
 Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. Restoration leaves the original entry unchanged. With an empty `blockers` list, verify that the original service is stopped and that credentials, settings and permissions match before running `activate --target <restored> --review-sha256 <digest>` on the independent copy.
@@ -304,3 +318,9 @@ if (!(Test-Path -LiteralPath (Join-Path $restored 'native.sqlite3') -PathType Le
 Take `endpoint` from this launch's `STUDIO_CORE_READY` output. Use a second terminal to check `/readyz` and `/api/v1/health` at that address as described in [Run CoreService separately](core-service.md). In the Studio connection window, select the external service and enter that loopback address. Verify your workspaces, sessions and checkpoints. External connections lack built-in browser pairing and local adapter inspection. After closing Studio, press Ctrl+C in the service terminal. Check the new endpoint each time you restart.
 
 Before taking ownership, the service checks the full inventory and digests of each retired native profile and any original Studio writer guard. Later starts verify every required guard and check the identity, size, last write time and pending SQLite journals of each retired native database. Early reviews without the file stamp require a full inventory check on each start. A missing or changed predecessor blocks startup. The quick check cannot detect every edit that preserves metadata. Retain the separate authenticated backups.
+
+## Verify offline behavior
+
+From the repository root, run `cargo test --locked -p zeekagent-history -p zeekagent-migrate` with Node.js installed for the [synthetic fixture builder](../../tests/compatibility/rust_history/fixture.mjs). It recreates isolated copies, exercises the real export command and checks the review and ownership transitions. No model account is needed.
+
+On 27 December 2026, 75 synthetic source copies produced matching logical checkpoint and entity stream digests, file inventories and workspace identities in a comparison with the previous exporter. The [handoff tests](../../tooling/migration/native/tests/handoff.rs) covered all 17 supported source revisions. Checks for revisions 10, 24 and 26 also reopened the original diff and verification result after a separate edit to the live workspace. These checks cannot confirm that a specific profile still has its original credentials and project paths. Verify those locally before activation.

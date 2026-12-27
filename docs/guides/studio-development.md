@@ -16,7 +16,7 @@ npm run desktop:dev
 
 Setup runs the client's locked install and Electron setup. It replaces the installed client dependencies. Run it once on checkout or after dependency changes. The first build downloads the locked Node and Cargo dependencies. The assembled runtime includes the native service, supervisor, browser worker, exit monitor, CLI, offline migration tool and browser SDK.
 
-Allow for a Rust rebuild after changing the service. The launcher finishes this step before opening Electron. To time window startup separately, close Studio and run `npm run prepare:sidecar` first. Unchanged builds reuse the verified runtime. A rebuild may take longer than the desktop test's 45-second launch window.
+The [launcher](../../tooling/development/start-desktop.mjs) prepares the Rust binaries before Electron starts. For a window-only startup measurement, close Studio and run `npm run prepare:sidecar` first. An unchanged [build fingerprint](../../tooling/packaging/sidecar-fingerprint.mjs) and matching file digests allow reuse. The fingerprint covers embedded service data, including the offline migration table layouts. A rebuild can take longer than the desktop test's 45-second launch window.
 
 ~~~mermaid
 flowchart LR
@@ -38,7 +38,7 @@ flowchart LR
 | Type-check both processes | `npm run typecheck` |
 | Refresh the runtime | `npm run prepare:sidecar` |
 | Verify the bundled service offline | `npm run test:sidecar` |
-| Build and open production assets | `npm run build` then `npm run desktop:run` |
+| Open a production build | Run `npm run prepare:sidecar`, then `npm run build` and `npm run desktop:run`. The last command reuses the prepared assets. |
 | Package a Windows directory | `npm run desktop:pack` |
 | Build the x64 NSIS installer | `npm run desktop:build` |
 
@@ -48,7 +48,7 @@ In development, the Electron instance that holds the profile lock asks its launc
 
 ### Check a standalone Windows installation
 
-Copy [portable-service.mjs](../../tooling/development/portable-service.mjs) beside the trusted distribution for testing. From the folder containing `resources`, run the following in PowerShell. No repository, compiler, separately installed Node.js, Python or model account is required.
+Copy [portable-service.mjs](../../tooling/development/portable-service.mjs) beside a trusted distribution. Open PowerShell in the directory containing `resources`. The following check uses the packaged Node runtime and requires no repository, compiler or model account.
 
 ~~~powershell
 & '.\resources\core-runtime\browser_sdk\node.exe' '.\portable-service.mjs'
@@ -73,7 +73,7 @@ In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the r
 
 ### Data directories and application updates
 
-When a revision or framework changes, follow [the offline migration checklist](recovery.md) for the existing development profile. Studio never runs a migration on startup.
+Treat changes to the database revision or supported stored formats as an offline maintenance operation. Test a separate copy first. Follow [the recovery checklist](recovery.md) for the existing development profile and verify its workspaces, sessions and checkpoints. Studio never runs a migration on startup.
 
 If the built-in service rejects the directory, open **Settings → General → Manage connection**. A legacy `zeek.db` needs offline migration. If a paired database cannot open, keep both directories and check `cutover-status` before proceeding. For an unrecognized layout, inspect the client diagnostic log (`studio-dev.log` in development) as well as the service log. The displayed `--help` command only lists available operations. Reconnecting does not migrate data.
 
@@ -96,8 +96,14 @@ During observation, keep the exact service and previous program in place. A clea
 
 Before changing files, the Windows installer checks the selected and previously registered directories. The uninstaller checks its application tree too. An installer that stops with code `73` has not authorized replacement. Close other maintenance operations and inspect the original profile with `cutover-status`. Preserve any protected profiles, backups and retained builds. Studio will not recreate a missing source when a paired or retired directory exists.
 
-**Startup errors.** An occupied directory belongs to another process. Check the owner before reconnecting. For an incompatible or unfamiliar database, the connection dialog points to the data and log paths and offers the offline tool’s help. Keep the original directory intact. An old provider reference cannot cause the desktop to load an interpreter or install dependencies.
+**Startup errors.** Check which process owns a busy directory before reconnecting. For an incompatible or unrecognized profile, preserve the original directory and use the paths shown in the connection dialog. The bundled `zeekagent-migrate.exe` can inspect cutover state and export a closed copy without running an earlier application. A stored model reference never authorizes installing software.
 
 **Distribute.** Look under `.dev/studio-client/releases/electron`. Ship the entire unpacked directory or installer. Verify the package, third-party notices and signing status before distribution. A successful local build does not establish release signing.
 
 The Windows packaging check uses MSVC `dumpbin` to inspect the imports of all six Rust programs, the execution broker and the browser SDK's Node binary. A working installation on a developer machine can mask missing VC runtime DLLs. The shipped Rust targets use a static CRT. This import check is one part of the clean Windows test.
+
+### Before distributing a build
+
+- Run `npm run test:build` for cache invalidation and interrupted runtime replacement, then `npm run test:windows-package` against the assembled image.
+- Use the [offline handoff checks](recovery.md#verify-offline-behavior) for data and ownership. A passing import leaves the candidate in review. Validate the exact program and profile binding before activation.
+- Keep generated profiles separate from working projects. For interactive recovery checks, open the conversation, compare its recorded diff and inspect a checkpoint under the original permission level. Do not approve an outstanding action just to make the check pass.

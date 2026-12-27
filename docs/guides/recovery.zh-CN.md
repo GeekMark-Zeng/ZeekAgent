@@ -51,16 +51,25 @@ flowchart LR
   F -->|验证通过| H[结束观察]
 ~~~
 
-## 准备旧库和导入包
+## 准备独立迁移包
+
+[Rust 离线命令](../../tooling/migration/native/src/export/mod.rs)只读已停机的数据库副本，核对[源表结构](../../tooling/migration/native/src/export/layouts.json)，导出期间无需启动旧服务。迁移包中含有可直接阅读的私有历史，请单独保存在项目目录外，并限制本机访问权限。
+
+| 来源 | 处理方式 |
+| --- | --- |
+| `native.sqlite3` | 直接前往[备份和恢复原生库](#备份和恢复原生库)。 |
+| `current-26` 的 `zeek.db` | 只读导出单独的冷备副本。工具会拒绝原库文件名、硬链接、路径重定向和仍有日志的数据库。 |
+| `current-10` 至 `current-25` | 工具先核验临时副本，再把历史记录转换成当前传输格式，对检查点分块去重。原库保持不变。 |
+| 未知结构、未完成的恢复或损坏的检查点 | 停止迁移，保留数据库、旁文件和密钥。先在原安装环境核对，再制作新的冷备。 |
 
 先在隔离副本上演练。正式切换时暂停受理新任务，记录工作区、会话、消息和检查点数量。核对长任务、派工、审批、写入租约和进程归属。正常退出所有连接到该库的 Studio 实例，单独停止外部服务，确认监督进程与维护工具都已停止，再制作**最新冷备**。演练副本只供核对，不能直接接管日常库。
 
 以下 PowerShell 示例在已验证的新构建仓库根目录逐段执行，适用于开发版。使用本机固定磁盘上的绝对路径，确保维护目录与服务目录、受控工作区相互独立，留足临时空间。冷备和导入包包含私有历史，按原库权限保护。任一步失败即停止。
 
-1. 保留完整旧运行环境、整份旧数据冷备和系统密钥环。用旧服务原有的维护命令核对 `database --data-dir <入口> status`。旧版若有未完成的恢复日志，按该版帮助和日志核实 `recover finish` 或 `recover rollback`。已存在切换登记时改查 `cutover-status`。不要删除 `service.lock`、`restore.pending.json` 或 SQLite 旁文件。
+1. 保留原安装包、整份原数据冷备和系统密钥环。已登记切换的资料库请先查 `cutover-status`。不要删除 `service.lock`、`restore.pending.json` 或 SQLite 旁文件。
 2. 确认 `zeek.db` 没有 `-wal`、`-shm`、`-journal`，再单独复制为 `cold.db`。复制件须与原文件字节一致，禁止硬链接和目录联接。另建纯数据目录，按原相对路径复制已有的 `blobs/`、`config.yaml`、`mcp.json`、`agents/`、`skills/`、`mcp/`、`commands/`、`home/.agents/skills/`、`workflows/`、`plugins/`。这里不放数据库、服务锁和维护日志。
 3. 在独立安装位置准备完整原生构建，保留旧程序不动。开发版用 `npm run prepare:sidecar` 和 `npm run build` 预先装配并核查 `desktop-resources/core-runtime`。若原运行目录仍被保护，换到已验证的独立源码副本装配。安装版请把示例中的 `core-dev` 改为 `core`，把 `$runtime` 指向该安装的 `resources/core-runtime`。
-4. 旧项目锁定的 Python 环境只用于离线导出。导出器只读 `current-26`，对 `current-11` 至 `current-25` 在临时副本上备份、验证并升级。`current-10` 先整理，未知版本停止。
+4. 确认凭据使用受保护的引用。导出器会拒绝结构化设置中直接嵌入的密钥，并排除原事件签名密钥。导出失败时无法激活迁移包，须经原安装环境核对并重新制作冷备。
 
 ~~~powershell
 $profileRoot = if ($env:STUDIO_PROFILE_DIR) {
@@ -74,11 +83,10 @@ $runtime = (Resolve-Path -LiteralPath '.\desktop-resources\core-runtime' -ErrorA
 $migrate = Join-Path $runtime 'zeekagent-migrate.exe'
 $server = Join-Path $runtime 'zeekagent-server.exe'
 $legacy = Read-Host 'Original service executable'
-$python = Read-Host 'Locked legacy development Python executable'
 $copy = Read-Host 'Cold copy of zeek.db'
 $assets = Read-Host 'Data-only assets directory'
 $package = Read-Host 'New transfer directory'
-& $python -I -B tooling/migration/profile_export.py --stopped-copy $copy --assets $assets --output $package
+& $migrate export --stopped-copy $copy --assets $assets --output $package
 if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
 ~~~
 
@@ -89,6 +97,7 @@ $manifest = Read-Host 'Saved manifest_sha256'
 & $migrate import --package $package --target $candidate --manifest-sha256 $manifest
 if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 & $migrate status --target $candidate
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect candidate' }
 ~~~
 
 ## 核对候选库
@@ -131,7 +140,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 
 由原系统用户确认 `blockers=[]` 并核实旧服务仍已停止。`$legacy` 指旧服务实际使用的可执行文件。`$server` 必须是桌面端观察期实际启动的文件。即使摘要相同，单独复制的 `target/release` 程序也不能代替它。绑定后保留两端程序、数据目录、停服原库、冷备和凭据，观察期内避免重新构建或替换程序。
 
-使用 Studio 自带的 `core-runtime` 时，原位保留完整安装目录和 `studio-runtime.json`。维护工具逐项核对原生包清单，并为旧版 Python 程序记录包括应用代码、启动脚本和依赖在内的实际安装内容。新增或改动过的字节码缓存会阻止切换。能对应到原源码且带版本标记的派生缓存允许缺失。如安装中有链接文件或目录联接，请在登记前准备并核验独立完整的安装。观察期内保持旧桌面端和 SDK 工具关闭，它们可能在打开数据库前执行环境准备。
+使用 Studio 自带的 `core-runtime` 时，原位保留完整安装目录和 `studio-runtime.json`。维护工具会按清单核对当前包内的每个文件，并记录原安装目录的文件清单。已变更的文件或指向其他位置的程序链接可能阻止切换。观察期内请保持原程序关闭。
 
 若输出包含 `legacy_runtime_sha256` 和 `server_runtime_sha256`，请与其他登记结果一起另存。早期登记和独立开发程序保留原有的可执行文件绑定，相关应用源码和依赖环境应另行保留并核实。
 
@@ -139,6 +148,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
 $operatorName = Read-Host 'Operator'
 & $migrate cutover-prepare --source $entry --target $candidate --backup-copy $copy `
   --legacy-program $legacy --service-program $server --operator $operatorName --review-sha256 $review
+if ($LASTEXITCODE -ne 0) { throw 'Cannot register cutover' }
 ~~~
 
 另存完整结果，包括 `binding_sha256`、`manifest_sha256`、`source_epoch_sha256`、`target_epoch_sha256` 和 `server_sha256`。入口的 `restore.pending.json` 此时承载 `zeekagent.retired-writer.v1` 标记，防止旧服务取得写入权。**不要用旧版 `recover` 处理该标记。** 准备中断时先检查登记，仅可用完全相同的材料重做同一项准备。
@@ -157,12 +167,14 @@ $binding = Read-Host 'Saved binding_sha256'
 ~~~powershell
 $pair = @('--target', $candidate, '--binding-sha256', $binding)
 & $migrate cutover-verify @pair
+if ($LASTEXITCODE -ne 0) { throw 'Cutover verification failed' }
 ~~~
 
 `cutover-verify` 和 `cutover-activate` 都会复查原用户凭据、程序、目录身份、来源及备份。核对返回值为 `verified` 后再决定是否激活。独立恢复用的 `activate` 无法代替这一步。
 
 ~~~powershell
 & $migrate cutover-activate @pair
+if ($LASTEXITCODE -ne 0) { throw 'Activation failed' }
 ~~~
 
 确认 `active` 后通过原入口启动已绑定的构建。开发版可用预先构建好的 `npm run desktop:run`。使用 `npm run desktop:dev` 时，若检测到需要替换运行时，请停下核对构建。打开原工作区、会话和检查点，确认实际数据目录。再退出 Studio，检查 `cutover-status` 中的 `first_write`、`first_effect` 与 `rollback_barrier`。首次加载设置就可能发生真实写入。
@@ -235,6 +247,7 @@ $pair = @('--target', $candidate, '--binding-sha256', $binding)
 $active = Read-Host 'Stopped native profile directory'
 $backup = Read-Host 'New protected backup directory'
 & $migrate backup --source $active --target $backup
+if ($LASTEXITCODE -ne 0) { throw 'Backup failed' }
 ~~~
 
 另存 `backup_sha256`，保留原库，恢复到全新目录。若要接续符合条件的未完成运行，恢复时就要把 `$restored` 指定为同级目录 `$active + '.recovered'`。事后移动恢复文件会破坏身份校验。
@@ -245,6 +258,7 @@ $sealed = Read-Host 'Saved backup_sha256'
 if ($LASTEXITCODE -ne 0) { throw 'Backup validation failed' }
 $restored = Read-Host 'New inactive profile directory'
 & $migrate restore --backup $backup --target $restored --backup-sha256 $sealed
+if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 ~~~
 
 用 `status --target <恢复目录>` 审阅恢复结果，再用新的 `review_sha256` 执行 `verify-profile --views --target <恢复目录> --review-sha256 <摘要>`。恢复不会改写原入口。只有 `blockers` 为空，且核实原服务已停、凭据、配置和权限无误后，才用 `activate --target <恢复目录> --review-sha256 <摘要>` 激活独立副本。
@@ -304,3 +318,9 @@ if (!(Test-Path -LiteralPath (Join-Path $restored 'native.sqlite3') -PathType Le
 从本次 `STUDIO_CORE_READY` 输出取得 `endpoint`，在第二个终端按[独立服务指南](core-service.zh-CN.md)核对该地址的 `/readyz` 和 `/api/v1/health`。在 Studio 的连接窗口选择外部服务，填入该回环地址，检查工作区、会话和检查点。外部连接不提供内置服务的浏览器配对和本地适配器检查。退出 Studio 后，在服务终端用 Ctrl+C 停服。再次启动时核对新的端点。
 
 接管前会完整核对每一代已停用原生库的文件清单与摘要，并核对旧版 Studio 的写入端停用标记。之后每次启动会核对所有必需标记，快速检查各代已停用原生数据库的身份、大小、最后写入时间和 SQLite 未结日志。早期复核记录若缺少文件标记，每次启动都须核验该代的完整文件清单。前序目录缺失或核验不符时启动将被阻止。快速检查无法发现所有保留元数据的改动，请继续单独保管各代经过认证的备份。
+
+## 离线验证范围
+
+在仓库根目录运行 `cargo test --locked -p zeekagent-history -p zeekagent-migrate`。测试需要 Node.js 启动[合成数据生成器](../../tests/compatibility/rust_history/fixture.mjs)，在独立目录重建测试库，调用实际导出命令并检查核验与接管状态。无需模型账号。
+
+2026 年 12 月 27 日，使用 75 份合成副本与原导出器逐份对照，检查点逻辑流、业务实体流的摘要及文件清单、工作区身份全部一致。[交接测试](../../tooling/migration/native/tests/handoff.rs)覆盖 17 个受支持的源版本。另在版本 10、24 和 26 中独立修改工作区现有文件后，再次打开原始差异和验收记录，二者仍与当时的交付相符。实际资料库的凭据和工作区路径需在激活前单独核对。

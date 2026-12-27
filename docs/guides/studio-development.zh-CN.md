@@ -16,7 +16,7 @@ npm run desktop:dev
 
 安装命令按客户端锁文件重新安装依赖并准备 Electron，会替换已安装的客户端依赖。首次检出或依赖更新后运行一次。首次构建需要联网下载锁定的 Node 和 Cargo 依赖。内置运行时包含原生服务、服务监管进程、浏览器工作进程、退出监视器、命令行工具、离线迁移工具和浏览器 SDK。
 
-服务端代码有改动时，启动器会在打开 Electron 前重新编译 Rust。单独测窗口启动速度时，请先关闭 Studio，运行 `npm run prepare:sidecar`。输入未变化时会复用已校验的运行时。重新编译可能超过桌面测试的 45 秒窗口启动时限。
+[启动器](../../tooling/development/start-desktop.mjs)会在打开 Electron 前准备 Rust 程序。若要单独测量窗口启动耗时，请先关闭 Studio，运行 `npm run prepare:sidecar`。[构建指纹](../../tooling/packaging/sidecar-fingerprint.mjs)未变且已打包文件的摘要全部相符时，可以复用内置运行时。指纹覆盖编译时嵌入的服务数据，包括离线迁移表结构。重新编译可能超过桌面测试的 45 秒窗口启动时限。
 
 ~~~mermaid
 flowchart LR
@@ -38,7 +38,7 @@ flowchart LR
 | 检查两端 TypeScript | `npm run typecheck` |
 | 更新内置运行时 | `npm run prepare:sidecar` |
 | 离线检查随包服务 | `npm run test:sidecar` |
-| 构建并打开生产界面 | `npm run build` 后运行 `npm run desktop:run` |
+| 打开生产构建 | 依次执行 `npm run prepare:sidecar`、`npm run build`、`npm run desktop:run`。最后一条命令会使用准备好的程序与界面。 |
 | 生成 Windows 解包版 | `npm run desktop:pack` |
 | 构建 x64 NSIS 安装包 | `npm run desktop:build` |
 
@@ -48,7 +48,7 @@ flowchart LR
 
 ### 在独立 Windows 环境检查安装包
 
-将 [portable-service.mjs](../../tooling/development/portable-service.mjs) 单独复制到受信任的发行版旁。在包含 `resources` 的目录打开 PowerShell，执行下列命令。无需仓库、编译器、另装 Node.js 或 Python，也无需模型账号。
+将 [portable-service.mjs](../../tooling/development/portable-service.mjs) 复制到受信任的发行版旁。在包含 `resources` 的目录打开 PowerShell，运行下列检查。它使用随包 Node，无需仓库、编译器或模型账号。
 
 ~~~powershell
 & '.\resources\core-runtime\browser_sdk\node.exe' '.\portable-service.mjs'
@@ -73,7 +73,7 @@ npm run desktop:dev
 
 ### 数据目录与程序更新
 
-修改格式或框架兼容性时，同步处理现有开发库，按[离线迁移清单](recovery.zh-CN.md)执行。应用启动时不执行迁移。
+变更数据库版本或受支持的存储格式时，先在独立副本上验证，再按[离线恢复清单](recovery.zh-CN.md)处理现有开发库，核对其工作区、会话与检查点。Studio 启动时不会自动迁移。
 
 内置服务拒绝打开数据目录时，进入「设置 → 常规 → 管理连接」。检测到旧版 `zeek.db` 时需要离线迁移。若提示配对库无法打开，保留两个目录，先用 `cutover-status` 核对切换状态。若未识别出具体原因，请同时查看客户端诊断日志（开发版为 `studio-dev.log`）和服务日志。窗口中的 `--help` 命令只列出可用操作，重新连接也不会执行迁移。
 
@@ -96,8 +96,14 @@ npm run desktop:dev
 
 Windows 安装程序会在改动文件前检查选定位置和原有安装目录。卸载程序也会核对整棵应用目录。遇到退出码 `73` 表示尚未获准替换。结束其他维护操作后，用 `cutover-status` 核对原资料目录，并保留受保护的资料、备份和程序包。存在配对目录或回退归档时，Studio 不会重新创建缺失的原库。
 
-**启动报错。** 数据目录被占用时，先核对使用它的进程再重新连接。遇到不兼容或无法识别的数据库时，连接窗口会显示数据目录、日志路径和离线工具的帮助命令。请保留原目录。旧模型配置中的 SDK 引用不会触发解释器加载或依赖安装。
+**启动报错。** 资料目录被占用时，先核实占用进程再重连。遇到不兼容或无法识别的资料库时，保留原目录，并核对连接窗口所示路径。随包 `zeekagent-migrate.exe` 可独立检查切换状态、导出已停机的冷备副本。保存的模型引用不会授予软件安装权限。
 
 **分发。** 在 `.dev/studio-client/releases/electron` 查看产物。分发完整解包目录或安装包。发布前需检查包内容、第三方声明和签名状态。本机构建成功不能证明已经签名。
 
 Windows 封包检查使用 MSVC `dumpbin` 核对 6 个 Rust 程序、隔离执行程序和浏览器 SDK 的 Node 程序所需的动态库。开发机预装的 VC 运行库可能掩盖缺失依赖。发布版 Rust 程序采用静态运行库，导入表检查属于干净系统验收的一部分。
+
+### 分发前的核对
+
+- 用 `npm run test:build` 检查缓存失效和程序替换中断的恢复，再对装配完成的构建运行 `npm run test:windows-package`。
+- 通过[离线交接检查](recovery.zh-CN.md#离线验证范围)核对数据与写入归属。导入成功后，候选库仍处于核验状态。确认将要使用的实际程序和资料目录绑定无误后，再决定是否激活。
+- 测试资料请与工作项目分开保存。交互验收时打开会话，查看历史差异，在原权限下检查一个检查点。不要仅为通过验收就批准尚未处理的操作。
