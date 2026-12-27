@@ -455,7 +455,10 @@ fn failed_probe_cannot_become_an_unchecked_success() {
 fn offline_validation_requires_an_explicit_input_set() {
     let surface = editable().tools(&cursor());
     let missing = call("run", json!({"program":"node","argv":["test.js"]}));
-    assert!(matches!(surface.resolve(&missing), Err(Invalid::Arguments)));
+    assert!(matches!(
+        surface.resolve(&missing),
+        Err(Invalid::MissingValidationInputs)
+    ));
 }
 
 #[test]

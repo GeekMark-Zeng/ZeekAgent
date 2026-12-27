@@ -112,7 +112,14 @@ impl Fake {
                         frame(&mut io, &ready).await?;
                     }
                     if line.trim() == "PING" {
-                        frame(&mut io, &json!({"alive":true})).await?;
+                        // Routed heartbeats always include the relay event list,
+                        // even while no client has opened a connection.
+                        let heartbeat = if self.0.lock().unwrap().proxy {
+                            json!({"alive":true, "events":[]})
+                        } else {
+                            json!({"alive":true})
+                        };
+                        frame(&mut io, &heartbeat).await?;
                     }
                 } else {
                     let message: Value = serde_json::from_str(&line).unwrap();
