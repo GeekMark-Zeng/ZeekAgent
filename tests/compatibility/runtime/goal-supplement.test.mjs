@@ -64,7 +64,7 @@ const run = () =>
     input_paths: files,
   });
 
-function submit(plan, proof, gap) {
+function submit(plan, proof, gap, omitReference) {
   const refs = new Map(
     Object.entries(proof.assertion_refs).map(([key, row]) => [
       row.test_name,
@@ -113,7 +113,7 @@ function submit(plan, proof, gap) {
         coverage_id: id,
         requirement,
         status,
-        ...(id === "entity_identity" && {
+        ...(id === "entity_identity" && !omitReference && {
           scenario: claim(requirement, ["failure_recovery"]).scenario,
         }),
         evidence:
@@ -133,11 +133,14 @@ function submit(plan, proof, gap) {
   });
 }
 
-for (const [gap, present, extra] of [
+for (const [gap, present, extra, selection] of [
   ["independent_composition", identity, composition],
   ["entity_identity", composition, identity],
+  ["entity_identity", composition, identity, "failure_recovery"],
+  ["entity_identity", composition, identity, "not_offered"],
 ]) {
-  test(`a Goal supplement for ${gap} runs just the suite and binds a fresh review to the new bytes`, async (t) => {
+  const scenario = selection ? ` resolves a missing reference with ${selection}` : " runs only its bound suite";
+  test(`a Goal supplement for ${gap}${scenario}`, async (t) => {
     const suite = shared + present;
     let assigned;
     const digest = "sha256:" + createHash("sha256").update(suite).digest("hex");
@@ -153,6 +156,15 @@ for (const [gap, present, extra] of [
       assert.ok(trace.length < 15, "unexpected repeated execution");
       const constraint = scope(data);
       if (constraint) return constraint;
+      if (names(data).has("identify_shared_check")) {
+        assert.ok(selection, "a complete submission should never need an extra call");
+        assert.deepEqual([...names(data)], ["identify_shared_check"]);
+        const options = body(data.messages[1]);
+        assert.equal(options.missing, gap);
+        assert.equal(options.verified.failure_recovery, "failure_recovery");
+        assert.equal(options.verified[gap], undefined);
+        return respond("identify", tool("identify_shared_check", { source: selection }));
+      }
       if (reviewing(data)) {
         const results = observations(data);
         if (!results.length) return respond("review run", run());
@@ -162,7 +174,7 @@ for (const [gap, present, extra] of [
         assigned = plan.coverage.find((row) => row.id === gap).requirement;
         return respond(
           "review " + proof.tests.length,
-          submit(plan, proof, gap),
+          submit(plan, proof, gap, selection),
         );
       }
       switch (++developer) {
@@ -233,12 +245,19 @@ for (const [gap, present, extra] of [
       );
       const completed = await result(client, task);
       fixture.check();
+      if (selection === "not_offered") {
+        assert.deepEqual(trace, ["write", "suite", "first", "review run", "review 6", "identify"]);
+        assert.equal(completed.status, "failed");
+        assert.equal(await readFile(join(folder, "test.mjs"), "utf8"), suite);
+        return;
+      }
       assert.deepEqual(trace, [
         "write",
         "suite",
         "first",
         "review run",
         "review 6",
+        ...(selection ? ["identify"] : []),
         "add",
         "suite",
         "last",

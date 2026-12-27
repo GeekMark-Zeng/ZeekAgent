@@ -105,6 +105,38 @@ fn follows_source(db: &Connection, doc: &Value, source: &Value) -> Result<bool> 
         ])?)
 }
 
+impl Evaluated {
+    /// Do not spend a reference-only step when the current workspace would
+    /// prohibit the supplement. Record and admission check these fences again.
+    pub fn shared_check(
+        &self,
+        db: &Connection,
+        req: &Call,
+        lease: &Lease,
+    ) -> Result<Option<zeekagent_verification::SharedCheck>> {
+        let frozen = prepare(db, req, lease, &self.request)?;
+        if frozen.key != self.admission || frozen.input_revision != self.revision {
+            return Err(conflict());
+        }
+        let repairs = super::effective::Repairs::load(db, lease)?;
+        if !repairs.available() || frozen.project.fingerprint.is_some() {
+            return Ok(None);
+        }
+        let (mut prior, _) = history(db, lease, self.revision, &Value::Null)?;
+        prior.repairs = repairs.spent;
+        let Some(offer) =
+            zeekagent_verification::shared_check(&self.plan, &self.assessment, &prior)
+        else {
+            return Ok(None);
+        };
+        let parent = &self.plan.developer.invocation_id;
+        Ok(
+            super::readiness::can_supplement(db, req, lease, parent, offer.path())?
+                .then_some(offer),
+        )
+    }
+}
+
 pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) -> Result<Decision> {
     let plan = &review.plan;
     let result = &review.assessment;

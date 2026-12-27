@@ -17,6 +17,7 @@ use zeekagent_tools::{Mode, Surface};
 use zeekagent_verification::{ReadinessEntry, digest, parse_submission, submission_schema};
 mod configured;
 mod criteria;
+mod gap;
 mod journal;
 mod offers;
 mod prompt;
@@ -196,7 +197,8 @@ async fn ask(
     };
     let mut request = journal.request(&tools, initial, changes);
     checks.include(view, &mut request.model);
-    inspect(host, tools, request, journal).await
+    let submitted = inspect(host, tools, request, &mut journal).await?;
+    gap::identify(host, store, view, &mut journal, submitted, cancel).await
 }
 
 pub(crate) async fn module(
@@ -236,14 +238,14 @@ pub(crate) async fn module(
             .messages
             .insert(0, Message::System(approved.into()));
     }
-    inspect(host, tools, request, journal).await
+    inspect(host, tools, request, &mut journal).await
 }
 
 async fn inspect(
     host: &impl ReviewHost,
     tools: Surface,
     mut request: prompt::Request,
-    mut journal: journal::Journal<'_>,
+    journal: &mut journal::Journal<'_>,
 ) -> Result<Value> {
     loop {
         let calls = match journal.generate(host, &request).await? {

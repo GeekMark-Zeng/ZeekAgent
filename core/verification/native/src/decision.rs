@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Actor, Assessment, Issue, Plan, Role, RunScope, Status, Strategy, Witness, digest};
@@ -100,9 +100,50 @@ impl Decision {
     }
 }
 
+/// No file or assertion can be supplied by the response. The only accepted
+/// value identifies a complete, previously checked scenario in this report.
+pub struct SharedCheck {
+    report: Value,
+    position: usize,
+    sources: BTreeMap<String, usize>,
+    path: String,
+}
+
+impl SharedCheck {
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn offer(&self) -> Value {
+        let rows = &self.report["acceptance_items"];
+        let gap = &rows[self.position];
+        let verified: BTreeMap<_, _> = self
+            .sources
+            .iter()
+            .map(|(id, index)| (id, &rows[*index]["scenario"]["assertions"][0]["test_name"]))
+            .collect();
+        json!({"missing":gap["coverage_id"],"requirement":gap["requirement"],
+            "observation":gap["evidence"],"verified":verified})
+    }
+
+    /// Keep the original blocked verdict and all other claims unchanged.
+    /// The caller must assess this proposal again on the current snapshot.
+    pub fn identify(mut self, source: &str) -> Option<Value> {
+        let index = *self.sources.get(source)?;
+        let rows = &mut self.report["acceptance_items"];
+        rows[self.position]["scenario"] = rows[index]["scenario"].clone();
+        Some(self.report)
+    }
+}
+
+enum Supplement {
+    Ready(TestSupplement),
+    Missing(SharedCheck),
+}
+
 // The blocked row is only a selector. A different, accepted row must have
 // established the named method on exactly these inputs in this process.
-fn supplement(plan: &Plan, result: &Assessment) -> Option<TestSupplement> {
+fn supplement(plan: &Plan, result: &Assessment) -> Option<Supplement> {
     let mut pending = result
         .items
         .iter()
@@ -168,6 +209,53 @@ fn supplement(plan: &Plan, result: &Assessment) -> Option<TestSupplement> {
     let (&path, methods) = eligible.first_key_value()?;
     // An optional dimension may legitimately be inapplicable. With no
     // specific execution evidence it must not create a new write occasion.
+    if coverage.inspection_allowed && blocked.get("scenario").is_none() {
+        let mut sources = BTreeMap::new();
+        let inputs = gap.dependency_paths.iter().collect::<BTreeSet<_>>();
+        for (index, (item, row)) in result.items.iter().zip(raw).enumerate() {
+            let Some(id) = &item.coverage_id else {
+                continue;
+            };
+            if item.status != Status::Passed
+                || item.process_ids != gap.process_ids
+                || item.dependency_paths.iter().collect::<BTreeSet<_>>() != inputs
+                || !plan
+                    .coverage
+                    .iter()
+                    .any(|c| c.id == *id && !c.browser_required)
+            {
+                continue;
+            }
+            let Some([reference]) = row["scenario"]["assertions"].as_array().map(Vec::as_slice)
+            else {
+                continue;
+            };
+            if reference["process_id"] != *process
+                || reference["test_path"] != path
+                || !reference["browser_step"].is_null()
+                || reference["test_name"]
+                    .as_str()
+                    .is_none_or(|name| !methods.contains(name))
+                || !item.assertions.iter().any(|w| {
+                    matches!(w, Witness::Method {path: p, name}
+                    if p == path && reference["test_name"] == *name)
+                })
+            {
+                continue;
+            }
+            if sources.insert(id.clone(), index).is_some() {
+                return None;
+            }
+        }
+        return (!sources.is_empty()).then(|| {
+            Supplement::Missing(SharedCheck {
+                report: result.original_report.clone(),
+                position,
+                sources,
+                path: path.into(),
+            })
+        });
+    }
     if coverage.inspection_allowed || !blocked["scenario"].is_null() {
         let references = blocked["scenario"]["assertions"].as_array()?;
         if references.is_empty()
@@ -189,7 +277,41 @@ fn supplement(plan: &Plan, result: &Assessment) -> Option<TestSupplement> {
         coverage_id: Some(coverage.id.clone()),
     };
     target.rule()?;
-    Some(target)
+    Some(Supplement::Ready(target))
+}
+
+fn goal_gap(plan: &Plan, result: &Assessment, history: &ReviewHistory) -> Option<Supplement> {
+    if plan.observer.role != Role::Reviewer
+        || plan.strategy != Strategy::Goal
+        || !plan.isolated
+        || !plan.automatic
+        || !history.attempts.is_empty()
+        || history.repairs >= plan.max_repairs
+        || plan.developer.read_only
+        || plan.scope.development_id.is_none()
+        || !plan.requires_process
+        || result.status != Status::Blocked
+        || result.reasons() != BTreeSet::from([Issue::Blocked])
+    {
+        return None;
+    }
+    supplement(plan, result)
+}
+
+/// Only the first independent Goal review can identify a shared check. The
+/// missing link alone never yields a repair authorization or a passing item.
+pub fn shared_check(
+    plan: &Plan,
+    result: &Assessment,
+    history: &ReviewHistory,
+) -> Option<SharedCheck> {
+    if !result.matches(plan) {
+        return None;
+    }
+    match goal_gap(plan, result, history)? {
+        Supplement::Missing(offer) => Some(offer),
+        Supplement::Ready(_) => None,
+    }
 }
 
 /// Scheduling advice only. The writer must consume the selected operation key
@@ -342,14 +464,7 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
     }
     if plan.strategy == Strategy::Goal {
         if plan.observer.role == Role::Reviewer {
-            if history.attempts.is_empty()
-                && history.repairs < plan.max_repairs
-                && !plan.developer.read_only
-                && plan.scope.development_id.is_some()
-                && plan.requires_process
-                && reasons == BTreeSet::from([Issue::Blocked])
-                && let Some(target) = supplement(plan, result)
-            {
+            if let Some(Supplement::Ready(target)) = goal_gap(plan, result, history) {
                 // Collection of the developer's report may already have used
                 // this snapshot. Only this separate, bounded repair is new.
                 // Preserve the original idempotency key. Naming a dimension

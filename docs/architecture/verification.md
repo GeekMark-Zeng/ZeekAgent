@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # What counts as verified?
@@ -78,6 +78,8 @@ A second independent reviewer can receive [evidence gaps](../../adapters/storage
 Two behaviors can require different assertions. For example, checking that a rejected duplicate leaves the data intact can establish failure recovery. To establish identity separately, a distinct named test can distinguish duplicate entities from legal repeated references. Rerunning the same method supplies no additional assertion.
 
 The [decision](../../core/verification/native/src/decision.rs) can allow one test addition when the first independent reviewer reports a single blocked, built-in non-browser dimension. A passed item in the same execution must identify exactly one changed, readable test file. Any cited method must match that verified file and process. Conditional dimensions require an explicit matching assertion. Inspection, an unsupported applicability claim, a stale receipt, a product failure or an exhausted repair or review limit cannot authorize this edit.
+
+Sometimes a reviewer names the process and file but omits the shared assertion. The [reference step](../../apps/server/src/review/gap.rs) lets that reviewer make one read-only selection among already verified dimensions on the same process, test file and inputs. This can cost one additional model request. It offers no execution tools. An unknown selection or `none` preserves the original block. An exact selection links the existing scenario and **still leaves the item blocked**. Only a new test with a separate assertion can supply the missing evidence.
 
 The service rechecks authority and charges the existing repair allowance. The [developer cursor](../../core/runtime/src/shortcuts/mod.rs) binds the path, file digest and coverage key. The host supplies the [canonical requirement](../../core/verification/native/src/requirements.rs) without copying reviewer prose. Earlier checkpoints with only a path and digest still mean an independent combination check. Resuming preserves the original operation key.
 

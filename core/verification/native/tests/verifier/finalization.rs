@@ -93,6 +93,66 @@ fn one_missing_behavior_can_extend_the_verified_suite_without_reusing_its_assert
 }
 
 #[test]
+fn identifying_a_shared_method_preserves_the_gap_until_new_evidence_arrives() {
+    let (plan, facts, mut report) = shared_method_gap("entity_identity");
+    let original = report["acceptance_items"][2]
+        .as_object_mut()
+        .unwrap()
+        .remove("scenario")
+        .unwrap();
+    let result = assess(&plan, &facts, report).unwrap();
+    let history = ReviewHistory::default();
+    assert_eq!(decide_review(&plan, &result, &history).next, Next::Preserve);
+    let offer = shared_check(&plan, &result, &history).unwrap();
+    assert_eq!(offer.path(), TEST);
+    assert_eq!(
+        offer.offer()["verified"]["failure_recovery"],
+        original["assertions"][0]["test_name"]
+    );
+    let proposal = offer.identify("failure_recovery").unwrap();
+    assert_eq!(proposal["acceptance_items"][2]["scenario"], original);
+    let result = assess(&plan, &facts, proposal).unwrap();
+    assert_eq!(result.status, Status::Blocked);
+    assert_eq!(result.passed(), 2);
+    assert!(shared_check(&plan, &result, &history).is_none());
+    assert_eq!(
+        decide_review(&plan, &result, &history)
+            .test_only
+            .unwrap()
+            .path,
+        TEST
+    );
+}
+
+#[test]
+fn a_missing_reference_cannot_reopen_a_second_review_or_select_untested_inputs() {
+    let (plan, facts, mut report) = shared_method_gap("relationship_integrity");
+    report["acceptance_items"][2]
+        .as_object_mut()
+        .unwrap()
+        .remove("scenario");
+    let outcome = assess(&plan, &facts, report.clone()).unwrap();
+    let mut history = ReviewHistory::default();
+    let offer = shared_check(&plan, &outcome, &history).unwrap();
+    assert!(offer.identify("not_offered").is_none());
+    history.attempts.push(attempt(&plan, 1));
+    assert!(shared_check(&plan, &outcome, &history).is_none());
+    for (key, value) in [
+        ("process_ids", json!([])),
+        ("dependency_paths", json!([TEST])),
+        ("evidence_kind", json!("inspection")),
+    ] {
+        let mut proposal = report.clone();
+        proposal["acceptance_items"][2][key] = value;
+        let assessment = assess(&plan, &facts, proposal).unwrap();
+        assert!(
+            shared_check(&plan, &assessment, &ReviewHistory::default()).is_none(),
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn supplementary_definitions_match_the_builtin_behavior_policy() {
     let dimensions =
         Requirements::test_outline("Build a transactional ledger in SQLite.", Strategy::Goal);
