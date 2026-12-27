@@ -15,7 +15,7 @@ mod tables;
 mod transfer;
 
 pub use backup::resume::{activate_backup, prepare_backup_resume};
-pub use backup::{BackupKey, backup, restore, validate_backup};
+pub use backup::{BackupKey, backup, compact, restore, validate_backup};
 pub use review::Inspection;
 pub use transfer::{activate, apply_answer, archive_probe, import, prepare_resume, status};
 

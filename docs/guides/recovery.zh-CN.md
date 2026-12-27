@@ -100,6 +100,24 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect candidate' }
 ~~~
 
+在隔离目录中也可以用 `& $migrate upgrade --stopped-copy $copy --assets $assets --package $package --target $candidate` 一次完成上面的导出和导入。两处输出都要用新目录，两个摘要分别另存。此命令复用相同的结构校验、导出和导入流程，之后仍须核对并单独切换。如中断时还没有保存清单摘要，保留现场，换新目录从可信冷备重新转换。
+
+### 恢复中断的文件替换
+
+早期恢复过程中可能留下格式为 `zeek.restore-journal/1` 的 `restore.pending.json`。保留原目录，在本机另做**独立副本**，包含日志、完整的 `rescue_<id>` 文件集和准备好的 `.restore_<id>` 目录，不复制服务锁。从单独保存的维护记录核实日志摘要和原数据目录的绝对路径。已停用写入端的保护标记必须保留，本命令不会将它当成恢复日志。
+
+~~~powershell
+$snapshot = Read-Host 'Separate copy of the interrupted restoration'
+$recorded = Read-Host 'Original recorded data directory'
+$extract = Read-Host 'New extraction directory'
+$journal = Read-Host 'Trusted lowercase SHA-256 of restore.pending.json'
+& $migrate recover finish --snapshot $snapshot --recorded-directory $recorded `
+  --journal-sha256 $journal --target $extract
+if ($LASTEXITCODE -ne 0) { throw 'Recovery was blocked' }
+~~~
+
+用 `finish` 提取已准备的库。若要取回替换前的文件，把 `finish` 改成 `rollback`，即使准备库已损坏也可执行。两者都会先核对全部救援文件摘要，成功才发布新目录。原库和日志保持不变，输出的 `stopped.db` 供独立核对。若结果中 `side_files` 为真，须保留整套文件，另行取得一致且已关闭的库副本后再导出。提取文件不会激活服务，也不会解除恢复保护。
+
 ## 核对候选库
 
 在 `stage=review` 时核对 `review_sha256`、报告和 `blockers`。每项处置后重新查 `status` 并另存新摘要。下表中的 `prepare-resume` 和 `apply-answer` 都要求 `--target`、`--package`、`--review-sha256`、`--session-id`、`--run-id`，一次只处理一个运行。
@@ -261,6 +279,10 @@ $restored = Read-Host 'New inactive profile directory'
 if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 ~~~
 
+需要回收数据库空闲页时，将上面的 `restore` 命令替换为 `& $migrate compact --backup $backup --target $restored --backup-sha256 $sealed`。临时目录所在磁盘应额外预留两倍数据库大小和 64 MiB。工具会核对压缩前后的记录内容，返回压缩前后库文件的大小和回收字节数。源库与备份均保留，新副本仍会更新事件代次、撤销授权并进入复核。
+
+若 `restore` 或 `compact` 在目标出现前中断，保留受保护的备份、密钥和摘要。确认进程已退出，再执行同一命令。按敏感资料管理遗留的临时目录，禁止直接从中启动服务。若目标已出现，先检查状态。
+
 用 `status --target <恢复目录>` 审阅恢复结果，再用新的 `review_sha256` 执行 `verify-profile --views --target <恢复目录> --review-sha256 <摘要>`。恢复不会改写原入口。只有 `blockers` 为空，且核实原服务已停、凭据、配置和权限无误后，才用 `activate --target <恢复目录> --review-sha256 <摘要>` 激活独立副本。
 
 若报告包含 `incomplete_cutover`，说明备份时仍处于切换观察期。即使所有任务都已结束，此副本也只能用于只读复核。先处理原切换登记。若确认正式保留原生写入端，请在 `cutover-complete` 后重新备份。
@@ -324,3 +346,5 @@ if (!(Test-Path -LiteralPath (Join-Path $restored 'native.sqlite3') -PathType Le
 在仓库根目录运行 `cargo test --locked -p zeekagent-history -p zeekagent-migrate`。测试需要 Node.js 启动[合成数据生成器](../../tests/compatibility/rust_history/fixture.mjs)，在独立目录重建测试库，调用实际导出命令并检查核验与接管状态。无需模型账号。
 
 2026 年 12 月 27 日，使用 75 份合成副本与原导出器逐份对照，检查点逻辑流、业务实体流的摘要及文件清单、工作区身份全部一致。[交接测试](../../tooling/migration/native/tests/handoff.rs)覆盖 17 个受支持的源版本。另在版本 10、24 和 26 中独立修改工作区现有文件后，再次打开原始差异和验收记录，二者仍与当时的交付相符。实际资料库的凭据和工作区路径需在激活前单独核对。
+
+[离线维护测试](../../tooling/migration/native/tests/maintenance.rs)在首个数据块解密后中断了真实恢复进程。残缺的临时副本无法启动，使用同一份受保护备份重新恢复后，新副本停在待复核状态。测试还核对了空间回收、离线转换、受损日志、两种恢复选择及 Windows 路径别名。

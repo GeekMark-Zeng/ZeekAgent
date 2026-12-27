@@ -100,6 +100,24 @@ if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect candidate' }
 ~~~
 
+For an isolated conversion in one step, use `& $migrate upgrade --stopped-copy $copy --assets $assets --package $package --target $candidate` in place of the two commands above. Choose new directories for both outputs. Keep both returned digests. This uses the same export, validation and import paths and still requires review and a separate switch. If interrupted before you saved the manifest digest, repeat the conversion from the trusted cold copy using new output directories.
+
+### Interrupted file replacement
+
+A previous restoration may have left a `zeek.restore-journal/1` record in `restore.pending.json`. Keep the original intact. Use a **separate** local snapshot containing the journal, the complete `rescue_<id>` set and the prepared `.restore_<id>` directory. Exclude service locks. Obtain the journal digest and original absolute directory from the independently retained maintenance record. A retired writer guard must stay in place and cannot be used with this command.
+
+~~~powershell
+$snapshot = Read-Host 'Separate copy of the interrupted restoration'
+$recorded = Read-Host 'Original recorded data directory'
+$extract = Read-Host 'New extraction directory'
+$journal = Read-Host 'Trusted lowercase SHA-256 of restore.pending.json'
+& $migrate recover finish --snapshot $snapshot --recorded-directory $recorded `
+  --journal-sha256 $journal --target $extract
+if ($LASTEXITCODE -ne 0) { throw 'Recovery was blocked' }
+~~~
+
+Use `finish` for the prepared database or `rollback` to extract the previous bytes, even if the prepared database is damaged. Both check every recorded rescue digest before publishing a new directory. The command leaves the source and marker untouched and returns `stopped.db` for independent review. If `side_files` is true, preserve the entire set and obtain a consistent closed copy before export. Extraction does not activate a service or clear a restore hold.
+
 ## Review the candidate
 
 At `stage=review`, inspect `review_sha256`, the report and `blockers`. Check `status` and record the new digest separately after each decision. Both `prepare-resume` and `apply-answer` require `--target`, `--package`, `--review-sha256`, `--session-id` and `--run-id`. Process one run at a time.
@@ -261,6 +279,10 @@ $restored = Read-Host 'New inactive profile directory'
 if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 ~~~
 
+To reclaim unused database pages, replace the `restore` command above with `& $migrate compact --backup $backup --target $restored --backup-sha256 $sealed`. Reserve an additional two database sizes plus 64 MiB on the scratch volume. The tool checks record contents before and after compaction. It reports the old and new database sizes and bytes reclaimed. The source and backup stay intact. The new copy still rotates the epoch, revokes grants and enters review.
+
+If `restore` or `compact` stops before the target appears, keep the protected backup, key and digest. Confirm that the process exited, then repeat that command. Treat abandoned scratch directories as private data and never start a service on them. If the target exists, inspect its status first.
+
 Read the result with `status --target <restored>`, then use the new `review_sha256` with `verify-profile --views --target <restored> --review-sha256 <digest>`. Restoration leaves the original entry unchanged. With an empty `blockers` list, verify that the original service is stopped and that credentials, settings and permissions match before running `activate --target <restored> --review-sha256 <digest>` on the independent copy.
 
 If the report lists `incomplete_cutover`, the backup was taken before observation ended. The copy remains available for read-only review even if all runs had finished. Resolve the original cutover first. If the native service becomes the permanent owner, take another backup after `cutover-complete`.
@@ -324,3 +346,5 @@ Before taking ownership, the service checks the full inventory and digests of ea
 From the repository root, run `cargo test --locked -p zeekagent-history -p zeekagent-migrate` with Node.js installed for the [synthetic fixture builder](../../tests/compatibility/rust_history/fixture.mjs). It recreates isolated copies, exercises the real export command and checks the review and ownership transitions. No model account is needed.
 
 On 27 December 2026, 75 synthetic source copies produced matching logical checkpoint and entity stream digests, file inventories and workspace identities in a comparison with the previous exporter. The [handoff tests](../../tooling/migration/native/tests/handoff.rs) covered all 17 supported source revisions. Checks for revisions 10, 24 and 26 also reopened the original diff and verification result after a separate edit to the live workspace. These checks cannot confirm that a specific profile still has its original credentials and project paths. Verify those locally before activation.
+
+The [offline maintenance tests](../../tooling/migration/native/tests/maintenance.rs) interrupted a real restoration after the first decrypted block. The incomplete copy could not start. Repeating the operation with the same sealed backup produced an inactive candidate for review. The tests also checked space reclamation, cold conversion, damaged journals, both recovery choices and Windows path aliases.

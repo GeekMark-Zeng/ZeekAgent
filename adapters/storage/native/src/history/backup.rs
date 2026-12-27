@@ -543,6 +543,51 @@ pub fn restore(
     expected: &str,
     protection: &BackupKey,
 ) -> Result<Value> {
+    restored_copy(input, target, expected, protection, false)
+}
+
+/// Reclaim free pages only in an unpublished, authenticated scratch database.
+/// Logical contents, restore provenance and the review barrier remain intact.
+pub fn compact(
+    input: &Path,
+    target: &Path,
+    expected: &str,
+    protection: &BackupKey,
+) -> Result<Value> {
+    restored_copy(input, target, expected, protection, true)
+}
+
+fn reclaim_pages(db: &Connection, directory: &Path, size: u64) -> Result<()> {
+    let need = size.saturating_mul(2).saturating_add(64 * 1024 * 1024);
+    if fs2::available_space(directory).map_err(io)? < need {
+        return Err(invalid().details(json!({"check":"available_space","required":need})));
+    }
+    // A deleted high-water mark may be greater than every remaining ID.
+    // It lives in SQLite metadata outside the application projection.
+    let counters = || -> Result<Vec<(String, i64)>> {
+        let mut query = db.prepare("SELECT name,seq FROM sqlite_sequence ORDER BY name,seq")?;
+        Ok(query
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?)
+    };
+    let reserved = counters()?;
+    let projection = review::backup_digest(db)?;
+    db.execute_batch("VACUUM")?;
+    crate::store::verify_layout(db)?;
+    review::integrity(db)?;
+    if counters()? != reserved || review::backup_digest(db)? != projection {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+fn restored_copy(
+    input: &Path,
+    target: &Path,
+    expected: &str,
+    protection: &BackupKey,
+    compact: bool,
+) -> Result<Value> {
     let input = location(input, false)?;
     let target = location(target, true)?;
     sibling(&input, &target)?;
@@ -558,6 +603,11 @@ pub fn restore(
         rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
     )?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;")?;
+    let original_size = header.files.get(DATABASE).ok_or_else(invalid)?.size;
+    if compact {
+        allowed(&db, &target)?;
+        reclaim_pages(&db, candidate.path(), original_size)?;
+    }
     let tx = db.transaction()?;
     allowed(&tx, &target)?;
     let epoch = crate::new_id("epoch");
@@ -600,8 +650,19 @@ pub fn restore(
     drop(db);
     fs::rename(source, candidate.path().join(DATABASE)).map_err(io)?;
     closed(candidate.path())?;
+    let mut result =
+        json!({"stage":"review","review_sha256":digest,"backup_sha256":expected,"review":report});
+    if compact {
+        let size = fs::metadata(candidate.path().join(DATABASE))
+            .map_err(io)?
+            .len();
+        result["compaction"] = json!({
+            "original_bytes":original_size, "candidate_bytes":size,
+            "reclaimed_bytes":original_size.saturating_sub(size)
+        });
+    }
     publish(candidate, &target)?;
-    Ok(json!({"stage":"review","review_sha256":digest,"backup_sha256":expected,"review":report}))
+    Ok(result)
 }
 
 pub(super) fn marker(db: &Connection) -> Result<Option<Value>> {

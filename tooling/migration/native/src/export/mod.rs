@@ -16,7 +16,10 @@ mod graph;
 mod input;
 mod layout;
 mod pack;
+mod recover;
 mod wire;
+
+pub(super) use recover::{Action, recover};
 
 const MAX: usize = 64 * 1024 * 1024;
 
@@ -106,6 +109,31 @@ fn open(path: &Path) -> Result<Connection> {
     db.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX as i32)?;
     db.execute_batch("PRAGMA query_only=ON;PRAGMA trusted_schema=OFF;PRAGMA temp_store=FILE")?;
     Ok(db)
+}
+
+pub(super) fn seal_upgrade(
+    copy: &Path,
+    assets: &Path,
+    package: &Path,
+    target: &Path,
+) -> Result<Value> {
+    input::location(target)?;
+    input::location(package)?;
+    let parent = target.parent().ok_or(Error::Path)?;
+    let _output = input::pin(parent)?;
+    let _package = input::pin(package.parent().ok_or(Error::Path)?)?;
+    let _assets = input::pin(assets)?;
+    input::absent(target)?;
+    let package_name = package.file_name().ok_or(Error::Path)?;
+    let target_name = target.file_name().ok_or(Error::Path)?;
+    let same_parent =
+        parent.canonicalize()? == package.parent().ok_or(Error::Path)?.canonicalize()?;
+    if parent.canonicalize()?.starts_with(assets.canonicalize()?)
+        || same_parent && package_name.eq_ignore_ascii_case(target_name)
+    {
+        return Err(Error::Path);
+    }
+    publish(copy, assets, package)
 }
 
 pub(super) fn publish(copy: &Path, assets: &Path, destination: &Path) -> Result<Value> {

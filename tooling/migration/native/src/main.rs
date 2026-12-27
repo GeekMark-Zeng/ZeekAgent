@@ -64,6 +64,18 @@ struct Protection {
     key_env: Option<String>,
 }
 
+#[derive(clap::Args)]
+struct InactiveCopy {
+    #[arg(long)]
+    backup: PathBuf,
+    #[arg(long)]
+    target: PathBuf,
+    #[arg(long)]
+    backup_sha256: String,
+    #[command(flatten)]
+    protection: Protection,
+}
+
 impl Protection {
     fn load(self) -> Result<history::BackupKey, Error> {
         match self.key_env {
@@ -83,6 +95,30 @@ enum Command {
         assets: PathBuf,
         #[arg(long)]
         output: PathBuf,
+    },
+    /// Seal and convert an older stopped copy into a separate candidate for review.
+    Upgrade {
+        #[arg(long)]
+        stopped_copy: PathBuf,
+        #[arg(long)]
+        assets: PathBuf,
+        #[arg(long)]
+        package: PathBuf,
+        #[arg(long)]
+        target: PathBuf,
+    },
+    /// Extract a pending replacement from a separate cold snapshot. Never modify the recorded directory.
+    Recover {
+        #[arg(value_enum)]
+        action: export::Action,
+        #[arg(long)]
+        snapshot: PathBuf,
+        #[arg(long)]
+        recorded_directory: PathBuf,
+        #[arg(long)]
+        journal_sha256: String,
+        #[arg(long)]
+        target: PathBuf,
     },
     /// Archive one unreferenced legacy availability probe. Never resolves or retries the request.
     ArchiveProbe {
@@ -173,16 +209,9 @@ enum Command {
         protection: Protection,
     },
     /// Create a separate inactive candidate. Existing profiles are never replaced.
-    Restore {
-        #[arg(long)]
-        backup: PathBuf,
-        #[arg(long)]
-        target: PathBuf,
-        #[arg(long)]
-        backup_sha256: String,
-        #[command(flatten)]
-        protection: Protection,
-    },
+    Restore(InactiveCopy),
+    /// Reclaim unused pages in an inactive copy of a verified native backup.
+    Compact(InactiveCopy),
     /// Apply one already admitted answer. No new prompt, model call or external effect is sent.
     ApplyAnswer {
         #[arg(long)]
@@ -328,6 +357,33 @@ fn execute(command: Command) -> Result<Value, Error> {
             output,
         } => export::publish(&stopped_copy, &assets, &output)
             .map_err(|reason| Error::Stage(json!({"stage":"export","check":reason.code()}))),
+        Command::Upgrade {
+            stopped_copy,
+            assets,
+            package,
+            target,
+        } => {
+            let result = export::seal_upgrade(&stopped_copy, &assets, &package, &target)
+                .map_err(|reason| Error::Stage(json!({"stage":"upgrade","check":reason.code()})))?;
+            let digest = result["manifest_sha256"].as_str().ok_or(Error::Digest)?;
+            let mut review = history::import(&package, &target, digest).map_err(stage("import"))?;
+            review["manifest_sha256"] = json!(digest);
+            Ok(review)
+        }
+        Command::Recover {
+            action,
+            snapshot,
+            recorded_directory,
+            journal_sha256,
+            target,
+        } => export::recover(
+            action,
+            &snapshot,
+            &recorded_directory,
+            &target,
+            &journal_sha256,
+        )
+        .map_err(|reason| Error::Stage(json!({"stage":"recover","check":reason.code()}))),
         Command::ArchiveProbe {
             target,
             review_sha256,
@@ -434,13 +490,20 @@ fn execute(command: Command) -> Result<Value, Error> {
             protection,
         } => history::validate_backup(&backup, &backup_sha256, &protection.load()?)
             .map_err(|_| Error::Review),
-        Command::Restore {
+        Command::Restore(InactiveCopy {
             backup,
             target,
             backup_sha256,
             protection,
-        } => history::restore(&backup, &target, &backup_sha256, &protection.load()?)
+        }) => history::restore(&backup, &target, &backup_sha256, &protection.load()?)
             .map_err(|_| Error::Review),
+        Command::Compact(InactiveCopy {
+            backup,
+            target,
+            backup_sha256,
+            protection,
+        }) => history::compact(&backup, &target, &backup_sha256, &protection.load()?)
+            .map_err(stage("compact")),
         Command::ApplyAnswer {
             package,
             target,
