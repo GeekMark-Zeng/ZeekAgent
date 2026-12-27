@@ -246,6 +246,7 @@ fn immutable_file(path: &Path, bytes: &[u8]) -> Result<std::fs::File> {
 /// Pin the policy without write or delete sharing. Keep the enclosing directory and scratch
 /// outside the workspace, and grant only scratch to the contained process.
 pub(super) struct PolicyFile {
+    pub node_option: Option<String>,
     _file: std::fs::File,
     _node_startup: Option<std::fs::File>,
     _pins: Pins,
@@ -318,6 +319,18 @@ impl PolicyFile {
         let startup_path = node_startup
             .as_ref()
             .map(|_| (startup.as_path(), root.as_path()));
+        let node_option = if let Some((file, _)) = startup_path {
+            Some(if image.bundled_bootstrap.is_some() {
+                format!(
+                    "--import={}",
+                    url::Url::from_file_path(file).map_err(|_| Error::FileScope)?
+                )
+            } else {
+                format!("--require={}", unicode(file)?.replace('\\', "/"))
+            })
+        } else {
+            None
+        };
         let config = json!({
             "version": "1.0.0",
             "containerId": format!("zeek-workspace-{}", uuid::Uuid::new_v4().simple()),
@@ -351,6 +364,7 @@ impl PolicyFile {
         let bytes = serde_json::to_vec(&config).map_err(io::Error::other)?;
         let file = immutable_file(&path, &bytes)?;
         Ok(Self {
+            node_option,
             _file: file,
             _node_startup: node_startup,
             _pins: pins,

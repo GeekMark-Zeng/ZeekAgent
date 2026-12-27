@@ -110,7 +110,7 @@ fn updating_the_source_invalidates_old_assertions() {
     plan.snapshot
         .manifest
         .files
-        .insert(ENTRY.into(), FileVersion::new(b"print(2)", false));
+        .insert(ENTRY.into(), FileVersion::new(b"console.log(2);", false));
     assert!(
         assess(&plan, &facts, candidate)
             .unwrap()

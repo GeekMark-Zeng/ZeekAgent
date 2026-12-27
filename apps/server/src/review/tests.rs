@@ -232,11 +232,39 @@ pub(crate) async fn workspace_policy(
     (strategy, policy): (&str, Option<Value>),
     check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
 ) {
+    workspace_policy_with_files(
+        permission,
+        mode,
+        rejected,
+        prompt,
+        (strategy, policy),
+        &[],
+        check,
+    )
+    .await
+}
+
+pub(crate) async fn workspace_policy_with_files(
+    permission: &str,
+    mode: &str,
+    rejected: bool,
+    prompt: &str,
+    (strategy, policy): (&str, Option<Value>),
+    inputs: &[(&str, &str)],
+    check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
     let project = temp.path().join("project");
     std::fs::create_dir(&project).unwrap();
     std::fs::write(project.join(SOURCE), DATA).unwrap();
+    for (name, bytes) in inputs {
+        assert_eq!(
+            std::path::Path::new(name).file_name(),
+            Some(std::ffi::OsStr::new(name))
+        );
+        std::fs::write(project.join(name), bytes).unwrap();
+    }
     let mut req = call(&store, "createProvider");
     req.body = json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{"name":"fixture",
          "protocol":"openai_chat","base_url":"http://127.0.0.1:9999/v1",

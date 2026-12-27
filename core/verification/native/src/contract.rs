@@ -378,7 +378,7 @@ impl Plan {
             || self
                 .cli_entry
                 .as_ref()
-                .is_some_and(|entry| !path(entry) || !entry.ends_with(".py"))
+                .is_some_and(|entry| !path(entry) || !crate::suite_language(entry))
         {
             return Err(Error::Plan);
         }

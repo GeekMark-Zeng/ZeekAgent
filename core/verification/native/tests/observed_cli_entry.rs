@@ -1,21 +1,21 @@
 //! Only the original assignment and independently recorded process observations
-//! can disambiguate scripts in a multi-module Python delivery.
+//! can disambiguate scripts in a multi-module delivery.
 use serde_json::json;
 use zeekagent_verification::*;
 
-const REQUEST: &str = "Build a Python CLI and verify that saved items survive a restart.";
-const TEST: &str = "store/test_orders.py";
-const ENTRY: &str = "store/checkout.py";
-const METHOD: &str = "test_orders.Orders.test_save";
-const ORDERS: &str = r#"import unittest, sys, subprocess
-from pathlib import Path
-ROOT = Path(__file__).resolve().parent
-class Orders(unittest.TestCase):
-    def test_save(self):
-        self.path = 'orders.db'
-        cmd = [sys.executable, '-B', str(ROOT / 'checkout.py'), '--db', self.path]
-        result = subprocess.run(cmd + ['save', 'book'], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0)
+const REQUEST: &str = "Build a Node CLI and verify that saved items survive a restart.";
+const TEST: &str = "store/orders.test.mjs";
+const ENTRY: &str = "store/checkout.mjs";
+const METHOD: &str = "test_save";
+const ORDERS: &str = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {join} from 'node:path';
+const path=join(import.meta.dirname,'checkout.mjs');
+test('test_save',()=>{
+    const result = spawnSync(process.execPath,[path,'save','book']);
+    assert.equal(result.status, 0);
+});
 "#;
 
 fn project(instruction: &str, test: &str) -> (Plan, Facts) {
@@ -26,9 +26,12 @@ fn project(instruction: &str, test: &str) -> (Plan, Facts) {
         ..Default::default()
     };
     for (key, body) in [
-        (ENTRY, "import ledger\nledger.main()\n"),
-        ("store/ledger.py", "def main(): print('done')\n"),
-        ("store/benchmark.py", "print('measured')\n"),
+        (ENTRY, "import {main} from './ledger.mjs'; main();"),
+        (
+            "store/ledger.mjs",
+            "export function main(){ console.log('done'); }",
+        ),
+        ("store/benchmark.mjs", "console.log('measured');"),
         ("store/README.md", "Use the inventory command.\n"),
         (TEST, test),
     ] {
@@ -100,15 +103,13 @@ fn record_inputs(
     let sequence = facts.processes.len() as u64 + 1;
     let process_id = format!("process{sequence}");
     let operation_id = format!("operation{sequence}");
-    let args = json!({"program":"python","argv":["-B","-m","unittest","-v"],
+    let args = json!({"program":"node","argv":["--test","orders.test.mjs"],
         "cwd":"store","input_paths":input_paths,"timeout_seconds":30});
     let command_digest = digest(&args);
-    let name = method.rsplit('.').next().unwrap();
-    let stderr = format!("{name} ({method}) ... ok\n\nRan 1 test in 1.0s\n\nOK\n");
-    let position = stderr.find(" ... ok").unwrap();
-    let intervals = launches
+    let stdout = format!("ok 1 - {method}\n");
+    let children = launches
         .iter()
-        .map(|key| ((*key).to_owned(), position, position + 1))
+        .map(|key| (TEST.into(), (*key).to_owned()))
         .collect::<Vec<_>>();
     let launch_refs = LaunchBinding {
         run_id: &plan.scope.run_id,
@@ -118,7 +119,7 @@ fn record_inputs(
         operation_id: &operation_id,
         command_digest: &command_digest,
     }
-    .references(stderr.as_bytes(), &intervals);
+    .node_references(stdout.as_bytes(), &children);
     let receipt = ProcessReceipt {
         scope: plan.scope.clone(),
         actor: plan.observer.clone(),
@@ -144,10 +145,10 @@ fn record_inputs(
         elapsed_ms: Some(1000),
         reconciled: false,
         output: ExecutionOutput::Command {
-            stderr_digest: bytes_digest(stderr.as_bytes()),
-            stderr,
-            stdout: String::new(),
-            stdout_digest: bytes_digest(b""),
+            stdout_digest: bytes_digest(stdout.as_bytes()),
+            stdout,
+            stderr: String::new(),
+            stderr_digest: bytes_digest(b""),
             complete: true,
             launch_refs,
         },
@@ -160,7 +161,7 @@ fn record_inputs(
 }
 
 #[test]
-fn a_verified_launch_disambiguates_a_nested_python_delivery() {
+fn a_verified_launch_disambiguates_a_nested_node_delivery() {
     let (plan, mut facts) = project(REQUEST, ORDERS);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     let proof = TestIndex::observe(
@@ -176,7 +177,7 @@ fn a_verified_launch_disambiguates_a_nested_python_delivery() {
 
 #[test]
 fn authentic_repeated_calls_to_one_entry_are_unambiguous() {
-    let task = "\u{5b9e}\u{73b0} Python \u{547d}\u{4ee4}\u{884c}\u{5de5}\u{5177}\u{3002}";
+    let task = "\u{5b9e}\u{73b0} Node \u{547d}\u{4ee4}\u{884c}\u{5de5}\u{5177}\u{3002}";
     let (plan, mut facts) = project(task, ORDERS);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
@@ -185,15 +186,18 @@ fn authentic_repeated_calls_to_one_entry_are_unambiguous() {
 
 #[test]
 fn a_recorded_helper_with_a_bound_interpreter_can_identify_an_arbitrarily_named_product() {
-    let test = ORDERS.replace("def test_save(self):", "def invoke(self):")
-        .replace("self.assertEqual(result.returncode, 0)",
-                 "return result\n    def test_save(self):\n        self.assertEqual(self.invoke().returncode, 0)")
-        .replace("checkout.py", "ledger.py");
+    let test = ORDERS
+        .replace("test('test_save',()=>{", "function invoke(){")
+        .replace(
+            "assert.equal(result.status, 0);",
+            "return result; } test('test_save',()=>{assert.equal(invoke().status,0);",
+        )
+        .replace("checkout.mjs", "ledger.mjs");
     let (plan, mut facts) = project(REQUEST, &test);
-    record(&plan, &mut facts, METHOD, &["store/ledger.py"]);
+    record(&plan, &mut facts, METHOD, &["store/ledger.mjs"]);
     assert_eq!(
         plan.observed_cli_entry(&facts).as_deref(),
-        Some("store/ledger.py")
+        Some("store/ledger.mjs")
     );
 }
 
@@ -201,11 +205,11 @@ fn a_recorded_helper_with_a_bound_interpreter_can_identify_an_arbitrarily_named_
 fn only_an_original_executable_cli_assignment_allows_observation() {
     for task in [
         "Implement a library.",
-        "Build a library with no Python CLI.",
+        "Build a library with no Node CLI.",
         "Do not include a CLI.",
         "Documentation for a CLI.",
         "Build the CLI and a web UI.",
-        "Build a Python CLI and create a GUI.",
+        "Build a Node CLI and create a GUI.",
         "Build the CLI named elsewhere.py for inventory.",
         "Build a CLI using tools/old.py.",
         "Build a CLI invoked by python -m other.",
@@ -234,7 +238,7 @@ fn a_module_invocation_requires_launch_evidence_without_any_new_program_file() {
 
 #[test]
 fn a_witnessed_existing_entry_can_be_bound_when_only_tests_changed() {
-    let (mut plan, mut facts) = project("Test the existing Python CLI after restart.", ORDERS);
+    let (mut plan, mut facts) = project("Test the existing Node CLI after restart.", ORDERS);
     plan.changed_paths = [TEST.to_owned()].into();
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     assert_eq!(plan.observed_cli_entry(&facts).as_deref(), Some(ENTRY));
@@ -242,8 +246,8 @@ fn a_witnessed_existing_entry_can_be_bound_when_only_tests_changed() {
 
 #[test]
 fn an_unmodified_documentation_site_does_not_change_the_explicit_cli_test() {
-    let (mut plan, mut facts) = project("Test the existing Python CLI after restart.", ORDERS);
-    plan.changed_paths = [TEST.to_owned(), "store/benchmark.py".to_owned()].into();
+    let (mut plan, mut facts) = project("Test the existing Node CLI after restart.", ORDERS);
+    plan.changed_paths = [TEST.to_owned(), "store/benchmark.mjs".to_owned()].into();
     let manual = "index.html";
     plan.readable.insert(manual.into());
     plan.snapshot
@@ -256,7 +260,7 @@ fn an_unmodified_documentation_site_does_not_change_the_explicit_cli_test() {
 
 #[test]
 fn a_hidden_existing_entry_cannot_be_nominated_by_a_test_receipt() {
-    let (mut plan, mut facts) = project("Test the existing Python CLI after restart.", ORDERS);
+    let (mut plan, mut facts) = project("Test the existing Node CLI after restart.", ORDERS);
     plan.changed_paths.clear();
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     plan.readable.remove(ENTRY);
@@ -285,7 +289,7 @@ fn explicit_python_module_commands_take_precedence_over_observed_scripts() {
 #[test]
 fn the_requested_test_runner_is_not_the_application_entry() {
     for runner in ["python -B", "py.exe -3.12", "python.exe -u -B"] {
-        let task = format!("Build a Python CLI without a GUI. Run {runner} -m unittest -v.");
+        let task = format!("Build a Node CLI without a GUI. Run {runner} -m unittest -v.");
         let (plan, mut facts) = project(&task, ORDERS);
         assert!(plan.permits_cli_inference());
         record(&plan, &mut facts, METHOD, &[ENTRY]);
@@ -294,7 +298,7 @@ fn the_requested_test_runner_is_not_the_application_entry() {
 }
 
 #[test]
-fn a_second_interface_cannot_be_certified_by_a_python_launch() {
+fn a_second_interface_cannot_be_certified_by_a_script_launch() {
     let (plan, mut facts) = project("Implement both a CLI and a UI for the shop.", ORDERS);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     assert!(plan.observed_cli_entry(&facts).is_none());
@@ -314,7 +318,7 @@ fn an_inline_runner_cannot_reuse_the_name_of_a_real_test() {
     let (plan, mut facts) = project(REQUEST, ORDERS);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     let run = &mut facts.processes[0];
-    run.arguments["argv"] = json!(["-B", "-c", "import unittest; unittest.main(verbosity=2)"]);
+    run.arguments["argv"] = json!(["-e", "console.log('ok 1 - test_save')"]);
     facts
         .action_digests
         .insert(run.operation_id.clone(), run.action_digest());
@@ -333,7 +337,7 @@ fn unresolved_effects_exclude_inference_even_with_a_previous_receipt() {
 fn a_recorded_launch_cannot_override_a_frozen_or_conventional_assignment() {
     let (mut plan, mut facts) = project(REQUEST, ORDERS);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
-    plan.cli_entry = Some("store/ledger.py".into());
+    plan.cli_entry = Some("store/ledger.mjs".into());
     assert!(plan.observed_cli_entry(&facts).is_none());
     plan.cli_entry = None;
     plan.changed_paths.insert("store/__main__.py".into());
@@ -360,31 +364,24 @@ fn a_verified_entry_outside_the_change_set_cannot_be_selected() {
 
 #[test]
 fn two_reachable_entries_in_one_test_cannot_elect_the_first() {
-    let source = format!(
-        "{ORDERS}        result = subprocess.run([sys.executable, str(ROOT / 'ledger.py')])\n        self.assertEqual(result.returncode, 0)\n"
-    );
+    let source = ORDERS.replace("assert.equal(result.status, 0);",
+        "assert.equal(result.status,0); assert.equal(spawnSync(process.execPath,[join(import.meta.dirname,'ledger.mjs')]).status,0);");
     let (plan, mut facts) = project(REQUEST, &source);
-    record(&plan, &mut facts, METHOD, &[ENTRY, "store/ledger.py"]);
+    record(&plan, &mut facts, METHOD, &[ENTRY, "store/ledger.mjs"]);
     assert!(plan.observed_cli_entry(&facts).is_none());
 }
 
 #[test]
 fn a_second_successful_receipt_can_make_a_previous_assignment_ambiguous() {
-    let source = format!(
-        "{ORDERS}    def test_load(self):\n        result = subprocess.run([sys.executable, str(ROOT / 'ledger.py')])\n        self.assertEqual(result.returncode, 0)\n"
-    );
+    let source = ORDERS.to_owned()
+        + "test('test_load',()=>{assert.equal(spawnSync(process.execPath,[join(import.meta.dirname,'ledger.mjs')]).status,0);});";
     for from_review in [false, true] {
         let (mut plan, mut facts) = project(REQUEST, &source);
         record(&plan, &mut facts, METHOD, &[ENTRY]);
         if from_review {
             plan.observer = reviewer();
         }
-        record(
-            &plan,
-            &mut facts,
-            "test_orders.Orders.test_load",
-            &["store/ledger.py"],
-        );
+        record(&plan, &mut facts, "test_load", &["store/ledger.mjs"]);
         if from_review {
             facts.reusable.insert(facts.processes[1].process_id.clone());
             plan.observer = plan.developer.clone();
@@ -396,7 +393,7 @@ fn a_second_successful_receipt_can_make_a_previous_assignment_ambiguous() {
 #[test]
 fn unexplained_children_cannot_be_ignored() {
     let (plan, mut facts) = project(REQUEST, ORDERS);
-    record(&plan, &mut facts, METHOD, &[ENTRY, "scratch/unknown.py"]);
+    record(&plan, &mut facts, METHOD, &[ENTRY, "scratch/unknown.mjs"]);
     assert!(plan.observed_cli_entry(&facts).is_none());
 }
 
@@ -404,28 +401,23 @@ fn unexplained_children_cannot_be_ignored() {
 fn a_dedicated_measurement_cannot_be_the_only_entry_witness() {
     let source = ORDERS.replace("test_save", "test_throughput");
     let (plan, mut facts) = project(REQUEST, &source);
-    record(
-        &plan,
-        &mut facts,
-        "test_orders.Orders.test_throughput",
-        &[ENTRY],
-    );
+    record(&plan, &mut facts, "test_throughput", &[ENTRY]);
     assert!(plan.observed_cli_entry(&facts).is_none());
 }
 
 #[test]
 fn temporary_or_benchmark_entries_do_not_become_the_product() {
     for shadow in [
-        "tmp_orders.py",
-        "scratch.py",
-        "benchmark.py",
-        "test_sample.py",
+        "tmp_orders.mjs",
+        "scratch.mjs",
+        "benchmark.mjs",
+        "test_sample.mjs",
         "__init__.py",
     ] {
-        let source = ORDERS.replace("checkout.py", shadow);
+        let source = ORDERS.replace("checkout.mjs", shadow);
         let (mut plan, mut facts) = project(REQUEST, &source);
         let path = format!("store/{shadow}");
-        let content = "print(123)\n";
+        let content = "console.log(123);";
         plan.snapshot
             .manifest
             .files
@@ -441,11 +433,14 @@ fn temporary_or_benchmark_entries_do_not_become_the_product() {
 #[test]
 fn an_observed_child_must_be_reachable_from_the_named_method_with_an_assertion() {
     for source in [
-        ORDERS.replace("checkout.py", "ledger.py"),
-        ORDERS.replace("result = subprocess", "return\n        result = subprocess"),
+        ORDERS.replace("checkout.mjs", "ledger.mjs"),
         ORDERS.replace(
-            "self.assertEqual(result.returncode, 0)",
-            "print(result.returncode)",
+            "const result = spawnSync",
+            "return; const result = spawnSync",
+        ),
+        ORDERS.replace(
+            "assert.equal(result.status, 0)",
+            "console.log(result.status)",
         ),
         ORDERS.replace("test_save", "test_read"),
     ] {
@@ -545,8 +540,8 @@ fn a_later_failed_repetition_invalidates_earlier_launches() {
 
 fn removed_input() -> (Plan, Facts) {
     let (mut plan, mut facts) = project(REQUEST, ORDERS);
-    let old = "store/archived.py";
-    let source = "flags = False\n";
+    let old = "store/archived.mjs";
+    let source = "export const flags = false;\n";
     let version = FileVersion::new(source.as_bytes(), false);
     plan.snapshot
         .manifest
@@ -601,8 +596,8 @@ fn earlier_reviewer() -> (Plan, Facts) {
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     facts.reusable.insert(facts.processes[0].process_id.clone());
     plan.observer = plan.developer.clone();
-    let path = "store/ledger.py";
-    let update = "def main(): print('saved')\n";
+    let path = "store/ledger.mjs";
+    let update = "export function main(){console.log('saved');}";
     plan.snapshot
         .manifest
         .files
@@ -618,7 +613,7 @@ fn an_inconsistent_current_input_list_is_not_an_earlier_version() {
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     record(&plan, &mut facts, METHOD, &[ENTRY]);
     let prior = &mut facts.processes[0];
-    prior.arguments["input_paths"] = json!(["store/ledger.py"]);
+    prior.arguments["input_paths"] = json!(["store/ledger.mjs"]);
     facts
         .action_digests
         .insert(prior.operation_id.clone(), prior.action_digest());
@@ -672,6 +667,6 @@ fn a_different_entry_version_invalidates_the_closed_inputs() {
     plan.snapshot
         .manifest
         .files
-        .insert(ENTRY.into(), FileVersion::new(b"print(2)\n", false));
+        .insert(ENTRY.into(), FileVersion::new(b"console.log(2);", false));
     assert!(plan.observed_cli_entry(&facts).is_none());
 }

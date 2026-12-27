@@ -21,7 +21,51 @@ pub struct Measurement {
 }
 
 pub fn named_measurement(request: &Value) -> bool {
-    selectors(request).is_some() || script_path(request).is_some()
+    selectors(request).is_some() || script_path(request).is_some() || node_suite(request).is_some()
+}
+
+/// A dedicated test process may only be reused by the original developer.
+/// Disallow whole-project discovery, filters, mixed suites and opaque flags.
+fn node_suite(request: &Value) -> Option<String> {
+    if request["program"] != "node"
+        || request.as_object()?.keys().any(|k| {
+            !matches!(
+                k.as_str(),
+                "program" | "argv" | "cwd" | "input_paths" | "timeout_seconds"
+            )
+        })
+        || !(1..=3600).contains(&request["timeout_seconds"].as_u64()?)
+    {
+        return None;
+    }
+    let [test, file] = request["argv"].as_array()?.as_slice() else {
+        return None;
+    };
+    let file = file.as_str()?;
+    if test != "--test" || file.starts_with('-') || !crate::path(file) || !javascript::script(file)
+    {
+        return None;
+    }
+    let name = file
+        .rsplit('/')
+        .next()?
+        .rsplit_once('.')?
+        .0
+        .strip_suffix(".test")?;
+    if !benchmark_name(name) {
+        return None;
+    }
+    let path = match request.get("cwd") {
+        None => file.into(),
+        Some(v) if v == "." => file.into(),
+        Some(v) => format!("{}/{file}", v.as_str()?),
+    };
+    (crate::path(&path)
+        && request["input_paths"].as_array()?.iter().any(|root| {
+            root.as_str()
+                .is_some_and(|base| crate::contract::covers(base, &path))
+        }))
+    .then_some(path)
 }
 
 pub fn benchmark_name(name: &str) -> bool {
@@ -404,6 +448,7 @@ fn select(
 ) -> Option<Measurement> {
     plan.validate().ok()?;
     let script = script_path(request);
+    let suite = node_suite(request);
     let developer = plan.observer.role == Role::Developer && plan.observer == plan.developer;
     if !plan.isolated || plan.snapshot.environment_digest != environment || fresh_execution(plan) {
         return None;
@@ -416,6 +461,15 @@ fn select(
             || !developer
                 && (plan.observer.role != Role::Reviewer
                     || !plan.observer.independent_of(&plan.developer))
+        {
+            return None;
+        }
+        None
+    } else if suite.is_some() {
+        if !developer
+            || plan.strategy != Strategy::Standard
+            || !plan.automatic
+            || !facts.unresolved_failures.is_empty()
         {
             return None;
         }
@@ -484,6 +538,23 @@ fn select(
                     return None;
                 }
             }
+        }
+    } else if let Some(path) = suite {
+        let source = facts.sources.get(&path)?;
+        if !closed.files.get(&path)?.matches(source.as_bytes()) {
+            return None;
+        }
+        let methods = javascript::methods(source, &path, "", None)?;
+        let observed = TestIndex::observe(record, &closed, facts, None);
+        if methods.is_empty()
+            || observed.passed().len() != methods.len()
+            || methods.iter().any(|(name, method)| {
+                !benchmark_name(name)
+                    || method.as_ref().is_none_or(|m| m.clocks < 2 || !m.checked)
+                    || observed.get(&path, name).is_none()
+            })
+        {
+            return None;
         }
     } else {
         let selected = selected?;

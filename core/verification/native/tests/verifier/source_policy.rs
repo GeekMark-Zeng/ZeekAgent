@@ -22,8 +22,8 @@ fn check_restart(requirement: &str, other: &str, changed: &[&str]) -> Item {
     plan.snapshot
         .manifest
         .files
-        .insert(other.into(), FileVersion::new(b"value = 1", false));
-    facts.sources.insert(other.into(), "value = 1".into());
+        .insert(other.into(), FileVersion::new(b"library entry", false));
+    facts.sources.insert(other.into(), "library entry".into());
     let item = &mut report["acceptance_items"][0];
     item["criterion_id"] = json!(id);
     item["requirement"] = json!(requirement);
@@ -43,7 +43,7 @@ fn testing_an_existing_python_cli_still_requires_a_restart_in_the_actual_program
 
 #[test]
 fn unchanged_python_helpers_do_not_turn_a_different_runtime_into_a_python_cli() {
-    let task = "Test the Node CLI with Python tests and verify the saved order after a restart.";
+    let task = "Test the Go CLI with Python tests and verify the saved order after a restart.";
     assert!(
         !check_restart(task, "library.py", &[TEST])
             .issues
@@ -178,19 +178,25 @@ fn a_retry_rule_does_not_spread_between_different_work_items() {
 #[test]
 fn two_executed_methods_with_separate_relaunch_receipts_can_cover_keyed_retries() {
     let (mut plan, mut facts, mut report) = execution();
-    let source = r#"import unittest, sys, subprocess
-class Run(unittest.TestCase):
-    def test_save(self):
-        first = subprocess.run([sys.executable, 'order.py', 'save'])
-        second = subprocess.run([sys.executable, 'order.py', 'save'])
-        self.assertEqual(first.returncode, second.returncode)
-    def test_refuse(self):
-        first = subprocess.run([sys.executable, 'order.py', 'refuse'])
-        second = subprocess.run([sys.executable, 'order.py', 'refuse'])
-        self.assertNotEqual(first.returncode, 0)
-        self.assertEqual(first.returncode, second.returncode)
+    let source = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {resolve} from 'node:path';
+const entry = resolve('order.mjs');
+function run(op){return spawnSync(process.execPath,[entry,op]);}
+test('test_save',()=>{
+    const first=run('save');
+    const second=run('save');
+    assert.equal(first.status,second.status);
+});
+test('test_refuse',()=>{
+    const first=run('refuse');
+    const second=run('refuse');
+    assert.notEqual(first.status,0);
+    assert.equal(first.status,second.status);
+});
 "#;
-    let refused = "test_benchmark.Run.test_refuse";
+    let refused = "test_refuse";
     let rule = "Handle idempotent retries using the same key.";
     plan.original.insert("message".into(), rule.into());
     plan.passages[0].text = rule.into();
@@ -210,23 +216,16 @@ class Run(unittest.TestCase):
         .project(&process.input_paths)
         .unwrap()
         .digest();
-    let output = format!(
-        "test_save ({METHOD}) ... ok\ntest_refuse ({refused}) ... ok\n\nRan 2 tests in 2.0s\n\nOK\n"
-    );
-    let seal = bytes_digest(output.as_bytes());
-    let proofs = [METHOD, refused].map(|name| launch_reference(process, &seal, name, ENTRY, 2));
-    let ExecutionOutput::Command {
-        stderr,
-        stderr_digest,
-        launch_refs,
-        ..
-    } = &mut process.output
-    else {
-        unreachable!()
+    let output = format!("ok 1 - {METHOD}\nok 2 - {refused}\n");
+    let proofs = command::node_refs(process, &output, TEST, ENTRY, 4);
+    process.output = ExecutionOutput::Command {
+        stdout_digest: bytes_digest(output.as_bytes()),
+        stdout: output,
+        stderr: String::new(),
+        stderr_digest: bytes_digest(b""),
+        launch_refs: proofs,
+        complete: true,
     };
-    *stderr = output;
-    *stderr_digest = seal;
-    *launch_refs = proofs.into();
     facts
         .action_digests
         .insert(process.operation_id.clone(), process.action_digest());

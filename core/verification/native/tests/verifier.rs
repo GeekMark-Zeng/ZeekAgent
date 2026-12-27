@@ -9,6 +9,8 @@ mod browser_claims;
 mod command;
 #[path = "verifier/finalization.rs"]
 mod finalization;
+#[path = "verifier/node.rs"]
+mod node;
 #[path = "verifier/operations.rs"]
 mod operations;
 #[path = "verifier/readiness.rs"]
@@ -24,10 +26,15 @@ mod source_policy;
 
 const README: &str = "README.md";
 const TEXT: &str = "\u{feff}Header\r\nBookings are final.\r\nReview before closing.\u{2028}Footer.";
-const ENTRY: &str = "order.py";
-const TEST: &str = "test_benchmark.py";
-const METHOD: &str = "test_benchmark.Run.test_save";
-const STANDARD: &str = "import unittest\nclass Run(unittest.TestCase):\n    def test_save(self):\n        self.assertEqual(len('a'), 1)\n";
+const ENTRY: &str = "order.mjs";
+const TEST: &str = "order.test.mjs";
+const METHOD: &str = "test_save";
+const STANDARD: &str = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+test('test_save', () => {
+    assert.equal('a'.length, 1);
+});
+"#;
 
 fn persona(role: Role) -> Actor {
     let name = match role {
@@ -145,15 +152,15 @@ fn execution() -> (Plan, Facts, Value) {
     plan.cli_entry = Some(ENTRY.into());
     let inputs = vec![ENTRY.to_owned(), TEST.to_owned()];
     plan.readable.extend(inputs.clone());
-    for (path, content) in [(ENTRY, "print(1)\n"), (TEST, STANDARD)] {
+    for (path, content) in [(ENTRY, "console.log(1);\n"), (TEST, STANDARD)] {
         plan.snapshot
             .manifest
             .files
             .insert(path.into(), FileVersion::new(content.as_bytes(), false));
         facts.sources.insert(path.into(), content.into());
     }
-    let stderr = "test_save (test_benchmark.Run.test_save) ... ok\n\nRan 1 test in 2.0s\n\nOK\n";
-    let args = json!({"program":"python","argv":["-B","-m","unittest","-v","test_benchmark"],
+    let stdout = "ok 1 - test_save\n";
+    let args = json!({"program":"node","argv":["--test",TEST],
                   "input_paths":inputs,"timeout_seconds":100});
     let receipt = ProcessReceipt {
         scope: plan.scope.clone(),
@@ -175,10 +182,10 @@ fn execution() -> (Plan, Facts, Value) {
         elapsed_ms: Some(2000),
         reconciled: false,
         output: ExecutionOutput::Command {
-            stderr: stderr.into(),
-            stderr_digest: bytes_digest(stderr.as_bytes()),
-            stdout: String::new(),
-            stdout_digest: bytes_digest(b""),
+            stdout: stdout.into(),
+            stdout_digest: bytes_digest(stdout.as_bytes()),
+            stderr: String::new(),
+            stderr_digest: bytes_digest(b""),
             complete: true,
             launch_refs: Default::default(),
         },
@@ -209,6 +216,8 @@ fn review(plan: &mut Plan, facts: &mut Facts, role: Role) {
     }
 }
 
+#[path = "verifier/distinct.rs"]
+mod distinct;
 #[path = "verifier/regression.rs"]
 mod regression;
 #[path = "verifier/removals.rs"]

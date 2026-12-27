@@ -12,7 +12,7 @@ fn observed(body: &str) -> (Plan, Facts) {
     plan.original = original.original;
     plan.passages = original.passages;
     plan.changed_paths.insert(TEST.into());
-    let script = STANDARD.replace("self.assertEqual(len('a'), 1)", body);
+    let script = STANDARD.replace("assert.equal('a'.length, 1);", body);
     plan.snapshot
         .manifest
         .files
@@ -35,12 +35,12 @@ fn observed(body: &str) -> (Plan, Facts) {
 #[test]
 fn an_observed_rejection_is_not_a_check_on_the_next_state() {
     for script in [
-        "self.assertFalse(change(bad))",
-        "self.assertFalse(change(bad))\n        self.assertFalse(change(worse))",
-        "self.assertTrue(change(good))",
-        "self.assertNotEqual(a, b)\n        self.assertEqual(a, before)",
-        "self.assertIs(change(bad), False)\n        self.assertEqual(False, change(worse))",
-        "assert not change(bad)\n        def later():\n            assert change(good)",
+        "assert.equal(change(bad),false);",
+        "assert.equal(change(bad),false); assert.equal(change(worse),false);",
+        "assert.ok(change(good));",
+        "assert.notEqual(a, b); assert.equal(a, before);",
+        "assert.strictEqual(change(bad), false); assert.equal(false, change(worse));",
+        "assert.ok(!change(bad)); function later(){assert.ok(change(good));}",
     ] {
         let (p, f) = observed(script);
         assert!(missing_transition(&p, &f).contains(TEST), "{script}");
@@ -50,11 +50,11 @@ fn an_observed_rejection_is_not_a_check_on_the_next_state() {
 #[test]
 fn a_check_after_a_rejection_in_the_executed_test_needs_no_hint() {
     for script in [
-        "self.assertFalse(change(bad))\n        self.assertEqual(load(), before)",
-        "with self.assertRaises(ValueError):\n            change(bad)\n        self.assertTrue(change(good))",
-        "assert not change(bad)\n        assert load() == before",
-        "self.assertIs(change(bad), False)\n        self.assertEqual(change(good), after)",
-        "self.assertEqual(False, change(bad))\n        self.assertEqual(load(), before)",
+        "assert.equal(change(bad),false); assert.equal(load(), before);",
+        "assert.throws(()=>change(bad),TypeError); assert.ok(change(good));",
+        "assert.ok(!change(bad)); assert.equal(load(),before);",
+        "assert.strictEqual(change(bad),false); assert.equal(change(good),after);",
+        "assert.equal(false, change(bad)); assert.equal(load(), before);",
     ] {
         let (p, f) = observed(script);
         assert!(missing_transition(&p, &f).is_empty(), "{script}");
@@ -65,19 +65,24 @@ fn a_check_after_a_rejection_in_the_executed_test_needs_no_hint() {
 fn executed_process_rejection_then_a_new_success_does_not_repeat_the_developer_turn() {
     for (reject, success) in [
         (
-            "self.assertEqual(failed.returncode, 2)",
-            "self.assertEqual(ok.returncode, 0, ok.stderr)",
+            "assert.equal(failed.status, 2)",
+            "assert.equal(ok.status, 0, ok.stderr)",
         ),
         (
-            "self.assertNotEqual(0, failed.returncode)",
-            "self.assertEqual(0, ok.returncode)",
+            "assert.notEqual(0, failed.status)",
+            "assert.equal(0, ok.status)",
         ),
-        ("assert failed.returncode != 0", "assert ok.returncode == 0"),
-        ("assert 7 == failed.returncode", "assert 0 == ok.returncode"),
+        (
+            "assert.notStrictEqual(failed.status,0)",
+            "assert.strictEqual(ok.status,0)",
+        ),
+        (
+            "assert.strictEqual(7,failed.status)",
+            "assert.strictEqual(0,ok.status)",
+        ),
     ] {
         let script = format!(
-            "failed = self.apply(bad)\n        {reject}\n        self.assertEqual(failed.stdout, '')\n        \
-             self.assertIn('invalid', failed.stderr)\n        ok = self.apply(good)\n        {success}"
+            "const failed=apply(bad); {reject}; assert.equal(failed.stdout,''); assert.match(failed.stderr,/invalid/); const ok=apply(good); {success};"
         );
         let (plan, facts) = observed(&script);
         assert!(missing_transition(&plan, &facts).is_empty(), "{script}");
@@ -86,17 +91,16 @@ fn executed_process_rejection_then_a_new_success_does_not_repeat_the_developer_t
 
 #[test]
 fn error_output_or_a_previous_command_is_not_a_post_failure_observation() {
-    let rejection = "failed = invoke(bad)\n        self.assertEqual(failed.returncode, 2)";
+    let rejection = "const failed=invoke(bad); assert.equal(failed.status,2);";
     for text in [
-        format!("{rejection}\n        self.assertEqual(failed.stdout, '')\n        self.assertIn('error', failed.stderr)"),
-        format!("ok = invoke(good)\n        {rejection}\n        self.assertEqual(ok.returncode, 0)"),
-        format!("{rejection}\n        ok = failed\n        assert ok.returncode == 0"),
-        format!("{rejection}\n        next = invoke(bad)\n        self.assertEqual(next.returncode, 3)"),
-        format!("{rejection}\n        ok = invoke(good)\n        return\n        assert ok.returncode == 0"),
-        format!("{rejection}\n        ok = invoke(good)\n        ok = failed\n        assert ok.returncode == 0"),
-        format!("{rejection}\n        ok = invoke(good)\n        assert ok.returncode == False"),
-        "if flag:\n            failed = invoke(bad)\n            assert failed.returncode == 2\n        \
-         else:\n            ok = invoke(good)\n            assert ok.returncode == 0".to_owned(),
+        format!("{rejection} assert.equal(failed.stdout,''); assert.match(failed.stderr,/error/);"),
+        format!("const ok=invoke(good); {rejection} assert.equal(ok.status,0);"),
+        format!("{rejection} const ok=failed; assert.equal(ok.status,0);"),
+        format!("{rejection} const next=invoke(bad); assert.equal(next.status,3);"),
+        format!("{rejection} const ok=invoke(good); return; assert.equal(ok.status,0);"),
+        format!("{rejection} let ok=invoke(good); ok=failed; assert.equal(ok.status,0);"),
+        format!("{rejection} const ok=invoke(good); assert.equal(ok.status,false);"),
+        "if(flag){ const failed=invoke(bad); assert.equal(failed.status,2); } else { const ok=invoke(good); assert.equal(ok.status,0); }".to_owned(),
     ] {
         let (plan, facts) = observed(&text);
         assert!(missing_transition(&plan, &facts).contains(TEST), "{text}");
@@ -106,20 +110,20 @@ fn error_output_or_a_previous_command_is_not_a_post_failure_observation() {
 #[test]
 fn an_unexecuted_or_different_method_cannot_supply_the_followup() {
     let (p, mut f) = observed(concat!(
-        "assert not change(bad)\n",
-        "    def test_other(self):\n        self.assertTrue(load())\n",
-        "    def test_unused(self):\n        assert not change(bad)\n        assert change(good)",
+        "assert.ok(!change(bad)); });\n",
+        "test('other',()=>{assert.ok(load());});\n",
+        "test('unused',()=>{assert.ok(!change(bad));assert.ok(change(good));",
     ));
     let ExecutionOutput::Command {
-        stderr,
-        stderr_digest,
+        stdout,
+        stdout_digest,
         ..
     } = &mut f.processes[0].output
     else {
         unreachable!()
     };
-    stderr.push_str("test_other (test_benchmark.Run.test_other) ... ok\n");
-    *stderr_digest = bytes_digest(stderr.as_bytes());
+    stdout.push_str("ok 2 - other\n");
+    *stdout_digest = bytes_digest(stdout.as_bytes());
     assert!(missing_transition(&p, &f).contains(TEST));
 }
 
@@ -136,7 +140,7 @@ fn unusable_receipts_cannot_trigger_an_extra_turn() {
         "truncated",
         "later_failure",
     ] {
-        let (mut p, mut f) = observed("self.assertFalse(change(bad))");
+        let (mut p, mut f) = observed("assert.equal(change(bad),false);");
         let row = &mut f.processes[0];
         match reason {
             "revoked" => f.authorized.clear(),
@@ -179,7 +183,7 @@ fn manual_or_unrelated_reviews_never_reopen_implementation() {
         "no_risk",
         "no_repairs",
     ] {
-        let (mut p, mut f) = observed("self.assertFalse(change(bad))");
+        let (mut p, mut f) = observed("assert.equal(change(bad),false);");
         match reason {
             "manual" => p.automatic = false,
             "read_only" => {
@@ -244,7 +248,7 @@ fn a_stale_suite_cannot_prompt_for_retries_after_other_changes_or_revocation() {
                 plan.snapshot
                     .manifest
                     .files
-                    .insert(ENTRY.into(), FileVersion::new(b"print(2)", false));
+                    .insert(ENTRY.into(), FileVersion::new(b"console.log(2);", false));
             }
             "hidden" => {
                 plan.readable.remove(README);
@@ -282,17 +286,17 @@ fn multi_module_retries() -> (Plan, Facts) {
     plan.passages[0].end = text.len();
     plan.criteria[0].id = plan.passages[0].criterion_id();
     plan.criteria[0].requirement = text.into();
-    let file = "library.py";
+    let file = "library.mjs";
     plan.changed_paths
         .extend([ENTRY.to_owned(), file.to_owned()]);
     plan.readable.insert(file.to_owned());
-    plan.snapshot
-        .manifest
-        .files
-        .insert(file.to_owned(), FileVersion::new(b"value = 3", false));
+    plan.snapshot.manifest.files.insert(
+        file.to_owned(),
+        FileVersion::new(b"export const value=3;", false),
+    );
     facts
         .sources
-        .insert(file.to_owned(), "value = 3".to_owned());
+        .insert(file.to_owned(), "export const value=3;".to_owned());
     (plan, facts)
 }
 
@@ -309,7 +313,7 @@ fn an_explicit_multi_module_cli_missing_all_launches_gets_a_reminder_without_nam
 #[test]
 fn a_hidden_candidate_does_not_trigger_a_discovery_reminder() {
     let (mut plan, facts) = multi_module_retries();
-    plan.readable.remove("library.py");
+    plan.readable.remove("library.mjs");
     assert_eq!(missing_evidence(&plan, &facts).gap(), None);
 }
 
@@ -362,7 +366,7 @@ fn retry_reminders_require_a_current_changed_test_run_with_authority_and_a_bound
             "hidden_entry" => {
                 plan.readable.remove(ENTRY);
             }
-            "missing_entry" => plan.cli_entry = Some("missing.py".into()),
+            "missing_entry" => plan.cli_entry = Some("missing.mjs".into()),
             "unchanged" => plan.changed_paths = [ENTRY.into()].into(),
             "read_only" => {
                 plan.developer.read_only = true;

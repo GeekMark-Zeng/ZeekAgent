@@ -341,9 +341,69 @@ fn only_an_intact_single_measurement_record_can_be_referenced() {
     assert!(select(&plan, &facts, &request, None).is_none());
 }
 
+fn measured() -> (Plan, Facts, Value) {
+    let (mut plan, mut facts, report) = execution();
+    let source=STANDARD.replace("test_save","benchmark_throughput")
+        .replace("assert.equal('a'.length, 1);","const start=performance.now(); let x=0; for(let i=0;i<1000;i++) x+=i; assert.equal(x,499500); assert.ok(performance.now()>=start);");
+    let path = "throughput.test.mjs";
+    plan.snapshot
+        .manifest
+        .files
+        .insert(path.into(), FileVersion::new(source.as_bytes(), false));
+    plan.readable.insert(path.into());
+    facts.sources.insert(path.into(), source);
+    let record = &mut facts.processes[0];
+    record.arguments =
+        json!({"program":"node","argv":["--test",path],"input_paths":[path],"timeout_seconds":100});
+    record.command_digest = digest(&record.arguments);
+    record.input_paths = vec![path.into()];
+    record.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&record.input_paths)
+        .unwrap()
+        .digest();
+    let stdout = "ok 1 - benchmark_throughput\n";
+    record.output = ExecutionOutput::Command {
+        stdout: stdout.into(),
+        stdout_digest: bytes_digest(stdout.as_bytes()),
+        stderr: String::new(),
+        stderr_digest: bytes_digest(b""),
+        complete: true,
+        launch_refs: Default::default(),
+    };
+    facts
+        .action_digests
+        .insert(record.operation_id.clone(), record.action_digest());
+    (plan, facts, report)
+}
+
+#[test]
+fn a_named_suite_is_not_reusable_when_it_also_contains_unmeasured_tests() {
+    let (mut plan, mut facts, _) = measured();
+    let file = "throughput.test.mjs";
+    let body = facts.sources.get_mut(file).unwrap();
+    body.push_str("\ntest('functional',()=>assert.ok(true));\n");
+    plan.snapshot
+        .manifest
+        .files
+        .insert(file.into(), FileVersion::new(body.as_bytes(), false));
+    let record = &mut facts.processes[0];
+    record.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&record.input_paths)
+        .unwrap()
+        .digest();
+    facts
+        .action_digests
+        .insert(record.operation_id.clone(), record.action_digest());
+    assert!(select(&plan, &facts, &facts.processes[0].arguments, None).is_none());
+}
+
 #[test]
 fn reuse_retains_the_original_process_for_a_stricter_timeout() {
-    let (plan, facts, _) = execution();
+    let (plan, facts, _) = measured();
     let mut request = facts.processes[0].arguments.clone();
     request["timeout_seconds"] = json!(3);
     let reused = select(&plan, &facts, &request, None).unwrap();
@@ -354,7 +414,7 @@ fn reuse_retains_the_original_process_for_a_stricter_timeout() {
 
 #[test]
 fn elapsed_time_must_fit_both_deadlines_strictly() {
-    let (plan, facts, _) = execution();
+    let (plan, facts, _) = measured();
     let mut request = facts.processes[0].arguments.clone();
     request["timeout_seconds"] = json!(2);
     assert!(select(&plan, &facts, &request, None).is_none());
@@ -362,14 +422,14 @@ fn elapsed_time_must_fit_both_deadlines_strictly() {
 
 #[test]
 fn changing_a_tool_limit_does_not_change_the_original_request_digest() {
-    let (plan, mut facts, _) = execution();
+    let (plan, mut facts, _) = measured();
     facts.processes[0].arguments["timeout_seconds"] = json!(120);
     assert!(select(&plan, &facts, &facts.processes[0].arguments, None).is_none());
 }
 
 #[test]
 fn remeasurement_only_accepts_the_latest_process_id() {
-    let (plan, facts, _) = execution();
+    let (plan, facts, _) = measured();
     let request = &facts.processes[0].arguments;
     assert!(select(&plan, &facts, request, Some("p1")).is_none());
     assert!(select(&plan, &facts, request, Some("earlier")).is_some());
@@ -377,7 +437,7 @@ fn remeasurement_only_accepts_the_latest_process_id() {
 
 #[test]
 fn independent_review_never_reuses_a_developer_benchmark_as_a_new_measurement() {
-    let (mut plan, mut facts, _) = execution();
+    let (mut plan, mut facts, _) = measured();
     review(&mut plan, &mut facts, Role::Reviewer);
     facts.reusable.insert("p1".into());
     assert!(select(&plan, &facts, &facts.processes[0].arguments, None).is_none());
@@ -385,7 +445,7 @@ fn independent_review_never_reuses_a_developer_benchmark_as_a_new_measurement() 
 
 #[test]
 fn a_newer_failure_cancels_earlier_benchmark_reuse() {
-    let (plan, mut facts, _) = execution();
+    let (plan, mut facts, _) = measured();
     let mut rejected = facts.processes[0].clone();
     rejected.operation_id = "op2".into();
     rejected.process_id = "p2".into();
@@ -397,14 +457,14 @@ fn a_newer_failure_cancels_earlier_benchmark_reuse() {
 
 #[test]
 fn only_the_latest_thirty_two_compatible_measurements_are_considered() {
-    let (plan, mut facts, _) = execution();
+    let (plan, mut facts, _) = measured();
     let request = facts.processes[0].arguments.clone();
     for number in 2..=33 {
         let mut record = facts.processes[0].clone();
         record.sequence = number;
         record.operation_id = format!("op{number}");
         record.process_id = format!("p{number}");
-        record.arguments["argv"][4] = json!("test_other");
+        record.arguments["argv"][1] = json!("test_other");
         facts.processes.push(record);
     }
     assert!(select(&plan, &facts, &request, None).is_none());
@@ -414,7 +474,7 @@ fn only_the_latest_thirty_two_compatible_measurements_are_considered() {
 
 #[test]
 fn shared_capture_configuration_cannot_substitute_for_the_closed_view() {
-    let (plan, mut facts, _) = execution();
+    let (plan, mut facts, _) = measured();
     facts
         .current_views
         .insert("op1".into(), bytes_digest(b"new closed capture"));
@@ -423,17 +483,17 @@ fn shared_capture_configuration_cannot_substitute_for_the_closed_view() {
 
 #[test]
 fn changing_the_test_invalidates_the_benchmark() {
-    let (mut plan, facts, _) = execution();
-    plan.snapshot
-        .manifest
-        .files
-        .insert(TEST.into(), FileVersion::new(b"revised", false));
+    let (mut plan, facts, _) = measured();
+    plan.snapshot.manifest.files.insert(
+        "throughput.test.mjs".into(),
+        FileVersion::new(b"revised", false),
+    );
     assert!(select(&plan, &facts, &facts.processes[0].arguments, None).is_none());
 }
 
 #[test]
 fn mixed_quick_and_slow_tests_are_not_benchmarks() {
-    let (plan, mut facts, _) = execution();
+    let (plan, mut facts, _) = measured();
     let record = &mut facts.processes[0];
     record.arguments["argv"]
         .as_array_mut()
@@ -447,7 +507,7 @@ fn mixed_quick_and_slow_tests_are_not_benchmarks() {
 
 #[test]
 fn changing_the_environment_disallows_reuse() {
-    let (mut plan, facts, _) = execution();
+    let (mut plan, facts, _) = measured();
     plan.snapshot.environment_digest = bytes_digest(b"new toolchain");
     assert!(select(&plan, &facts, &facts.processes[0].arguments, None).is_none());
 }

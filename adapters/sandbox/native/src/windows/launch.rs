@@ -32,6 +32,13 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::UI::Shell::CommandLineToArgvW;
 
 const MAX_CHILDREN: usize = 1024;
+mod node;
+
+#[derive(Default)]
+pub(super) struct Observations {
+    pub intervals: Vec<(String, usize, usize)>,
+    pub node: Vec<(String, String)>,
+}
 
 struct Child {
     parent: u32,
@@ -219,6 +226,7 @@ pub(super) struct Monitor {
     arguments: Vec<String>,
     runner: Option<u32>,
     intervals: Intervals,
+    suites: Option<node::Suites>,
     children: usize,
     stopped: bool,
     failed: bool,
@@ -228,17 +236,19 @@ impl Monitor {
     pub fn attach(
         process: &Process,
         root: &Path,
+        cwd: &Path,
         interpreter: &Path,
         arguments: &[String],
+        startup: Option<String>,
     ) -> Option<Self> {
         let args = &arguments[usize::from(arguments.first().is_some_and(|s| s == "-B"))..];
-        if !cfg!(target_arch = "x86_64")
-            || interpreter
-                .file_name()
-                .is_none_or(|s| !s.eq_ignore_ascii_case("python.exe"))
-            || !matches!(args,[m,unittest,rest @ ..] if m=="-m" && unittest=="unittest"
-                && rest.iter().any(|a| matches!(a.as_str(),"-v"|"--verbose")))
-        {
+        let image = interpreter.file_name()?;
+        let node = image.eq_ignore_ascii_case("node.exe")
+            && arguments.first().is_some_and(|arg| arg == "--test");
+        let unittest = image.eq_ignore_ascii_case("python.exe")
+            && matches!(args,[m,unittest,rest @ ..] if m=="-m" && unittest=="unittest"
+            && rest.iter().any(|a| matches!(a.as_str(),"-v"|"--verbose")));
+        if !cfg!(target_arch = "x86_64") || !(node || unittest) {
             return None;
         }
         // SAFETY: create an unnamed local port and attach it to this execution's
@@ -271,6 +281,7 @@ impl Monitor {
             arguments: arguments.to_vec(),
             runner: None,
             intervals: Intervals::default(),
+            suites: node.then(|| node::Suites::new(cwd, startup)),
             children: 0,
             stopped: false,
             failed: false,
@@ -312,7 +323,11 @@ impl Monitor {
                     self.stopped = true;
                     return true;
                 }
-                self.intervals.exit(pid, consumed);
+                if let Some(suites) = &mut self.suites {
+                    suites.exit(pid);
+                } else {
+                    self.intervals.exit(pid, consumed);
+                }
                 continue;
             }
             if event != JOB_OBJECT_MSG_NEW_PROCESS {
@@ -326,7 +341,9 @@ impl Monitor {
             let Some(child) = member(process.job(), pid, &self.interpreter) else {
                 continue;
             };
-            if self.runner.is_none() {
+            if let (Some(runner), Some(suites)) = (self.runner, &mut self.suites) {
+                suites.start(&self.root, runner, pid, child);
+            } else if self.runner.is_none() {
                 if child.arguments == self.arguments {
                     self.runner = Some(pid)
                 }
@@ -342,16 +359,21 @@ impl Monitor {
         true
     }
 
-    pub fn finish(self) -> Vec<(String, usize, usize)> {
+    pub fn finish(self) -> Observations {
         if self.failed {
-            return Vec::new();
+            return Observations::default();
         }
-        self.intervals
+        let intervals = self
+            .intervals
             .completed
             .into_iter()
             .filter_map(|(pid, path, start, end)| {
                 (!self.intervals.uncertain.contains(&pid)).then_some((path, start, end))
             })
-            .collect()
+            .collect();
+        Observations {
+            intervals,
+            node: self.suites.map(node::Suites::finish).unwrap_or_default(),
+        }
     }
 }

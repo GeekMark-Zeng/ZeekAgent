@@ -1,4 +1,4 @@
-//! Exercise the same immutable Python command receipts as a live run. The
+//! Exercise the same immutable Node command receipts as a live run. The
 //! provider semaphore is closed so no generation can ever reach a provider.
 use super::*;
 use crate::tasks::TaskHost;
@@ -6,33 +6,32 @@ use std::path::{Path, PathBuf};
 use zeekagent_model_api::{Completion, ModelResponse};
 use zeekagent_verification::digest;
 
-const SOURCE: &str = r#"import unittest
-class Checks(unittest.TestCase):
-    def test_rejected(self):
-        with self.assertRaises(ValueError):
-            int('bad')
+const SOURCE: &str = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+test('test_rejected', () => {
+    assert.throws(() => JSON.parse('bad'));
+});
 "#;
+
+fn checked_source() -> String {
+    SOURCE.replace("});", "    assert.equal(JSON.parse('7'), 7);\n});")
+}
 
 pub(super) fn host(store: Arc<Store>) -> Result<(Runs, watch::Sender<u64>)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(2)
         .unwrap();
-    let cfg = std::fs::read_to_string(root.join(".venv/pyvenv.cfg")).unwrap();
-    let home = PathBuf::from(
-        cfg.lines()
-            .find_map(|line| line.strip_prefix("home = "))
-            .unwrap(),
-    );
+    let home = PathBuf::from(std::env::var_os("ProgramFiles").unwrap()).join("nodejs");
     let sandbox = native::Sandbox::probe(
         &root.join("resources/vendor/mxc/win32-x86_64/wxc-exec.exe"),
         [native::Toolchain {
-            name: "python".into(),
-            executable: home.join("python.exe"),
+            name: "node".into(),
+            executable: home.join("node.exe"),
             installation: Some(home),
         }],
     )
-    .expect("PSEC Python fixture");
+    .expect("PSEC Node fixture");
     let fingerprint = sandbox.fingerprint().unwrap();
     let gate = Arc::new(Semaphore::new(0));
     gate.close();
@@ -64,7 +63,7 @@ fn draft(cursor: &mut Cursor) {
 async fn fixture(source: &str, check: impl AsyncFnOnce(&Runs, Frame) -> Result<()>) {
     assignment(
         "Implement a database update and check recovery after invalid writes.",
-        &[("test_change.py", source)],
+        &[("test.mjs", source)],
         check,
     )
     .await
@@ -88,7 +87,7 @@ async fn assignment(
                 .map(|(path, content)| ("write_file", json!({"path":path,"content":content})));
             let validate = (
                 "run_validation",
-                json!({"program":"python","argv":["-B","-m","unittest","-v","test_change"],
+                json!({"program":"node","argv":["--test","test.mjs"],
                 "input_paths":files.iter().map(|f|f.0).collect::<Vec<_>>()}),
             );
             for (index, (name, args)) in writes.chain([validate]).enumerate() {
@@ -104,7 +103,7 @@ async fn assignment(
                 assert!(result["error"].is_null(), "{name}: {result}");
                 if name == "run_validation" {
                     assert_eq!(result["exit_code"], 0, "{result}");
-                    assert!(result["stderr"].as_str().unwrap().contains("test_rejected"));
+                    assert!(result["stdout"].as_str().unwrap().contains("test_rejected"));
                 }
             }
             let mut cursor = Cursor::start(&owner.run_id, owner.generation, actor, true).unwrap();
@@ -128,7 +127,14 @@ async fn assignment(
 // intentionally stopped by the closed semaphore, before an effect can start.
 async fn reaches_review(engine: &Runs, frame: Frame) -> Result<()> {
     let outcome = journal::deliver(engine, frame, &Cancellation::new()).await;
-    assert!(matches!(outcome, Err(ref e) if e.code == "dependency_unavailable"));
+    match outcome {
+        Err(error) => assert_eq!(error.code, "dependency_unavailable"),
+        Ok(Some(frame)) => panic!(
+            "Unexpected extra development turn: {}",
+            frame.cursor.checkpoint().unwrap()["readiness"]
+        ),
+        Ok(None) => panic!("The assignment stopped before independent review"),
+    }
     engine.store.read(move |db| {
         let counts: (i64, i64, i64) = db.query_row(
             "SELECT (SELECT count(*) FROM zeek_verification_reviews),
@@ -149,12 +155,12 @@ async fn an_observed_rejection_without_a_followup_returns_to_development_before_
 
 #[tokio::test]
 async fn keyed_retries_without_cli_launches_return_once_even_when_recovery_is_covered() {
-    let source = format!("{SOURCE}        self.assertEqual(int('7'), 7)\n");
+    let source = checked_source();
     assignment(
-        "Build a CLI named order.py. Handle idempotent retries using the same key.",
+        "Build a CLI named order.mjs. Handle idempotent retries using the same key.",
         &[
-            ("order.py", "print('saved')\n"),
-            ("test_change.py", &source),
+            ("order.mjs", "console.log('saved');\n"),
+            ("test.mjs", &source),
         ],
         revisit_once,
     )
@@ -163,13 +169,13 @@ async fn keyed_retries_without_cli_launches_return_once_even_when_recovery_is_co
 
 #[tokio::test]
 async fn a_relative_launch_cannot_supply_a_path_for_the_formal_obligation() {
-    let relative = SCRIPT_CHECK.replace("str(ROOT / 'order.py')", "'order.py'");
+    let relative = SCRIPT_CHECK.replace("join(import.meta.dirname, 'order.mjs')", "'order.mjs'");
     assignment(
         "Build a CLI. Make retries idempotent and reject changed payloads under the same key.",
         &[
-            ("order.py", "print('saved')\n"),
-            ("other.py", "print('saved')\n"),
-            ("test_change.py", &relative),
+            ("order.mjs", "console.log('saved');\n"),
+            ("other.mjs", "console.log('saved');\n"),
+            ("test.mjs", &relative),
         ],
         async |engine, frame| {
             let next = journal::deliver(engine, frame, &Cancellation::new())
@@ -187,23 +193,24 @@ async fn a_relative_launch_cannot_supply_a_path_for_the_formal_obligation() {
     .await;
 }
 
-const SCRIPT_CHECK: &str = r#"import subprocess, sys, unittest
-from pathlib import Path
-ROOT = Path(__file__).resolve().parent
-class Checks(unittest.TestCase):
-    def test_rejected(self):
-        cmd = [sys.executable, '-B', str(ROOT / 'order.py')]
-        result = subprocess.run(cmd, capture_output=True)
-        self.assertEqual(result.stdout.strip(), b'saved')
+const SCRIPT_CHECK: &str = r#"import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {join} from 'node:path';
+const file = join(import.meta.dirname, 'order.mjs');
+test('test_rejected', () => {
+    const result = spawnSync(process.execPath,[file],{encoding:'utf8'});
+    assert.equal(result.stdout.trim(), 'saved');
+});
 "#;
 
 async fn revised_delivery(replacement: &str, selector: &str) {
     assignment(
         "Build a CLI. Make retries idempotent and reject changed payloads under the same key.",
         &[
-            ("order.py", "print('saved')\n"),
-            ("other.py", "print('saved')\n"),
-            ("test_change.py", SCRIPT_CHECK),
+            ("order.mjs", "console.log('saved');\n"),
+            ("other.mjs", "console.log('saved');\n"),
+            ("test.mjs", SCRIPT_CHECK),
         ],
         async |engine, frame| {
             let cancel = Cancellation::new();
@@ -214,15 +221,15 @@ async fn revised_delivery(replacement: &str, selector: &str) {
             let state = engine.store.read(move |db| {
                 Ok(execution::checkpoint(db, &owner)?.unwrap()["state"].clone())
             }).await?;
-            assert_eq!(state["readiness_entry"]["path"], "order.py", "gap: {}", state["readiness"]);
+            assert_eq!(state["readiness_entry"]["path"], "order.mjs", "gap: {}", state["readiness"]);
             next.cursor = Cursor::resume(state, &next.owner.run_id, next.owner.generation, &next.invocation).unwrap();
-            let adjusted = SCRIPT_CHECK.replace("order.py", replacement) + "\n";
+            let adjusted = SCRIPT_CHECK.replace("order.mjs", replacement) + "\n";
             for (key, name, args) in [
-                ("update", "write_file", json!({"path":"test_change.py", "content":adjusted,
+                ("update", "write_file", json!({"path":"test.mjs", "content":adjusted,
                     "expected_digest":zeekagent_verification::bytes_digest(SCRIPT_CHECK.as_bytes())})),
-                ("rerun", "run_validation", json!({"program":"python",
-                    "argv":["-B","-m","unittest","-v",selector],
-                    "input_paths":["order.py","other.py","test_change.py"]})),
+                ("rerun", "run_validation", json!({"program":"node",
+                    "argv":if selector.is_empty(){json!(["--test","test.mjs"])}else{json!(["--test",format!("--test-name-pattern={selector}"),"test.mjs"])},
+                    "input_paths":["order.mjs","other.mjs","test.mjs"]})),
             ] {
                 let action = ToolCall {
                     call_id: key.into(),
@@ -245,7 +252,7 @@ async fn revised_delivery(replacement: &str, selector: &str) {
                      FROM zeek_verification_reviews ORDER BY ordinal LIMIT 1",
                     [], |row| row.get(0)
                 )?;
-                assert_eq!(entry.as_deref(), Some("order.py"));
+                assert_eq!(entry.as_deref(), Some("order.mjs"));
                 Ok(())
             }).await
         },
@@ -254,12 +261,12 @@ async fn revised_delivery(replacement: &str, selector: &str) {
 
 #[tokio::test]
 async fn a_selective_rerun_after_resume_does_not_drop_the_required_entry() {
-    revised_delivery("order.py", "test_change.Checks.test_rejected").await
+    revised_delivery("order.mjs", "test_rejected").await
 }
 
 #[tokio::test]
 async fn a_rewritten_suite_cannot_redirect_the_preflight_entry_after_resume() {
-    revised_delivery("other.py", "test_change").await
+    revised_delivery("other.mjs", "").await
 }
 
 async fn revisit_once(engine: &Runs, frame: Frame) -> Result<()> {
@@ -301,8 +308,38 @@ async fn revisit_once(engine: &Runs, frame: Frame) -> Result<()> {
 
 #[tokio::test]
 async fn a_current_followup_goes_straight_to_independent_review() {
-    let source = format!("{SOURCE}        self.assertEqual(int('7'),7)\n");
-    fixture(&source, reaches_review).await
+    let source = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+function update(db, text) {
+    const item = JSON.parse(text);
+    if (!Number.isInteger(item.id) || !item.value) throw new TypeError();
+    db.set(item.id, item.value);
+}
+test('test_rejected', () => {
+    const db = new Map([[1, 'before']]);
+    assert.throws(() => update(db, '{"id":1}'));
+    assert.equal(db.get(1), 'before');
+});
+test('valid input', () => {
+    const db = new Map();
+    update(db, '{"id":1,"value":"new"}');
+    assert.equal(db.get(1),'new');
+});
+test('wrong type', () => assert.throws(() => update(new Map(), '{"id":true,"value":"x"}')));
+test('independent key', () => {
+    const db = new Map([[2, 'keep']]);
+    update(db, '{"id":1,"value":"first"}');
+    assert.equal(db.get(2),'keep');
+});
+test('malformed payload', () => assert.throws(() => update(new Map(), '{')));
+test('replacing an existing value after a refused update keeps cardinality', () => {
+    const db = new Map([[1, 'before']]);
+    assert.throws(() => update(db, '{"id":1,"value":""}'));
+    update(db, '{"id":1,"value":"after"}');
+    assert.deepEqual([...db], [[1, 'after']]);
+});
+"#;
+    fixture(source, reaches_review).await
 }
 
 #[tokio::test]

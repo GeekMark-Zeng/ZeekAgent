@@ -4,7 +4,9 @@ use std::ops::ControlFlow;
 use tree_sitter::{Node, ParseOptions, Parser};
 
 mod measurement;
+mod suite;
 pub(super) use measurement::recorded;
+pub(super) use suite::methods;
 
 pub(super) fn script(path: &str) -> bool {
     matches!(path.rsplit_once('.'), Some((_, "js" | "cjs" | "mjs")))
@@ -54,9 +56,13 @@ pub(super) struct Source<'a> {
 }
 
 fn children(node: Node<'_>) -> impl DoubleEndedIterator<Item = Node<'_>> {
-    (0..node.named_child_count() as u32)
-        .filter_map(move |index| node.named_child(index))
+    // Iterate siblings with a cursor. Repeated indexing is quadratic on
+    // large arrays and statement lists.
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
         .filter(|n| !n.is_extra())
+        .collect::<Vec<_>>()
+        .into_iter()
 }
 
 fn only(node: Node<'_>) -> Option<Node<'_>> {

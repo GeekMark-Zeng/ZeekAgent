@@ -8,6 +8,44 @@ fn entry(text: &str, changed: &[&str]) -> Option<String> {
 }
 
 #[test]
+fn a_runtime_label_is_not_an_entry_and_a_test_prefix_cannot_select_a_product() {
+    for task in [
+        "Build a CLI in Node.js.",
+        "Build a Node.js CLI.",
+        "Build a Node CLI.",
+    ] {
+        assert_eq!(
+            entry(task, &["ledger.mjs", "test-replay.mjs"]).as_deref(),
+            Some("ledger.mjs"),
+            "{task}"
+        );
+    }
+    assert_eq!(
+        entry("Build a CLI named node.js.", &["helper.js"]).as_deref(),
+        Some("node.js")
+    );
+}
+
+#[test]
+fn selecting_an_entry_cannot_substitute_an_unrequested_runtime() {
+    for (task, file) in [
+        ("Build a Python CLI.", "store.mjs"),
+        ("Build a Node CLI.", "store.py"),
+        ("Build a Node.js CLI.", "store.py"),
+    ] {
+        assert_eq!(entry(task, &[file]), None, "{task}");
+    }
+}
+
+#[test]
+fn unbound_unicode_script_mentions_are_not_silently_replaced_by_a_helper() {
+    for ext in ["py", "mjs", "js", "cjs"] {
+        let task = format!("Build a CLI. The target is \u{8ba2}\u{5355}.{ext}.");
+        assert_eq!(entry(&task, &["helper.mjs"]), None, "{task}");
+    }
+}
+
+#[test]
 fn one_package_main_owns_the_cli_even_when_the_logic_is_split_across_modules() {
     let files = [
         "pkg/__init__.py",

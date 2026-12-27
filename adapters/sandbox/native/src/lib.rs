@@ -140,6 +140,9 @@ pub struct Execution {
     /// Completed native Python children of a verified read-only unittest
     /// runner. Only the relative script and stderr byte interval survive.
     pub launches: Vec<(String, usize, usize)>,
+    /// Verified test-worker file and completed direct application child.
+    /// Both paths are relative to the same frozen, read-only snapshot.
+    pub node_launches: Vec<(String, String)>,
 }
 
 #[derive(Debug, Error)]

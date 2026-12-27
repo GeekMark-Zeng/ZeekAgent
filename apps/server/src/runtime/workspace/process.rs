@@ -692,7 +692,9 @@ impl Live {
                 operation_id: &self.operation,
                 command_digest: op["action_digest"].as_str().ok_or_else(invalid)?,
             };
-            result["launch_refs"] = json!(binding.references(&executed.stderr, &executed.launches));
+            let mut references = binding.references(&executed.stderr, &executed.launches);
+            references.extend(binding.node_references(&executed.stdout, &executed.node_launches));
+            result["launch_refs"] = json!(references);
         } else {
             result["error"] = json!(
                 "The command did not complete normally. Inspect its termination and bounded streams."

@@ -770,3 +770,71 @@ fn validation_rejects_a_grandchild_of_the_test_runner() {
     let result = observed_validation("indirect");
     assert!(result.launches.is_empty());
 }
+
+fn node_validation(code: &str) -> Execution {
+    let f = fixture();
+    fs::write(f.root.join("entry.mjs"), "console.log('ok');").unwrap();
+    fs::write(
+        f.root.join("test.mjs"),
+        format!(
+            r#"
+        import assert from 'node:assert/strict';
+        import test from 'node:test';
+        import {{join}} from 'node:path';
+        import {{spawnSync}} from 'node:child_process';
+        const program=join(import.meta.dirname,'entry.mjs');
+        test('example',()=>{{ {code} }});
+    "#
+        ),
+    )
+    .unwrap();
+    let source = f
+        .workspace
+        .files(Default::default())
+        .prepare_snapshot(Default::default())
+        .unwrap();
+    let live = authority();
+    let Decision::Allow(grant) = live.decide(source.action()) else {
+        panic!("read permission")
+    };
+    let frozen = source
+        .capture(grant, &StopToken::default(), || Ok(live.clone()))
+        .unwrap();
+    let mut req = node("");
+    req.arguments = vec!["--test".into(), "test.mjs".into()];
+    req.access = Access::ReadOnly;
+    let prepared = frozen.prepare_validation(sandbox(), req).unwrap();
+    let grant = allow(&prepared, &live);
+    let result = prepared
+        .run(grant, &StopToken::default(), |_| Ok(()), || Ok(live))
+        .unwrap();
+    assert!(
+        result.receipt.success(),
+        "{} {}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    result
+}
+
+#[test]
+fn node_validation_binds_completed_children_to_the_real_test_worker() {
+    let run = node_validation(
+        "for(let i=0;i<2;i++){assert.equal(spawnSync(process.execPath,[program]).status,0);}",
+    );
+    assert_eq!(
+        run.node_launches,
+        vec![("test.mjs".to_owned(), "entry.mjs".to_owned()); 2]
+    );
+    assert!(run.launches.is_empty());
+}
+
+#[test]
+fn node_validation_never_attributes_a_grandchild_or_printed_command_to_a_test() {
+    let run = node_validation(
+        r#"console.log(process.execPath, program);
+        const wrapper="require('child_process').execFileSync(process.execPath,[process.argv[1]])";
+        assert.equal(spawnSync(process.execPath,['-e',wrapper,program]).status,0);"#,
+    );
+    assert!(run.node_launches.is_empty());
+}

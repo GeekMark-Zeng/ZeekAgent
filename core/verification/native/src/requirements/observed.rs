@@ -2,7 +2,7 @@
 use super::{Entry, auxiliary, entry, implicit_source, instruction_text, requested};
 use crate::{
     ExecutionOutput, Facts, Issue, Kind, Plan, TestIndex, Viewport, benchmark_name,
-    command::{launch_reference, python_arguments},
+    command::{NodeRunner, launch_reference, node_launch_count, python_arguments},
     named_measurement,
     receipts::{Index, Proof},
 };
@@ -11,16 +11,8 @@ use std::{collections::BTreeSet, sync::LazyLock};
 
 fn requires_launch(plan: &Plan) -> bool {
     static CLI: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)(?:\bpython\s+)?(?:\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c)")
+        Regex::new(r"(?i)(?:\b(?:python|node(?:\.js)?)\s+)?(?:\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c)")
             .unwrap()
-    });
-    static PYTHON_CLI: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(concat!(
-            r"(?i)(?:\bpython(?:3(?:\.\d+)?)?[\s-]+(?:cli|command[ -]line)\b|",
-            r"python(?:3(?:\.\d+)?)?\s*\u547d\u4ee4\u884c|",
-            r"\b(?:cli|command[ -]line (?:tool|program|utility))\s+(?:(?:written|built) )?in python\b)"
-        ))
-        .unwrap()
     });
     static GRAPHICAL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
@@ -49,15 +41,17 @@ fn requires_launch(plan: &Plan) -> bool {
                 return false;
             }
             let text = instruction_text(&passage.text);
+            let runtime = super::Runtimes::requested(&passage.text);
             super::module_command(&passage.text)
-                || requested(&text, &PYTHON_CLI)
+                || runtime.node
+                || runtime.python
                 || (has_product_change && requested(&text, &CLI))
         })
 }
 
 impl Plan {
     /// An unknown or ambiguous program cannot satisfy a required launch.
-    /// A library or a browser, on its own, need not provide a Python CLI.
+    /// A library or a browser, on its own, need not provide a CLI.
     pub fn requires_cli_launch(&self) -> bool {
         self.cli_entry.is_some() || requires_launch(self)
     }
@@ -81,7 +75,7 @@ impl Plan {
         }
         let candidates = self.cli_sources();
         match entry(&self.original, candidates) {
-            Entry::Multiple => Some(Entry::Multiple),
+            assigned @ Entry::Multiple(_) => Some(assigned),
             // A conventional or explicit entry in the changed set should
             // already have been selected. Do not replace it by observation.
             Entry::Assigned(path)
@@ -127,9 +121,10 @@ impl Plan {
     pub fn observed_cli_entry(&self, facts: &Facts) -> Option<String> {
         let candidates = self.launch_candidates()?;
         let allowed = self.cli_sources();
-        let selected_path = match candidates {
-            Entry::Assigned(path) => Some(path),
-            _ => None,
+        let allowed_entry = |path: &str| match candidates {
+            Entry::Assigned(expected) => path == expected,
+            Entry::Multiple(runtimes) => runtimes.allows(path),
+            Entry::Excluded => false,
         };
         if !facts.unresolved_failures.is_empty() {
             return None;
@@ -158,13 +153,15 @@ impl Plan {
             if launch_refs.is_empty() {
                 continue;
             }
-            python_arguments(process)?;
+            if python_arguments(process).is_none() {
+                NodeRunner::parse(process)?;
+            }
             if candidates.len() == 16 || launch_refs.len() > 1024 {
                 return None;
             }
             bytes = bytes.checked_sub(stdout.len())?.checked_sub(stderr.len())?;
             let closed = self.launch_inputs(&process.input_paths)?;
-            for path in closed.files.keys().filter(|p| p.ends_with(".py")) {
+            for path in closed.files.keys().filter(|p| crate::suite_language(p)) {
                 bytes = bytes.checked_sub(facts.sources.get(path).map_or(0, String::len))?;
             }
             candidates.push((process, launch_refs));
@@ -219,11 +216,50 @@ impl Plan {
                 .filter(|path| {
                     allowed.contains(*path)
                         && self.readable.contains(*path)
-                        && selected_path.is_none_or(|expected| *path == expected)
+                        && allowed_entry(path)
                         && implicit_source(path)
                         && path.rsplit('/').next() != Some("__init__.py")
                 })
                 .collect::<Vec<_>>();
+            if NodeRunner::parse(process).is_some() {
+                let suites = tests
+                    .sources()
+                    .map(|(file, _)| file)
+                    .collect::<BTreeSet<_>>();
+                let mut total = 0;
+                let mut bound = BTreeSet::new();
+                for suite in suites {
+                    for &path in &products {
+                        remaining = remaining.checked_sub(1)?;
+                        let count = node_launch_count(process, suite, path);
+                        if count == 0 {
+                            continue;
+                        }
+                        if selected.is_some_and(|prior| prior != path) {
+                            return None;
+                        }
+                        selected = Some(path);
+                        total += count;
+                        bound.insert(suite);
+                    }
+                }
+                if total != references.len() {
+                    return None;
+                }
+                let checked = TestIndex::observe(process, &valid.inputs, facts, Some(selected?));
+                for (test, name) in checked.sources() {
+                    if checked.get(test, name)?.launches > 0 {
+                        bound.remove(test);
+                        developer_check |= process.actor == self.developer
+                            && !auxiliary(test)
+                            && !name.split('.').any(benchmark_name);
+                    }
+                }
+                if !bound.is_empty() {
+                    return None;
+                }
+                continue;
+            }
             let mut observed = Vec::new();
             for (test, name) in tests.sources() {
                 for &path in &products {

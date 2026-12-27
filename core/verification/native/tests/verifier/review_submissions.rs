@@ -9,7 +9,7 @@ fn two_checks() -> (Plan, Facts, Value) {
     probe.sequence += 1;
     probe.operation_id = "inspect".into();
     probe.process_id = "probe".into();
-    probe.arguments["argv"] = json!(["-B", "-c", "print('probe')"]);
+    probe.arguments["argv"] = json!(["-e", "console.log('probe')"]);
     probe.command_digest = digest(&probe.arguments);
     facts.authorized.insert(probe.operation_id.clone());
     facts

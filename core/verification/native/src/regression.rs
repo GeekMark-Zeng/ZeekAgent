@@ -31,6 +31,7 @@ pub(crate) fn test_source(path: &str) -> bool {
         .split('/')
         .any(|p| matches!(p, "test" | "tests" | "__tests__" | "spec" | "specs" | "e2e"))
         || name.starts_with("test_")
+        || crate::javascript::script(name) && name.starts_with("test-")
         || [".test.", ".spec.", "_test.", "_spec."]
             .iter()
             .any(|mark| name.contains(mark))

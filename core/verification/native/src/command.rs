@@ -113,6 +113,51 @@ pub struct LaunchBinding<'a> {
 }
 
 impl LaunchBinding<'_> {
+    fn node_ref(&self, stdout: &str, file: &str, entry: &str, ordinal: usize) -> String {
+        digest(&json!([
+            "node-suite-child/1",
+            self.run_id,
+            self.generation,
+            self.invocation_id,
+            self.process_id,
+            self.operation_id,
+            self.command_digest,
+            stdout,
+            file,
+            entry,
+            ordinal
+        ]))
+    }
+
+    /// A file-level witness comes from a completed direct child of a test
+    /// worker in the restricted job. Script text or output alone cannot add one.
+    pub fn node_references(
+        &self,
+        stdout: &[u8],
+        launches: &[(String, String)],
+    ) -> BTreeSet<String> {
+        if launches.is_empty() || launches.len() > 1024 || stdout.len() > 16 * 1024 * 1024 {
+            return BTreeSet::new();
+        }
+        let hash = crate::bytes_digest(stdout);
+        let mut counts = BTreeMap::new();
+        let mut refs = BTreeSet::new();
+        for (file, entry) in launches {
+            if !crate::path(file)
+                || !crate::path(entry)
+                || !crate::javascript::script(file)
+                || !crate::javascript::script(entry)
+                || file == entry
+            {
+                return BTreeSet::new();
+            }
+            let ordinal = counts.entry((file, entry)).or_insert(0usize);
+            *ordinal += 1;
+            refs.insert(self.node_ref(&hash, file, entry, *ordinal));
+        }
+        refs
+    }
+
     fn reference(&self, stderr: &str, method: &str, entry: &str, count: u8) -> String {
         digest(&json!([
             "unittest-child/1",
@@ -203,10 +248,14 @@ pub struct NamedTest {
 #[derive(Default)]
 pub struct TestIndex {
     names: BTreeMap<(String, String), Option<NamedTest>>,
+    node_checks: BTreeMap<(String, String), (bool, bool)>,
     unittest: bool,
 }
 
 impl TestIndex {
+    pub(crate) fn node_check(&self, path: &str, name: &str) -> Option<(bool, bool)> {
+        self.node_checks.get(&(path.into(), name.into())).copied()
+    }
     pub fn get(&self, path: &str, name: &str) -> Option<&NamedTest> {
         self.names
             .get(&(path.to_owned(), name.to_owned()))?
@@ -280,7 +329,7 @@ impl TestIndex {
             return result;
         }
         if python_arguments(record).is_none() {
-            result.observe_node(record, manifest, facts, stdout);
+            result.observe_node(record, manifest, facts, stdout, entry);
             return result;
         }
         result.unittest = true;
@@ -371,76 +420,206 @@ impl TestIndex {
         manifest: &Manifest,
         facts: &Facts,
         stdout: &str,
+        entry: Option<&str>,
     ) {
-        let args = &record.arguments;
-        let Some(binary) = args["program"]
-            .as_str()
-            .and_then(|s| s.rsplit(['\\', '/']).next())
-        else {
+        let Some(runner) = NodeRunner::parse(record) else {
             return;
         };
-        let Some(argv) = args["argv"].as_array() else {
+        let Some(names) = passed_node(stdout) else {
             return;
         };
-        if !matches!(binary, "node" | "node.exe")
-            || argv.first().is_none_or(|arg| arg != "--test")
-            || argv
-                .iter()
-                .skip(1)
-                .any(|arg| arg.as_str().is_none_or(|v| v.starts_with('-')))
-            || !args["command"].is_null()
-        {
+        if names.is_empty() {
             return;
         }
-        static TAP: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"^(ok|not ok) \d+ - (.+)$").unwrap());
-        static SPEC: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"^([\u2714\u2716]) (.+) \([0-9.]+ms\)$").unwrap());
-        let mut seen = BTreeSet::new();
-        for line in stdout.lines() {
-            let Some(caps) = TAP.captures(line).or_else(|| SPEC.captures(line)) else {
-                continue;
-            };
-            let name = &caps[2];
-            if name.len() > 2048 || name.contains(" # ") {
+        let mut limits = (4 * 1024 * 1024usize, 128usize);
+        let mut candidates = BTreeMap::new();
+        for (path, file) in &manifest.files {
+            if !runner.includes(path) {
                 continue;
             }
-            let mut matches = manifest.files.iter().filter(|(path, file)| {
-                if !(path.contains(".test.")
-                    || path.contains(".spec.")
-                    || path.starts_with("test/"))
-                {
-                    return false;
-                }
-                if argv.len() > 1 && !argv[1..].iter().any(|v| v.as_str() == Some(path)) {
-                    return false;
-                }
-                facts.sources.get(*path).is_some_and(|source| {
-                    file.matches(source.as_bytes())
-                        && ["test", "it"].iter().any(|prefix| {
-                            ["'", "\""]
-                                .iter()
-                                .any(|q| source.contains(&format!("{prefix}({q}{name}{q}")))
-                        })
-                })
-            });
-            let Some((path, _)) = matches.next() else {
-                continue;
+            let Some(text) = facts
+                .sources
+                .get(path)
+                .filter(|s| file.matches(s.as_bytes()))
+            else {
+                return;
             };
-            if matches.next().is_some() {
-                continue;
+            if limits.1 == 0 || text.len() > limits.0 {
+                return;
             }
-            let key = (path.to_owned(), name.to_owned());
-            let valid = seen.insert(name.to_owned()) && matches!(&caps[1], "ok" | "\u{2714}");
-            self.names.insert(
-                key,
-                valid.then_some(NamedTest {
-                    canonical: name.to_owned(),
-                    launches: 0,
-                }),
-            );
+            limits.0 -= text.len();
+            limits.1 -= 1;
+            let Some(suite) = crate::javascript::methods(text, path, &runner.cwd, entry) else {
+                return;
+            };
+            for (name, method) in suite {
+                if names.get(&name) != Some(&true) {
+                    continue;
+                }
+                candidates
+                    .entry(name)
+                    .and_modify(|slot| *slot = None)
+                    .or_insert_with(|| method.filter(|v| v.checked).map(|v| (path, v)));
+            }
+        }
+        let mut needed = BTreeMap::new();
+        for (path, method) in candidates.values().flatten() {
+            let (expected, methods) = needed.entry(*path).or_insert((0usize, 0usize));
+            *expected += usize::from(method.launches);
+            *methods += usize::from(method.launches > 0);
+        }
+        let observed = needed
+            .into_iter()
+            .map(|(path, (expected, methods))| {
+                let count = entry
+                    .filter(|key| manifest.files.contains_key(*key))
+                    .map_or(0, |key| node_launch_count(record, path, key));
+                (
+                    path,
+                    if count >= expected {
+                        2
+                    } else if methods == 1 {
+                        count as u8
+                    } else {
+                        0
+                    },
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        for (name, item) in candidates {
+            if let Some((path, method)) = item {
+                let launches = method.launches.min(observed[path]);
+                self.node_checks.insert(
+                    (path.clone(), name.clone()),
+                    (method.checked, method.transition),
+                );
+                self.names.insert(
+                    (path.clone(), name.clone()),
+                    Some(NamedTest {
+                        canonical: name,
+                        launches,
+                    }),
+                );
+            }
         }
     }
+}
+
+pub(crate) struct NodeRunner {
+    pub cwd: String,
+    files: BTreeSet<String>,
+}
+
+pub(crate) fn node_launch_count(record: &ProcessReceipt, file: &str, entry: &str) -> usize {
+    let ExecutionOutput::Command {
+        stdout_digest,
+        launch_refs,
+        ..
+    } = &record.output
+    else {
+        return 0;
+    };
+    let binding = LaunchBinding {
+        run_id: &record.scope.run_id,
+        generation: record.scope.generation,
+        invocation_id: &record.actor.invocation_id,
+        process_id: &record.process_id,
+        operation_id: &record.operation_id,
+        command_digest: &record.command_digest,
+    };
+    (1..=launch_refs.len())
+        .take_while(|&n| launch_refs.contains(&binding.node_ref(stdout_digest, file, entry, n)))
+        .count()
+}
+
+impl NodeRunner {
+    pub fn parse(record: &ProcessReceipt) -> Option<Self> {
+        let args = &record.arguments;
+        let program = args["program"].as_str()?.rsplit(['\\', '/']).next()?;
+        let argv = args["argv"].as_array()?;
+        if !matches!(program, "node" | "node.exe")
+            || argv.first()? != "--test"
+            || !args["command"].is_null()
+            || argv.len() > 256
+        {
+            return None;
+        }
+        let cwd = match args.get("cwd") {
+            None => String::new(),
+            Some(v) if v == "." => String::new(),
+            Some(v) => format!("{}/", normalized(v.as_str()?)?),
+        };
+        let mut files = BTreeSet::new();
+        for value in &argv[1..] {
+            let arg = value.as_str()?;
+            if matches!(arg, "--test-reporter=tap" | "--test-reporter=spec")
+                || arg
+                    .strip_prefix("--test-name-pattern=")
+                    .is_some_and(|v| !v.is_empty())
+            {
+                continue;
+            }
+            let name = normalized(arg)?;
+            if arg.starts_with('-')
+                || !crate::javascript::script(&name)
+                || !files.insert(format!("{cwd}{name}"))
+            {
+                return None;
+            }
+        }
+        Some(Self { cwd, files })
+    }
+    pub fn includes(&self, path: &str) -> bool {
+        if !self.files.is_empty() {
+            return self.files.contains(path);
+        }
+        let Some(name) = path.strip_prefix(&self.cwd) else {
+            return false;
+        };
+        if !crate::javascript::script(name) || name.split('/').any(|c| c == "node_modules") {
+            return false;
+        }
+        let file = name.rsplit('/').next().unwrap_or(name);
+        let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
+        stem == "test"
+            || stem.starts_with("test-")
+            || [".test", "-test", "_test", ".spec"]
+                .iter()
+                .any(|end| stem.ends_with(end))
+            || name.split('/').any(|c| c == "test")
+    }
+}
+
+fn normalized(raw: &str) -> Option<String> {
+    let normalized = raw.replace('\\', "/");
+    let value = normalized.strip_prefix("./").unwrap_or(&normalized);
+    crate::path(value).then(|| value.to_owned())
+}
+
+fn passed_node(stdout: &str) -> Option<BTreeMap<String, bool>> {
+    static TAP: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(ok|not ok) \d+ - (.+)$").unwrap());
+    static SPEC: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^([\u2714\u2716\ufe63]) (.+) \([0-9.]+ms\)$").unwrap());
+    let mut result = BTreeMap::new();
+    for line in stdout.lines() {
+        let (label, skipped) = line
+            .split_once(" # ")
+            .map_or((line, false), |(title, _)| (title, true));
+        let Some(caps) = TAP.captures(label).or_else(|| SPEC.captures(label)) else {
+            continue;
+        };
+        let name = &caps[2];
+        if result.len() > 4096 || name.len() > 2048 {
+            return None;
+        }
+        let valid = !skipped && matches!(&caps[1], "ok" | "\u{2714}");
+        result
+            .entry(name.to_owned())
+            .and_modify(|v| *v = false)
+            .or_insert(valid);
+    }
+    Some(result)
 }
 
 /// A dotted unittest name is insufficient when a package or compiled

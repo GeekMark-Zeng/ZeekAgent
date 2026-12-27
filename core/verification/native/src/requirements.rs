@@ -408,8 +408,36 @@ impl Requirements {
 
 enum Entry<'a> {
     Assigned(&'a str),
-    Multiple,
+    Multiple(Runtimes),
     Excluded,
+}
+
+#[derive(Clone, Copy)]
+struct Runtimes {
+    node: bool,
+    python: bool,
+}
+
+impl Runtimes {
+    fn requested(text: &str) -> Self {
+        fn cli(runtime: &str) -> Regex {
+            Regex::new(&format!(concat!(
+                r"(?i)(?:\b{0}[\s-]+(?:cli|command[ -]line)\b|",
+                r"{0}\s*\u547d\u4ee4\u884c|",
+                r"\b(?:cli|command[ -]line (?:tool|program|utility))\s+(?:(?:written|built) )?in {0}\b)"
+            ),runtime)).unwrap()
+        }
+        static NODE: LazyLock<Regex> = LazyLock::new(|| cli(r"node(?:\.js)?"));
+        static PYTHON: LazyLock<Regex> = LazyLock::new(|| cli(r"python(?:3(?:\.\d+)?)?"));
+        Self {
+            node: requested(text, &NODE),
+            python: requested(text, &PYTHON),
+        }
+    }
+
+    fn allows(self, path: &str) -> bool {
+        (!self.node || crate::javascript::script(path)) && (!self.python || path.ends_with(".py"))
+    }
 }
 
 fn module_command(text: &str) -> bool {
@@ -441,11 +469,20 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
         .unwrap()
     });
     static CLI: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)(?:\bpython\s+)?(?:\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165)")
+        Regex::new(r"(?i)(?:\b(?:python|node(?:\.js)?)\s+)?(?:\b(?:cli|command[ -]line)\b|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165)")
             .unwrap()
     });
-    static PYTHON: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)\.py(?:$|[^a-z0-9_])").unwrap());
+    static SCRIPT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)\.(?:py|[cm]?js)(?:$|[^a-z0-9_])").unwrap());
+    let mut runtimes = Runtimes {
+        node: false,
+        python: false,
+    };
+    for text in original.values() {
+        let runtime = Runtimes::requested(text);
+        runtimes.node |= runtime.node;
+        runtimes.python |= runtime.python;
+    }
     // A specified entry may predate the current edits. Its presence in
     // the authorized snapshot and launch records is checked separately.
     let Some(entries) = original
@@ -472,6 +509,7 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
         if matching.next().is_none()
             && crate::path(entry)
             && product_source(entry)
+            && runtimes.allows(entry)
             && entry.rsplit('/').next() != Some("__init__.py")
         {
             return Entry::Assigned(entry);
@@ -482,7 +520,19 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
         || !original
             .values()
             .any(|text| requested(&instruction_text(text), &CLI))
-        || original.values().any(|text| PYTHON.is_match(text))
+        || original.values().any(|text| {
+            SCRIPT.find_iter(text).any(|m| {
+                let word = text[..m.start()]
+                    .rsplit(char::is_whitespace)
+                    .next()
+                    .unwrap_or("");
+                !word.eq_ignore_ascii_case("node")
+                    || !m
+                        .as_str()
+                        .get(..3)
+                        .is_some_and(|s| s.eq_ignore_ascii_case(".js"))
+            })
+        })
     {
         return Entry::Excluded;
     }
@@ -493,6 +543,7 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
         .collect::<Vec<_>>();
     // An initializer identifies a package boundary but is not an entry point.
     if let [entry] = candidates.as_slice()
+        && runtimes.allows(entry)
         && entry.rsplit('/').next() != Some("__init__.py")
     {
         return Entry::Assigned(entry);
@@ -504,12 +555,13 @@ fn entry<'a>(original: &'a BTreeMap<String, String>, changed: &'a BTreeSet<Strin
         .filter(|path| path.rsplit('/').next() == Some("__main__.py"));
     let Some(main) = mains.next() else {
         return if candidates.len() > 1 {
-            Entry::Multiple
+            Entry::Multiple(runtimes)
         } else {
             Entry::Excluded
         };
     };
-    if mains.next().is_none()
+    if runtimes.allows(main)
+        && mains.next().is_none()
         && let Some(root) = main.strip_suffix("__main__.py")
         && candidates.iter().all(|path| path.starts_with(root))
     {
@@ -532,7 +584,12 @@ fn web_source(path: &str) -> bool {
 // nominate an entry or make a test count as a launch.
 fn auxiliary(path: &str) -> bool {
     path.split('/').any(|part| {
-        let stem = part.strip_suffix(".py").unwrap_or(part).replace('-', "_");
+        let stem = if crate::javascript::script(part) {
+            part.rsplit_once('.').map_or(part, |(s, _)| s)
+        } else {
+            part.strip_suffix(".py").unwrap_or(part)
+        };
+        let stem = stem.replace('-', "_");
         part.starts_with('.')
             || crate::benchmark_name(&stem)
             || stem.split('_').any(|word| {
@@ -549,7 +606,7 @@ fn implicit_source(path: &str) -> bool {
 }
 
 fn product_source(path: &str) -> bool {
-    path.ends_with(".py") && !crate::regression::test_source(path)
+    crate::suite_language(path) && !crate::regression::test_source(path)
 }
 
 fn requests_ui(text: &str, named: Option<&str>) -> bool {
@@ -600,17 +657,29 @@ fn named_entries(text: &str) -> impl Iterator<Item = Option<&str>> {
             r"\s+(?:(?:in|named|called)\s+)?|",
             r"\u547d\u4ee4\u884c(?:\u7a0b\u5e8f|\u5de5\u5177|\u811a\u672c)?",
             r"(?:\s*(?:\u547d\u540d\u4e3a|\u540d\u4e3a|\u5165\u53e3\u4e3a)\s*|\s+))",
-            r#"[\x60'"\u201c\u300c]?((?:[\p{Han}a-z0-9_-]+/)*[\p{Han}a-z0-9_-]+\.py)"#
+            r#"[\x60'"\u201c\u300c]?((?:[\p{Han}a-z0-9_-]+/)*[\p{Han}a-z0-9_-]+\.(?:py|[cm]?js))"#
         ))
         .unwrap()
     });
     static CONTINUED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\w./\\-]").unwrap());
-    NAMED.captures_iter(text).map(|found| {
-        let name = found.get(1)?;
-        let rest = &text[name.end()..];
-        let terminator = rest
-            .strip_prefix('.')
-            .is_some_and(|tail| tail.chars().next().is_none_or(char::is_whitespace));
-        (terminator || !CONTINUED.is_match(rest)).then_some(name.as_str())
-    })
+    NAMED
+        .captures_iter(text)
+        .filter(|found| {
+            let Some(name) = found.get(1) else {
+                return true;
+            };
+            !(name.as_str().eq_ignore_ascii_case("node.js")
+                && text[..name.start()]
+                    .split_whitespace()
+                    .next_back()
+                    .is_some_and(|word| word.eq_ignore_ascii_case("in")))
+        })
+        .map(|found| {
+            let name = found.get(1)?;
+            let rest = &text[name.end()..];
+            let terminator = rest
+                .strip_prefix('.')
+                .is_some_and(|tail| tail.chars().next().is_none_or(char::is_whitespace));
+            (terminator || !CONTINUED.is_match(rest)).then_some(name.as_str())
+        })
 }

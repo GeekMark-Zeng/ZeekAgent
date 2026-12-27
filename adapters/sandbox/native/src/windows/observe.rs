@@ -14,6 +14,7 @@ pub(super) struct Captured {
     pub stderr: Vec<u8>,
     pub owned_processes: u32,
     pub launches: Vec<(String, usize, usize)>,
+    pub node_launches: Vec<(String, String)>,
 }
 
 enum Flow {
@@ -126,7 +127,8 @@ fn capture(
         stdout,
         stderr,
         owned_processes: total,
-        launches,
+        launches: launches.intervals,
+        node_launches: launches.node,
     })
 }
 

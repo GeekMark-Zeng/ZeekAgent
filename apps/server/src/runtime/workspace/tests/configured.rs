@@ -11,8 +11,8 @@ fn policy() -> Value {
     json!({"automatic":false,"enabled":true,"max_repairs":0,"checks":[{
         "name":"syntax","stage":"lint","instructions":"Validate the JSON document.",
         "executor":"command","enabled":true,"required":true,"requires_process":true,
-        "paths":["*.txt"],"command":{"program":"python","input_paths":["guide.txt"],
-             "argv":["-B","-m","json.tool","guide.txt"]}
+        "paths":["*.txt"],"command":{"program":"node","input_paths":["validate.mjs","guide.txt"],
+             "argv":["validate.mjs","guide.txt"]}
     }]})
 }
 
@@ -22,12 +22,13 @@ async fn trial(
     settings: Value,
     check: impl AsyncFnOnce(&Runs, Arc<Lease>, &str) -> Result<()>,
 ) {
-    crate::review::tests::workspace_policy(
+    crate::review::tests::workspace_policy_with_files(
         "workspace_full",
         "standard",
         false,
         REQUEST,
         (strategy, Some(settings)),
+        &[("validate.mjs","import {readFileSync} from 'node:fs'; JSON.parse(readFileSync(process.argv[2], 'utf8'));")],
         async |fixture, owner, actor| {
             let (engine, _controls) = super::readiness::host(fixture.store.clone())?;
             let action = ToolCall {

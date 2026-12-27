@@ -475,6 +475,7 @@ impl PreparedCommand {
         let backend = &self.workspace.backend;
         let _scratch;
         let _policy;
+        let mut node_option = None;
         let process = if host {
             let (process, scratch) = host::launch(backend, image, &self.scope, &self.line)?;
             _scratch = scratch;
@@ -482,6 +483,7 @@ impl PreparedCommand {
         } else {
             _policy =
                 policy::PolicyFile::create(backend, image, &self.scope, &self.request, &self.line)?;
+            node_option = _policy.node_option.clone();
             policy::launch(backend, &_policy.filename)?
         };
         let binding = grant.binding();
@@ -513,8 +515,10 @@ impl PreparedCommand {
                 launch::Monitor::attach(
                     &process,
                     &self.scope.workspace.path,
+                    &self.scope.cwd.path,
                     &image.binary.path,
                     &self.request.arguments,
+                    node_option,
                 )
             });
         let result = observe::resume(
@@ -541,6 +545,7 @@ impl PreparedCommand {
             stdout: result.stdout,
             stderr: result.stderr,
             launches: result.launches,
+            node_launches: result.node_launches,
         })
     }
 }
