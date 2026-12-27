@@ -4,7 +4,7 @@ function run(binary, args) {
   return ["run", "--quiet", "--locked", "-p", binary, "--bin", binary, "--", ...args];
 }
 
-function profile(args, root) {
+function profile(args, root, env) {
   const result = [];
   let explicit = false;
   for (let n = 0; n < args.length; n++) {
@@ -22,12 +22,14 @@ function profile(args, root) {
     throw new Error("Read-only inspection requires an explicit candidate --data-dir.");
   }
   if (!explicit && !args.includes("--surface")) {
-    result.push("--data-dir", resolve(root, ".dev/core-service/local"));
+    const configured = env.ZEEK_DATA_DIR;
+    if (configured != null && !configured.trim()) throw new Error("Expected a non-empty ZEEK_DATA_DIR.");
+    result.push("--data-dir", resolve(root, configured ?? ".dev/core-service/local"));
   }
   return result;
 }
 
-export function nativeCommand(task, args, root) {
+export function nativeCommand(task, args, root, env = process.env) {
   switch (task) {
     case "setup":
       return ["build", "--locked", "--workspace", "--bins", ...args];
@@ -38,9 +40,9 @@ export function nativeCommand(task, args, root) {
       if (!/^--(?:host|port|allowed-origin|data-dir|review-sha256|surface)(?:=|$)/.test(args[0])) {
         return run("zeekagent", args);
       }
-      return run("zeekagent-server", profile(args, root));
+      return run("zeekagent-server", profile(args, root, env));
     case "serve":
-      return run("zeekagent-server", profile(args, root));
+      return run("zeekagent-server", profile(args, root, env));
     default:
       throw new Error("Expected setup, serve, cli or test.");
   }

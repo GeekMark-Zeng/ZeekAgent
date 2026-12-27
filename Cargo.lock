@@ -2640,6 +2640,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "streaming-iterator"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b2231b7c3057d5e4ad0156fb3dc807d900806020c5ffa3ee6ff2c8c76fb8520"
+
+[[package]]
 name = "string_cache"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2946,6 +2952,34 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "tree-sitter"
+version = "0.27.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8221f172d73e6d0f86fda99359d832340b3d96fa9e7a16893dd3dba485621efc"
+dependencies = [
+ "cc",
+ "regex",
+ "streaming-iterator",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-javascript"
+version = "0.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68204f2abc0627a90bdf06e605f5c470aa26fdcb2081ea553a04bdad756693f5"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-language"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
 
 [[package]]
 name = "try-lock"
@@ -3480,6 +3514,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+ "zeekagent-containers",
  "zeekagent-models",
 ]
 
@@ -3616,6 +3651,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeekagent-eval"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "windows-sys 0.61.2",
+ "zeekagent-sandbox",
+ "zeekagent-security",
+]
+
+[[package]]
 name = "zeekagent-history"
 version = "0.1.0"
 dependencies = [
@@ -3677,7 +3722,10 @@ dependencies = [
 name = "zeekagent-migrate"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "clap",
+ "flate2",
+ "fs2",
  "hex",
  "rusqlite",
  "serde",
@@ -3686,9 +3734,16 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "unicode-casefold",
+ "unicode-normalization",
+ "url",
  "uuid",
+ "winapi-util",
+ "windows-sys 0.61.2",
+ "zeekagent-domain",
  "zeekagent-history",
  "zeekagent-storage",
+ "zeekagent-verification",
 ]
 
 [[package]]
@@ -3914,6 +3969,8 @@ dependencies = [
 name = "zeekagent-supervisor"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tempfile",
@@ -3953,6 +4010,8 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror",
  "time",
+ "tree-sitter",
+ "tree-sitter-javascript",
  "zeekagent-domain",
 ]
 

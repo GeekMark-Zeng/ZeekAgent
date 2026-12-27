@@ -30,6 +30,7 @@ members = [
     "core/tools",
     "core/verification/native",
     "core/workflows/native",
+    "evals/native",
     "harnesses/minimal/native",
     "harnesses/standard/native",
     "tooling/migration/native",

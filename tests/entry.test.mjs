@@ -26,21 +26,34 @@ test("CoreService entry preserves invalid command failures from any directory", 
   assert.match(result.stderr, /Expected setup/);
 });
 
-test("the cross-platform architecture gate runs native, fixture and regression checks", () => {
+test("the architecture gate checks native dependencies, the published service surface and regressions", () => {
   const { scripts } = manifest("package.json");
-  for (const key of ["check:architecture", "fixtures:architecture", "test:entry"]) {
+  for (const key of ["check:architecture", "check:contracts", "test:entry"]) {
     assert.ok(scripts[key], key);
     assert.ok(scripts["ci:architecture"]?.split(" && ").includes("npm run " + key), key);
   }
   assert.match(scripts["test:entry"], /tests\/rust-architecture\.test\.mjs/);
+  assert.match(scripts["check:contracts"], /tooling\/development\/service-inventory\.mjs/);
+  assert.equal(Object.keys(scripts).some(key => key.startsWith("fixtures:")), false);
 });
 
 test("standalone development resolves an explicit profile exactly once from the repository root", async () => {
   const { nativeCommand } = await import("../tooling/development/core-command.mjs");
-  const argv = nativeCommand("serve", ["--port", "8767", "--data-dir", "my data"], root);
+  const argv = nativeCommand("serve", ["--port", "8767", "--data-dir", "my data"], root, { ZEEK_DATA_DIR: "unused" });
   assert.deepEqual(argv.slice(argv.indexOf("--") + 1), [
     "--port", "8767", "--data-dir", resolve(root, "my data"),
   ]);
+});
+
+test("a configured server profile takes priority over the development fallback", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  const argv = nativeCommand("serve", [], root, { ZEEK_DATA_DIR: "isolated data" });
+  assert.deepEqual(argv.slice(argv.indexOf("--") + 1), ["--data-dir", resolve(root, "isolated data")]);
+});
+
+test("a blank configured profile cannot silently open another database", async () => {
+  const { nativeCommand } = await import("../tooling/development/core-command.mjs");
+  assert.throws(() => nativeCommand("serve", [], root, { ZEEK_DATA_DIR: " " }), /non-empty/);
 });
 
 test("a server flag cannot be mistaken for the offline maintenance entry", async () => {
@@ -65,5 +78,6 @@ test("a focused Rust test request stays limited to the requested package", async
 
 test("a review can never implicitly select the standalone development profile", async () => {
   const { nativeCommand } = await import("../tooling/development/core-command.mjs");
-  assert.throws(() => nativeCommand("serve", ["--review-sha256", "a".repeat(64)], root), /explicit/);
+  assert.throws(() => nativeCommand("serve", ["--review-sha256", "a".repeat(64)], root,
+    { ZEEK_DATA_DIR: "working" }), /explicit/);
 });

@@ -1,18 +1,7 @@
-# Python bytecode and virtual environments
-__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-__pypackages__/
-
 # Packaging and build outputs
 /target/
 /build/
 dist/
-.eggs/
-*.egg-info/
-*.egg
 
 # JavaScript dependencies and package-manager caches
 node_modules/
@@ -23,12 +12,6 @@ node_modules/
 .npm-cache/
 
 # Test, coverage, and analysis output
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.hypothesis/
-.tox/
-.nox/
 .coverage
 .coverage.*
 htmlcov/
@@ -70,11 +53,15 @@ Desktop.ini
 !**/.vscode/tasks.json
 !**/.vscode/launch.json
 
-# Keep uv.lock, shared .zeek configuration, and project documents trackable.
+# Keep shared .zeek configuration and project documents trackable.
 
 /dist-desktop/
 /desktop-resources/
 .validation/
 
 .tools/
-.uv-cache/
+
+# Local environments that predate a change of working tree.
+/.venv/
+/.uv-cache/
+__pycache__/

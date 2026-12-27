@@ -1,3 +1,0 @@
-include build_backend.py
-include tooling/python_layout.py
-recursive-include resources/vendor *
