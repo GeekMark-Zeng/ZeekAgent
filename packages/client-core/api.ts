@@ -607,6 +607,11 @@ export class CoreApi {
         this.set("getHyperNotificationPreferences", {}, result);
       else this.refresh("getHyperNotificationPreferences");
       this.refresh("listHyperNotifications", { reminderCounts: true });
+      if (typeof record(options.body).progress_in_conversation === "boolean" &&
+        result.progress_in_conversation !== observed.progress_in_conversation) {
+        this.refresh("listHyperConversations");
+        this.refresh("getHyperConversation");
+      }
     } else if (operation === "markHyperNotificationRead") {
       this.refresh("listHyperNotifications", { objective_id: text(record(response.data).objective_id) });
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");

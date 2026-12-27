@@ -2,6 +2,9 @@
 //! revision cannot acknowledge a later issue on the same subject.
 use super::*;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn publish(
     db: &Connection,
     req: &Call,
@@ -46,9 +49,24 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let pending = flag(req, "pending_only")?;
     let previews = flag(req, "include_stage_previews")?;
     let results = flag(req, "include_execution_summaries")?;
+    let only_counts = query(req, "limit") == Some("0");
+    let include_reminders = flag(req, "include_reminder_count")?;
+    let (stages, progress): (bool, bool) = if include_reminders {
+        db.prepare_cached(
+            "SELECT coalesce(json_extract(preferences,'$.stage_badge'),1),
+                    coalesce(json_extract(preferences,'$.progress_in_conversation'),1)
+               FROM zeek_hyper_config WHERE id=1",
+        )?
+        .query_row([], |r| Ok((r.get(0)?, r.get(1)?)))?
+    } else {
+        (true, true)
+    };
     let mut stmt=db.prepare_cached(
         "SELECT n.id,n.objective_id,g.title,n.purpose,n.subject_id,n.state,n.semantic_revision,n.read_revision,
-         n.published_at,n.sources_json,n.extras_json,g.review_required FROM zeek_hyper_notifications n
+         n.published_at,n.sources_json,n.extras_json,g.review_required,
+         CASE WHEN NOT ?4 AND n.purpose='stage' THEN
+             coalesce(json_extract(n.sources_json,'$[0].kind')='workspace_report',0) ELSE 0 END
+         FROM zeek_hyper_notifications n
          JOIN zeek_hyper_objectives g ON g.id=n.objective_id
          JOIN zeek_hyper_conversations c ON c.id=g.conversation_id
          WHERE c.deleted_at IS NULL AND (?1 IS NULL OR n.objective_id=?1) AND (?2 IS NULL OR g.conversation_id=?2)
@@ -57,16 +75,16 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let mut rows = stmt.query(params![
         query(req, "objective_id"),
         query(req, "conversation_id"),
-        results
+        results,
+        progress
     ])?;
     let (mut unread_count, mut reminders) = (0u64, 0u64);
     let mut items = Vec::new();
     while let Some(row) = rows.next()? {
+        let purpose: String = row.get(3)?;
         let state: String = if row.get::<_, bool>(11)?
-            && matches!(
-                row.get::<_, String>(3)?.as_str(),
-                "execution_summary" | "milestone"
-            ) {
+            && matches!(purpose.as_str(), "execution_summary" | "milestone")
+        {
             "review_required".into()
         } else {
             row.get(5)?
@@ -75,8 +93,9 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
         let new = version > seen && !matches!(state.as_str(), "resolved" | "unavailable");
         let open = matches!(state.as_str(), "pending" | "review_required");
         unread_count += u64::from(new);
-        reminders += u64::from(open || new);
-        if (unread && !new) || (pending && !open) {
+        let muted = !stages && matches!(purpose.as_str(), "stage" | "milestone");
+        reminders += u64::from(new && !muted && !row.get::<_, bool>(12)?);
+        if only_counts || (unread && !new) || (pending && !open) {
             continue;
         }
         let sources: Vec<Value> = if matches!(state.as_str(), "unavailable" | "review_required") {
@@ -86,7 +105,7 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
         };
         let extras: Value = serde_json::from_str(&row.get::<_, String>(10)?)?;
         let mut item = json!({"id":row.get::<_,String>(0)?,"objective_id":row.get::<_,String>(1)?,
-            "objective_title":row.get::<_,String>(2)?,"purpose":row.get::<_,String>(3)?,
+            "objective_title":row.get::<_,String>(2)?,"purpose":purpose,
             "subject_id":row.get::<_,String>(4)?,"state":state,"semantic_revision":version,"read_revision":seen,
             "published_at":row.get::<_,String>(8)?,"source_count":sources.len(),"source":sources.first()});
         if previews {
@@ -107,7 +126,7 @@ fn list(db: &Connection, req: &Call) -> Result<Reply> {
         visible_summaries(db, &mut data)?;
     }
     data["unread_count"] = json!(unread_count);
-    if flag(req, "include_reminder_count")? {
+    if include_reminders {
         data["reminder_count"] = json!(reminders);
     }
     if flag(req, "include_event_position")? {
@@ -174,13 +193,36 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
     Ok(ok(page(db, req, members)?))
 }
 
-pub(super) fn mark_seen(db: &Connection, chat: &str, goal: Option<&str>, upto: i64) -> Result<()> {
-    db.execute(
-        "UPDATE zeek_hyper_notifications AS n SET read_revision=semantic_revision
-         WHERE objective_id IS ?1 AND read_revision<semantic_revision
+pub(super) fn mark_seen(
+    db: &Connection,
+    req: &Call,
+    chat: &str,
+    goal: &str,
+    upto: i64,
+) -> Result<()> {
+    // A read receipt may consume many notifications of one objective. Use one
+    // changed notification to invalidate the objective and the global badge.
+    let changed: Option<(String, i64)> = db
+        .prepare_cached(
+            "UPDATE zeek_hyper_notifications AS n SET read_revision=semantic_revision
+         WHERE objective_id=?1 AND read_revision<semantic_revision
          AND EXISTS(SELECT 1 FROM zeek_hyper_activity a WHERE a.conversation_id=?2
-           AND a.objective_id IS ?1 AND a.ordinal<=?3 AND a.message_id=n.id AND a.revision=n.semantic_revision)",
-        params![goal,chat,upto])?;
+           AND a.objective_id=?1 AND a.seen=1 AND a.ordinal<=?3
+           AND a.message_id=n.id AND a.revision=n.semantic_revision)
+         RETURNING id,semantic_revision",
+        )?
+        .query_row(params![goal, chat, upto], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    if let Some((id, revision)) = changed {
+        event(
+            db,
+            req,
+            "hyper.notification.changed",
+            json!({
+                "database_epoch":req.epoch,"objective_id":goal,"notification_id":id,"semantic_revision":revision
+            }),
+        )?;
+    }
     Ok(())
 }
 

@@ -161,9 +161,41 @@ pub fn submit(
     Ok(reference(&report))
 }
 
+/// A live preview is scoped to the active execution. The report journal still
+/// holds completed, superseded and decision records for the task history.
+fn latest_progress(db: &Connection, req: &Call) -> Result<Reply> {
+    let goal = path(req, "objective_id")?;
+    let row: Option<String> = db.prepare_cached(
+        "SELECT p.detail_json FROM zeek_hyper_objectives g
+         JOIN zeek_hyper_work_items t ON t.objective_id=g.id AND t.management_state='managed'
+            AND t.intent<>'stopped'
+         JOIN zeek_workspaces w ON w.id=t.workspace_id AND w.archived_at IS NULL AND w.deleted_at IS NULL
+            AND w.location_epoch=json_extract(t.detail_json,'$.location_epoch')
+         JOIN zeek_sessions s ON s.id=t.session_id AND s.workspace_id=w.id
+            AND s.deleted_at IS NULL AND s.archived_at IS NULL
+         JOIN zeek_runs r ON r.id=t.run_id AND r.session_id=s.id
+            AND r.status IN ('running','waiting_input','waiting_approval','paused')
+            AND json_extract(r.snapshot_json,'$.execution_limit.work_item_id')=t.id
+            AND json_extract(r.snapshot_json,'$.development_id')=t.development_id
+         JOIN zeek_hyper_workspace_reports p ON p.work_item_id=t.id AND p.objective_id=g.id
+            AND p.run_id=r.id AND p.generation=r.generation AND p.kind='progress'
+         WHERE g.id=?1 AND g.closure='open' AND g.intent<>'stopped' AND g.review_required=0
+         ORDER BY p.ordinal DESC LIMIT 1",
+    )?.query_row([goal], |r| r.get(0)).optional()?;
+    let preview = if let Some(raw) = row {
+        let report: Value = serde_json::from_str(&raw)?;
+        let mut preview = reference(&report);
+        preview["excerpt"] = json!(compact(field(&report, "summary")?, 180));
+        preview["created_at"] = report["created_at"].clone();
+        preview
+    } else {
+        Value::Null
+    };
+    Ok(ok(json!({"objective_id":goal,"report":preview})))
+}
+
 pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
     let detail = req.operation == "listHyperTaskReports";
-    let summary = req.operation == "getHyperLatestProgressReport";
     let workspace = req.parameter("workspace_id");
     let task = req.parameter("task_id").or_else(|| query(req, "task_id"));
     let goal = req
@@ -171,6 +203,9 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
         .or_else(|| query(req, "objective_id"));
     if let Some(key) = goal {
         visible(db, key)?;
+    }
+    if req.operation == "getHyperLatestProgressReport" {
+        return latest_progress(db, req);
     }
     if req.operation == "listHyperDeliveryOutcomes" {
         let raw: String = db
@@ -211,12 +246,6 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
     let mut data = Vec::new();
     while let Some(row) = rows.next()? {
         let report: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
-        if summary {
-            let mut preview = reference(&report);
-            preview["excerpt"] = json!(compact(field(&report, "summary")?, 180));
-            preview["created_at"] = report["created_at"].clone();
-            return Ok(ok(json!({"objective_id":goal,"report":preview})));
-        }
         if detail {
             data.push(report);
         } else {
@@ -243,9 +272,6 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
             item["occurred_at"] = report["created_at"].clone();
             data.push(item);
         }
-    }
-    if summary {
-        return Ok(ok(json!({"objective_id":goal,"report":null})));
     }
     Ok(ok(page(db, req, data)?))
 }

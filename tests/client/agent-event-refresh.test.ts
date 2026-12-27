@@ -6,6 +6,31 @@ import { CoreApi } from "../../packages/client-core/api";
 import type { ServiceEvent } from "../../packages/client-sdk/protocol";
 afterEach(() => vi.useRealTimers());
 
+it("refreshes conversation markers for native progress preferences without reloading dispatch or history", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
+  api.watch("getHyperNotificationPreferences");
+  api.watch("listHyperNotifications", { query: { limit: 0, include_reminder_count: true } });
+  api.watch("listHyperConversations", { query: { include_activity: true } });
+  api.watch("getHyperConversation", { path: { conversation_id: "stock" }, query: { include_activity: true } });
+  api.watch("listHyperConversationTurns", { path: { conversation_id: "stock" } });
+  api.watch("listHyperTasks", { query: { objective_id: "stock" } });
+  api.watch("getHyperAgent");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  const resource = { resource_kind: "hyper_notification_preferences", resource_id: "hyperagent" };
+  queue.accept(event("configuration.changed", { ...resource, version: 2, progress_visibility_changed: true }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op]) => op).sort()).toEqual([
+    "getHyperConversation", "getHyperNotificationPreferences", "listHyperConversations", "listHyperNotifications",
+  ]);
+  read.mockClear();
+  queue.accept(event("configuration.changed", { ...resource, version: 3, progress_visibility_changed: false }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op]) => op).sort()).toEqual(["getHyperNotificationPreferences", "listHyperNotifications"]);
+  queue.dispose();
+});
+
 it("propagates reminder settings across clients without reloading read history or another objective's preview", () => {
   vi.useFakeTimers();
   const api = new CoreApi((...args) => sendServiceRequest(...args));

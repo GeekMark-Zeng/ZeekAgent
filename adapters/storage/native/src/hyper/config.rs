@@ -258,6 +258,7 @@ fn preferences(db: &Connection, req: &Call) -> Result<Reply> {
         version(req, v)?;
         v += 1;
         doc["version"] = json!(v);
+        let previous_visibility = doc["progress_in_conversation"].as_bool();
         for key in ["stage_badge", "progress_in_conversation"] {
             if let Some(flag) = req.body[key].as_bool() {
                 doc[key] = json!(flag);
@@ -270,8 +271,10 @@ fn preferences(db: &Connection, req: &Call) -> Result<Reply> {
         event(
             db,
             req,
-            "hyper.dispatch.changed",
-            json!({"preferences_revision":v}),
+            "configuration.changed",
+            json!({"resource_kind":"hyper_notification_preferences","resource_id":"hyperagent",
+                "version":v,"config_digest":crate::conversations::digest(&doc)?,
+                "progress_visibility_changed":previous_visibility != doc["progress_in_conversation"].as_bool()}),
         )?;
     }
     doc["database_epoch"] = json!(req.epoch);

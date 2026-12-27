@@ -216,7 +216,8 @@ export class EventRefresh {
       this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
     }
     const attemptUpdates = event.payload.kind === "model" ? modelAttempts[event.type] : undefined;
-    if ((event.type === "hyper.objective.changed" && typeof event.payload.plan_available === "boolean") ||
+    if ((reminders && event.payload.progress_visibility_changed === true) ||
+      (event.type === "hyper.objective.changed" && typeof event.payload.plan_available === "boolean") ||
       (event.type === "hyper.task.changed" && event.payload.conversation_message === true)) {
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
       this.pending.set("getHyperConversation", { operation: "getHyperConversation" });

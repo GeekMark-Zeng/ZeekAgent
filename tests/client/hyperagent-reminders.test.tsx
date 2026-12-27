@@ -189,6 +189,17 @@ it("renders visible reminder labels in the selected language as well as the acce
   ).toBeTruthy();
 });
 
+it("refreshes conversation markers after a local visibility edit even before the event arrives", async () => {
+  const { api } = clientContext();
+  api.watch("listHyperConversations", { query: { include_activity: true } });
+  api.watch("getHyperConversation", { path: { conversation_id: "stock" }, query: { include_activity: true } });
+  api.set("getHyperNotificationPreferences", {}, defaults);
+  bridge.request.mockResolvedValue(ok({ ...defaults, version: 2, progress_in_conversation: true }));
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  await api.mutate("updateHyperNotificationPreferences", { body: { progress_in_conversation: true } });
+  expect(read.mock.calls.map(([op]) => op).sort()).toEqual(["getHyperConversation", "listHyperConversations"]);
+});
+
 it("changes only the selected user reminder setting and leaves critical and read state alone", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

@@ -33,6 +33,18 @@ pub(super) fn activity(
     Ok(())
 }
 
+// Use one predicate for the visible marker, its acknowledgement boundary and
+// the rows it consumes. A hidden progress update remains a durable unread fact.
+macro_rules! visible_activity {
+    () => {
+        "(coalesce((SELECT json_extract(preferences,'$.progress_in_conversation')
+                    FROM zeek_hyper_config WHERE id=1),1)
+         OR NOT EXISTS(SELECT 1 FROM zeek_hyper_notifications n
+              WHERE n.id=a.message_id AND n.objective_id=a.objective_id
+                AND n.purpose='stage' AND json_extract(n.sources_json,'$[0].kind')='workspace_report'))"
+    };
+}
+
 pub(super) fn current(db: &Connection, id: &str, active: bool) -> Result<Value> {
     let mut doc = db
         .prepare_cached(
@@ -51,11 +63,11 @@ pub(super) fn current(db: &Connection, id: &str, active: bool) -> Result<Value> 
         .optional()?
         .ok_or_else(Error::missing)?;
     if active {
-        let list=db.prepare_cached(
+        let list=db.prepare_cached(concat!(
             "SELECT token,objective_id,message_id,revision,changed_at FROM zeek_hyper_activity WHERE ordinal IN
-                (SELECT max(ordinal) FROM zeek_hyper_activity WHERE conversation_id=? AND seen=0 GROUP BY objective_id)
-             ORDER BY ordinal DESC"
-        )?.query_map([id],|r|Ok(json!({"token":r.get::<_,String>(0)?,"objective_id":r.get::<_,Option<String>>(1)?,
+                (SELECT max(ordinal) FROM zeek_hyper_activity a WHERE conversation_id=? AND seen=0 AND ",
+             visible_activity!(), " GROUP BY objective_id) ORDER BY ordinal DESC"
+        ))?.query_map([id],|r|Ok(json!({"token":r.get::<_,String>(0)?,"objective_id":r.get::<_,Option<String>>(1)?,
             "message_id":r.get::<_,String>(2)?,"revision":r.get::<_,i64>(3)?,"changed_at":r.get::<_,String>(4)?})))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         doc["unread"] = Value::Array(list);
@@ -353,20 +365,29 @@ pub(super) fn handle(db: &Connection, req: &Call) -> Result<Reply> {
             let goal = req.body["objective_id"].as_str();
             let token = field(&req.body, "token")?;
             let upto: i64 = db
-                .prepare_cached(
-                    "SELECT ordinal FROM zeek_hyper_activity
-                 WHERE token=? AND conversation_id=? AND objective_id IS ?",
-                )?
+                .prepare_cached(concat!(
+                    "SELECT CASE WHEN a.seen=0 AND ", visible_activity!(), " THEN ordinal ELSE 0 END
+                     FROM zeek_hyper_activity a WHERE token=? AND conversation_id=? AND objective_id IS ?"
+                ))?
                 .query_row(params![token, chat, goal], |r| r.get(0))
                 .optional()?
                 .ok_or_else(Error::missing)?;
+            if upto == 0 {
+                // A different client consumed this receipt or muted the progress report.
+                return Ok(Reply::empty(204));
+            }
             let n = db.execute(
-                "UPDATE zeek_hyper_activity SET seen=1 WHERE conversation_id=?
-                AND objective_id IS ? AND seen=0 AND ordinal<=?",
+                concat!(
+                    "UPDATE zeek_hyper_activity AS a SET seen=1 WHERE conversation_id=?
+                    AND objective_id IS ? AND seen=0 AND ordinal<=? AND ",
+                    visible_activity!()
+                ),
                 params![chat, goal, upto],
             )?;
             if n > 0 {
-                notices::mark_seen(db, chat, goal, upto)?;
+                if let Some(goal) = goal {
+                    notices::mark_seen(db, req, chat, goal, upto)?;
+                }
                 event(
                     db,
                     req,
