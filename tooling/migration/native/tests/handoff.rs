@@ -1,4 +1,5 @@
-//! Cross-runtime tests must use the locked legacy framework, never a hand-built graph.
+//! Rehydrate sanitized captures of the original application in private
+//! directories and require the public offline exporter to preserve every boundary.
 use serde_json::Value;
 use std::{
     fs,
@@ -26,24 +27,24 @@ impl Case {
             .ancestors()
             .nth(3)
             .unwrap();
-        let python = if cfg!(windows) {
-            ".venv/Scripts/python.exe"
-        } else {
-            ".venv/bin/python"
-        };
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("original");
-        let status = Command::new(repo.join(python))
+        let status = Command::new("node")
             .current_dir(repo)
-            .args(["-I", "-B", "tests/compatibility/rust_history/profile.py"])
+            .args([
+                "--experimental-sqlite",
+                "tests/compatibility/rust_history/fixture.mjs",
+            ])
             .arg(&source)
             .arg(state)
-            .status()
+            .arg(env!("CARGO_BIN_EXE_zeekagent-migrate"))
+            .output()
             .unwrap();
-        assert!(status.success());
-        Self::fixture(dir, source)
-    }
-    fn fixture(dir: tempfile::TempDir, source: PathBuf) -> Self {
+        assert!(
+            status.status.success(),
+            "fixture {state}: {}",
+            String::from_utf8_lossy(&status.stderr)
+        );
         Self {
             package: source.join("package"),
             digest: fs::read_to_string(source.join("transfer.sha256")).unwrap(),
@@ -58,17 +59,9 @@ impl Case {
 
     /// Bind the old writer's actual profile, never the export staging area.
     fn prepare_cutover(&self, review: &str) -> zeekagent_storage::Result<Value> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .unwrap();
         let original = self.source.join("profile");
         let backup = self.source.join("stopped.db");
-        let previous = if cfg!(windows) {
-            root.join(".venv/Scripts/python.exe")
-        } else {
-            root.join(".venv/bin/python").canonicalize().unwrap()
-        };
+        let previous = self.source.join("prior-writer.exe");
         history::cutover::prepare(history::cutover::Request {
             source: &original,
             target: &self.target,
@@ -246,27 +239,8 @@ async fn a_finished_profile_starts_only_after_the_matching_review() {
 
 #[tokio::test]
 async fn every_supported_revision_imports_with_its_original_memory_and_graph() {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .unwrap();
-    let python = if cfg!(windows) {
-        ".venv/Scripts/python.exe"
-    } else {
-        ".venv/bin/python"
-    };
-    let dir = tempfile::tempdir().unwrap();
-    let ok = Command::new(repo.join(python))
-        .current_dir(repo)
-        .args(["-I", "-B", "tests/compatibility/rust_history/profile.py"])
-        .arg(dir.path())
-        .arg("--all-revisions")
-        .status()
-        .unwrap();
-    assert!(ok.success());
     for rev in 10..=26 {
-        let root = dir.path().join(rev.to_string());
-        let case = Case::fixture(tempfile::tempdir_in(&root).unwrap(), root);
+        let case = Case::boundary(&format!("layout-{rev}"));
         let summary = history::import(&case.package, &case.target, &case.digest)
             .unwrap_or_else(|e| panic!("current-{rev}: {e:?}"));
         let report = &summary["review"];
@@ -667,6 +641,50 @@ mod providers;
 
 #[path = "handoff/replay.rs"]
 mod replay;
+
+#[tokio::test]
+async fn preserved_business_edits_and_original_review_open_on_historical_layouts() {
+    for n in [10, 24, 26] {
+        let case = Case::boundary(&format!("business-{n}"));
+        let report = case.import();
+        assert_eq!(report["review"]["source_revision"], format!("current-{n}"));
+        assert_eq!(report["review"]["blockers"], serde_json::json!([]));
+        let handbook = case.source.join("project/guide.md");
+        fs::write(&handbook, "Independent later change.").unwrap();
+        let view =
+            history::Inspection::open(&case.target, report["review_sha256"].as_str().unwrap())
+                .unwrap();
+        let sessions = read(&view, zeekagent_storage::Call::new("listSessions")).await;
+        let session = sessions["items"][0]["id"].as_str().unwrap();
+        let rows = read(&view, ask("listCheckpoints", session, "session_id")).await;
+        assert!(rows["items"].as_array().unwrap().len() > 1);
+        let run = rows["items"][0]["source_run_id"].as_str().unwrap();
+        let snapshot = read(&view, ask("getRunSnapshot", run, "run_id")).await;
+        let phase = snapshot["run"]["phases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["phase"] == "verify")
+            .unwrap();
+        assert_eq!(
+            phase["details"]["reports"]["acceptance"]["report"]["status"],
+            "passed"
+        );
+        let mut diff = ask("getRunChangeDiff", run, "run_id");
+        diff.query.insert("path".into(), "guide.md".into());
+        let result = read(&view, diff).await;
+        assert!(
+            result["diff"]
+                .as_str()
+                .unwrap()
+                .ends_with("-Inventory label: saffron\n+Inventory label: indigo\n")
+        );
+        assert_eq!(
+            fs::read_to_string(&handbook).unwrap(),
+            "Independent later change."
+        );
+    }
+}
 
 #[tokio::test]
 async fn offline_review_opens_the_same_change_set_page_as_the_service_without_creating_a_worker() {

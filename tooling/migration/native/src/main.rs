@@ -15,6 +15,7 @@ use thiserror::Error;
 use zeekagent_history::{History, Manifest};
 use zeekagent_storage::history;
 use zeekagent_storage::history::cutover;
+mod export;
 mod views;
 
 #[derive(clap::Args)]
@@ -74,6 +75,15 @@ impl Protection {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Seal a separate stopped database copy and allowlisted assets for offline import.
+    Export {
+        #[arg(long)]
+        stopped_copy: PathBuf,
+        #[arg(long)]
+        assets: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Archive one unreferenced legacy availability probe. Never resolves or retries the request.
     ArchiveProbe {
         #[arg(long)]
@@ -312,6 +322,12 @@ fn stage(name: &'static str) -> impl FnOnce(zeekagent_storage::Error) -> Error {
 
 fn execute(command: Command) -> Result<Value, Error> {
     match command {
+        Command::Export {
+            stopped_copy,
+            assets,
+            output,
+        } => export::publish(&stopped_copy, &assets, &output)
+            .map_err(|reason| Error::Stage(json!({"stage":"export","check":reason.code()}))),
         Command::ArchiveProbe {
             target,
             review_sha256,

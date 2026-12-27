@@ -4,23 +4,28 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
-[features]
-legacy-fixtures = []
-
-[[test]]
-name = "handoff"
-required-features = ["legacy-fixtures"]
-
 [dependencies]
+base64.workspace = true
 clap.workspace = true
+flate2 = "1"
+fs2 = "0.4"
 hex.workspace = true
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["limits"] }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+unicode-casefold = "0.2"
+unicode-normalization = "0.1"
+url.workspace = true
 uuid.workspace = true
+zeekagent-domain.workspace = true
 zeekagent-history = { path = "../../../adapters/storage/history-rs" }
 zeekagent-storage.workspace = true
+zeekagent-verification.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

@@ -37,6 +37,13 @@ pub use resources::{
     use_skill, verify_selection,
 };
 pub(crate) use yaml::{encode as encode_yaml, parse as decode_yaml};
+
+/// Parse one inert, bounded document with the same rules as native profile
+/// admission. The offline exporter must never expand aliases or execute tags.
+pub fn parse_document(bytes: &[u8]) -> Result<serde_json::Value> {
+    yaml::parse(bytes)
+}
+
 pub const SCHEMA: &str = concat!(
     include_str!("schema.sql"),
     "\n",

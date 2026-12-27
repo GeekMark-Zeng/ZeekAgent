@@ -1,6 +1,7 @@
-//! Explicit cross-runtime acceptance. Only the fixture generator uses Python.
+//! An interrupted synthetic current-26 run, with its original 19 checkpoints,
+//! 82 pending writes and an already admitted user answer.
 
-use std::{fs, path::Path, process::Command, sync::OnceLock};
+use std::{io::Read, sync::OnceLock};
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -18,27 +19,12 @@ struct Case {
 fn fixture() -> &'static Case {
     static CAPTURE: OnceLock<Case> = OnceLock::new();
     CAPTURE.get_or_init(|| {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
+        let manifest = serde_json::from_slice(include_bytes!("checkpoints.json")).unwrap();
+        let mut bytes = Vec::new();
+        flate2::read::GzDecoder::new(&include_bytes!("checkpoints.ndjson.gz")[..])
+            .take(1024 * 1024)
+            .read_to_end(&mut bytes)
             .unwrap();
-        let python = if cfg!(windows) {
-            ".venv/Scripts/python.exe"
-        } else {
-            ".venv/bin/python"
-        };
-        let temp = tempfile::tempdir().unwrap();
-        let src = temp.path().join("src");
-        let command = Command::new(repo.join(python))
-            .current_dir(repo)
-            .args(["-I", "-B", "tests/compatibility/rust_history/current26.py"])
-            .arg(&src)
-            .status()
-            .expect("prepare the project's locked Python environment first");
-        assert!(command.success());
-        let manifest =
-            serde_json::from_slice(&fs::read(src.join("manifest.json")).unwrap()).unwrap();
-        let bytes = fs::read(src.join("records.ndjson")).unwrap();
         let record: Value =
             serde_json::from_slice(bytes.split(|b| *b == b'\n').next().unwrap()).unwrap();
         let run = record["snapshot"]["id"].as_str().unwrap().to_owned();
@@ -46,8 +32,6 @@ fn fixture() -> &'static Case {
             .as_str()
             .unwrap()
             .to_owned();
-        // The candidate must not depend on live source files or the framework once imported.
-        temp.close().unwrap();
         Case {
             manifest,
             bytes,

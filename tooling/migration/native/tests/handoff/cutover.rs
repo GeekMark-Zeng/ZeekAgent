@@ -39,10 +39,6 @@ impl Exercise {
     }
     fn with_source(state: &str, studio: Option<(&str, &str)>) -> Self {
         let mut case = Case::boundary(state);
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .unwrap();
         let mut source = case.source.join("profile");
         if let Some((name, target)) = studio {
             let studio_root = case.source.join(name);
@@ -51,11 +47,7 @@ impl Exercise {
             case.target = case.source.join(target);
         }
         let backup = case.source.join("cold.db");
-        let legacy = if cfg!(windows) {
-            root.join(".venv/Scripts/python.exe")
-        } else {
-            root.join(".venv/bin/python").canonicalize().unwrap()
-        };
+        let legacy = case.source.join("prior-writer.exe");
         let program = std::env::current_exe().unwrap();
         let review = case.import()["review_sha256"].as_str().unwrap().to_owned();
         Self {
@@ -96,22 +88,26 @@ impl Exercise {
         );
     }
     fn old(&self, state: &str) {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
+        if state == "blocked" {
+            let marker: Value = serde_json::from_slice(&fs::read(self.marker()).unwrap()).unwrap();
+            assert_eq!(marker["guard"], "zeekagent.retired-writer.v1");
+            assert!(marker.get("schema_version").is_none());
+            assert_eq!(marker["binding_sha256"].as_str().unwrap().len(), 64);
+        } else {
+            assert_eq!(state, "open");
+            assert!(!self.marker().try_exists().unwrap());
+            let db = rusqlite::Connection::open_with_flags(
+                self.source.join("zeek.db"),
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
             .unwrap();
-        let child = Command::new(&self.legacy)
-            .current_dir(root)
-            .args([
-                "-I",
-                "-B",
-                "tests/compatibility/rust_history/legacy_owner.py",
-            ])
-            .arg(&self.source)
-            .arg(state)
-            .status()
-            .unwrap();
-        assert!(child.success());
+            assert!(
+                db.prepare("SELECT 1 FROM zeek_runs")
+                    .unwrap()
+                    .exists([])
+                    .unwrap()
+            );
+        }
     }
     fn marker(&self) -> PathBuf {
         self.source.join("restore.pending.json")

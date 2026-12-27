@@ -1,6 +1,6 @@
 //! Import the data-only legacy handoff into a separate recovery database.
 //!
-//! No Python callbacks, deserialization constructors, credentials, tool executors,
+//! No executable callbacks, deserialization constructors, credentials, tool executors,
 //! network clients or outbound queues are part of this crate.
 #![forbid(unsafe_code)]
 
