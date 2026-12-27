@@ -521,6 +521,37 @@ async fn an_unattributed_midstream_write_is_never_attributed_to_the_agent() {
 }
 
 #[tokio::test]
+async fn a_discontinuous_historical_delivery_needs_matching_settled_endpoints() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        change(svc, &lease, "one", b"original\n", b"first\nsecond\n").await?;
+        let mut file = query(svc, &lease, "getRunChanges", &[]).await?["files"][0].take();
+        file["continuous"] = json!(false);
+        file["line_stats_unavailable"] = json!("intervening_changes");
+        for key in ["added_lines", "deleted_lines", "before_artifact_id", "after_artifact_id"] {
+            file.as_object_mut().unwrap().remove(key);
+        }
+        let id = lease.run_id.clone();
+        svc.write(move |db,_| {
+            let phase = json!({"phase":"response","status":"completed","iteration":1,"generation":1,
+                "details":{"delivery":{"final_message_id":"archived","files":[file]}}});
+            db.execute("UPDATE zeek_runs SET snapshot_json=json_set(snapshot_json,'$.phases',json(?)) WHERE id=?",
+                [json!([phase]).to_string(),id])?;
+            Ok(())
+        }).await?;
+        let options = &[("delivery_message_id", "archived")];
+        let matched = diff(svc, &lease, options).await?;
+        assert_eq!(matched["added_lines"], 2, "{matched}");
+        assert_eq!(matched["deleted_lines"], 1);
+        change(svc, &lease, "two", b"first\nsecond\n", b"different\n").await?;
+        let stale = diff(svc, &lease, options).await?;
+        assert_eq!(stale["omitted_reason"], "intervening_changes");
+        assert_eq!(stale["diff"], "");
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
 async fn a_delivery_keeps_its_exact_message_and_files_across_later_writes() {
     setup(async |svc| {
         let lease = activate(svc).await?;

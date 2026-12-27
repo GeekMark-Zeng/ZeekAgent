@@ -18,6 +18,8 @@ reviewed: 2026-12-27
 
 **Trace one change.** Click a file under a checkpoint to open that version of the diff. Switch between unified and side-by-side views, step between changes or expand folded lines. The checkpoint shortcut returns to the corresponding timeline entry. Checkpoints without changed files stay out of the file picker.
 
+**Read the line counts**　If the task created a three-line note, its delivery shows `+3 −0`. Editing the note later does not change that result. The [delivery reader](../../adapters/storage/native/src/execution/changes/delivery.rs) uses the recorded file versions. A dash means the count is unavailable, for example because a snapshot is missing, the content is binary or the comparison exceeds the size limit. It does not mean zero changes.
+
 When switching from edited files or all changes to a checkpoint, Studio keeps the selected file if present. If the preview omits it, Studio checks the full list before falling back to the first file.
 
 ### Continue, replay or fork?

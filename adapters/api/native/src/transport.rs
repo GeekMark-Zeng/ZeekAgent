@@ -415,11 +415,10 @@ async fn invoke(
             .await?;
         app.store.write(move |db| service.apply(db, &call)).await
     } else {
-        app.store
-            .read(move |db| {
-                super::prepare(db, &mut call, &profile)?;
-                service.apply(db, &call)
-            })
-            .await
+        zeekagent_storage::execution::read_with_delivery(&app.store, call, move |db, request| {
+            super::prepare(db, request, &profile)?;
+            service.apply(db, request)
+        })
+        .await
     }
 }

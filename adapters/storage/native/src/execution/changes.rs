@@ -1,6 +1,8 @@
 //! Review only immutable execution records. File I/O and comparisons run
 //! outside the database transaction, with visibility checked again before
 //! returning any result. A page never silently changes its source.
+pub(super) mod delivery;
+
 use std::{path::Path, sync::Arc};
 
 use rusqlite::Connection;
@@ -159,26 +161,60 @@ struct Access {
     objects: Vec<Object>,
 }
 
+type StatInput = std::result::Result<Pair, &'static str>;
+
 impl Access {
     fn include(&mut self, pair: &Pair) {
         self.objects
             .extend([&pair.0, &pair.1].into_iter().flatten().cloned());
     }
 
+    fn stats(&mut self, db: &Connection, file: &Value) -> StatInput {
+        let pair = endpoints(db, &self.run, &self.session, file)?;
+        if pair.size() > MAX_BYTES {
+            return Err("size_limit");
+        }
+        self.include(&pair);
+        Ok(pair)
+    }
+
+    fn check(self, db: &Connection) -> Result<()> {
+        visible_run(db, &self.run)?;
+        require_session(db, &self.session, false)?;
+        for object in self.objects {
+            let now = authorized(db, &self.session, &self.run, &object.id)?;
+            if object.hash != now.hash || object.size != now.size {
+                return Err(conflict());
+            }
+        }
+        Ok(())
+    }
+
     async fn verify(self, store: &ReadView) -> Result<()> {
-        store
-            .read(move |db| {
-                visible_run(db, &self.run)?;
-                require_session(db, &self.session, false)?;
-                for object in self.objects {
-                    let now = authorized(db, &self.session, &self.run, &object.id)?;
-                    if object.hash != now.hash || object.size != now.size {
-                        return Err(conflict());
-                    }
-                }
-                Ok(())
-            })
-            .await
+        store.read(move |db| self.check(db)).await
+    }
+}
+
+fn add_stats(file: &mut Value, input: StatInput, docs: &comparison::ChangeDocuments, root: &Path) {
+    let result = input.and_then(|pair| {
+        let before = pair.0.as_ref().map_or("", |v| v.hash.as_str());
+        let after = pair.1.as_ref().map_or("", |v| v.hash.as_str());
+        docs.stats(format!("{before}:{after}"), || pair.load(root))
+    });
+    let Some(fields) = file.as_object_mut() else {
+        return;
+    };
+    match result {
+        Ok((added, deleted)) => {
+            fields.remove("line_stats_unavailable");
+            fields.insert("added_lines".into(), json!(added));
+            fields.insert("deleted_lines".into(), json!(deleted));
+        }
+        Err(reason) => {
+            fields.remove("added_lines");
+            fields.remove("deleted_lines");
+            fields.insert("line_stats_unavailable".into(), json!(reason));
+        }
     }
 }
 
@@ -218,20 +254,7 @@ async fn overview(store: &ReadView, req: Arc<Call>) -> Result<Value> {
                 let next = (end < files.len()).then_some(end);
                 files.truncate(end);
                 files.drain(..offset.min(end));
-                let mut inputs = vec![];
-                for file in files {
-                    let pair = endpoints(db, &access.run, &access.session, file).and_then(|p| {
-                        if p.size() > MAX_BYTES {
-                            Err("size_limit")
-                        } else {
-                            Ok(p)
-                        }
-                    });
-                    if let Ok(pair) = &pair {
-                        access.include(pair);
-                    }
-                    inputs.push(pair);
-                }
+                let inputs: Vec<_> = files.iter().map(|file| access.stats(db, file)).collect();
                 data["next_offset"] = json!(next);
                 Ok(Some((data, inputs, access)))
             }
@@ -246,14 +269,7 @@ async fn overview(store: &ReadView, req: Arc<Call>) -> Result<Value> {
             .as_array_mut()
             .ok_or_else(Error::unavailable)?;
         for (file, pair) in files.iter_mut().zip(inputs) {
-            let key = format!("{}:{}", file["before_hash"], file["after_hash"]);
-            match pair.and_then(|src| docs.stats(key, || src.load(&root))) {
-                Ok((added, deleted)) => {
-                    file["added_lines"] = json!(added);
-                    file["deleted_lines"] = json!(deleted);
-                }
-                Err(reason) => file["line_stats_unavailable"] = json!(reason),
-            }
+            add_stats(file, pair, docs, &root);
         }
         Ok(data)
     })
@@ -281,7 +297,9 @@ fn delivered(run: &Run, id: &str, path: &str) -> Option<Value> {
 
 fn locate(db: &Connection, req: &Call, run: &Run, path: &str) -> Result<Value> {
     if let Some(id) = requested(req, "delivery_message_id") {
-        return delivered(run, id, path).ok_or_else(Error::missing);
+        let mut file = delivered(run, id, path).ok_or_else(Error::missing)?;
+        delivery::reconcile(db, &run.id, &mut file, &mut None)?;
+        return Ok(file);
     }
     let files = if let Some(id) = requested(req, "checkpoint_id") {
         let saved = checkpoints::by_id(db, run, id)?;

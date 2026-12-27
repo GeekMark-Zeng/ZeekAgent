@@ -327,14 +327,14 @@ impl Inspection {
             return execution::inspect_changes(&self.view, request).await;
         }
         let limits = self.limits.clone();
-        self.view
-            .read(move |db| match request.operation.as_str() {
-                op if CONVERSATIONS.contains(&op) => conversations::handle(db, &request),
+        execution::inspect_with_delivery(&self.view, request, move |db, request| {
+            match request.operation.as_str() {
+                op if CONVERSATIONS.contains(&op) => conversations::handle(db, request),
                 op if EXECUTION.contains(&op) || op == "listRunArtifacts" => {
-                    execution::handle(db, &request)
+                    execution::handle(db, request)
                 }
-                op if COORDINATION.contains(&op) => crate::hyper::handle(db, &request, &limits),
-                "getHyperAgent" => crate::hyper::inspect_state(db, &request, &limits),
+                op if COORDINATION.contains(&op) => crate::hyper::handle(db, request, &limits),
+                "getHyperAgent" => crate::hyper::inspect_state(db, request, &limits),
                 "getRun" => {
                     let id = request
                         .parameter("run_id")
@@ -349,7 +349,8 @@ impl Inspection {
                     "permission_denied",
                     "Only retained history is available during review.",
                 )),
-            })
-            .await
+            }
+        })
+        .await
     }
 }
