@@ -129,7 +129,7 @@ fn plugin(root: &Path, name: &str, python: bool) {
     .unwrap();
     fs::write(
         root.join("server.py"),
-        "raise RuntimeError('Never execute at installation')\n",
+        "Not executable. Installation must treat the entry as opaque bytes.\n",
     )
     .unwrap();
     fs::write(
@@ -393,13 +393,16 @@ async fn reviewed_python_template_uses_a_private_empty_environment_without_runni
             .join("resources/vendor/mxc/win32-x86_64/wxc-exec.exe")
             .canonicalize()
             .unwrap();
-        let config = fs::read_to_string(repo.join(".venv/pyvenv.cfg")).unwrap();
-        let home = std::path::PathBuf::from(
-            config
-                .lines()
-                .find_map(|l| l.strip_prefix("home = "))
-                .unwrap(),
-        );
+        let home = [
+            "C:/Python314",
+            "C:/Python313",
+            "C:/Python312",
+            "C:/Python311",
+        ]
+        .into_iter()
+        .map(std::path::PathBuf::from)
+        .find(|p| p.join("python.exe").is_file())
+        .expect("This integration check requires the external plugin toolchain.");
         let sandbox = Sandbox::probe(
             &broker,
             [Toolchain {
@@ -432,6 +435,28 @@ async fn reviewed_python_template_uses_a_private_empty_environment_without_runni
         Ok(())
     })
     .await
+}
+
+#[tokio::test]
+async fn only_unpinned_empty_plugin_environments_can_use_the_installed_minor_release() {
+    isolated(async |store, root| {
+        for (name,requirements,pinned) in [
+            ("empty",json!({}),false),
+            ("explicit",json!({"python":"3.12"}),true),
+            ("locked",json!({"packages":[{"name":"example","version":"1.0.0","sha256":["a".repeat(64)]}]}),true),
+        ] {
+            let dir=root.join(name);
+            plugin(&dir,name,true);
+            let file=dir.join("plugin.json");
+            let mut manifest:Value=serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+            manifest["requirements"]=requirements;
+            fs::write(file,manifest.to_string()).unwrap();
+            let reviewed=plan(store,&dir,"plugin",name,false).await?;
+            let first=reviewed["dependencies"][0].as_str().unwrap();
+            assert_eq!(first.starts_with("Python 3.12 "),pinned,"{name}: {first}");
+        }
+        Ok(())
+    }).await
 }
 
 #[tokio::test]

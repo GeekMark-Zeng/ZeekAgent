@@ -134,6 +134,7 @@ pub(super) async fn prepare_environment(
             .iter()
             .map(manifest::Requirement::line)
             .collect::<Vec<_>>();
+        let unpinned = policy.unpinned_empty();
         let deadline = limits.install_timeout_seconds;
         let stop = cancel.clone();
         tokio::task::spawn_blocking(move || {
@@ -141,9 +142,12 @@ pub(super) async fn prepare_environment(
                 .parent("environments/.index", true)?
                 .ok_or_else(conflict)?;
             let root = path.parent().ok_or_else(conflict)?;
-            let python = sandbox
-                .prepare_plugin_environment(root, &id, &lines, deadline, || stop.cancelled())
-                .map_err(|_| dependency())?;
+            let python = if unpinned {
+                sandbox.prepare_empty_plugin_environment(root, &id, deadline, || stop.cancelled())
+            } else {
+                sandbox.prepare_plugin_environment(root, &id, &lines, deadline, || stop.cancelled())
+            }
+            .map_err(|_| dependency())?;
             let mut verified = Scope {
                 id: None,
                 root: root.join(&id),

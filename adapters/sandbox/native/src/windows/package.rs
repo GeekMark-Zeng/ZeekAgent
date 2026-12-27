@@ -161,6 +161,30 @@ impl Sandbox {
         seconds: u64,
         stop: impl Fn() -> bool,
     ) -> Result<PathBuf> {
+        self.plugin_environment(root, id, Some(locked), seconds, stop)
+    }
+
+    /// No dependency installation is admitted through this entry. The
+    /// reviewed package requested no interpreter pin and no packages.
+    pub fn prepare_empty_plugin_environment(
+        &self,
+        root: &Path,
+        id: &str,
+        seconds: u64,
+        stop: impl Fn() -> bool,
+    ) -> Result<PathBuf> {
+        self.plugin_environment(root, id, None, seconds, stop)
+    }
+
+    fn plugin_environment(
+        &self,
+        root: &Path,
+        id: &str,
+        requirements: Option<&[String]>,
+        seconds: u64,
+        stop: impl Fn() -> bool,
+    ) -> Result<PathBuf> {
+        let locked = requirements.unwrap_or_default();
         if !id
             .strip_prefix("environment_")
             .is_some_and(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -186,7 +210,18 @@ impl Sandbox {
             false,
         )?;
         let version = host.run(&["-I", "-B", "--version"], 4096, &stop)?;
-        if !version.starts_with(b"Python 3.12.") {
+        let supported = match requirements {
+            Some(_) => version.starts_with(b"Python 3.12."),
+            None => [
+                b"Python 3.11.",
+                b"Python 3.12.",
+                b"Python 3.13.",
+                b"Python 3.14.",
+            ]
+            .iter()
+            .any(|prefix| version.starts_with(prefix.as_slice())),
+        };
+        if !supported {
             return Err(Error::Unsupported);
         }
         // Reserving the directory prevents an unrelated pre-existing

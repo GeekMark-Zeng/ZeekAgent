@@ -35,15 +35,23 @@ struct Components {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Requirements {
-    #[serde(default = "python")]
-    python: String,
+    #[serde(
+        default,
+        deserialize_with = "version",
+        skip_serializing_if = "Option::is_none"
+    )]
+    python: Option<String>,
     #[serde(default)]
     pub packages: Vec<Requirement>,
     #[serde(default = "registry")]
     pub index_url: String,
 }
-fn python() -> String {
-    "3.12".into()
+// An absent minor is different from an explicitly supplied null or from a
+// previously approved (and serialized) requirement for a particular minor.
+fn version<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    String::deserialize(input).map(Some)
 }
 fn registry() -> String {
     "https://pypi.org/simple".into()
@@ -51,7 +59,7 @@ fn registry() -> String {
 impl Default for Requirements {
     fn default() -> Self {
         Self {
-            python: python(),
+            python: None,
             packages: vec![],
             index_url: registry(),
         }
@@ -139,9 +147,16 @@ fn package_version(version: &str) -> bool {
 }
 
 impl Requirements {
+    pub fn unpinned_empty(&self) -> bool {
+        self.python.is_none() && self.packages.is_empty()
+    }
+
     fn validate(&self) -> Result<()> {
         let registry = url::Url::parse(&self.index_url).map_err(|_| malformed())?;
-        if self.python != "3.12"
+        if self
+            .python
+            .as_deref()
+            .is_some_and(|version| version != "3.12")
             || registry.scheme() != "https"
             || registry.host().is_none()
             || !registry.username().is_empty()
@@ -198,7 +213,11 @@ impl Package {
     pub fn dependencies(&self) -> Vec<String> {
         let mut lines = vec![];
         if self.python() {
-            lines.push("Python 3.12 in a dedicated dependency environment".into());
+            lines.push(if self.requirements.unpinned_empty() {
+                "Installed Python 3.11-3.14 in a dedicated environment without packages".into()
+            } else {
+                "Python 3.12 in a dedicated dependency environment".into()
+            });
         }
         if !self.requirements.packages.is_empty() {
             lines.push(format!("Package index: {}", self.requirements.index_url));
