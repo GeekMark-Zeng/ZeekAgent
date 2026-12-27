@@ -113,6 +113,27 @@ async fn request(
     }
 }
 
+pub(super) fn conversation_reason(error: &RequestError) -> &'static str {
+    if error.outcome == Outcome::Unknown {
+        return "operation_result_unknown";
+    }
+    match error.reason {
+        Failure::SchemaRejected => "model_schema_rejected",
+        Failure::ParameterRejected => "model_parameter_rejected",
+        Failure::Http(401) => "model_authentication_failed",
+        Failure::Http(403) => "model_permission_denied",
+        Failure::Http(404) => "model_not_found",
+        Failure::Http(429) => "model_rate_limited",
+        Failure::Http(400..=499) => "model_request_rejected",
+        Failure::Http(500..=599) => "model_service_unavailable",
+        Failure::Timeout => "model_timeout",
+        Failure::Network | Failure::DiscoveryConnection => "model_connection_failed",
+        Failure::Config(_) => "model_not_configured",
+        Failure::Protocol(_) | Failure::InvalidResponse => "model_response_invalid",
+        _ => "model_failed",
+    }
+}
+
 pub(super) fn message(error: &RequestError) -> &'static str {
     match error.reason {
         _ if error.outcome == Outcome::Unknown => {
@@ -124,6 +145,9 @@ pub(super) fn message(error: &RequestError) -> &'static str {
         Failure::DiscoveryConnection => {
             "Could not connect to the model provider. Check the endpoint and network settings."
         }
+        Failure::SchemaRejected => "The provider rejected the requested response format.",
+        Failure::ParameterRejected => "The provider rejected an output or reasoning option.",
+        Failure::Http(400 | 422) => "The provider rejected the request parameters.",
         Failure::Http(401 | 403) => "The provider rejected this credential or model permission.",
         Failure::Http(429) => "The provider is rate limiting this request.",
         Failure::Http(404) => "The configured endpoint or model was not found.",

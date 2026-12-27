@@ -124,7 +124,10 @@ it("previews the selected checkpoint against its source run without undeclared b
             expires_at: new Date(Date.now() + 60000).toISOString(),
             comparison_kind: "run_baseline",
             changed_paths: ["current.ts"],
-            side_effects: [],
+            side_effects: [
+              { id: "model", normalized_action: { tool: "model_request" }, status: "succeeded" },
+              { id: "command", normalized_action: { tool: "run_command" }, status: "succeeded" },
+            ],
             warnings: ["Review external effects."],
           },
   }));
@@ -177,6 +180,8 @@ it("previews the selected checkpoint against its source run without undeclared b
   expect(validateBody("previewResume", body)).toEqual([]);
   expect(context.openAction).not.toHaveBeenCalled();
   expect(screen.getByText("Review external effects.")).toBeTruthy();
+  expect(screen.getByText(t("Model request") + " · " + t("succeeded"))).toBeTruthy();
+  expect(screen.getByText(t("Run command") + " · " + t("succeeded"))).toBeTruthy();
   fireEvent.click(
     screen.getByText(
       t("{count} paths differ from the baseline").replace("{count}", "1"),

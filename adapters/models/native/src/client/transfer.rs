@@ -176,6 +176,70 @@ fn http_error(response: &reqwest::Response, request_id: Option<String>) -> Reque
     }
 }
 
+// Diagnostics are advisory. Preserve the confirmed rejection even if the
+// response body is malformed, oversized, slow, or cancelled. Never propagate
+// a provider message, request excerpt, or arbitrary parameter name.
+async fn rejection_category(mut response: reqwest::Response) -> Option<Failure> {
+    let media = response
+        .headers()
+        .get("content-type")?
+        .to_str()
+        .ok()?
+        .split(';')
+        .next()?
+        .trim();
+    if !media.eq_ignore_ascii_case("application/json")
+        && !media.eq_ignore_ascii_case("application/problem+json")
+    {
+        return None;
+    }
+    const LIMIT: usize = 16 * 1024;
+    if response.content_length().is_some_and(|n| n > LIMIT as u64) {
+        return None;
+    }
+    let mut body = Vec::new();
+    while let Some(part) = response.chunk().await.ok()? {
+        if part.len() > LIMIT - body.len() {
+            return None;
+        }
+        body.extend_from_slice(&part);
+    }
+    let value: serde_json::Value = serde_json::from_slice(&body).ok()?;
+    let error = value.get("error")?;
+    let field = error
+        .get("param")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    let code = error
+        .get("code")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    if matches!(
+        code,
+        "invalid_json_schema" | "invalid_function_parameters" | "invalid_response_format"
+    ) || matches!(field, "response_format" | "text.format")
+        || field.starts_with("response_format.")
+        || field.starts_with("text.format.")
+        || field.starts_with("tools[") && field.ends_with(".parameters")
+    {
+        Some(Failure::SchemaRejected)
+    } else if matches!(
+        field,
+        "max_output_tokens"
+            | "max_completion_tokens"
+            | "max_tokens"
+            | "reasoning"
+            | "reasoning.effort"
+            | "reasoning_effort"
+            | "temperature"
+            | "top_p"
+    ) {
+        Some(Failure::ParameterRejected)
+    } else {
+        None
+    }
+}
+
 fn id(response: &reqwest::Response) -> Option<String> {
     ["x-request-id", "request-id", "x-amzn-requestid"]
         .into_iter()
@@ -330,6 +394,16 @@ impl<A: Authority> Client<A> {
                 && method == "POST"
             {
                 error.retry_after = backoff(&response);
+            }
+            if matches!(error.reason, Failure::Http(400 | 422)) {
+                tokio::select! {
+                    _ = cancel.wait() => {},
+                    category = tokio::time::timeout(
+                        Duration::from_millis(500), rejection_category(response)
+                    ) => if let Ok(Some(reason)) = category {
+                        error.reason = reason;
+                    },
+                }
             }
             return Err(error);
         }

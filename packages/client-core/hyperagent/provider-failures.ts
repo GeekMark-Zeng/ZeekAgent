@@ -1,4 +1,11 @@
 export const providerFailures: Record<string, string> = {
+  model_failed: "The provider could not complete the request. Check the selected model and connection.",
+  model_schema_rejected: "The provider rejected the response format. Check the model’s structured output support.",
+  model_request_rejected: "The provider rejected the model request. Check the model settings and API protocol.",
+  model_parameter_rejected: "The provider does not support a requested model option. Check the output and reasoning settings.",
+  model_response_invalid: "The provider returned an incomplete or unsupported response. Check the API protocol.",
+  operation_result_unknown: "The request outcome is unknown. Check its status before sending it again.",
+  coordination_response_invalid: "The plan did not match the task or its workspace. No new work was assigned.",
   model_not_configured: "Choose a coordination model, then retry.",
   model_authentication_failed: "The provider rejected the API key. Update authentication in provider settings.",
   model_permission_denied: "The provider denied access. Check the account and model permissions.",

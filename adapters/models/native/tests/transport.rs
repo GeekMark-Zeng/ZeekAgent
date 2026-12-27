@@ -591,6 +591,56 @@ async fn undeclared_tool_is_never_exposed_as_executable() {
 }
 
 #[tokio::test]
+async fn schema_rejection_exposes_a_category_but_no_error_body() {
+    let stub = Stub::serve(vec![response(
+        "400 Bad Request",
+        "application/json",
+        "",
+        br#"{"error":{"message":"private input","param":"text.format.schema","code":"invalid_json_schema"}}"#,
+    )]).await;
+    let error = client(&openai(&stub.url), Gate::default())
+        .generate(
+            &invocation("call"),
+            &chat(),
+            &[],
+            None,
+            &Cancellation::new(),
+        )
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(error.outcome, Outcome::Rejected);
+    assert_eq!(error.status, Some(400));
+    assert!(!format!("{error:?}").contains("private input"));
+    assert_eq!(error.reason, Failure::SchemaRejected);
+    stub.done().await;
+}
+
+#[tokio::test]
+async fn untrusted_parameter_names_do_not_enter_a_failure_record() {
+    let stub = Stub::serve(vec![response(
+        "422 Unprocessable Entity",
+        "application/json",
+        "",
+        br#"{"error":{"param":"some private value","code":"private code","message":"another value"}}"#,
+    )]).await;
+    let error = client(&openai(&stub.url), Gate::default())
+        .generate(
+            &invocation("call"),
+            &chat(),
+            &[],
+            None,
+            &Cancellation::new(),
+        )
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(error.reason, Failure::Http(422));
+    assert_eq!(error.outcome, Outcome::Rejected);
+    stub.done().await;
+}
+
+#[tokio::test]
 async fn unsafe_redirect_cannot_resend_a_paid_request_or_echo_secrets() {
     let stub = Stub::serve(vec![response(
         "307 Temporary Redirect",

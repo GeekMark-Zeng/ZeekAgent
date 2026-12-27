@@ -177,14 +177,14 @@ describe("Markdown and code rendering", () => {
     const html = renderToStaticMarkup(
       <MarkdownMessage
         text={
-          "## Result\n\n| Item | Status |\n| --- | --- |\n| API | Passed |\n\n- [x] Verified\n\n```python\ndef answer():\n    return 42\n```"
+          "## Result\n\n| Item | Status |\n| --- | --- |\n| API | Passed |\n\n- [x] Verified\n\n```rust\nfn answer() -> u32 { 42 }\n```"
         }
       />,
     );
     expect(html).toContain("<h2>Result</h2>");
     expect(html).toContain("<table>");
     expect(html).toContain('type="checkbox"');
-    expect(html).toContain("language-python");
+    expect(html).toContain("language-rust");
     expect(html).toContain("hljs-keyword");
   });
   it("keeps incomplete streamed fences readable without changing source text", () => {
@@ -199,7 +199,7 @@ describe("Markdown and code rendering", () => {
   });
   it.each([
     "typescript",
-    "python",
+    "javascript",
     "rust",
     "csharp",
     "sql",

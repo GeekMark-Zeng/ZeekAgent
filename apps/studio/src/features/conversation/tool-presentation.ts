@@ -3,6 +3,7 @@ import type { IconName } from "../../../../../packages/design-system/ui";
 import { record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 
 const tools: Record<string, [string, IconName]> = {
+  model_request: ["Model request", "cpu"],
   run: ["Run command", "terminal"],
   run_command: ["Run command", "terminal"],
   read: ["Read", "file"],

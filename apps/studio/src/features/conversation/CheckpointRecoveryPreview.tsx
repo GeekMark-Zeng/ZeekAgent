@@ -12,6 +12,7 @@ import {
 } from "../../../../../packages/client-core/records";
 import { Button, Glyph } from "../../../../../packages/design-system/ui";
 import { previewAction, previewBlocked } from "../shared/result-actions";
+import { toolPresentation } from "./tool-presentation";
 
 export function CheckpointRecoveryPreview({
   checkpoint,
@@ -77,7 +78,7 @@ export function CheckpointRecoveryPreview({
         );
       setPreview({ result, generation: source.generation });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(t(failure instanceof Error ? failure.message : String(failure)));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -163,7 +164,9 @@ export function CheckpointRecoveryPreview({
               <ul>
                 {effects.map((op) => (
                   <li key={text(op.id)}>
-                    {text(record(op.normalized_action).tool) || text(op.id)} ·{" "}
+                    {text(record(op.normalized_action).tool)
+                      ? t(toolPresentation(text(record(op.normalized_action).tool))[0])
+                      : text(op.id)} ·{" "}
                     {t(text(op.status))}
                   </li>
                 ))}

@@ -127,7 +127,7 @@ it("retains a code block's copy state as more streamed prose arrives", async () 
     configurable: true,
     value: { writeText: vi.fn(async () => {}) },
   });
-  const content = "```python\nprint('hello')\n```";
+  const content = "```javascript\nconsole.log('hello');\n```";
   const { rerender } = render(
     <PreferencesProvider>
       <MarkdownMessage text={content} streaming />

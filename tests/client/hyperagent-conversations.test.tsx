@@ -17,6 +17,21 @@ vi.mock("../../packages/desktop-bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.resetAllMocks(); });
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it.each([
+  ["model_schema_rejected", "rejected the response format"],
+  ["model_request_rejected", "rejected the model request"],
+  ["model_failed", "could not complete the request"],
+])("explains %s without exposing internal identifiers", (reason, hint) => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ConversationTurn epoch="epoch" row={{ id: "source", conversation_id: "portfolio", status: "failed",
+      reason, text: "Check both workspaces." }} />
+  </ClientTestContext></PreferencesProvider>);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain(hint);
+  expect(alert.textContent).not.toContain(reason);
+});
+
 it("explains rejected provider credentials in a failed conversation turn", () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>

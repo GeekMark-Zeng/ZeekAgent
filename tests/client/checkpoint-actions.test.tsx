@@ -20,6 +20,21 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("localizes repeated operation pauses in the conversation", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <RunFailureNotice run={{
+          id: "repeated", status: "paused",
+          reason: "The same operation failed repeatedly. Review the most recent result.",
+        }} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(screen.getByRole("alert").textContent).toContain("\u540c\u4e00\u64cd\u4f5c");
+});
+
 it("offers explicit checkpoint continuation after cancellation without restarting the task", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

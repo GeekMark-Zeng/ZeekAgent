@@ -207,7 +207,7 @@ async fn exchange(
                     {
                         return Ok(Step::Done(held));
                     }
-                    let reason = if unknown { "operation_result_unknown" } else { "model_failed" };
+                    let reason = if unknown { "operation_result_unknown" } else { jobs::conversation_reason(&e) };
                     hyper::jobs::reject(db, &req, &job, reason)?;
                     jobs::finish_failure(db, &req, &job, unknown, jobs::message(&e)).map(Step::Done)
                 }

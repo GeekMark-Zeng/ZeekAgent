@@ -238,6 +238,8 @@ pub enum Failure {
     Cancelled,
     Redirect,
     Http(u16),
+    SchemaRejected,
+    ParameterRejected,
     Protocol(DecodeError),
     Limit,
     InvalidResponse,
