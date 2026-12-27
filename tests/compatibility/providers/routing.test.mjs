@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { withService } from "../../benchmarks/native-service.mjs";
 import { barrier } from "../coordination/scenario.mjs";
-import { events, reply } from "./fixture.mjs";
+import { events, localModel, reply } from "./fixture.mjs";
 import {
   answer,
   begin,
   chat,
   configure,
+  final,
   messages,
   model,
   project,
   result,
   runPath,
   sessionPath,
+  settled,
   wait,
   workspace,
 } from "./service.mjs";
@@ -23,6 +26,49 @@ const fallback = {
   model_profiles: [model(), model("reserve")],
   fallback_model_refs: ["controlled/reserve"],
 };
+
+test("a damaged proxy setting on restart cannot disclose or replace a session during compression", async (t) => {
+  const { profile } = await project(t);
+  // This reserved name is only an HTTP request target. The fixture never forwards requests.
+  const route = "http://fixture.invalid/v1";
+  const proxy = await localModel(t, ({ path, method }) => {
+    assert.equal(method, "POST");
+    assert.equal(path, route + "/chat/completions");
+    return answer("Confirmed.");
+  });
+  const oneSession = (invalidBypass, run) =>
+    withService(profile, run, { testProxy: { endpoint: proxy.endpoint, invalidBypass } });
+  const { path, observed } = await oneSession(false, async (client) => {
+    await configure(client, proxy.endpoint, { base_url: route });
+    const task = await begin(client, "Original station question.");
+    assert.equal((await result(client, task)).status, "succeeded");
+    assert.equal((await settled(client, task.title_job_id)).status, "succeeded");
+    const path = sessionPath(task);
+    const next = await client.post(path + "/turns", {
+      input: { content_blocks: [{ type: "text", text: "Recent report." }] },
+      development_action: "new",
+    });
+    assert.equal((await wait(client, "/runs/" + next.run_id, final)).status, "succeeded");
+    return { path, observed: await client.get(path + "/context") };
+  });
+  const count = proxy.calls.length;
+  assert.ok(count >= 3);
+  await oneSession(true, async (client) => {
+    const result = await client.post(
+      path + "/context/compressions",
+      { expected_context_version: observed.version, action: "preview" },
+      randomUUID(),
+      503,
+      { etag: '"' + observed.version + '"' },
+    );
+    assert.equal(result.error.details.reason, "invalid_system_proxy");
+    assert.equal(result.error.retryable, false);
+    assert.doesNotMatch(JSON.stringify(result.error), /invalid\/exception|127\.0\.0\.1/);
+    assert.deepEqual(await client.get(path + "/context"), observed);
+  });
+  assert.equal(proxy.calls.length, count);
+  proxy.check();
+});
 
 test("after a rate limit, the configured fallback is charged separately without replacing the session model", async (t) => {
   const { restart } = await project(t);

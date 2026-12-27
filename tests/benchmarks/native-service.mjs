@@ -153,13 +153,19 @@ function tagged(line, tag) {
   return JSON.parse(line.slice(tag.length + 1));
 }
 
-export async function startService(directory, { measure = false } = {}) {
+export async function startService(directory, { measure = false, testProxy } = {}) {
   const nonce = randomBytes(16).toString("hex");
   const secret = randomBytes(32).toString("hex");
+  const env = { ...environment(), ZEEK_USER_HOME: join(directory, "test-home") };
+  if (testProxy) {
+    assert.match(testProxy.endpoint, /^http:\/\/127\.0\.0\.1:\d+\/v1$/);
+    env.ALL_PROXY = new URL(testProxy.endpoint).origin;
+    if (testProxy.invalidBypass) env.NO_PROXY = "invalid/exception";
+  }
   const child = processLines(
     join(runtime, "zeekagent-server.exe"),
     ["--data-dir", directory, "--port", "0", "--nonce", nonce, ...(measure ? ["--measure"] : [])],
-    { ...environment(), ZEEK_USER_HOME: join(directory, "test-home") },
+    env,
   );
   try {
     child.send("browser_pair " + secret);
