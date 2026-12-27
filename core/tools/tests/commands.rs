@@ -15,6 +15,29 @@ fn allowed(mode: Mode, name: &str, args: Value) -> bool {
 }
 
 #[test]
+fn a_validation_without_inputs_is_actionable_and_never_selects_the_entire_workspace() {
+    let tools = ["run_shell".to_owned(), "run_validation".to_owned()]
+        .into_iter()
+        .collect::<std::collections::BTreeSet<_>>();
+    let surface = Surface::new(Mode::Single, tools.clone(), tools);
+    let mut call = ToolCall {
+        call_id: "check".into(),
+        name: "run".into(),
+        arguments: json!({"program":"node", "argv":["--version"], "target":"validation"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    };
+    let reason = surface.resolve(&call).err().unwrap().to_string();
+    assert!(reason.contains("input_paths"), "{reason}");
+    assert!(reason.contains("explicit"), "{reason}");
+    call.arguments.insert("input_paths".into(), json!(["."]));
+    let resolved = surface.resolve(&call).unwrap();
+    assert_eq!(resolved.name, "run_validation");
+    assert_eq!(resolved.arguments["input_paths"], json!(["."]));
+}
+
+#[test]
 fn compressed_run_does_not_accept_a_hidden_script_form() {
     let script = json!({"target":"workspace","command":"echo data"});
     assert!(!allowed(Mode::Single, "run", script));

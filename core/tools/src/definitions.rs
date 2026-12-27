@@ -2,7 +2,7 @@ use super::Entry;
 use serde_json::json;
 
 pub(super) const VALIDATION: &str = concat!(
-    "Validation runs offline on a frozen, read-only snapshot of input_paths. ",
+    "Offline validation requires input_paths listing the files or directories for its read-only snapshot. ",
     "Write only to its system temp directory (ZEEK_VALIDATION_SCRATCH)."
 );
 

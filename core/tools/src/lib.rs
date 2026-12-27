@@ -22,6 +22,8 @@ pub enum Invalid {
     Unavailable,
     #[error("The arguments do not satisfy this tool's schema.")]
     Arguments,
+    #[error("Validation needs explicit input_paths. List only the required files or directories. Use [\".\"] only if the entire allowed tree is intended.")]
+    MissingValidationInputs,
     #[error("Choose exactly one selector for this operation.")]
     Selector,
     #[error("Use an exact authorized tool name to load its schema.")]
@@ -564,6 +566,15 @@ impl Surface {
         };
         if !self.selected.contains(name) {
             return Err(Invalid::Unavailable);
+        }
+        if name == "run_validation"
+            && args["program"].is_string()
+            && args["argv"].is_array()
+            && args.get("test_set").is_none()
+            && args["input_paths"].as_array().is_none_or(Vec::is_empty)
+        {
+            // Never turn a missing declaration into a capture of the whole tree.
+            return Err(Invalid::MissingValidationInputs);
         }
         if !self.entry(name).validator.is_valid(&args) {
             return Err(Invalid::Arguments);
