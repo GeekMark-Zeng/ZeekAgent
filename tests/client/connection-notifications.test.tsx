@@ -310,6 +310,22 @@ it("explains where to find the offline migration help", async () => {
   expect(screen.getByLabelText("Connection error").textContent).toBe(message);
 });
 
+it("explains legacy storage in a localized startup notification", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  bridge.configureConnection.mockRejectedValue(
+    new ServiceError({
+      code: "sidecar_database_incompatible",
+      message: "Generic database error.",
+      retryable: false,
+      details: { database_state: "legacy", migration_help_command: "& 'C:/Studio/zeekagent-migrate.exe' --help" },
+    }),
+  );
+  show();
+  const notice = (await screen.findByRole("status")).textContent;
+  expect(notice).toContain("\u79bb\u7ebf\u8fc1\u79fb");
+  expect(notice).toContain("\u7ba1\u7406\u8fde\u63a5");
+});
+
 it("localizes the migration notice and settings path in Chinese", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
   bridge.configureConnection.mockRejectedValue(

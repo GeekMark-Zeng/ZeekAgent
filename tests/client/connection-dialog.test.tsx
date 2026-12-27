@@ -91,6 +91,27 @@ it("offers migration instructions without starting the service or modifying a da
   expect(context.connect).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["legacy", "This database needs offline migration."],
+  ["paired", "Check the offline migration status."],
+])("explains %s storage without claiming the help command performs a migration", (state, title) => {
+  setup(new ServiceError({
+    code: "sidecar_database_incompatible",
+    message: "Generic database error.",
+    retryable: false,
+    details: {
+      database_state: state,
+      diagnostic_log_path: "C:/Studio/logs/studio-dev.log",
+      migration_help_command: "& 'C:/Studio/zeekagent-migrate.exe' --help",
+    },
+  }));
+  const message = screen.getByRole("alert").textContent;
+  expect(message).toContain(title);
+  expect(message).not.toContain("Generic database error.");
+  expect(screen.getByText("C:/Studio/logs/studio-dev.log")).toBeTruthy();
+  expect(screen.getByText("This command only shows help. It does not migrate your data.")).toBeTruthy();
+});
+
 it("copies the host command verbatim only in built-in mode", () => {
   const command = "& 'C:/Studio/zeekagent-migrate.exe' --help";
   const writeText = vi.fn().mockResolvedValue(undefined);

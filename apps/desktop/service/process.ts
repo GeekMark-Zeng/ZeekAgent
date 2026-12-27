@@ -2,7 +2,7 @@ import { bundledRuntime, requireBundledFile } from "../runtime/bundled";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { open, lstat, mkdir, stat, rename, rm } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ServicePaths } from "./paths";
@@ -33,12 +33,26 @@ async function prepareDirectory(dataDir: string) {
   return !!paired;
 }
 
-function reportFailure(error: unknown, paths: ServicePaths, migrate: string): never {
+// Classify only after a rejected open. Never use file markers to authorize a launch.
+async function databaseState(path: string) {
+  if (/^core(?:-dev)?\.native$/i.test(basename(path))) return "paired";
+  const marker = async (name: string) => lstat(join(path, name)).catch((error: NodeJS.ErrnoException) =>
+    error.code === "ENOENT" ? null : undefined,
+  );
+  const [old, native, restore] = await Promise.all(
+    ["zeek.db", "native.sqlite3", "restore.pending.json"].map(marker),
+  );
+  return old?.isFile() && native === null && restore === null ? "legacy" : "unknown";
+}
+
+async function reportFailure(error: unknown, paths: ServicePaths, migrate: string): Promise<never> {
   if (error instanceof ServiceError) {
     error.detail.details = {
       log_path: paths.logPath,
+      diagnostic_log_path: paths.diagnosticPath,
       data_dir: paths.dataDir,
       ...(error.code === "sidecar_database_incompatible" && {
+        database_state: await databaseState(paths.dataDir),
         migration_help_command: "& '" + migrate.replaceAll("'", "''") + "' --help",
       }),
     };
@@ -242,7 +256,7 @@ export class OwnedService {
       return new OwnedService(endpoint, child, diagnostic, exited, dataDir, browserKey);
     } catch (error) {
       await temporary.shutdown();
-      reportFailure(error, { ...paths, dataDir }, runtime.migrate);
+      return reportFailure(error, { ...paths, dataDir }, runtime.migrate);
     }
   }
 

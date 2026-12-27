@@ -1,4 +1,11 @@
 {
+  "This database needs offline migration.": "\u6b64\u6570\u636e\u5e93\u9700\u8981\u79bb\u7ebf\u8fc1\u79fb\u3002",
+  "Close Studio and migrate the existing zeek.db to the Rust service before reconnecting. Your original data is intact.": "\u68c0\u6d4b\u5230\u65e7\u7248 zeek.db\uff0c\u539f\u6570\u636e\u5df2\u4fdd\u7559\u3002\u8bf7\u5173\u95ed Studio\uff0c\u79bb\u7ebf\u8fc1\u79fb\u5e76\u542f\u7528 Rust \u6570\u636e\u5e93\u540e\u518d\u8fde\u63a5\u3002",
+  "This command only shows help. It does not migrate your data.": "\u6b64\u547d\u4ee4\u53ea\u663e\u793a\u5e2e\u52a9\uff0c\u4e0d\u4f1a\u6267\u884c\u8fc1\u79fb\u3002",
+  "This database needs offline migration. See Settings → General → Manage connection for the command.": "\u6b64\u6570\u636e\u5e93\u9700\u8981\u79bb\u7ebf\u8fc1\u79fb\u3002\u8bf7\u5728\u300c\u8bbe\u7f6e \u2192 \u5e38\u89c4 \u2192 \u7ba1\u7406\u8fde\u63a5\u300d\u4e2d\u67e5\u770b\u8fc1\u79fb\u5e2e\u52a9\u3002",
+  "Check the offline migration status.": "\u8bf7\u6838\u5bf9\u79bb\u7ebf\u8fc1\u79fb\u72b6\u6001\u3002",
+  "Studio could not open the paired database. Keep both directories and check the activation status before reconnecting.": "Studio \u65e0\u6cd5\u6253\u5f00\u914d\u5bf9\u6570\u636e\u5e93\u3002\u8bf7\u4fdd\u7559\u4e24\u4e2a\u76ee\u5f55\uff0c\u6838\u5bf9\u8fc1\u79fb\u548c\u6fc0\u6d3b\u72b6\u6001\u540e\u518d\u8fde\u63a5\u3002",
+  "Check the offline migration status. See Settings → General → Manage connection for the command.": "\u8bf7\u6838\u5bf9\u79bb\u7ebf\u8fc1\u79fb\u72b6\u6001\u3002\u5728\u300c\u8bbe\u7f6e \u2192 \u5e38\u89c4 \u2192 \u7ba1\u7406\u8fde\u63a5\u300d\u4e2d\u67e5\u770b\u8fc1\u79fb\u5e2e\u52a9\u3002",
   "Review the local database before starting Studio.": "\u8bf7\u5148\u6838\u5bf9\u672c\u5730\u6570\u636e\u5e93\u518d\u542f\u52a8 Studio\u3002",
   "Review the local database before starting Studio. See Settings \u2192 General \u2192 Manage connection for the command.": "\u8bf7\u5148\u6838\u5bf9\u672c\u5730\u6570\u636e\u5e93\u518d\u542f\u52a8 Studio\u3002\u8bf7\u5728\u300c\u8bbe\u7f6e \u2192 \u5e38\u89c4 \u2192 \u7ba1\u7406\u8fde\u63a5\u300d\u4e2d\u67e5\u770b\u547d\u4ee4\u3002",
   "Copy migration help command": "\u590d\u5236\u8fc1\u79fb\u5e2e\u52a9\u547d\u4ee4",

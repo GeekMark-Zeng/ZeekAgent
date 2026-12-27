@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Build and debug Studio
@@ -74,6 +74,8 @@ In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the r
 ### Data directories and application updates
 
 When a revision or framework changes, follow [the offline migration checklist](recovery.md) for the existing development profile. Studio never runs a migration on startup.
+
+If the built-in service rejects the directory, open **Settings → General → Manage connection**. A legacy `zeek.db` needs offline migration. If a paired database cannot open, keep both directories and check `cutover-status` before proceeding. For an unrecognized layout, inspect the client diagnostic log (`studio-dev.log` in development) as well as the service log. The displayed `--help` command only lists available operations. Reconnecting does not migrate data.
 
 | Profile | Entry and fresh database | Sibling for an offline conversion |
 | --- | --- | --- |

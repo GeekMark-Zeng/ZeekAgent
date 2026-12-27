@@ -42,6 +42,9 @@ export function ConnectionDialog() {
       ? errorDetails.data_dir
       : null;
   const maintenance = mode === "managed" && connectionMaintenance(connectionError);
+  const diagnosticLog = mode === "managed" && errorDetails && typeof errorDetails === "object" &&
+    "diagnostic_log_path" in errorDetails && typeof errorDetails.diagnostic_log_path === "string"
+    ? errorDetails.diagnostic_log_path : serviceConnection?.diagnostic_log_path;
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => setShowConnection(false));
   return (
@@ -103,7 +106,7 @@ export function ConnectionDialog() {
             {connectionError && (
               <p className="error-panel" role="alert">
                 {maintenance && <strong>{maintenance.reason} </strong>}
-                {connectionError.message}
+                {(maintenance && maintenance.guidance) || connectionError.message}
               </p>
             )}
             {maintenance && (
@@ -115,6 +118,7 @@ export function ConnectionDialog() {
                 <code className="maintenance-command" data-no-i18n>
                   {maintenance.command}
                 </code>
+                <small className="muted">This command only shows help. It does not migrate your data.</small>
               </div>
             )}
             {mode === "managed" &&
@@ -129,9 +133,9 @@ export function ConnectionDialog() {
                 <code>{errorLog || serviceConnection?.log_path}</code>
               </Field>
             )}
-            {serviceConnection?.diagnostic_log_path && (
+            {diagnosticLog && (
               <Field label="Client diagnostic log">
-                <code>{serviceConnection.diagnostic_log_path}</code>
+                <code>{diagnosticLog}</code>
               </Field>
             )}
             {connected && <p className="inline-result">Connected</p>}

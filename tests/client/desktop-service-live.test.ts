@@ -159,6 +159,8 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
             code: "sidecar_database_incompatible",
             details: {
               data_dir: paths.dataDir,
+              diagnostic_log_path: paths.diagnosticPath,
+              database_state: name === "zeek.db" ? "legacy" : "unknown",
               migration_help_command: expect.stringMatching(/zeekagent-migrate\.exe' --help$/),
             },
           },
