@@ -110,6 +110,30 @@ fn optional_tool_inputs_stay_optional_on_responses_with_structured_output_enable
 }
 
 #[test]
+fn responses_preserves_optional_fields_inside_a_structured_decision_branch() {
+    let b = binding(&config(Protocol::OpenaiResponses, None, OPENAI));
+    let schema = json!({
+        "type":"object", "additionalProperties":false, "required":["decision"],
+        "properties":{"decision":{"anyOf":[
+            {"type":"object", "additionalProperties":false, "required":["kind"],
+              "properties":{"kind":{"type":"string"}, "extra":{"type":"string"}}},
+            {"type":"null"}
+        ]}}
+    });
+    let mut request = ModelRequest::chat(vec![Message::user("Decide")]);
+    for (mode, expected) in [(Parameter::Omitted, false), (Parameter::Value(true), true)] {
+        request.output = OutputFormat::Schema {
+            name: "Decision".into(),
+            strict: mode.clone(),
+            schema: schema.as_object().unwrap().clone(),
+        };
+        let wire = payload::prepare(&b, &request).unwrap();
+        assert_eq!(wire.body()["text"]["format"]["strict"], expected);
+        assert_eq!(wire.body()["text"]["format"]["schema"], schema);
+    }
+}
+
+#[test]
 fn explicit_profile_opt_out_prevents_implicit_tool_strictness() {
     let mut raw = config(Protocol::OpenaiResponses, None, OPENAI);
     raw["model_profiles"][0]["structured_output"] = json!(false);

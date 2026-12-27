@@ -25,6 +25,24 @@ fn has_optional_inputs(schema: &serde_json::Map<String, Value>) -> bool {
             .get("items")
             .and_then(Value::as_object)
             .is_some_and(has_optional_inputs)
+        || ["anyOf", "oneOf", "allOf"].iter().any(|key| {
+            schema
+                .get(*key)
+                .and_then(Value::as_array)
+                .is_some_and(|variants| {
+                    variants
+                        .iter()
+                        .any(|branch| branch.as_object().is_some_and(has_optional_inputs))
+                })
+        })
+        || schema
+            .get("$defs")
+            .and_then(Value::as_object)
+            .is_some_and(|definitions| {
+                definitions
+                    .values()
+                    .any(|v| v.as_object().is_some_and(has_optional_inputs))
+            })
 }
 
 fn tools(request: &ModelRequest, profile: &ModelProfile, protocol: Protocol) -> Result<Vec<Value>> {
@@ -109,6 +127,9 @@ fn openai_options(body: &mut Value, request: &ModelRequest, protocol: Protocol) 
             set(&mut value, "strict", strict);
             if responses {
                 value["type"] = json!("json_schema");
+                if matches!(strict, Parameter::Omitted) && has_optional_inputs(schema) {
+                    value["strict"] = json!(false);
+                }
                 body["text"] = json!({"format":value});
             } else {
                 body["response_format"] = json!({"type":"json_schema","json_schema":value});
