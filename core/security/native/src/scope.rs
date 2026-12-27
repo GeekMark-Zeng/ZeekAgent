@@ -82,6 +82,8 @@ pub struct WriteAllowance {
 struct WriteBoundary {
     allowed: Vec<WriteAllowance>,
     denied: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    workspace_operations: Vec<FileEffect>,
 }
 
 /// Empty layers represent no task-specific constraints. An explicitly empty
@@ -146,6 +148,25 @@ impl FileScope {
                 .into_iter()
                 .map(|target| target.path.to_lowercase())
                 .collect(),
+            workspace_operations: Vec::new(),
+        });
+        self
+    }
+
+    /// Constrain the operations on already admitted descendants. The workspace
+    /// itself never becomes a writable path or a transferable path target.
+    pub fn restrict_workspace_operations(
+        mut self,
+        operations: Vec<FileEffect>,
+        denied: Vec<PathTarget>,
+    ) -> Self {
+        self.writes.push(WriteBoundary {
+            allowed: Vec::new(),
+            denied: denied
+                .into_iter()
+                .map(|target| target.path.to_lowercase())
+                .collect(),
+            workspace_operations: operations,
         });
         self
     }
@@ -184,14 +205,18 @@ impl FileScope {
             return false;
         }
         self.writes.iter().all(|layer| {
-            !layer.denied.iter().any(|deny| {
+            if layer.denied.iter().any(|deny| {
                 &folded == deny || below(&folded, deny) || (recursive && below(deny, &folded))
-            }) && layer.allowed.iter().any(|rule| {
-                rule.operations.contains(&effect)
-                    && rule.target.matches(path)
-                    && (!rule.target.subtree || path != rule.target.path || recursive)
-                    && (!recursive || rule.target.subtree)
-            })
+            }) {
+                return false;
+            }
+            layer.workspace_operations.contains(&effect)
+                || layer.allowed.iter().any(|rule| {
+                    rule.operations.contains(&effect)
+                        && rule.target.matches(path)
+                        && (!rule.target.subtree || path != rule.target.path || recursive)
+                        && (!recursive || rule.target.subtree)
+                })
         })
     }
 }

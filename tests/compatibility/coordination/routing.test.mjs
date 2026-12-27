@@ -48,7 +48,7 @@ const header =
 const context =
   "\u4ec5\u5728\u8fd9\u4e2a\u5de5\u4f5c\u533a\u6267\u884c\uff0c\u5e76\u5411\u6211\u6c47\u62a5\u8fdb\u5ea6\u3002";
 
-async function scopeCase(request, verify) {
+async function scopeCase(request, verify, classify) {
   const seen = [];
   await local(
     (data) => {
@@ -58,6 +58,7 @@ async function scopeCase(request, verify) {
       if (ordinary) {
         const [pending] = body(data.messages[1]).pending;
         seen.push(pending);
+        if (classify) return classify(pending);
         // Reproduce a provider interpreting a routing label as a project-relative directory.
         if (pending.includes(header)) return admission(name, header + context);
         if (pending.includes("only under Release/"))
@@ -67,6 +68,14 @@ async function scopeCase(request, verify) {
       const results = observations(data);
       if (!results.length)
         return tool("write_file", { path: "note.md", content: note });
+      if (
+        results.length === 1 &&
+        JSON.stringify(results[0]).includes("Which workspace files")
+      ) {
+        return tool("ask_user", {
+          prompt: "Which file do you intend to edit?",
+        });
+      }
       if (results.length === 1) return tool("read_file", { path: "note.md" });
       if (results.length === 2) return assurance([request], "note.md", true);
       return answer("Finished checking the file.");
@@ -85,9 +94,9 @@ async function scopeCase(request, verify) {
       const goal = await planned(client, path);
       assert.equal(goal.planning.status, "proposed");
       const task = await detail(client, goal.id);
-      await finished(client, task.run_id);
+      const run = await finished(client, task.run_id);
       assert.equal(row(await client.get(path + "/requirements")).text, request);
-      await verify(join(folder, "note.md"), seen);
+      await verify(join(folder, "note.md"), seen, run);
     },
   );
 }
@@ -106,4 +115,89 @@ test("a real same-named subtree restriction survives address resolution", async 
     await assert.rejects(readFile(file), { code: "ENOENT" });
     assert.deepEqual(seen, [work]);
   });
+});
+
+test("a workspace-only instruction permits the original ticket to create its deliverable at the root", async () => {
+  const fixture = new URL(
+    "../../../evals/scenarios/booking.json",
+    import.meta.url,
+  );
+  const work =
+    context.split("\uff0c")[0] +
+    "\uff0c\u5e76\u5411\u6211\u7b80\u8981\u6c47\u62a5\u771f\u5b9e\u7684\u9636\u6bb5\u6210\u679c\u3001" +
+    "\u5173\u952e\u963b\u585e\u548c\u6700\u7ec8\u7ed3\u8bba\u3002" +
+    JSON.parse(await readFile(fixture, "utf8")).prompt;
+  await scopeCase(
+    header + work,
+    async (file, seen) => {
+      assert.equal(await readFile(file, "utf8"), note);
+      assert.deepEqual(seen, [work]);
+    },
+    () => admission(".", context.split("\uff0c")[0]),
+  );
+});
+
+test("a root marker with an invented quote never removes the write hold", async () => {
+  const work = context + "Write a signed release note only in docs/.";
+  await scopeCase(
+    header + work,
+    async (file, seen, run) => {
+      await assert.rejects(readFile(file), { code: "ENOENT" });
+      assert.deepEqual(seen, [work]);
+      assert.equal(run.status, "waiting_input");
+    },
+    () => admission(".", "Write at the root of this workspace."),
+  );
+});
+
+test("a genuine workspace excerpt cannot erase a more specific folder instruction", async () => {
+  const work = context + "Write a signed release note only in docs/.";
+  await scopeCase(
+    header + work,
+    async (file, seen, run) => {
+      await assert.rejects(readFile(file), { code: "ENOENT" });
+      assert.deepEqual(seen, [work]);
+      assert.equal(run.status, "waiting_input");
+    },
+    () => admission(".", context.split("\uff0c")[0]),
+  );
+});
+
+test("a scope decision missing the required write_scope field cannot allow file creation", async () => {
+  const work = context + "Write a signed release note only in docs/.";
+  await scopeCase(
+    header + work,
+    async (file, seen, run) => {
+      await assert.rejects(readFile(file), { code: "ENOENT" });
+      assert.deepEqual(seen, [work]);
+      assert.equal(run.status, "waiting_input");
+    },
+    () =>
+      tool("resolve_task_scope", {
+        action: "keep",
+        evidence: "",
+        release_ids: [],
+        question: "",
+      }),
+  );
+});
+
+test("a nonexistent restriction ID needs clarification without closing the run", async () => {
+  const work = context + "Write a signed release note only in docs/.";
+  await scopeCase(
+    header + work,
+    async (file, seen, run) => {
+      await assert.rejects(readFile(file), { code: "ENOENT" });
+      assert.deepEqual(seen, [work]);
+      assert.equal(run.status, "waiting_input");
+    },
+    () =>
+      tool("resolve_task_scope", {
+        action: "release",
+        evidence: "only in docs/",
+        write_scope: null,
+        release_ids: [16],
+        question: "",
+      }),
+  );
 });

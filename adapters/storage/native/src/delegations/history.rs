@@ -108,7 +108,15 @@ pub(crate) fn import_history(db: &Connection) -> Result<Vec<String>> {
         {
             return Err(conflict());
         }
-        if state.validate().is_err() {
+        // Archived allowlists contain concrete paths only. A previously
+        // invalid path must not acquire meaning as a new task directive.
+        if state.validate().is_err()
+            || state.restrictions.iter().any(|item| {
+                item.write_scope
+                    .restrict(zeekagent_security::FileScope::default())
+                    .is_err()
+            })
+        {
             blockers.insert("task_scope_requires_review".to_owned());
         }
         for source in &state.inputs {

@@ -1,9 +1,11 @@
 //! Restriction proposals only tighten authority. Releasing a stored layer
 //! requires a fresh verbatim user instruction and the current revision.
 use crate::{Error, Result, nonempty};
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 use zeekagent_security::{FileEffect, FileScope, PathTarget, WriteAllowance};
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, PartialOrd, Ord, Deserialize, Serialize)]
@@ -93,11 +95,108 @@ pub struct WriteScope {
     pub deny: Vec<Target>,
 }
 
+// A workspace-wide selector is deliberately less expressive than a path.
+// Recognize only an explicit, leading workspace instruction. Other text,
+// competing path limits and ambiguous excerpts stay on the clarification path.
+fn workspace_directive(text: &str, quote: &str, rule: &Allow, deny: &[Target]) -> bool {
+    static DIRECTIVE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)^(?:please\s+)?(?<directive>(?:(?<verb>work|run|execute|create|write|edit|delete)\s+)?",
+            r"only\s+(?:in|within|inside)\s+(?:this|the (?:current|assigned)) workspace|",
+            r"(?:\u8bf7)?(?:\u4ec5|\u53ea)(?:\u5728|\u9650)(?:\u8fd9\u4e2a|\u5f53\u524d|\u672c)",
+            r"\u5de5\u4f5c\u533a(?:\u5185)?(?:\u6267\u884c|\u5de5\u4f5c)?)",
+            r"(?:[\s.,;:!\u3002\uff0c\uff1b\uff1a\uff01]|$)"
+        ))
+        .unwrap()
+    });
+    static CONFLICT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)[/\\]|\b(?:only|avoid|except|skip|never|not|no|don['\u2019]t|without|read[ -]?only|",
+            r"restrict\w*|limit(?:ed)? to|directories|directory|folders?|subtrees?|exclude\w*)\b|",
+            r"\u4ec5|\u53ea(?:\u5728|\u80fd|\u8bb8|\u5141\u8bb8|\u8bfb|\u6539|\u4fee|\u5199|\u5220|\u9650)|",
+            r"\u76ee\u5f55|\u6587\u4ef6\u5939|\u9650\u4e8e|\u4e0d(?:\u5f97|\u8981|\u5141\u8bb8|\u80fd)|",
+            r"\u4e0d(?:\u53ef)?(?:\u4fee|\u66f4|\u5199|\u5220|\u521b|\u79fb|\u64cd\u4f5c)|",
+            r"\u7981\u6b62|\u6392\u9664|\u4e25\u7981"
+        )).unwrap()
+    });
+    let text = text.trim_start();
+    let Some(found) = DIRECTIVE.captures(text) else {
+        return false;
+    };
+    let directive = found.name("directive").unwrap();
+    let end = directive.end();
+    let quote = quote.trim_end_matches(['.', '!', '\u{3002}', '\u{ff01}', ',', '\u{ff0c}']);
+    if quote != directive.as_str() && quote != &text[..end] {
+        return false;
+    }
+    let operation = match found
+        .name("verb")
+        .map(|m| m.as_str().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("create") => Some(Change::Create),
+        Some("write" | "edit") => Some(Change::Write),
+        Some("delete") => Some(Change::Delete),
+        _ => None,
+    };
+    if operation.is_some_and(|op| rule.operations.as_slice() != [op]) {
+        return false;
+    }
+    let rest = text[end..].trim();
+    static EXCLUSION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^(?:and )?(?:avoid|except|exclude|excluding|skip)\s+([\w.-]+?)\.?$")
+            .unwrap()
+    });
+    if let Some(exclusion) = EXCLUSION.captures(rest) {
+        return deny
+            .iter()
+            .any(|t| t.kind == TargetKind::Subtree && t.path == exclusion[1]);
+    }
+    !CONFLICT.is_match(rest)
+}
+
+// Releasing a layer can expand effective writes. Require an affirmative
+// instruction, not the same words inside a negation, data or an older turn.
+fn explicit_release(text: &str, quote: &str) -> bool {
+    static RELEASE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)^(?:(?:please +)?(?:release|lift|remove|clear|drop|revoke) +",
+            r"(?:(?:the|this|that|all|previous|earlier|prior|current|existing|file|write|editing|path|scope) +)*",
+            r"(?:scope|limits?|constraints?|restrictions?)(?: +and +continue)?|",
+            r"(?:\u8bf7)?(?:\u89e3\u9664|\u53d6\u6d88|\u79fb\u9664|\u64a4\u9500|\u653e\u5f00)",
+            r"(?:\u5148\u524d|\u4e4b\u524d|\u5f53\u524d|\u521a\u624d|\u539f\u6709|\u6240\u6709|\u5168\u90e8)?",
+            r"\u7684?(?:\u6587\u4ef6|\u8def\u5f84|\u7f16\u8f91|\u5199\u5165|\u53ea\u8bfb|\u8303\u56f4)*",
+            r"(?:\u9650\u5236|\u7ea6\u675f)(?:\u5e76\u7ee7\u7eed)?)$"
+        )).unwrap()
+    });
+    let instruction = text
+        .trim()
+        .trim_end_matches(['.', '!', '\u{3002}', '\u{ff01}']);
+    instruction == quote.trim_end_matches(['.', '!', '\u{3002}', '\u{ff01}'])
+        && RELEASE.is_match(instruction)
+}
+
 impl WriteScope {
     pub fn restrict(&self, scope: FileScope) -> Result<FileScope> {
+        self.intersect(scope, false)
+    }
+
+    fn workspace_selector(&self) -> Option<&Allow> {
+        match self.allow.as_slice() {
+            [rule] if rule.kind == TargetKind::Subtree && rule.path == "." => Some(rule),
+            _ => None,
+        }
+    }
+
+    fn intersect(&self, scope: FileScope, task_layer: bool) -> Result<FileScope> {
         if self.allow.len() > 256 || self.deny.len() > 256 {
             return Err(Error::Path);
         }
+        let deny = self
+            .deny
+            .iter()
+            .map(Target::admitted)
+            .collect::<Result<Vec<_>>>()?;
         let mut allowed = Vec::new();
         for rule in &self.allow {
             if rule.operations.is_empty()
@@ -106,21 +205,19 @@ impl WriteScope {
             {
                 return Err(Error::Path);
             }
+            let operations = rule.operations.iter().copied().map(Into::into).collect();
+            // Only this whole-scope selector has a root spelling. Mixing it
+            // with another allow rule could shadow a narrower path.
+            if task_layer && self.workspace_selector().is_some() {
+                return Ok(scope.restrict_workspace_operations(operations, deny));
+            }
             let target = Target {
                 path: rule.path.clone(),
                 kind: rule.kind,
             }
             .admitted()?;
-            allowed.push(WriteAllowance {
-                target,
-                operations: rule.operations.iter().copied().map(Into::into).collect(),
-            });
+            allowed.push(WriteAllowance { target, operations });
         }
-        let deny = self
-            .deny
-            .iter()
-            .map(Target::admitted)
-            .collect::<Result<Vec<_>>>()?;
         Ok(scope.restrict_write(allowed, deny))
     }
 }
@@ -217,7 +314,17 @@ impl Constraints {
                     || !keys.insert(r.id)
                     || r.source_ids.is_empty()
                     || !nonempty(&r.evidence, 4096)
-                    || r.write_scope.restrict(FileScope::default()).is_err()
+                    || r.write_scope.intersect(FileScope::default(), true).is_err()
+                    || r.write_scope.workspace_selector().is_some_and(|rule| {
+                        r.source_ids.len() != 1
+                            || !self.inputs.iter().any(|s| s.id == r.source_ids[0])
+                            || !workspace_directive(
+                                &r.evidence,
+                                &r.evidence,
+                                rule,
+                                &r.write_scope.deny,
+                            )
+                    })
             })
         {
             return Err(Error::Contract);
@@ -231,7 +338,7 @@ impl Constraints {
             return Ok(inherited.restrict_write(Vec::new(), Vec::new()));
         }
         for layer in &self.restrictions {
-            inherited = layer.write_scope.restrict(inherited)?;
+            inherited = layer.write_scope.intersect(inherited, true)?;
         }
         Ok(inherited)
     }
@@ -265,7 +372,15 @@ impl Constraints {
             return Err(Error::Stale);
         }
         let mut next = self.clone();
-        let pending = self.sequence - self.processed;
+        // A question keeps the earlier instructions pending for context. Only
+        // subsequent input can answer it or release an existing restriction.
+        let unresolved = self.question_sequence > self.processed && !self.question.is_empty();
+        let pending = self.sequence
+            - if unresolved {
+                self.question_sequence
+            } else {
+                self.processed
+            };
         let start = self
             .inputs
             .len()
@@ -291,10 +406,18 @@ impl Constraints {
         {
             return Err(Error::Contract);
         }
-        let unresolved = self.question_sequence > self.processed && !self.question.is_empty();
         next.question.clear();
         next.question_id.clear();
         if decision.action == ScopeAction::Release {
+            let [source] = &self.inputs[start..] else {
+                return Err(Error::Contract);
+            };
+            if !sources
+                .get(&source.id)
+                .is_some_and(|text| explicit_release(text, evidence))
+            {
+                return Err(Error::Contract);
+            }
             let released = decision
                 .release_ids
                 .iter()
@@ -307,7 +430,7 @@ impl Constraints {
                     .iter()
                     .all(|id| self.restrictions.iter().any(|r| r.id == *id))
             {
-                return Err(Error::Stale);
+                return Err(Error::Contract);
             }
             next.restrictions.retain(|r| !released.contains(&r.id));
         }
@@ -322,7 +445,19 @@ impl Constraints {
             next.question_sequence = self.sequence;
         }
         if let Some(write_scope) = decision.write_scope {
-            write_scope.restrict(FileScope::default())?;
+            if let Some(rule) = write_scope.workspace_selector() {
+                let [source] = &self.inputs[start..] else {
+                    return Err(Error::Contract);
+                };
+                if decision.action != ScopeAction::Restrict
+                    || !sources.get(&source.id).is_some_and(|text| {
+                        workspace_directive(text, evidence, rule, &write_scope.deny)
+                    })
+                {
+                    return Err(Error::Contract);
+                }
+            }
+            write_scope.intersect(FileScope::default(), true)?;
             next.restrictions.push(Restriction {
                 id: next.revision.checked_add(1).ok_or(Error::Limit)?,
                 source_ids: ids,

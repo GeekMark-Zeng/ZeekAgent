@@ -39,6 +39,22 @@ The [Rust cursor](../../core/runtime/src/state.rs) records model turns, pending 
 
 Both paths use the [native journal](../../apps/server/src/runtime/journal.rs). A write-scope decision may require a separate restricted model request by the same agent. It has no action tools. Approvals, isolation, cancellation, current ownership and unknown effects remain host decisions. A final reply waits for background work and reconciliation. Sim records `not_required` and the actual answer, with no verification report or pass. Standard uses the [review decision](../../core/verification/native/src/decision.rs). Imported checkpoints require [offline conversion](../guides/recovery.md).
 
+### How a write limit is applied
+
+[Task scope](../../apps/server/src/tasks/scope.rs) receives only pending user passages and the active limits. A proposal to change them must cite the actual instruction. The host applies the decision at its original revision. A rejected model request, a malformed response and a locally denied proposal lead to distinct failure categories on the scope check. The record carries no model arguments or source text. A failed check still blocks writes. A missing `write_scope` field fails validation even when the correct value would have been an explicit `null`.
+
+| Requested boundary | Effective rule |
+| --- | --- |
+| Create within this workspace | A sole subtree selector `.` limits operations on already admitted descendants. It cannot address the directory itself. |
+| Only change `docs/` | Only matching descendants are candidates. Combining the root selector with a narrower allowance is invalid. |
+| Exclude a path or keep a file under another agent's control | Denials, file ownership and every inherited layer still apply. A recursive removal cannot erase a protected child. |
+
+A workspace selector is a restriction on operations, never a filesystem address. It needs a single current input with a verifiable opening directive. An omitted narrower folder, a conflicting prohibition or an uncertain proposal keeps writes on hold. Workflow definitions and historical imports still require ordinary path rules. See the [scope cases](../../tests/compatibility/coordination/routing.test.mjs).
+
+Answer a scope question with a specific limit or an explicit release such as “Lift the file restriction.” Only evidence from a new user message after the question can resolve it. “Continue” leaves the limit in place. Invalid layer numbers require clarification. An actual revision conflict invalidates the decision.
+
+The [task policy](../../core/delegation/native/src/scope.rs) and the [file guard](../../core/security/native/src/scope.rs) enforce these restrictions together. A selector cannot turn read-only access into write access.
+
 ### What the model sees
 
 A request combines the active role, task, allowed capabilities, retained conversation and observations. Minimal mode can expose `read`, `write`, `edit`, `run` and `search_tools`. Availability depends on the workspace and permissions. Managed runs may expose `report_to_coordinator`. Tools such as `manage_context` can be discovered when supported.

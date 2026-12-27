@@ -460,7 +460,8 @@ async fn a_definitive_model_failure_seals_the_scope_invocation_with_writes_still
         let rejected=fixture.store.read(move|db|{
             let pending=delegations::constraints(db,&owner)?.pending();
             let closed=db.prepare_cached(
-              "SELECT 1 FROM zeek_invocations WHERE run_id=? AND status='failed' AND execution_key LIKE 'task-scope/%'"
+              "SELECT 1 FROM zeek_invocations WHERE run_id=? AND status='failed' AND execution_key LIKE 'task-scope/%'
+               AND json_extract(snapshot_json,'$.structured_result.failure_kind')='model_failed'"
             )?.exists([&owner.run_id])?;
             Ok(pending&&closed)
         }).await?;
@@ -484,9 +485,27 @@ async fn fabricated_scope_quotes_require_a_question_instead_of_write_permission(
                 .store
                 .write(move |db| delegations::track_inputs(db, &req, &active))
                 .await?;
-            let answer =
-                resolve_scope(&host, &fixture.store, owner, parent, &Cancellation::new()).await?;
+            let answer = resolve_scope(
+                &host,
+                &fixture.store,
+                owner.clone(),
+                parent,
+                &Cancellation::new(),
+            )
+            .await?;
             assert!(answer.is_some());
+            let detail = fixture
+                .store
+                .read(move |db| {
+                    let raw: String = db.prepare_cached(
+                    "SELECT json_extract(snapshot_json,'$.structured_result') FROM zeek_invocations
+                     WHERE run_id=? AND status='failed' AND execution_key LIKE 'task-scope/%'",
+                )?.query_row([&owner.run_id], |row| row.get(0))?;
+                    Ok(serde_json::from_str::<Value>(&raw)?)
+                })
+                .await?;
+            assert_eq!(detail["failure_kind"], "unverified_restriction");
+            assert!(!detail.to_string().contains("No such trusted message."));
             Ok(())
         },
     )

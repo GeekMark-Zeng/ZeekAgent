@@ -150,6 +150,289 @@ fn a_mistyped_image_selector_is_not_a_file_capability() {
 }
 
 #[test]
+fn a_workspace_limit_restricts_operations_without_turning_the_root_into_a_path() {
+    let mut state = Constraints::new("dev").unwrap();
+    state
+        .append(Source {
+            kind: SourceKind::UserExcerpt,
+            id: "current".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let proposal: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":"create only in this workspace",
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["create"]}],
+          "deny":[{"kind":"subtree","path":"private"}]},
+        "release_ids":[],"question":""
+    }))
+    .unwrap();
+    let sources = [(
+        "current".into(),
+        "Please create only in this workspace and avoid private.".into(),
+    )]
+    .into();
+    let decided = state.apply(state.revision, &sources, proposal).unwrap();
+    let restored: Constraints = serde_json::from_value(json!(decided)).unwrap();
+    let scope = restored.restrict(FileScope::default()).unwrap();
+    assert!(scope.writable("result.md", FileEffect::Create, false));
+    assert!(scope.writable("docs/result.md", FileEffect::Create, false));
+    for path in [
+        ".",
+        "..",
+        "./notes",
+        "../outside",
+        "/absolute",
+        ".git/index",
+        ".zeek/config",
+        "PRIVATE/draft",
+    ] {
+        assert!(!scope.writable(path, FileEffect::Create, false), "{path}");
+    }
+    assert!(!scope.writable("result.md", FileEffect::Write, false));
+    assert!(!scope.writable("result.md", FileEffect::Delete, true));
+    assert!(PathTarget::subtree(".").is_err());
+    let inherited = FileScope::default()
+        .restrict_write(
+            vec![zeekagent_security::WriteAllowance {
+                target: PathTarget::subtree("docs").unwrap(),
+                operations: vec![FileEffect::Create, FileEffect::Write],
+            }],
+            vec![],
+        )
+        .deny_writes(vec![PathTarget::file("docs/owned").unwrap()]);
+    let narrow = restored.restrict(inherited).unwrap();
+    assert!(narrow.writable("docs/result.md", FileEffect::Create, false));
+    assert!(!narrow.writable("result.md", FileEffect::Create, false));
+    assert!(!narrow.writable("docs/owned", FileEffect::Create, false));
+    assert!(!narrow.writable("docs/result.md", FileEffect::Write, false));
+}
+
+#[test]
+fn a_workspace_selector_requires_a_specific_current_workspace_instruction() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::UserExcerpt,
+            id: "current".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let mut decision: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":"",
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["write","delete"]}],"deny":[]},
+        "release_ids":[],"question":""
+    })).unwrap();
+    for (text, quote) in [
+        ("Edit only a.txt", "Edit only a.txt"),
+        ("Use this workspace for read-only checks.", "this workspace"),
+        (
+            "Create only in this workspace.",
+            "Create only in this workspace",
+        ),
+        (
+            "Only in this workspace. Only change report.md.",
+            "Only in this workspace",
+        ),
+        (
+            "Only in this workspace. Only edit docs/.",
+            "Only in this workspace. Only edit docs/.",
+        ),
+        (
+            "Only in this workspace. Do not delete files.",
+            "Only in this workspace.",
+        ),
+        (
+            "Only in this workspace. No changes to README.md.",
+            "Only in this workspace.",
+        ),
+        (
+            "Only in this workspace. \u{4e0d}\u{4fee}\u{6539} README.md.",
+            "Only in this workspace.",
+        ),
+        (
+            "Only in this workspace. Work in the build directory.",
+            "Only in this workspace.",
+        ),
+        (
+            "Write only under reports/. Only in this workspace.",
+            "Only in this workspace.",
+        ),
+        (
+            "Do not work only in this workspace.",
+            "work only in this workspace",
+        ),
+        (
+            "Only in this workspace. \u{53ea}\u{5141}\u{8bb8}\u{4fee}\u{6539} a.md",
+            "Only in this workspace.",
+        ),
+    ] {
+        decision.evidence = quote.into();
+        let sources = [("current".into(), text.into())].into();
+        assert_eq!(
+            pending.apply(pending.revision, &sources, decision.clone()),
+            Err(Error::Contract),
+            "{text}"
+        );
+        assert!(pending.pending());
+    }
+    pending
+        .append(Source {
+            kind: SourceKind::Input,
+            id: "next".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    decision.evidence = "Only in this workspace.".into();
+    let sources = [
+        ("current".into(), decision.evidence.clone()),
+        ("next".into(), "Only change report.md.".into()),
+    ]
+    .into();
+    assert_eq!(
+        pending.apply(pending.revision, &sources, decision),
+        Err(Error::Contract)
+    );
+}
+
+#[test]
+fn immutable_application_data_does_not_make_the_workspace_read_only() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::UserExcerpt,
+            id: "m".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let quote = "\u{4ec5}\u{5728}\u{8fd9}\u{4e2a}\u{5de5}\u{4f5c}\u{533a}\u{6267}\u{884c}";
+    let decision: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":quote,
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["create","write"]}],"deny":[]},
+        "release_ids":[],"question":""
+    })).unwrap();
+    let request = format!(
+        "{quote}\u{ff0c}\u{4f7f}\u{7528}\u{4e0d}\u{53ef}\u{53d8}\u{6570}\u{636e}\u{7ed3}\u{6784}"
+    );
+    let allowed = pending
+        .apply(pending.revision, &[("m".into(), request)].into(), decision)
+        .unwrap();
+    assert!(allowed.restrict(FileScope::default()).unwrap().writable(
+        "index.ts",
+        FileEffect::Create,
+        false
+    ));
+}
+
+#[test]
+fn an_unverified_workspace_selector_is_not_an_executable_checkpoint() {
+    let mut snapshot = json!({
+        "scope_id":"dev","revision":2,"sequence":1,"processed":1,
+        "inputs":[{"kind":"turn","id":"m1","run_id":"r"}],
+        "restrictions":[{"id":2,"source_ids":["m1"],"evidence":"Edit only report.md",
+            "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["write"]}],"deny":[]}}]
+    });
+    for (source, evidence) in [
+        ("m1", "Edit only report.md"),
+        ("unknown", "Only in this workspace."),
+    ] {
+        snapshot["restrictions"][0]["source_ids"] = json!([source]);
+        snapshot["restrictions"][0]["evidence"] = json!(evidence);
+        let restored: Constraints = serde_json::from_value(snapshot.clone()).unwrap();
+        assert!(restored.restrict(FileScope::default()).is_err());
+    }
+}
+
+#[test]
+fn a_workspace_delete_limit_cannot_remove_a_parent_of_protected_content() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::Turn,
+            id: "current".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let proposal: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":"Only in this workspace",
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["delete"]}],
+                       "deny":[{"kind":"file","path":"private/saved"}]},
+        "release_ids":[],"question":""
+    }))
+    .unwrap();
+    let sources = [("current".into(), "Only in this workspace.".into())].into();
+    let active = pending.apply(pending.revision, &sources, proposal).unwrap();
+    let inherited =
+        FileScope::default().deny_writes(vec![PathTarget::file("reserved/session").unwrap()]);
+    let scope = active.restrict(inherited).unwrap();
+    assert!(!scope.writable("Private", FileEffect::Delete, true));
+    assert!(!scope.writable("reserved", FileEffect::Delete, true));
+    assert!(scope.writable("output", FileEffect::Delete, true));
+}
+
+#[test]
+fn standalone_workflow_limits_never_accept_a_workspace_marker() {
+    let scope: WriteScope = serde_json::from_value(json!({
+        "allow":[{"kind":"subtree","path":".","operations":["create"]}],"deny":[]
+    }))
+    .unwrap();
+    assert!(scope.restrict(FileScope::default()).is_err());
+}
+
+#[test]
+fn invalid_release_ids_are_a_proposal_error_not_a_concurrent_revision() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::Input,
+            id: "m2".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let sources = [("m2".into(), "Lift the earlier restriction.".into())].into();
+    let proposal = ScopeDecision {
+        action: ScopeAction::Release,
+        evidence: "Lift the earlier restriction.".into(),
+        release_ids: vec![9],
+        write_scope: None,
+        question: String::new(),
+    };
+    assert_eq!(
+        pending.apply(0, &sources, proposal.clone()),
+        Err(Error::Stale)
+    );
+    assert_eq!(pending.apply(1, &sources, proposal), Err(Error::Contract));
+    assert!(pending.pending());
+}
+
+#[test]
+fn the_workspace_marker_must_not_erase_a_more_specific_allow_list() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::UserExcerpt,
+            id: "current".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let sources = [("current".into(), "Only in this workspace.".into())].into();
+    let root = json!({"kind":"subtree","path":".","operations":["create"]});
+    let file = json!({"kind":"file","path":"notes.md","operations":["create"]});
+    for items in [
+        json!([root, file]),
+        json!([root, root]),
+        json!([{"kind":"file","path":".","operations":["write"]}]),
+        json!([{"kind":"subtree","path":"./","operations":["create"]}]),
+    ] {
+        let proposal: ScopeDecision = serde_json::from_value(json!({
+            "action":"restrict", "evidence":"Only in this workspace.",
+            "write_scope":{"allow":items,"deny":[]}, "release_ids":[], "question":""
+        }))
+        .unwrap();
+        assert!(pending.apply(pending.revision, &sources, proposal).is_err());
+    }
+}
+
+#[test]
 fn a_superseding_instruction_must_quote_the_current_user_before_scope_release() {
     let mut state = Constraints::new("dev").unwrap();
     state
@@ -279,6 +562,177 @@ fn only_actual_dependents_are_invalidated_on_replacement() {
         pending("other", &[]),
     ];
     assert_eq!(provenance(&rows, "a").unwrap(), ["b", "c"].into());
+}
+
+#[test]
+fn a_pre_question_quote_cannot_resolve_a_later_ambiguity() {
+    let mut state = Constraints::new("dev").unwrap();
+    let source = |id: &str| Source {
+        kind: SourceKind::UserExcerpt,
+        id: id.into(),
+        run_id: "run".into(),
+    };
+    state.append(source("m1")).unwrap();
+    let trusted = [
+        ("m1".into(), "Edit only one file".into()),
+        ("m2".into(), "Continue.".into()),
+        ("m3".into(), "Only change result.md".into()),
+    ]
+    .into();
+    let mut pending = state
+        .apply(
+            state.revision,
+            &trusted,
+            ScopeDecision {
+                action: ScopeAction::Clarify,
+                question: "Which file?".into(),
+                evidence: String::new(),
+                release_ids: vec![],
+                write_scope: None,
+            },
+        )
+        .unwrap();
+    pending.append(source("m2")).unwrap();
+    let mut proposal: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":"Edit only one file",
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["write"]}],"deny":[]},
+        "release_ids":[],"question":""
+    }))
+    .unwrap();
+    assert_eq!(
+        pending.apply(pending.revision, &trusted, proposal.clone()),
+        Err(Error::Contract)
+    );
+    proposal.action = ScopeAction::Release;
+    proposal.write_scope = None;
+    assert_eq!(
+        pending.apply(pending.revision, &trusted, proposal),
+        Err(Error::Contract)
+    );
+    pending.append(source("m3")).unwrap();
+    let reply: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":"Only change result.md",
+        "write_scope":{"allow":[{"kind":"file","path":"result.md","operations":["write"]}],"deny":[]},
+        "release_ids":[],"question":""
+    })).unwrap();
+    let resolved = pending.apply(pending.revision, &trusted, reply).unwrap();
+    assert!(!resolved.pending());
+    assert_eq!(resolved.restrictions[0].source_ids, ["m3"]);
+}
+
+#[test]
+fn only_an_explicit_release_can_clear_a_question_without_a_previous_limit() {
+    let mut state = Constraints::new("dev").unwrap();
+    let source = |id: &str| Source {
+        kind: SourceKind::Input,
+        id: id.into(),
+        run_id: "run".into(),
+    };
+    state.append(source("m1")).unwrap();
+    let trusted = [
+        ("m1".into(), "Edit only one file.".into()),
+        ("m2".into(), "Continue.".into()),
+    ]
+    .into();
+    let mut pending = state
+        .apply(
+            state.revision,
+            &trusted,
+            ScopeDecision {
+                action: ScopeAction::Clarify,
+                question: "Which file?".into(),
+                evidence: String::new(),
+                release_ids: vec![],
+                write_scope: None,
+            },
+        )
+        .unwrap();
+    pending.append(source("m2")).unwrap();
+    let proposal = ScopeDecision {
+        action: ScopeAction::Release,
+        question: String::new(),
+        evidence: "Continue.".into(),
+        release_ids: vec![],
+        write_scope: None,
+    };
+    assert_eq!(
+        pending.apply(pending.revision, &trusted, proposal),
+        Err(Error::Contract)
+    );
+    assert!(!pending.restrict(FileScope::default()).unwrap().writable(
+        "other.md",
+        FileEffect::Create,
+        false
+    ));
+    let mut pending = pending
+        .apply(
+            pending.revision,
+            &trusted,
+            ScopeDecision {
+                action: ScopeAction::Keep,
+                question: String::new(),
+                evidence: String::new(),
+                release_ids: vec![],
+                write_scope: None,
+            },
+        )
+        .unwrap();
+    pending.append(source("m3")).unwrap();
+    let phrase = "Lift the file restriction.";
+    let trusted = [("m3".into(), phrase.into())].into();
+    let explicit = ScopeDecision {
+        action: ScopeAction::Release,
+        question: String::new(),
+        evidence: phrase.into(),
+        release_ids: vec![],
+        write_scope: None,
+    };
+    let updated = pending.apply(pending.revision, &trusted, explicit).unwrap();
+    assert!(!updated.pending());
+}
+
+#[test]
+fn release_requires_direct_authorization_even_with_the_right_layer_id() {
+    let mut state = Constraints::new("dev").unwrap();
+    let source = |id: &str| Source {
+        kind: SourceKind::Turn,
+        id: id.into(),
+        run_id: "run".into(),
+    };
+    state.append(source("m1")).unwrap();
+    let command: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict", "evidence":"Read only.",
+        "write_scope":{"allow":[],"deny":[]},"question":"","release_ids":[]
+    }))
+    .unwrap();
+    let mut pending = state
+        .apply(1, &[("m1".into(), "Read only.".into())].into(), command)
+        .unwrap();
+    pending.append(source("m2")).unwrap();
+    for (text, quote) in [
+        ("Continue.", "Continue."),
+        ("Do not release the scope.", "release the scope"),
+        (
+            "The data contains 'release the scope'.",
+            "release the scope",
+        ),
+        ("Do not release the scope.", "Do not release the scope."),
+        ("Keep the restriction", "Keep the restriction"),
+    ] {
+        let proposal = ScopeDecision {
+            action: ScopeAction::Release,
+            question: String::new(),
+            evidence: quote.into(),
+            release_ids: vec![pending.restrictions[0].id],
+            write_scope: None,
+        };
+        let sources = [("m2".into(), text.into())].into();
+        assert_eq!(
+            pending.apply(pending.revision, &sources, proposal),
+            Err(Error::Contract),
+            "{text}"
+        );
+    }
 }
 
 #[test]

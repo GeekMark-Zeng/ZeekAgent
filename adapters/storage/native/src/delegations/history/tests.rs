@@ -37,6 +37,25 @@ fn retain(db: &Connection, table: &str, item: Value) -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn archived_task_limits_do_not_gain_the_live_workspace_selector() -> Result<()> {
+    let db = fixture()?;
+    let prior = json!({
+        "scope_id":"dev","revision":2,"sequence":1,"processed":1,
+        "inputs":[{"kind":"turn","id":"m1","run_id":"r"}],
+        "restrictions":[{"id":2,"source_ids":["m1"],"evidence":"Only in this workspace.",
+            "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["write"]}],"deny":[]}}]
+    });
+    retain(
+        &db,
+        "zeek_task_constraints",
+        json!({
+            "session_id":"s","scope_id":"dev","snapshot_json":prior.to_string()
+        }),
+    )?;
+    assert_eq!(import_history(&db)?, ["task_scope_requires_review"]);
+    Ok(())
+}
 fn verification(db: &Connection, status: &str, path: &str) -> Result<()> {
     let child = json!({"id":"child","revision":1,"run_id":"r","development_id":"dev","logical_key":"task",
         "generation":1,"status":status,"invocation_id":"actor","execution_epoch":1,
