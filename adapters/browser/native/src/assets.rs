@@ -57,6 +57,32 @@ pub fn asset_digest() -> &'static str {
     &DIGEST
 }
 
+pub(crate) fn webkit_version() -> &'static str {
+    static VERSION: LazyLock<String> = LazyLock::new(|| {
+        serde_json::from_slice::<Value>(sdk!("webkit-runtime.json"))
+            .expect("pinned WebKit manifest")["browser"]
+            .as_str()
+            .expect("WebKit version")
+            .to_owned()
+    });
+    &VERSION
+}
+
+pub fn webkit_digest() -> &'static str {
+    static DIGEST: LazyLock<String> = LazyLock::new(|| {
+        let mut hash = Sha256::new();
+        hash.update(asset_digest());
+        hash.update(assets!(
+            "launch.cjs",
+            "package.json",
+            "node-runtime.json",
+            "webkit-runtime.json"
+        ));
+        hex::encode(hash.finalize())
+    });
+    &DIGEST
+}
+
 pub(crate) fn is_hex(value: &str, required: usize) -> bool {
     value.len() == required
         && value

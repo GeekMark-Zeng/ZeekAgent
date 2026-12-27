@@ -23,7 +23,8 @@ impl Programs {
             std::env::consts::OS,
             std::env::consts::ARCH,
             fingerprint,
-            zeekagent_browser::asset_digest()
+            zeekagent_browser::asset_digest(),
+            zeekagent_browser::webkit_digest()
         ]));
         Self { sandbox, digest }
     }

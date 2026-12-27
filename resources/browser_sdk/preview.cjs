@@ -1,5 +1,4 @@
 // Serve only regular files from the fixed snapshot through the SDK routing API.
-const fs = require("node:fs");
 const path = require("node:path");
 const { isAscii, isUtf8 } = require("node:buffer");
 const origin = "https://preview.zeek.invalid";
@@ -49,71 +48,23 @@ exports.resource = async function resource(urlText, method, readResource) {
   }
 };
 
-exports.default = async ({ page, readResource, root: providedRoot }) => {
-  const root = providedRoot
-    ? path.resolve(providedRoot)
-    : readResource
-      ? null
-      : path.resolve(process.env.ZEEK_BROWSER_SNAPSHOT);
+// WebKit has no file fallback. Every resource is served by the owner from
+// the declared snapshot, including requests made by a subframe or a worker.
+exports.default = async ({ page, readResource }) => {
   await page.context().route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.origin !== origin || !["GET", "HEAD"].includes(request.method())) {
+    if (url.origin !== origin || !["GET", "HEAD"].includes(request.method()))
       return route.abort("blockedbyclient");
-    }
-    try {
-      const key = decodeURIComponent(url.pathname).replace(/^\//, "");
-      if (
-        !key ||
-        /[\\:\0]/.test(key) ||
-        key
-          .split("/")
-          .some(
-            (p) => !p || p === "." || p === ".." || p.toLowerCase() === ".git",
-          )
-      ) {
-        return route.fulfill({ status: 403, body: "Invalid snapshot path" });
-      }
-      if (readResource) {
-        return route.fulfill(await exports.resource(request.url(), request.method(), readResource));
-      }
-      const target = path.resolve(root, key);
-      if (!target.startsWith(root + path.sep))
-        return route.abort("blockedbyclient");
-      const parts = key.split("/");
-      for (let i = 1; i <= parts.length; i++) {
-        if (
-          fs.lstatSync(path.join(root, ...parts.slice(0, i))).isSymbolicLink()
-        ) {
-          return route.abort("blockedbyclient");
-        }
-      }
-      const stat = fs.statSync(target);
-      if (!stat.isFile() || stat.size > 16 * 1024 * 1024)
-        return route.abort("blockedbyclient");
-      const extension = path.extname(target).toLowerCase();
-      let body = request.method() === "HEAD" ? Buffer.alloc(0) : fs.readFileSync(target);
-      // WebKit's intercepted navigation drops the declared charset. Mark UTF-8 for
-      // text document presentation only. Fetches and downloads keep the snapshot bytes.
-      if (
-        extension === ".txt" && request.isNavigationRequest() &&
-        !isAscii(body) && isUtf8(body) && !body.subarray(0, 3).equals(utf8Signature)
-      ) body = Buffer.concat([utf8Signature, body]);
-      await route.fulfill({
-        status: 200,
-        contentType: mime[extension] || "application/octet-stream",
-        headers: {
-          "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff",
-        },
-        body,
-      });
-    } catch {
-      await route.fulfill({
-        status: 404,
-        body: "File absent from fixed snapshot",
-      });
-    }
+    const result = await exports.resource(request.url(), request.method(), readResource);
+    // WebKit drops the declared charset on intercepted text navigations. Keep
+    // original bytes for fetches, and mark UTF-8 only when presenting a document.
+    const body = result.body;
+    if (result.status === 200 && request.isNavigationRequest() &&
+        result.headers["Content-Type"] === mime[".txt"] &&
+        !isAscii(body) && isUtf8(body) && !body.subarray(0, 3).equals(utf8Signature))
+      result.body = Buffer.concat([utf8Signature, body]);
+    return route.fulfill(result);
   });
   await page.context().routeWebSocket("**/*", (socket) => socket.close());
 };

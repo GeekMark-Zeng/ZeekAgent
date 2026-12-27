@@ -155,7 +155,13 @@ pub(super) fn environment(
         }
         path = format!("{parent};{path}");
     }
+    let mut previous = None;
     for tool in program.tools.iter().rev() {
+        // A mounted SDK can require many pinned files in one installation.
+        if previous == Some(&tool.directory) {
+            continue;
+        }
+        previous = Some(&tool.directory);
         let parent = unicode(&tool.directory)?;
         if parent.contains(';') {
             return Err(Error::Invalid("Invalid registered toolchain path."));

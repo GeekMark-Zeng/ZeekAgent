@@ -6,8 +6,10 @@ mod guard;
 mod host;
 mod job;
 mod launch;
+mod mount;
 mod observe;
 mod package;
+mod webkit;
 pub use package::capture_git_package;
 mod application;
 mod paths;
@@ -58,6 +60,9 @@ struct Backend {
     windows: Target,
     programs: BTreeMap<String, Image>,
     project: Option<application::Runner>,
+    node: mount::Cache,
+    worker: mount::Cache,
+    webkit: mount::Cache,
     _pins: Pins,
 }
 
@@ -170,6 +175,9 @@ impl Sandbox {
             windows,
             programs,
             project,
+            node: mount::Cache::default(),
+            worker: mount::Cache::default(),
+            webkit: mount::Cache::default(),
             _pins: pins,
         };
         policy::probe(&backend)?;
@@ -234,6 +242,7 @@ enum ImageSource {
     Registry,
     Shell(Box<host::Script>),
     Project,
+    WebKit,
 }
 
 impl Workspace {
@@ -248,17 +257,9 @@ impl Workspace {
     fn image<'a>(&'a self, request: &CommandRequest, source: &'a ImageSource) -> Result<&'a Image> {
         match source {
             ImageSource::Shell(script) => Ok(&script.image),
-            ImageSource::Project => self
-                .backend
-                .project
-                .as_ref()
-                .map(|r| &r.image)
-                .ok_or(Error::Unsupported),
-            ImageSource::Registry => self
-                .backend
-                .programs
-                .get(&request.program)
-                .ok_or(Error::Invalid("Unregistered program.")),
+            ImageSource::WebKit => self.webkit_worker(),
+            ImageSource::Project => self.project_worker(),
+            ImageSource::Registry => self.installed(&request.program),
         }
     }
 
@@ -336,10 +337,7 @@ impl Workspace {
             return Err(Error::FileScope);
         }
         let image = if script {
-            ImageSource::Shell(Box::new(host::Script::open(
-                &self.backend,
-                &request.program,
-            )?))
+            ImageSource::Shell(Box::new(host::Script::open(self, &request.program)?))
         } else {
             ImageSource::Registry
         };
@@ -368,6 +366,8 @@ impl Workspace {
                 "approved-host-v1"
             } else if matches!(source, ImageSource::Project) {
                 "browser-project-v1"
+            } else if matches!(source, ImageSource::WebKit) {
+                "browser-webkit-v1"
             } else if matches!(source, ImageSource::Shell(_)) {
                 "workspace-script-v1"
             } else {

@@ -187,7 +187,8 @@ pub(super) fn catalog() -> Vec<Entry> {
                     "properties":{"handoff_id":{"type":"string","minLength":1,"maxLength":200},
                     "entry_path":{"type":"string","minLength":1,"maxLength":4096},
                     "mount":{"type":"string","pattern":"^(?:/[A-Za-z0-9_-]+)+$","maxLength":160,"default":"/api"}}},
-                "engine":{"type":"string","enum":["chromium"]},
+                "engine":{"type":"string","enum":["chromium","webkit"],
+                    "description":"Chromium by default. Packaged WebKit supports preview only, without touch, downloads, uploads or backup fault injection."},
                 "timeout_seconds":{"type":"integer","minimum":1,"maximum":600}
             }),
             &["entry_path", "input_paths", "calls"],

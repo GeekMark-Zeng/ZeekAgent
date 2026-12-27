@@ -104,7 +104,8 @@ fn valid_path(path: &str) -> bool {
 impl Scenario {
     pub fn parse(value: Value) -> Result<Self> {
         let mut request: Request = serde_json::from_value(value).map_err(|_| Error::Invalid)?;
-        if request.engine != "chromium"
+        if !matches!(request.engine.as_str(), "chromium" | "webkit")
+            || (request.engine == "webkit" && request.entry_mode != "preview")
             || !matches!(request.entry_mode.as_str(), "preview" | "file" | "http")
             || !valid_path(&request.entry_path)
             || !(1..=256).contains(&request.input_paths.len())
@@ -158,6 +159,18 @@ impl Scenario {
         let mut downloads = BTreeSet::new();
         for (index, call) in request.calls.iter_mut().enumerate() {
             let tool = call.tool.as_str();
+            if request.engine == "webkit"
+                && matches!(
+                    tool,
+                    "browser_tap"
+                        | "browser_download"
+                        | "browser_upload"
+                        | "browser_corrupt_saved_json"
+                        | "browser_verify_saved_json"
+                )
+            {
+                return Err(Error::Invalid);
+            }
             let args = call.arguments.as_object_mut().ok_or(Error::Invalid)?;
             if call.requirement.chars().count() > 256
                 || args
@@ -227,6 +240,9 @@ impl Scenario {
 
     pub fn input_paths(&self) -> &[String] {
         &self.0.input_paths
+    }
+    pub fn is_webkit(&self) -> bool {
+        self.0.engine == "webkit"
     }
     pub fn entry_path(&self) -> &str {
         &self.0.entry_path

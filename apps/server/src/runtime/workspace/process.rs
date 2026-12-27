@@ -359,7 +359,9 @@ impl Runs {
                         .map_err(|e| Error::new(422, "invalid_request", &e.to_string()))?;
                     location["entry_path"] = json!(scenario.entry_path());
                     let frozen = closed.ok_or_else(invalid)?;
-                    let active = if let Some(service) = scenario.service() {
+                    let active = if scenario.is_webkit() {
+                        browser.prepare_webkit(frozen, scenario, STREAM, sandbox.as_ref().ok_or_else(invalid)?)
+                    } else if let Some(service) = scenario.service() {
                         // Persist the effective HTTP mount, including the default,
                         // so the signed observation can be compared byte for byte.
                         request.arguments["service"] = serde_json::to_value(service)?;

@@ -98,7 +98,9 @@ fn application() -> Application {
         }],
     )
     .unwrap();
-    let workspace = sandbox.workspace("project", source.path(), &[]).unwrap();
+    let workspace = sandbox
+        .workspace("project", source.path(), &[binaries.path().to_owned()])
+        .unwrap();
     let request = workspace
         .files(Default::default())
         .prepare_browser_snapshot(Default::default())

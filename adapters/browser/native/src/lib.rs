@@ -11,8 +11,10 @@ mod flow;
 mod host;
 mod receipts;
 mod scenario;
+#[cfg(windows)]
+mod webkit;
 
-pub use assets::{Capability, asset_digest, sdk_version};
+pub use assets::{Capability, asset_digest, sdk_version, webkit_digest};
 pub use execution::{Artifact, BrowserJournal, Entry, JournalResult, Prepared, Verification};
 pub use host::{Control, Events, Host};
 pub use scenario::{Scenario, Service};

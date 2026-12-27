@@ -88,6 +88,8 @@ pub struct Prepared {
     output_limit: usize,
     #[cfg(windows)]
     application: Option<crate::application::Prepared>,
+    #[cfg(windows)]
+    worker: Option<zeekagent_sandbox::BrowserService>,
 }
 
 impl Host {
@@ -98,10 +100,30 @@ impl Host {
         scenario: Scenario,
         output_limit: usize,
     ) -> Result<Prepared> {
-        if scenario.service().is_some() {
+        if scenario.service().is_some() || scenario.is_webkit() {
             return Err(Error::Denied);
         }
         self.prepare_site(inputs, scenario, output_limit)
+    }
+
+    #[cfg(windows)]
+    pub fn prepare_webkit(
+        &self,
+        inputs: zeekagent_sandbox::FrozenInputs,
+        scenario: Scenario,
+        output_limit: usize,
+        sandbox: &zeekagent_sandbox::Sandbox,
+    ) -> Result<Prepared> {
+        if !scenario.is_webkit() || scenario.service().is_some() {
+            return Err(Error::Denied);
+        }
+        let mut site = self.prepare_site(inputs.clone(), scenario, output_limit)?;
+        let worker = inputs
+            .browser_webkit(sandbox, &site.action, site.scenario.timeout())
+            .map_err(|_| Error::Capability)?;
+        site.action = worker.action().clone();
+        site.worker = Some(worker);
+        Ok(site)
     }
 
     #[cfg(windows)]
@@ -196,6 +218,7 @@ impl Host {
             output_limit,
             action,
             application: None,
+            worker: None,
             digest: inputs.digest().to_owned(),
             check_owner: Box::new(move |binding| {
                 owner
@@ -230,13 +253,15 @@ impl Prepared {
         let (sender, receiver) = mpsc::channel(2);
         let (revoked, mut cancelled) = watch::channel(false);
         #[cfg(windows)]
-        let grant = match self.application {
-            Some(app) => Credential::Service(Box::new(crate::application::Application::bind(
-                app,
-                &self.scenario,
-                grant,
-            )?)),
-            None => Credential::Page(grant),
+        let grant = match (self.application, self.worker) {
+            (Some(app), None) => Credential::Service(Box::new(
+                crate::application::Application::bind(app, &self.scenario, grant)?,
+            )),
+            (None, Some(worker)) if self.scenario.is_webkit() => {
+                Credential::WebKit(Arc::new(worker.bind(grant).map_err(|_| Error::Denied)?))
+            }
+            (None, None) if !self.scenario.is_webkit() => Credential::Page(grant),
+            _ => return Err(Error::Denied),
         };
         #[cfg(not(windows))]
         let grant = Credential::Page(grant);
@@ -294,10 +319,12 @@ impl Prepared {
             _ = cancelled.wait_for(|revoked| *revoked) => Err(Error::Unknown),
             _ = stop.wait_for(|requested| *requested) => Err(Error::Unknown),
             _ = tokio::time::sleep(job.scenario.timeout()) => Err(Error::Unknown),
-            outcome = job.drive(receiver,self.capability,self.output_limit) => outcome,
+            outcome = job.execute(receiver,self.capability,self.output_limit) => outcome,
         };
         if let Ok((outcome, terminal)) = result {
-            ticket.terminal = Some(terminal);
+            if !job.scenario.is_webkit() {
+                ticket.terminal = Some(terminal);
+            }
             return Ok(outcome);
         }
         drop(ticket);
@@ -324,6 +351,8 @@ impl Drop for Ticket {
 enum Credential {
     Page(AuthorizedAction),
     #[cfg(windows)]
+    WebKit(Arc<zeekagent_sandbox::AuthorizedService>),
+    #[cfg(windows)]
     Service(Box<crate::application::Application>),
 }
 
@@ -332,12 +361,16 @@ impl Credential {
         match self {
             Self::Page(grant) => grant.binding(),
             #[cfg(windows)]
+            Self::WebKit(grant) => grant.binding(),
+            #[cfg(windows)]
             Self::Service(app) => app.grant.binding(),
         }
     }
     fn verify(&self, live: &Authority, action: &ProposedAction) -> bool {
         match self {
             Self::Page(grant) => grant.verify(live, action).is_ok(),
+            #[cfg(windows)]
+            Self::WebKit(grant) => grant.verify(live, action).is_ok(),
             #[cfg(windows)]
             Self::Service(app) => app.grant.verify(live, action).is_ok(),
         }
@@ -384,9 +417,13 @@ impl Job {
         }
     }
 
+    pub fn cancelled(&self) -> bool {
+        *self.revoked.borrow() || *self.stop.borrow() || self.stop.has_changed().is_err()
+    }
+
     pub async fn current(&self) -> Result<()> {
         let live = self.journal.authority().await.map_err(|_| Error::Denied);
-        if *self.revoked.borrow() || *self.stop.borrow() || self.stop.has_changed().is_err() {
+        if self.cancelled() {
             return Err(Error::Denied);
         }
         if !live.is_ok_and(|authority| self.grant.verify(&authority, &self.action)) {
@@ -483,13 +520,28 @@ impl Job {
         Ok(data)
     }
 
+    async fn execute(
+        self: &Arc<Self>,
+        receiver: mpsc::Receiver<Delivery>,
+        capability: Capability,
+        output_limit: usize,
+    ) -> Result<(Verification, Completed)> {
+        let drive = self.drive(receiver, capability, output_limit);
+        #[cfg(windows)]
+        if let Credential::WebKit(grant) = &self.grant {
+            let worker = crate::webkit::run(self.clone(), grant.clone());
+            return tokio::try_join!(drive, worker).map(|(outcome, ())| outcome);
+        }
+        drive.await
+    }
+
     async fn drive(
         &self,
         mut receiver: mpsc::Receiver<Delivery>,
         capability: Capability,
         output_limit: usize,
     ) -> Result<(Verification, Completed)> {
-        let mut flow = Flow::new(capability, output_limit);
+        let mut flow = Flow::new(capability, output_limit, self.scenario.is_webkit());
         while let Some(delivery) = receiver.recv().await {
             self.current().await?;
             let frame = &delivery.frame;

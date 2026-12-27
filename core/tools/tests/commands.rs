@@ -97,6 +97,23 @@ fn proposal(name: &str, args: Value) -> ToolCall {
 }
 
 #[test]
+fn packaged_webkit_is_an_explicit_local_browser_choice_in_both_modes() {
+    for mode in [Mode::Single, Mode::Standard] {
+        let available = std::collections::BTreeSet::from(["run_browser".to_owned()]);
+        let surface = Surface::new(mode, available.clone(), available);
+        let browser = proposal(
+            "run_browser",
+            json!({
+                "engine":"webkit","entry_path":"app.html","input_paths":["app.html"],"calls":[]
+            }),
+        );
+        let task = surface.resolve(&browser).unwrap();
+        assert_eq!(task.arguments["engine"], "webkit");
+        assert!(surface.with_container(true).resolve(&browser).is_err());
+    }
+}
+
+#[test]
 fn the_isolated_shell_only_offers_linux_commands_and_explicit_destinations() {
     let surface = isolated(Mode::Standard);
     let offered = surface.offered();

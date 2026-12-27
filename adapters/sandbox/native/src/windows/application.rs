@@ -58,7 +58,7 @@ impl Runner {
     }
 }
 
-pub struct BrowserService(PreparedStdio);
+pub struct BrowserService(pub(super) PreparedStdio);
 
 pub struct AuthorizedService {
     command: Mutex<Option<PreparedStdio>>,

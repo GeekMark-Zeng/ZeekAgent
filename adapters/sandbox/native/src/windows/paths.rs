@@ -170,6 +170,17 @@ pub(super) fn unique_file(file: &File) -> Result<Identity> {
     Ok(id)
 }
 
+/// Only for registered runtime assets below an already-pinned directory.
+pub(super) fn private_asset(path: &Path) -> Result<File> {
+    let file = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    unique_file(&file)?;
+    Ok(file)
+}
+
 impl Pins {
     pub fn directory(&mut self, path: &Path) -> Result<Target> {
         let path = absolute(path)?;
@@ -237,14 +248,23 @@ impl Pins {
             path.parent()
                 .ok_or(Error::Invalid("Missing executable parent."))?,
         )?;
+        let (target, sha256) = self.pin_file(&path, expected.is_some())?;
+        if expected.is_some_and(|pin| pin != sha256) {
+            return Err(Error::Unsupported);
+        }
+        Ok((target, sha256))
+    }
+
+    /// The caller holds the complete chain of parent directories.
+    pub(super) fn pin_file(&mut self, path: &Path, unique: bool) -> Result<(Target, [u8; 32])> {
         let mut image = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(&path)?;
+            .open(path)?;
         let target = Target {
             path: absolute(&path.canonicalize()?)?,
-            identity: if expected.is_some() {
+            identity: if unique {
                 unique_file(&image)?
             } else {
                 identity(&image, false)?
@@ -253,9 +273,6 @@ impl Pins {
         let mut hash = Sha256::new();
         io::copy(&mut image, &mut hash)?;
         let sha256 = hash.finalize().into();
-        if expected.is_some_and(|pin| pin != sha256) {
-            return Err(Error::Unsupported);
-        }
         self.0.push(image);
         Ok((target, sha256))
     }

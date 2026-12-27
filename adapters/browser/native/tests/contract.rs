@@ -13,6 +13,26 @@ fn page(calls: Value) -> Value {
 }
 
 #[test]
+fn webkit_has_an_explicit_preview_contract_without_a_chromium_fallback() {
+    let mut browser = page(json!([{"tool":"browser_snapshot"}]));
+    browser["engine"] = json!("webkit");
+    let accepted = Scenario::parse(browser.clone()).expect("isolated WebKit preview");
+    assert_eq!(json!(accepted)["engine"], "webkit");
+    for mode in ["http", "file"] {
+        let mut unavailable = browser.clone();
+        unavailable["entry_mode"] = json!(mode);
+        assert!(Scenario::parse(unavailable).is_err());
+    }
+    for call in [
+        json!({"tool":"browser_tap","arguments":{"target":"#go"}}),
+        json!({"tool":"browser_download","arguments":{"target":"#get"}}),
+    ] {
+        browser["calls"] = json!([call]);
+        assert!(Scenario::parse(browser.clone()).is_err());
+    }
+}
+
+#[test]
 fn pairing_never_enables_control_without_the_original_private_key() {
     let key = "0a".repeat(32);
     assert!(Host::new(None).authenticate(&key).is_err());

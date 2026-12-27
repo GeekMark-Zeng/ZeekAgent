@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
+import { verifyWebKit } from "../../tooling/packaging/prepare-browser-sdk.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -46,6 +48,22 @@ function fixture(t) {
       sidecarFingerprint(root, "rustc", "win", nodeVersion),
   };
 }
+
+test("WebKit preparation checks pinned file paths and bytes, not an installation marker", (t) => {
+  const kit = mkdtempSync(join(tmpdir(), "webkit-lock-"));
+  t.after(() => rmSync(kit, { recursive: true, force: true }));
+  const payload = "first";
+  const file = "part.bin";
+  const hash = createHash("sha256").update(payload).digest();
+  const sha256 = createHash("sha256").update(file + "\0").update(hash).digest("hex");
+  const lock = { files: [file], sha256 };
+  writeFileSync(join(kit, file), payload);
+  verifyWebKit(kit, lock);
+  writeFileSync(join(kit, "other.bin"), payload);
+  assert.throws(() => verifyWebKit(kit, { ...lock, files: ["other.bin"] }), /pinned build/);
+  writeFileSync(join(kit, file), "stale");
+  assert.throws(() => verifyWebKit(kit, lock), /pinned build/);
+});
 
 test("native build input changes invalidate the release cache", (t) => {
   const { root, digest } = fixture(t);

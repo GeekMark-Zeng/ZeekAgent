@@ -153,7 +153,9 @@ fn run_node(args: &[&str], files: &[(&str, &str)]) -> native::Execution {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, content).unwrap();
     }
-    let workspace = sandbox.workspace("project", &project, &[]).unwrap();
+    let workspace = sandbox
+        .workspace("project", &project, &[runtime.path().to_owned()])
+        .unwrap();
     let plan = workspace
         .prepare(native::CommandRequest {
             program: "node".into(),

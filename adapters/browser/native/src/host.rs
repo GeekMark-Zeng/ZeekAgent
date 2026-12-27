@@ -146,10 +146,14 @@ impl Host {
         {
             return Err(Error::Unavailable);
         }
-        current
-            .sender
-            .try_send(job.announcement())
-            .map_err(|_| Error::Unavailable)?;
+        // A WebKit worker inherits the pairing lifetime and capacity, never
+        // its transport. No desktop request may claim or feed that worker.
+        if !job.scenario.is_webkit() {
+            current
+                .sender
+                .try_send(job.announcement())
+                .map_err(|_| Error::Unavailable)?;
+        }
         current.jobs.insert(job.id.clone(), job);
         Ok(())
     }
@@ -162,7 +166,7 @@ impl Host {
         let Ok(current) = state.connection(epoch) else {
             return;
         };
-        if current.jobs.remove(&job.id).is_none() {
+        if current.jobs.remove(&job.id).is_none() || job.scenario.is_webkit() {
             return;
         }
         if let Some(ack) = terminal {
@@ -233,6 +237,7 @@ impl Control {
             .connection(epoch)?
             .jobs
             .get(id)
+            .filter(|job| !job.scenario.is_webkit())
             .cloned()
             .ok_or(Error::Denied)
     }
@@ -262,7 +267,12 @@ impl Control {
             if let Some(saved) = current.completed.iter().find(|c| c.id == id) {
                 return saved.retry(&frame);
             }
-            current.jobs.get(id).cloned().ok_or(Error::Denied)?
+            current
+                .jobs
+                .get(id)
+                .filter(|job| !job.scenario.is_webkit())
+                .cloned()
+                .ok_or(Error::Denied)?
         };
         job.submit(frame).await
     }

@@ -1,5 +1,8 @@
 #![cfg(windows)]
 
+#[path = "leases/webkit.rs"]
+mod webkit;
+
 use std::fs;
 use std::io;
 use std::sync::{Arc, Mutex};

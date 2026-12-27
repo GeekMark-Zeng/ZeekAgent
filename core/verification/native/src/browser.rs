@@ -129,6 +129,51 @@ pub struct BrowserProof<'a> {
     screenshots: BTreeSet<usize>,
 }
 
+fn engine_matches(scenario: &Value, calls: &[Value], report: &Value) -> bool {
+    let requested = scenario
+        .get("engine")
+        .map_or(Some("chromium"), Value::as_str);
+    if requested.is_none() || requested != report["engine"].as_str() {
+        return false;
+    }
+    let security = &report["security"];
+    match requested {
+        Some("chromium") => {
+            report["runtime"] == "electron"
+                && report["security_profile"] == "electron_sandboxed_snapshot_v1"
+                && security["renderer_sandbox"] == true
+        }
+        Some("webkit") => {
+            report["runtime"] == "playwright"
+                && report["security_profile"] == "webkit_process_container_snapshot_v1"
+                && security["process_container"] == true
+                && security["network_denied"] == true
+                && report["version"].as_str().is_some_and(|v| !v.is_empty())
+                && report["host"]["sdk"]
+                    .as_str()
+                    .is_some_and(|v| !v.is_empty())
+                && report["host"]["runtime_digest"]
+                    .as_str()
+                    .is_some_and(|v| hex_id(v, ""))
+                && scenario
+                    .get("entry_mode")
+                    .is_none_or(|mode| mode == "preview")
+                && scenario.get("service").is_none_or(Value::is_null)
+                && calls.iter().all(|call| {
+                    !matches!(
+                        tool(call),
+                        "browser_tap"
+                            | "browser_download"
+                            | "browser_upload"
+                            | "browser_corrupt_saved_json"
+                            | "browser_verify_saved_json"
+                    )
+                })
+        }
+        _ => false,
+    }
+}
+
 impl<'a> BrowserProof<'a> {
     pub fn observe(receipt: &'a ProcessReceipt) -> Option<Self> {
         let ExecutionOutput::Browser {
@@ -147,17 +192,10 @@ impl<'a> BrowserProof<'a> {
             || digest(report) != *report_digest
             || calls.len() > 128
             || report["backend"] != "playwright_sdk"
-            || report["engine"] != "chromium"
-            || report["runtime"] != "electron"
+            || !engine_matches(scenario, calls, report)
             || report["error"] != ""
-            || report["security_profile"] != "electron_sandboxed_snapshot_v1"
-            || ![
-                "renderer_sandbox",
-                "node_integration_disabled",
-                "isolated_session",
-            ]
-            .iter()
-            .all(|&key| security[key] == true)
+            || security["node_integration_disabled"] != true
+            || security["isolated_session"] != true
             || security["manual_intervention"] != false
             || steps.len() != calls.len() + 1
             || report["completed_calls"].as_u64() != Some(steps.len() as u64)

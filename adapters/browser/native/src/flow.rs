@@ -7,6 +7,7 @@ use crate::{Capability, Error, Result};
 
 pub(crate) struct Flow {
     capability: Capability,
+    webkit: bool,
     limit: usize,
     used: usize,
     steps: Vec<Value>,
@@ -32,9 +33,10 @@ fn assertion(tool: &str) -> bool {
 }
 
 impl Flow {
-    pub fn new(capability: Capability, limit: usize) -> Self {
+    pub fn new(capability: Capability, limit: usize, webkit: bool) -> Self {
         Self {
             capability,
+            webkit,
             limit,
             used: 0,
             steps: Vec::new(),
@@ -61,13 +63,17 @@ impl Flow {
         let mut terminal = false;
         match frame.kind.as_str() {
             "ready" if !self.ready && frame.sequence == 1 => {
-                if ![
-                    "renderer_sandbox",
-                    "node_integration_disabled",
-                    "isolated_session",
-                ]
-                .iter()
-                .all(|&key| payload["security"][key] == true)
+                if payload["security"]["node_integration_disabled"] != true
+                    || payload["security"]["isolated_session"] != true
+                    || if self.webkit {
+                        payload["engine"] != "webkit"
+                            || payload["version"] != crate::assets::webkit_version()
+                    } else {
+                        payload["security"]["renderer_sandbox"] != true
+                            || payload
+                                .get("engine")
+                                .is_some_and(|engine| engine != "chromium")
+                    }
                 {
                     return Err(Error::Denied);
                 }
@@ -206,20 +212,43 @@ impl Flow {
             .count();
         let passed = self.error.is_empty() && self.ready && !self.manual && !self.steps.is_empty();
         let mut report = json!({
-            "backend":"playwright_sdk", "engine":"chromium","runtime":"electron",
-            "host":self.capability,"version":self.capability.chromium,"error":self.error,
+            "backend":"playwright_sdk","error":self.error,
             "assertions":assertions,"completed_calls":self.steps.len(),
             "steps":self.steps,"logs":self.artifacts.logs,
         });
+        if self.webkit {
+            report["engine"] = json!("webkit");
+            report["runtime"] = json!("playwright");
+            report["host"] = json!({
+                "sdk": self.capability.sdk,
+                "runtime_digest": crate::assets::webkit_digest(),
+            });
+            if self.ready {
+                report["version"] = json!(crate::assets::webkit_version());
+            }
+        } else {
+            report["engine"] = json!("chromium");
+            report["runtime"] = json!("electron");
+            report["host"] = json!(self.capability);
+            report["version"] = json!(self.capability.chromium);
+        }
         if let Some(observed) = joint {
             report["joint"] = observed;
         }
         if self.ready {
-            report["security_profile"] = json!("electron_sandboxed_snapshot_v1");
-            report["security"] = json!({
-                "renderer_sandbox":true,"node_integration_disabled":true,"isolated_session":true,
-                "outer_appcontainer":false,"manual_intervention":self.manual,
-            });
+            if self.webkit {
+                report["security_profile"] = json!("webkit_process_container_snapshot_v1");
+                report["security"] = json!({
+                    "process_container":true,"network_denied":true,"node_integration_disabled":true,
+                    "isolated_session":true,"manual_intervention":false,
+                });
+            } else {
+                report["security_profile"] = json!("electron_sandboxed_snapshot_v1");
+                report["security"] = json!({
+                    "renderer_sandbox":true,"node_integration_disabled":true,"isolated_session":true,
+                    "outer_appcontainer":false,"manual_intervention":self.manual,
+                });
+            }
             report["context_lifecycle"] = json!({
                 "before_entry":"fresh_browser_with_empty_storage",
                 "within_scenario":"reload_retains_storage",

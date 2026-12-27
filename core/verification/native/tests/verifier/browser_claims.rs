@@ -41,6 +41,58 @@ fn review_page(issued: &str, observed: &str, twice: bool) -> (Plan, Facts, Value
 const SOURCE: &str = "The save action must be observed.";
 
 #[test]
+fn webkit_proof_requires_the_requested_engine_and_a_process_container() {
+    for (engine, contained, expected) in [
+        ("webkit", true, true),
+        ("chromium", true, false),
+        ("webkit", false, false),
+    ] {
+        let (plan, mut facts, report) = review_page(SOURCE, SOURCE, false);
+        let p = &mut facts.processes[0];
+        p.arguments["engine"] = json!(engine);
+        p.command_digest = digest(&p.arguments);
+        let ExecutionOutput::Browser {
+            report: page,
+            report_digest,
+            ..
+        } = &mut p.output
+        else {
+            unreachable!()
+        };
+        page["engine"] = json!("webkit");
+        page["runtime"] = json!("playwright");
+        page["version"] = json!("27.2");
+        page["security_profile"] = json!("webkit_process_container_snapshot_v1");
+        page["security"] = json!({"process_container":contained,"node_integration_disabled":true,
+            "isolated_session":true,"manual_intervention":false,"network_denied":true});
+        page["host"] = json!({"sdk":"1.66.0","runtime_digest":"af".repeat(32)});
+        *report_digest = digest(page);
+        facts
+            .action_digests
+            .insert(p.operation_id.clone(), p.action_digest());
+        assert_eq!(
+            assess(&plan, &facts, report).unwrap().status == Status::Passed,
+            expected
+        );
+    }
+}
+
+#[test]
+fn a_chromium_capture_cannot_complete_a_webkit_request() {
+    let (plan, mut facts, report) = review_page(SOURCE, SOURCE, false);
+    let p = &mut facts.processes[0];
+    p.arguments["engine"] = json!("webkit");
+    p.command_digest = digest(&p.arguments);
+    facts
+        .action_digests
+        .insert(p.operation_id.clone(), p.action_digest());
+    assert_ne!(
+        assess(&plan, &facts, report).unwrap().status,
+        Status::Passed
+    );
+}
+
+#[test]
 fn unique_issued_and_confirmed_browser_assertion_is_bound_to_its_original_passage() {
     let (plan, facts, report) = review_page(SOURCE, SOURCE, false);
     let accepted = assess(&plan, &facts, report).unwrap();

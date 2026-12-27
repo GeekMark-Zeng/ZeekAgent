@@ -14,11 +14,12 @@ pub(super) struct ScriptTool {
 }
 
 impl ScriptTool {
-    fn registered(backend: &Backend) -> Result<Vec<Self>> {
+    fn registered(workspace: &super::Workspace) -> Result<Vec<Self>> {
         ["node", "python"]
             .into_iter()
-            .filter_map(|name| backend.programs.get(name))
-            .map(|tool| {
+            .filter(|name| workspace.backend.programs.contains_key(*name))
+            .map(|name| {
+                let tool = workspace.installed(name)?;
                 let directory = tool
                     .binary
                     .path
@@ -49,7 +50,8 @@ pub(super) struct Script {
 }
 
 impl Script {
-    pub fn open(backend: &Backend, name: &str) -> Result<Self> {
+    pub fn open(workspace: &super::Workspace, name: &str) -> Result<Self> {
+        let backend = &workspace.backend;
         let binary = match name {
             "powershell" => r"System32\WindowsPowerShell\v1.0\powershell.exe",
             "cmd" => r"System32\cmd.exe",
@@ -63,7 +65,7 @@ impl Script {
                 sha256,
                 installation: None,
                 bundled_bootstrap: None,
-                tools: ScriptTool::registered(backend)?,
+                tools: ScriptTool::registered(workspace)?,
             },
             _pins: pins,
         })
