@@ -1,6 +1,7 @@
 //! Command-line client for a running loopback service.
 #![forbid(unsafe_code)]
 mod provider_runtime;
+mod sandbox;
 
 use std::{
     io::{self, Write},
@@ -44,6 +45,11 @@ struct Catalog {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Check the local Linux container engine or prepare one explicitly selected image.
+    Sandbox {
+        #[command(subcommand)]
+        action: sandbox::Action,
+    },
     /// Inspect the native provider adapter offline. Does not verify an account or issue a model request.
     ProviderRuntime {
         #[arg(long)]
@@ -90,7 +96,7 @@ fn target(options: &Options) -> Result<Url, &'static str> {
         return Err("Use the service's loopback address and port.");
     }
     let route = match options.action {
-        Command::ProviderRuntime { .. } => {
+        Command::ProviderRuntime { .. } | Command::Sandbox { .. } => {
             return Err("This command does not use a service endpoint.");
         }
         Command::Health => "health",
@@ -144,6 +150,10 @@ fn target(options: &Options) -> Result<Url, &'static str> {
 }
 
 async fn execute(options: Options) -> Result<(), &'static str> {
+    if let Command::Sandbox { action } = &options.action {
+        let report = sandbox::run(action).await?;
+        return writeln!(io::stdout().lock(), "{report}").map_err(|_| "Cannot write output.");
+    }
     if let Command::ProviderRuntime { integration } = &options.action {
         let report = provider_runtime::inspect(integration)?;
         if matches!(
@@ -225,5 +235,30 @@ async fn main() -> ExitCode {
             eprintln!("{err}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sandbox_status_is_a_first_class_local_command() {
+        assert!(Options::try_parse_from(["zeekagent", "sandbox", "status"]).is_ok());
+    }
+
+    #[test]
+    fn sandbox_prepare_needs_an_explicit_image() {
+        for argv in [
+            vec!["zeekagent", "sandbox", "prepare"],
+            vec!["zeekagent", "sandbox", "prepare", "--pull"],
+            vec!["zeekagent", "sandbox", "status", "--pull"],
+        ] {
+            assert!(Options::try_parse_from(argv).is_err());
+        }
+        assert!(
+            Options::try_parse_from(["zeekagent", "sandbox", "prepare", "--image", "example:v2"])
+                .is_ok()
+        );
     }
 }

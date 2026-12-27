@@ -2,7 +2,11 @@
 //! never presents the engine socket or a host mount to the tool.
 mod command;
 mod engine;
+#[cfg(any(test, feature = "maintenance"))]
+mod maintenance;
 pub use command::{CommandExit, CommandLimits, ExitReason, WorkspaceOutput};
+#[cfg(any(test, feature = "maintenance"))]
+pub use maintenance::ImageSelection;
 #[cfg(test)]
 mod guard;
 #[cfg(any(test, feature = "test-engine"))]
@@ -113,12 +117,21 @@ impl Engine {
 
     async fn image(&self, settings: &Settings, command: bool, routed: bool) -> Result<()> {
         let image_id = settings.image()?;
+        self.require_linux().await?;
+        let path = format!("/images/{image_id}/json");
+        let image = self.request("GET", &path, None, 200).await?;
+        Self::check_image(&image, image_id, command, routed)
+    }
+
+    async fn require_linux(&self) -> Result<()> {
         let info = self.request("GET", "/info", None, 200).await?;
         if info["OSType"] != "linux" {
             return Err(Error::Unsupported);
         }
-        let path = format!("/images/{image_id}/json");
-        let image = self.request("GET", &path, None, 200).await?;
+        Ok(())
+    }
+
+    fn check_image(image: &Value, image_id: &str, command: bool, routed: bool) -> Result<()> {
         let config = &image["Config"];
         if image["Id"] != image_id
             || image["Os"] != "linux"

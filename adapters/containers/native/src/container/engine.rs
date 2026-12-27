@@ -110,7 +110,7 @@ impl Response {
         })
     }
 
-    async fn body(mut self) -> Result<Value> {
+    async fn bytes(mut self) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         let mut budget = HEADER_LIMIT;
         loop {
@@ -142,6 +142,11 @@ impl Response {
                 return Err(Error::Protocol);
             }
         }
+        Ok(bytes)
+    }
+
+    async fn body(self) -> Result<Value> {
+        let bytes = self.bytes().await?;
         let text = std::str::from_utf8(&bytes).map_err(|_| Error::Protocol)?;
         zeekagent_domain::strict_json(text).map_err(|_| Error::Protocol)
     }
@@ -156,6 +161,28 @@ impl Engine {
     /// corresponding network address, environment variable or API parameter.
     pub fn with_connector(connector: Arc<dyn Connector>) -> Self {
         Self(connector)
+    }
+
+    #[cfg(any(test, feature = "maintenance"))]
+    pub(super) async fn pull_progress(&self, image: &str, tag: &str) -> Result<Vec<u8>> {
+        // A missing tag pulls all tags. The maintenance parser supplies one explicit selector.
+        if image.is_empty() || tag.is_empty() {
+            return Err(Error::Definition);
+        }
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("fromImage", image)
+            .append_pair("tag", tag)
+            .finish();
+        let path = format!("/images/create?{query}");
+        tokio::time::timeout(Duration::from_secs(300), async {
+            let response = self.exchange("POST", &path, None, false).await?;
+            if response.status != 200 || response.upgrade {
+                return Err(Error::Transport);
+            }
+            response.bytes().await
+        })
+        .await
+        .map_err(|_| Error::Timeout)?
     }
 
     async fn exchange(

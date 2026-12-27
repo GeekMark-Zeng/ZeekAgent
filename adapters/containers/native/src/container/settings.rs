@@ -71,13 +71,19 @@ impl Settings {
         Ok(parsed)
     }
 
-    pub(super) fn validate(&self) -> Result<()> {
-        let local = if cfg!(windows) {
+    pub(super) fn local_endpoint() -> &'static str {
+        if cfg!(windows) {
             "npipe:////./pipe/docker_engine"
         } else {
             "unix:///var/run/docker.sock"
-        };
-        if self.endpoint.as_deref().is_some_and(|v| v != local)
+        }
+    }
+
+    pub(super) fn validate(&self) -> Result<()> {
+        if self
+            .endpoint
+            .as_deref()
+            .is_some_and(|v| v != Self::local_endpoint())
             || self
                 .image
                 .as_deref()
