@@ -31,11 +31,13 @@ The [coordination checks](../../tests/compatibility/coordination/) launch the pa
 
 ~~~powershell
 npm run prepare:sidecar
-node --test --test-concurrency=1 tests/compatibility/coordination/*.test.mjs
+npm run test:compatibility
 npm run eval:load -- --screenshots
 ~~~
 
 The screenshot check requires one successful simulated order and five local model requests. It checks the image digest against the archived browser report and rejects mismatched session, run, generation and report identifiers.
+
+For recovery alone run `node --test tests/compatibility/runtime/checkpoints.test.mjs` after preparing the runtime. A completed write and its read must survive a pause, service restart and explicit continuation without repeating either tool. Historical replay creates one new run and preserves the original. A changed file, changed authorization, expired preview or unrelated session must block confirmation.
 
 ## Compare workloads
 
@@ -46,6 +48,7 @@ Run `node evals/runners/runtime.mjs` to check the installed runtime against the 
 | `npm run eval:load` | Two objectives with 14 work orders each. Reach 24 active runs and 10 simultaneous model requests before releasing the first wave. Verify 28 independent result owners, two browser receipts, 142 model requests and one final notification per objective. |
 | `npm run eval:load -- --smoke` | Run two ten-order rounds with one service restart, a contended writer, one rate-limit reply and no extra call during replay. |
 | `npm run eval:load -- --endurance` | Exercise the full 400-order restart scenario below. |
+| `npm run eval:load -- --day` | Opt into a full day of paced rounds and assess the final six hours. |
 | `npm run eval:load -- --studio` | Exercise two installed Studio bundles in separate windows. Run `npm run desktop:pack` first. |
 
 The 24-slot trial keeps the 120-second workload deadline, 200-second driver deadline and eight-second HTTP timeout. For a comparison, alternate builds in at least three pairs, keep all failed attempts and use the median of the per-run P95 values. Record tool failures, timeouts and integrity failures separately.
@@ -58,7 +61,19 @@ The 24-slot trial keeps the 120-second workload deadline, 200-second driver dead
 
 Use `npm run eval:load -- --endurance`. Each round tests a duplicate submission, pause and resume, one real browser check and nine note inspections. The driver restarts the service after round 20. Replaying the last request must return its previous objective with zero new calls. The complete series expects 1,653 local requests, including 13 injected HTTP 429 responses.
 
-Capture the JSON output outside the temporary profile. Compare native heap allocation, committed memory, SQLite bytes, thread and handle counts within each service lifetime. Review idle samples and integrity checks at both stops.
+Compare native heap allocation, committed memory, SQLite bytes, thread and handle counts within each service lifetime. Review idle samples and integrity checks at both stops. Smoke, endurance and day runs print a separate journal path under `.dev/studio-client/tmp`. This journal contains timings and resource counters and survives test profile cleanup.
+
+### Interpret a day-long replay
+
+Run `npm run eval:load -- --day` only on a machine that can stay awake for the full test. It schedules ten orders every five minutes, observes ten idle minutes after the first round and restarts the service and browser at the six-hour boundary. A complete workload needs at least 240 rounds and 24 elapsed hours.
+
+Use `node evals/runners/assess.mjs <journal.jsonl>` to read current or archived journals. The [trend check](../../evals/scoring/replay.mjs) requires twelve consecutive half-hour intervals, each with at least three samples taken after all work finishes. Gaps over 720 seconds, a changed process or missing required heap or browser-tree samples prevent a pass.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Both workload and resource checks passed. |
+| 1 | Sustained private memory growth was observed. Inspect allocation sources before concluding that a leak exists. |
+| 2 | Read the reason. The sample may be incomplete, short or inconclusive. |
 
 ### Check two Studio windows
 
@@ -69,5 +84,11 @@ The [two-window workload](../../tests/benchmarks/studio.mjs) verifies the instal
 `node evals/runners/coding.mjs list` shows six small projects. The opt-in `run` operation requires a loopback service, model reference, fresh work directory, label, conditions and new output file. It can incur provider charges. The [native grader](../../evals/native/src/grade.rs) executes a separate oracle inside a read-only Windows sandbox. Changed protected files, missing outcomes and unconfirmed cancellation remain visible. Use `compare` only for complete reports with matching models, conditions and trial sets.
 
 `npm run eval:room -- sundial-0123a` only prints the meeting-room prompt. For a live comparison, use independent empty workspaces and fresh sessions. Keep the task text and permissions fixed. Record actual model, harness, duration, tool success, billed token counts, cache reads, delivery evidence and manual interventions. Separate an autonomous completion from a formal verdict.
+
+### Inspect one recorded run
+
+Run `node evals/runners/metrics.mjs --database <file> --run-id <id>` on an authorized local evaluation database. The [exporter](../../evals/runners/metrics.mjs) opens a read-only transaction for that run and its child attempts. Output covers usage, overlapping waits, tool and process outcomes, the first verdict and the current review. Missing counts remain unknown. The cache fraction requires complete provider input and cache-read counts.
+
+For independent observations append `--independent-checks <file.json>`. The file must be at most 64 KiB, use `zeek.independent-checks/1` and match the run, generation and review digest. Use distinct check IDs and record only observed outcomes. These observations do not modify the service verdict.
 
 [Windows stability](stability.md) · [Meeting-room results](results.md)
