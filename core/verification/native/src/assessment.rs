@@ -25,7 +25,7 @@ pub enum Status {
     Failed,
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Serialize)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Issue {
     Original,

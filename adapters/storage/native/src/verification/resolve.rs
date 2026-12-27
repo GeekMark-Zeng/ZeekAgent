@@ -295,6 +295,7 @@ impl Evaluated {
 }
 
 pub struct Materialized {
+    gaps: Option<super::feedback::Gaps>,
     pub(super) project: super::configured::Checks,
     abbreviate: bool,
     pub(super) request: ReviewRequest,
@@ -408,6 +409,14 @@ impl Materialized {
 
     pub fn plan(&self) -> &Plan {
         &self.plan
+    }
+
+    /// Only machine-checked gaps for this admitted follow-up. No prior
+    /// reviewer messages, conclusions, assertion keys or file data.
+    pub fn evidence_gaps(&self) -> Option<Value> {
+        self.gaps
+            .as_ref()
+            .map(|gaps| gaps.describe(&self.plan.coverage, &self.plan.passages))
     }
 
     /// Current ids and observed checks only. Contents of unapproved files,
@@ -592,6 +601,7 @@ impl FrozenReview {
             plan.validate().map_err(|_| conflict())?;
         }
         Ok(Materialized {
+            gaps: self.gaps,
             project: self.project,
             abbreviate: self.abbreviate,
             request,

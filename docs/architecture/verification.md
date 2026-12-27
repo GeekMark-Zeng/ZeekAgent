@@ -57,6 +57,8 @@ The reviewer receives exact criteria, required dimensions and available [short a
 
 ### Results and repair
 
+A second independent reviewer can receive [evidence gaps](../../adapters/storage/native/src/verification/feedback.rs) from its immediately preceding blocked review. The service checks the admission, parent, generation, input, authority, changes, environment and frozen files. It shares only recognized issue codes, current coverage keys and labels without a binding. The reviewer still has to inspect the current sources and make a complete decision. No response text, private notes or earlier assertion keys are transferred. This projection creates no additional review slot.
+
 | Gap | Next action |
 | --- | --- |
 | Valid evidence exists but the link is missing | Bind the reference on the same snapshot. |

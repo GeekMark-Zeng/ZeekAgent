@@ -29,6 +29,7 @@ pub struct ReviewRequest {
 }
 
 pub struct FrozenReview {
+    pub(super) gaps: Option<super::feedback::Gaps>,
     pub(super) project: super::configured::Checks,
     pub(super) abbreviate: bool,
     pub(super) infer_entry: bool,
@@ -407,6 +408,7 @@ pub(super) fn freeze(
         key
     };
     let mut review = FrozenReview {
+        gaps: None,
         // An authorized repair may provide the first launch. It cannot
         // replace an entry, reassign an earlier reviewer or reopen a pass.
         infer_entry: workflow.is_none()
@@ -435,6 +437,9 @@ pub(super) fn freeze(
         failures,
         closed_manifest: None,
     };
+    if let Some(source) = prior {
+        review.gaps = super::feedback::admitted(db, &review, &source)?;
+    }
     review.removal_sources = super::revisions::removal_sources(db, &review)?;
     if !review.removal_sources.is_empty() {
         review.key = digest(&json!([

@@ -61,6 +61,9 @@ pub(super) fn request(
         "policy":plan.strategy,
     });
     let retries = plan.keyed_retries();
+    if let Some(gaps) = view.evidence_gaps() {
+        description["evidence_gaps"] = gaps;
+    }
     let minima = plan.assertion_minima();
     if !minima.is_empty() {
         description["minimum_distinct_assertions_by_criterion"] = json!(minima);

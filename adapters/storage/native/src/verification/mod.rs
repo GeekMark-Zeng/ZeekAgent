@@ -10,6 +10,7 @@ pub const SCHEMA: &str = include_str!("schema.sql");
 pub(crate) mod configured;
 pub(crate) mod effective;
 mod evidence;
+mod feedback;
 mod measurement;
 pub mod module;
 mod policy;
