@@ -49,7 +49,129 @@ fn artifact_digests(folder: &Path, entries: &[Value]) -> BTreeMap<String, String
     verified
 }
 
-fn replay(root: &Path, meta: &Value, scenario: &Value) -> usize {
+fn tide_inputs(sample: &str, pins: &Value, contract: &Value) -> Value {
+    let archive: Value = serde_json::from_str(include_str!(
+        "../../../../tests/evaluation/tide/fixtures/observations.json"
+    ))
+    .unwrap();
+    let entries = list(&archive["runs"])
+        .iter()
+        .filter(|r| r["sample"] == sample)
+        .collect::<Vec<_>>();
+    assert_eq!(entries.len(), 1);
+    let entry = entries[0];
+    assert_eq!(entry["pair"], "P4");
+    assert_eq!(entry["run"], contract[sample]["source_run_prefix"]);
+    let mut items = entry["files"].clone();
+    for value in items.as_object_mut().unwrap().values_mut() {
+        *value = json!(value.as_str().unwrap().strip_prefix("sha256:").unwrap());
+    }
+    assert_eq!(
+        entry["frozen_manifest_sha256"],
+        pins["tide"][sample]["digest"]
+    );
+    assert_eq!(entry["frozen_manifest_sha256"], digest(&items)[7..]);
+    items.as_object_mut().unwrap().retain(|key, _| {
+        [".html", ".mjs", ".css", ".json"]
+            .iter()
+            .any(|ext| key.ends_with(ext))
+            && !key.ends_with(".test.mjs")
+    });
+    items
+}
+
+// A reference program exercises the same journey and verifier, but cannot
+// serve as a historical result. Check the original source identity here
+// independently from the driver that built the worker's input directory.
+fn source(meta: &Value, scenario: &Value, reference: bool) -> bool {
+    let label = meta["sample"].as_str().unwrap();
+    let sample = if reference {
+        label.strip_prefix("reference-").unwrap()
+    } else {
+        label
+    };
+    let expected = match meta["viewport"].as_str().unwrap() {
+        "desktop" => (1280, 800),
+        "narrow" => (390, 844),
+        _ => panic!("Unknown replay viewport"),
+    };
+    assert_eq!(
+        (
+            meta["width"].as_u64().unwrap(),
+            meta["height"].as_u64().unwrap()
+        ),
+        expected
+    );
+    assert_eq!(scenario["engine"], "chromium");
+    assert_eq!(scenario["entry_path"], "index.html");
+    let pins: Value = serde_json::from_str(include_str!(
+        "../../../../tests/compatibility/browser/seals.json"
+    ))
+    .unwrap();
+    if sample == "lumen" {
+        assert_eq!(scenario["entry_mode"], "file");
+        if !reference {
+            assert_eq!(meta["inputs"], pins["lumen"], "not a sealed Lumen delivery");
+        }
+        return true;
+    }
+    assert!(matches!(sample, "1679c7" | "f9402c"));
+    assert_eq!(scenario["entry_mode"], "http");
+    let contract: Value = serde_json::from_str(include_str!(
+        "../../../../tests/evaluation/tide/fixtures/criteria.json"
+    ))
+    .unwrap();
+    let criteria = list(&contract[sample]["original"])
+        .iter()
+        .filter(|r| r["viewport"] == meta["viewport"])
+        .cloned()
+        .collect::<Vec<_>>();
+    assert_eq!(criteria.len(), 2);
+    assert_eq!(meta["criteria"], Value::Array(criteria));
+    let inputs = tide_inputs(sample, &pins, &contract);
+    if !reference {
+        assert_eq!(meta["inputs"], inputs);
+    }
+    false
+}
+
+#[test]
+fn p4_browser_inputs_exclude_source_tests_and_launch_configuration() {
+    let pins: Value = serde_json::from_str(include_str!(
+        "../../../../tests/compatibility/browser/seals.json"
+    ))
+    .unwrap();
+    let contract: Value = serde_json::from_str(include_str!(
+        "../../../../tests/evaluation/tide/fixtures/criteria.json"
+    ))
+    .unwrap();
+    for (sample, expected) in [
+        (
+            "1679c7",
+            "c55423dfd747bf327c7abc55be8cdba7916c743fa45fb33f35e73a1d155b78a7",
+        ),
+        (
+            "f9402c",
+            "618e002f19453fb6bb0a3949c945a2cffbc62a857f7017b30d4802ac8317aa19",
+        ),
+    ] {
+        let inputs = tide_inputs(sample, &pins, &contract);
+        assert_eq!(&digest(&inputs)[7..], expected);
+    }
+}
+
+#[test]
+#[should_panic(expected = "not a sealed Lumen delivery")]
+fn a_reference_board_cannot_count_as_an_archived_result() {
+    let meta = json!({"sample":"lumen","viewport":"desktop","width":1280,"height":800,"inputs":{"index.html":"fixture"}});
+    source(
+        &meta,
+        &json!({"engine":"chromium","entry_mode":"file","entry_path":"index.html"}),
+        false,
+    );
+}
+
+fn replay(root: &Path, meta: &Value, scenario: &Value, lumen: bool) -> usize {
     let folder = root.join("artifacts");
     let records = fs::read_to_string(folder.join("journal.jsonl"))
         .unwrap()
@@ -177,7 +299,7 @@ fn replay(root: &Path, meta: &Value, scenario: &Value) -> usize {
         }
     }
     assert_eq!(checks, 2);
-    if meta["sample"] == "lumen" {
+    if lumen {
         let steps = list(&meta["steps"])
             .iter()
             .map(|n| n.as_u64().unwrap() as usize)
@@ -291,7 +413,7 @@ fn replay(root: &Path, meta: &Value, scenario: &Value) -> usize {
 }
 
 #[test]
-#[ignore = "Only run from test_native_verification_browser.py after native worker execution."]
+#[ignore = "Use node tests/compatibility/browser/replay.mjs to produce fresh worker receipts first."]
 fn verify_original_observations() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let base = repo.join(".dev/studio-client/tmp/verification-replay");
@@ -305,13 +427,21 @@ fn verify_original_observations() {
     let scenarios: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("scenarios.json")).unwrap()).unwrap();
     assert_eq!(proposals.len(), scenarios.len());
+    assert!(!proposals.is_empty());
+    let reference = match std::env::var("ZEEK_REPLAY_SOURCE").as_deref() {
+        Ok("reference") => true,
+        Ok("sealed") => false,
+        _ => panic!("Expected a sealed archive or an explicit reference replay"),
+    };
+    let lumen = source(&proposals[0], &scenarios[0], reference);
     let mut covered = BTreeSet::new();
     let mut count = 0;
     for (n, (meta, scenario)) in proposals.iter().zip(scenarios).enumerate() {
         assert!(covered.insert((text(&meta["sample"]), text(&meta["viewport"]))));
-        count += replay(&dir.join(format!("sample-{n}")), meta, &scenario);
+        assert_eq!(source(meta, &scenario, reference), lumen);
+        count += replay(&dir.join(format!("sample-{n}")), meta, &scenario, lumen);
     }
-    if proposals[0]["sample"] == "lumen" {
+    if lumen {
         assert_eq!((covered.len(), count), (2, 2));
     } else {
         assert_eq!((covered.len(), count), (4, 8));

@@ -1,0 +1,18 @@
+{
+  "tide": {
+    "1679c7": {
+      "folder": "e4b9e5",
+      "digest": "3cc77f6d3fc4b83ca4be925c16bb19b7208a8d17427cda795390b49a5e5e8966"
+    },
+    "f9402c": {
+      "folder": "a9a78f",
+      "digest": "e7efe45dac1a6b31af2f5a15b87bbaac77e76465066318218b516470035ba55c"
+    }
+  },
+  "lumen": {
+    "app.js": "9f909e45f50ffa61a25e444225c057a2dff069c56b832a36443a7504aa160036",
+    "core.js": "d8cc9ba27de6105ad4dc0bc5ee4a2bdfff6fcfef8f1cd7555d146f4aad1007b0",
+    "index.html": "be6f6ff6cd431b36834030219b85fb377602de99f7f53c9ff510a24e3c74fa55",
+    "styles.css": "2bf998377da48c6a1aefb81b46abf04805f306d897500737c35605ec19bd4527"
+  }
+}

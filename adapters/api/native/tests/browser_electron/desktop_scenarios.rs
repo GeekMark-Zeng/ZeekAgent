@@ -122,7 +122,7 @@ async fn paired_host() {
     let mut raw = [0; 64];
     stdin().read_exact(&mut raw).unwrap();
     let mut key = [0; 32];
-    for (pair, slot) in raw.chunks_exact(2).zip(key.iter_mut()) {
+    for (pair, slot) in raw.as_chunks::<2>().0.iter().zip(key.iter_mut()) {
         *slot = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
     }
     let host = BrowserHost::new(Some(key));

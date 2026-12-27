@@ -483,8 +483,18 @@ async fn lost_studio_owner_reaps_the_browser_tree_and_records_unknown() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "Only run from test_native_verification_browser.py with isolated copies of the sealed fixtures."]
+#[ignore = "Use node tests/compatibility/browser/replay.mjs with verified project copies."]
 async fn sealed_browser_replay() {
+    run_archive(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Use node tests/compatibility/browser/replay.mjs --reference for the fault controls."]
+async fn reference_fault_controls() {
+    run_archive(true).await;
+}
+
+async fn run_archive(controls: bool) {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
@@ -503,6 +513,10 @@ async fn sealed_browser_replay() {
     let scenarios: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("scenarios.json")).unwrap()).unwrap();
     assert!((1..=16).contains(&scenarios.len()));
+    if controls {
+        assert_eq!(scenarios.len(), 3);
+        assert!(scenarios.windows(2).all(|pair| pair[0] == pair[1]));
+    }
     for part in ["service", "profile"] {
         fs::create_dir(dir.join(part)).unwrap();
     }
@@ -581,6 +595,10 @@ async fn sealed_browser_replay() {
                 .run(grant, journal, signal)
                 .await
                 .map_err(|error| format!("Case {index}: {error}"))?;
+            if controls {
+                check_reference(&outcome.report, outcome.passed, index);
+                continue;
+            }
             if !outcome.passed {
                 let count = outcome.report["completed_calls"]
                     .as_u64()
@@ -605,4 +623,29 @@ async fn sealed_browser_replay() {
     run.unwrap();
     assert!(exit.success(), "Studio fixture did not retire its worker");
     assert!(fs::read_dir(dir.join("scratch")).unwrap().next().is_none());
+}
+
+fn check_reference(report: &Value, passed: bool, index: usize) {
+    assert_eq!(report["security"]["renderer_sandbox"], true);
+    assert_eq!(report["security"]["node_integration_disabled"], true);
+    assert_eq!(report["security"]["isolated_session"], true);
+    assert_eq!(report["security"]["manual_intervention"], false);
+    // The initial navigation precedes the program's zero-based calls.
+    let steps = report["steps"].as_array().unwrap();
+    if index == 0 {
+        assert!(passed, "The reference page failed");
+        assert_eq!(report["assertions"], 9);
+        assert!(steps.iter().all(|step| step["status"] == "success"));
+    } else {
+        let failed = if index == 1 { 6 } else { 15 };
+        assert!(!passed, "The worker missed the injected fault");
+        assert_eq!(steps.len(), failed + 2);
+        assert!(
+            steps[..=failed]
+                .iter()
+                .all(|step| step["status"] == "success")
+        );
+        assert_eq!(steps[failed + 1]["tool"], "browser_verify_text_visible");
+        assert_eq!(steps[failed + 1]["status"], "error");
+    }
 }

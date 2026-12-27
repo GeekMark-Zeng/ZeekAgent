@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dependency graph interaction fixture</title>
+<style>
+  body { max-width: 42rem; margin: auto; padding: 1rem; font: 1rem system-ui; }
+  input, button, select { box-sizing: border-box; padding: .5rem; max-width: 100%; font: inherit; }
+  form, label { display: grid; gap: .5rem; margin-block: .5rem; }
+  [hidden] { display: none; }
+  #connection-list { display: grid; gap: .5rem; }
+</style>
+</head>
+<body>
+<h1>Dependency graph</h1>
+<button id="new-task-btn">New task</button>
+<form id="task-form" hidden>
+  <label>Task<input id="task-title" required></label>
+  <label>Days<input id="task-duration" type="number" min="1" required></label>
+  <button type="submit">Save task</button>
+</form>
+<form id="connect-form">
+  <label>Prerequisite<select id="prerequisite-select" required></select></label>
+  <label>Dependent<select id="dependent-select" required></select></label>
+  <button type="submit">Connect</button>
+</form>
+<div id="connection-list"></div>
+<p>Critical path <output id="critical-duration"></output></p>
+<script>
+  // This page implements only the test protocol. It is never a historical submission.
+  const byId = id => document.getElementById(id);
+  const storage = "dependency-fixture";
+  const { tasks, edges } = JSON.parse(localStorage.getItem(storage) || '{"tasks":[],"edges":[]}');
+  const source = byId("prerequisite-select"), destination = byId("dependent-select");
+  function longest(id, visiting = new Set()) {
+    if (visiting.has(id)) throw new Error("Cyclic graph");
+    const ancestors = new Set(visiting).add(id);
+    const previous = edges.filter(link => link.to === id).map(link => longest(link.from, ancestors));
+    return tasks.find(task => task.id === id).days + Math.max(0, ...previous);
+  }
+  function render() {
+    for (const select of [source, destination]) {
+      select.replaceChildren(...tasks.map(task => new Option(task.name, task.id)));
+    }
+    const label = id => tasks.find(task => task.id === id).name;
+    byId("connection-list").replaceChildren(...edges.map((edge, i) => {
+      const button = document.createElement("button");
+      button.textContent = label(edge.from) + " \u2192 " + label(edge.to);
+      button.setAttribute("aria-label", "Remove " + label(edge.from) + " to " + label(edge.to) + " connection");
+      button.onclick = () => { edges.splice(i, 1); save(); };
+      return button;
+    }));
+    byId("critical-duration").textContent = Math.max(0, ...tasks.map(item => longest(item.id))) + " days";
+  }
+  function save() {
+    render();
+    localStorage.setItem(storage, JSON.stringify({tasks, edges}));
+  }
+  byId("new-task-btn").onclick = () => { byId("task-form").hidden = false; };
+  byId("task-form").onsubmit = event => {
+    event.preventDefault();
+    tasks.push({id: crypto.randomUUID(), name: byId("task-title").value, days: byId("task-duration").valueAsNumber});
+    event.currentTarget.reset();
+    event.currentTarget.hidden = true;
+    save();
+  };
+  byId("connect-form").onsubmit = event => {
+    event.preventDefault();
+    edges.push({from: source.value, to: destination.value});
+    save();
+  };
+  render();
+</script>
+</body>
+</html>
