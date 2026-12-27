@@ -19,7 +19,10 @@ export function SessionActivityIndicator({ id }: { id: string }) {
   );
   const unread = state?.unread && !viewed;
   if (!running && !unread) return null;
-  const label = t(running ? "Running" : "Completed, unread");
+  const label = t(running ? "Running"
+    : state?.status === "failed" ? "Task incomplete, unread"
+    : state?.status === "cancelled" ? "Cancelled, unread"
+    : "Completed, unread");
   return running ? (
     <RunningSpinner label={label} className="session-running" size={14} />
   ) : (

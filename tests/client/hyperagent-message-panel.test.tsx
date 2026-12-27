@@ -446,6 +446,23 @@ const modelFailure = {
     session_id: "session", workspace_name: "Rooms", label: "The model request failed." },
 };
 
+it("shows an unconfirmed model response in Chinese and links to the right task without retrying", async () => {
+  const label = "Reconcile the model request before continuing.";
+  const blocked = { ...modelFailure, source: { ...modelFailure.source, label } };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [blocked] : [],
+  }));
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ConversationMessages objective="rooms" epoch="db" sent={0} />
+  </ClientTestContext></PreferencesProvider>);
+  const log = within(screen.getByRole("log"));
+  await log.findByText(/\u6a21\u578b\u8bf7\u6c42\u7684\u7ed3\u679c\u5c1a\u672a\u786e\u8ba4/);
+  expect(log.queryByText(label)).toBeNull();
+  expect(log.getByRole("button", { name: /\u6253\u5f00\u5de5\u4f5c\u533a\u4f1a\u8bdd.*Rooms/ })).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => /resume|retry/i.test(op))).toBe(false);
+});
+
 it("reports a single interrupted run in plain language without a duplicate failure count", async () => {
   const failed = { ...settledRooms, execution_summary: [
     { ...settledRooms.execution_summary[0], status: "failed", verification_status: undefined },

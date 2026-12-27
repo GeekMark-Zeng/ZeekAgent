@@ -149,16 +149,44 @@ for (const [status, terminal] of [
 ]) {
   test("HTTP " + status + " cannot expose an uncertain request to an alternate provider", async (t) => {
     const { restart } = await project(t);
-    const primary = await chat(t, () => reply(status, {}, { "Retry-After": "0" }));
+    const primary = await chat(t, () => reply(status, { error: { message: "Private upstream detail" } },
+      { "Retry-After": "0", "x-request-id": "do-not-expose" }));
     const other = await chat(t, () => assert.fail("An unresolved exchange was forwarded"));
     await restart(async (client) => {
       await configure(client, other.endpoint, { name: "second" });
       await configure(client, primary.endpoint, { fallback_model_refs: ["second/fixture"] });
       const task = await begin(client, "Hello");
       assert.equal((await result(client, task)).status, terminal);
+      if (terminal === "recovery_required") {
+        const attempts = (await client.get(runPath(task) + "/attempts")).items;
+        const problem = attempts.find(a => a.error?.code === "operation_result_unknown")?.error;
+        assert.deepEqual(problem?.details, { failure_kind: "model_http", http_status: status });
+        assert.doesNotMatch(JSON.stringify(problem), /Private upstream detail|do-not-expose/);
+      }
     });
     assert.equal(primary.exchanges.length, 1);
     assert.equal(other.calls.length, 0);
+  });
+}
+
+for (const [kind, response, expected] of [
+  ["lost response", null, { failure_kind: "model_network" }],
+  ["wrong media type", reply(200, "untrusted", { "Content-Type": "text/html" }),
+    { failure_kind: "model_invalid_response", http_status: 200 }],
+]) {
+  test("an unconfirmed " + kind + " retains a bounded cause and cannot dispatch twice", async (t) => {
+    const { restart } = await project(t);
+    const peer = await chat(t, () => response);
+    await restart(async (client) => {
+      await configure(client, peer.endpoint);
+      const task = await begin(client, "Hello");
+      assert.equal((await result(client, task)).status, "recovery_required");
+      const attempts = (await client.get(runPath(task) + "/attempts")).items;
+      const problem = attempts.find(a => a.error?.code === "operation_result_unknown")?.error;
+      assert.deepEqual(problem?.details, expected);
+      assert.doesNotMatch(JSON.stringify(problem), /untrusted/);
+    });
+    assert.equal(peer.exchanges.length, 1);
   });
 }
 

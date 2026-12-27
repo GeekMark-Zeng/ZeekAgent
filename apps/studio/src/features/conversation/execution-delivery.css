@@ -16,6 +16,12 @@
 }
 .delivery-review > summary::before { display: none; }
 .delivery-review-count { flex: none; font-variant-numeric: tabular-nums; }
+.delivery-review-evidence {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--text);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
 .delivery-review > summary:hover { color: var(--text); }
 .delivery-review > summary > svg { flex: none; }
 .delivery-review > summary > svg:first-child { color: var(--amber); }

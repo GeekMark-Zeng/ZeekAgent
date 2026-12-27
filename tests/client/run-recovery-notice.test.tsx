@@ -81,6 +81,17 @@ const run = {
   checkpoint_ref: { checkpoint_id: "c1" },
 };
 
+it("explains an unconfirmed model response without enabling resume", () => {
+  const client = context();
+  client.api.set("listRunUnknownOperations", first, page);
+  const reason = "The provider returned an HTTP error. Check the model request before continuing.";
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <RunRecoveryNotice sessionId="s1" run={{ ...run, reason }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByRole("alert").textContent).toContain(reason);
+  expect((screen.getByRole("button", { name: "Resume run" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
 it.each(["succeeded", "recovery_required"])(
   "opens the original operation beside a newer %s run",
   async (status) => {

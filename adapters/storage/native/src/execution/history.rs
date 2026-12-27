@@ -129,7 +129,7 @@ pub(super) fn list(db: &Connection, req: &Call) -> Result<Reply> {
     let page = Page::start(db, req, json!([session]))?;
     // The saved reference remains usable for continuation. A replay is a
     // separate run, so never advertise it while this session is occupied.
-    let busy = super::replay::session_busy(db, session)?;
+    let blocker = super::replay::replay_blocker(db, session)?;
     let mut entries = vec![];
     let mut next = None;
     let mut q=db.prepare_cached(
@@ -189,13 +189,9 @@ pub(super) fn list(db: &Connection, req: &Call) -> Result<Reply> {
         if !valid {
             item["recoverable"] = json!(false);
             item["reason"] = json!("The checkpoint or runtime binding requires reconciliation.");
-        } else if busy {
+        } else if let Some(reason) = blocker {
             item["recoverable"] = json!(false);
-            item["reason"] = json!(if state == "paused" {
-                "Continue the paused task in the conversation. Replay is available when the session is idle."
-            } else {
-                "Finish or cancel active and queued work before replay."
-            });
+            item["reason"] = json!(reason);
         }
         item["protected_by"] = json!(protected);
         entries.push(item);

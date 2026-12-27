@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { modelRecoveryMessage } from "../../../../../packages/client-core/model-recovery";
 import { useTranslation } from "../../../../../packages/design-system/i18n";
 import { useClient } from "../../state/client-context";
 import { useTranscriptHistory } from "./use-transcript-history";
@@ -323,6 +324,12 @@ function WorkspaceUpdate({ row, openObjective, epoch, settled }: {
     if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
+  const recovery = !resolved && row.purpose === "blocked" && kind === "run"
+    ? modelRecoveryMessage(label) : "";
+  if (recovery) return <CoordinatorReply id={'notice-' + text(row.id)} sentAt={text(row.published_at)}>
+    <p>{t(recovery)}</p>
+    {canOpen && <WorkspaceSessionLinks sources={[source]} />}
+  </CoordinatorReply>;
   const interruption = interruptionReason(row);
   if (interruption) return <CoordinatorReply id={'notice-' + text(row.id)} sentAt={text(row.published_at)}>
     <p>{interruption === "blocked" ? t("I couldn't verify every requirement with the available evidence.")

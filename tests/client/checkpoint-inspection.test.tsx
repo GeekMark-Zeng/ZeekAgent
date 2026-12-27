@@ -39,10 +39,10 @@ const row = {
   changed_path_count: 7,
   outcome_counts: { passed: 4, blocked: 1 },
 };
-function setup() {
+function setup(language = "en", requirement = "Restore saved orders") {
   localStorage.setItem(
     "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
+    JSON.stringify({ language }),
   );
   const client = clientContext();
   client.api.set(
@@ -65,7 +65,7 @@ function setup() {
           ? [
               {
                 check: "acceptance",
-                requirement: "Restore saved orders",
+                requirement,
                 evidence: "Offline reload was not exercised.",
               },
             ]
@@ -120,6 +120,15 @@ afterEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
 });
+it("localizes the built-in identity check and preserves the recorded evidence verbatim", async () => {
+  const original = "Distinguish entity collisions from repeated references. Verify that IDs remain unambiguous during creation, import and update. If inapplicable, inspect the original source.";
+  setup("zh-CN", original);
+  fireEvent.click(screen.getByRole("button", { name: "1 \u9879\u53d7\u963b" }));
+  const label = await screen.findByText(/\u533a\u5206\u6807\u8bc6\u51b2\u7a81\u548c\u91cd\u590d\u5f15\u7528/);
+  expect(label.getAttribute("title")).toBe(original);
+  expect(screen.getByText("Offline reload was not exercised.")).toBeTruthy();
+});
+
 it("opens each verdict on demand and shows only its saved requirements and evidence", async () => {
   const calls = setup();
   expect(calls).toEqual([]);

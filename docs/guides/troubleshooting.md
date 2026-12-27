@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Troubleshoot a blocked task
@@ -17,6 +17,7 @@ reviewed: 2026-12-27
 | Cannot connect | Inspect connection mode, data path and [service logs](development-artifacts.md). Check readiness for an external endpoint. |
 | Database too old | Stop Studio and follow [offline maintenance](recovery.md). Preserve the existing directory. |
 | No work starts | Check pending approvals, workspace choice, automatic dispatch, active owners and capacity. |
+| A model request needs recovery | Open the workspace conversation and check the request outcome. A missing receipt may still mean the provider processed it. Keep the original run and avoid resending until you can reconcile the result. Older records may lack a specific failure reason. |
 | Tests passed, goal still open | Expand each requirement and check input revisions, test references and independent review. |
 | Delete is waiting | Look for active operations or missing receipts. Reconcile unknown outcomes before retrying. |
 

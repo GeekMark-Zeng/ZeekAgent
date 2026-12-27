@@ -48,6 +48,26 @@ async function checkpoints(client, task) {
   return schema("CheckpointPage", await client.get(sessionPath(task) + "/checkpoints")).items;
 }
 
+test("checkpoint history distinguishes pending recovery from running work without enabling replay", async (t) => {
+  const { restart, folder } = await project(t);
+  const fixture = await chat(t, () => null);
+  await restart(async (client) => {
+    await configure(client, fixture.endpoint);
+    const task = await begin(client, "Read the release note.", { workspace_id: await workspace(client, folder) });
+    const run = await result(client, task);
+    assert.equal(run.status, "recovery_required");
+    const points = await checkpoints(client, task);
+    assert.ok(points.length);
+    assert.ok(points.every(p => p.recoverable === false));
+    const reason = "Resolve the pending recovery in this conversation before replay.";
+    assert.equal(points[0].reason, reason);
+    const rejected = await preview(client, { task, run, point: points[0] }, randomUUID(), 409);
+    assert.equal(rejected.error.code, "session_busy");
+    assert.equal(rejected.error.message, reason);
+    assert.equal(fixture.exchanges.length, 1);
+  });
+});
+
 function paths(task, run, point) {
   return (
     sessionPath(task) + "/checkpoints/" + point.checkpoint_ref.checkpoint_id + "?run_id=" + run.id + "&section=paths"

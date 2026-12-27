@@ -88,6 +88,17 @@ it("shows a spinner while running and an unread dot only until the completed ses
   expect(app.task().queryByLabelText("Completed, unread")).toBeNull();
 });
 
+it.each([["failed", "Task incomplete, unread"], ["cancelled", "Cancelled, unread"]])(
+  "does not announce a %s session as completed",
+  (status, label) => {
+    const app = setup();
+    app.event(status, 3);
+    expect(app.task().getByLabelText(label)).toBeTruthy();
+    app.show("task");
+    expect(app.task().queryByLabelText(label)).toBeNull();
+  },
+);
+
 it("does not mark the displayed result unread and ignores late completion from a previous generation", () => {
   const app = setup();
   app.show("task");

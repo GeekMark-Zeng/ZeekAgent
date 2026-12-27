@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../../../packages/design-system/i18n";
+import { modelRecoveryMessage } from "../../../../../packages/client-core/model-recovery";
 import { useClient } from "../../state/client-context";
 import { record, text } from "../../../../../packages/client-core/records";
 import { Glyph } from "../../../../../packages/design-system/ui";
@@ -31,11 +32,12 @@ export function CoordinationAttention({ goal, openObjective }: {
     <h3><Glyph name="warning" size={15} />{t("Needs your attention")}</h3>
     {pending.map(row => {
       const source = record(row.source);
+      const recovery = row.purpose === "blocked" && source.kind === "run" ? modelRecoveryMessage(source.label) : "";
       return <button key={text(row.id)} type="button" onClick={() => source.kind === "target"
         ? openObjective(goal, { kind: "target", id: text(source.id) })
         : openNoticeWorkspace(client, source)}>
         <span><small>{t(titles[text(row.purpose)])} · <span data-no-i18n>{text(source.workspace_name)}</span></small>
-          <strong data-no-i18n>{text(source.label) || text(row.objective_title)}</strong></span>
+          <strong data-no-i18n>{recovery ? t(recovery) : text(source.label) || text(row.objective_title)}</strong></span>
         <Glyph name="right" size={13} />
       </button>;
     })}

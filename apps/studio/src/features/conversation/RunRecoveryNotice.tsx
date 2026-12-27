@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { modelRecoveryMessage } from "../../../../../packages/client-core/model-recovery";
 import { Localized, useTranslation } from "../../../../../packages/design-system/i18n";
 import { useClient } from "../../state/client-context";
 import { text, versionHeaders, type RecordValue } from "../../../../../packages/client-core/records";
@@ -47,7 +48,7 @@ export function RunRecoveryNotice({
   const pendingApproval =
     Array.isArray(run?.pending_approval_ids) &&
     run.pending_approval_ids.length > 0;
-  let resumeHint = "Reconcile unknown effects before resuming this run.";
+  let resumeHint = modelRecoveryMessage(run?.reason, true) || "Reconcile unknown effects before resuming this run.";
   if (reviewed) {
     if (runningEffect)
       resumeHint = "Waiting for the running operation to finish.";

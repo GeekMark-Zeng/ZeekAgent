@@ -10,22 +10,39 @@ pub use preview::{replay_request, replay_source};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 
-pub(super) fn session_busy(db: &Connection, session: &str) -> Result<bool> {
-    Ok(db.prepare_cached(
-        "SELECT 1 FROM zeek_sessions WHERE id=?1 AND active_run_id IS NOT NULL
-           UNION ALL SELECT 1 FROM zeek_runs WHERE session_id=?1 AND status NOT IN ('succeeded','failed','cancelled')
-           LIMIT 1"
-    )?.exists([session])?)
+const ACTIVE: &str = "Finish or cancel active and queued work before replay.";
+
+/// A session can have queued work behind a paused or unresolved owner. The
+/// same blocker applies to all checkpoints, including those of older turns.
+pub(super) fn replay_blocker(db: &Connection, session: &str) -> Result<Option<&'static str>> {
+    let status: Option<String> = db.prepare_cached(
+        "SELECT status FROM zeek_runs WHERE session_id=?1 AND status NOT IN ('succeeded','failed','cancelled')
+           ORDER BY CASE status WHEN 'recovery_required' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END LIMIT 1"
+    )?.query_row([session], |row| row.get(0)).optional()?;
+    Ok(match status.as_deref() {
+        Some("recovery_required") => {
+            Some("Resolve the pending recovery in this conversation before replay.")
+        }
+        Some("paused") => Some(
+            "Continue the paused task in the conversation. Replay is available when the session is idle.",
+        ),
+        Some(_) => Some(ACTIVE),
+        None if db
+            .prepare_cached("SELECT 1 FROM zeek_sessions WHERE id=? AND active_run_id IS NOT NULL")?
+            .exists([session])? =>
+        {
+            Some(ACTIVE)
+        }
+        None => None,
+    })
 }
 
 pub(super) fn guard(db: &Connection, run: &Run) -> Result<()> {
     conversations::require_session(db, &run.session, true)?;
-    if !run.status.terminal() || session_busy(db, &run.session)? {
-        return Err(Error::new(
-            409,
-            "session_busy",
-            "Finish or cancel active and queued work before replay.",
-        ));
+    if let Some(reason) =
+        replay_blocker(db, &run.session)?.or_else(|| (!run.status.terminal()).then_some(ACTIVE))
+    {
+        return Err(Error::new(409, "session_busy", reason));
     }
     let unresolved: Option<String> = db
         .prepare_cached(

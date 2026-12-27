@@ -291,6 +291,28 @@ it("explains only current evidence gaps without repeating the same issue or old 
   expect(screen.queryByText("Separate requirements need distinct test assertions.")).toBeNull();
 });
 
+it("explains the remaining verification gap inside the current delivery disclosure", () => {
+  const evidence = "The identity check shares a method with failure recovery.";
+  const verify = (generation: number, message: string) => ({
+    phase: "verify", status: "failed", generation,
+    details: { reports: { acceptance: { report: { status: "blocked", acceptance_items: [
+      { status: "passed", evidence: "Unrelated success." },
+      { status: "blocked", coverage_id: "entity_identity", evidence: message },
+    ] } } } },
+  });
+  setup({ ...run, status: "failed", phases: [
+    verify(1, evidence), verify(2, "Old review."),
+    { phase: "response", status: "completed", generation: 1,
+      details: { delivery: { final_message_id: "final" }, verification: "blocked" } },
+  ] });
+  const summary = screen.getByText("Verification did not establish all requirements.").closest("summary")!;
+  fireEvent.click(summary);
+  const detail = within(summary.closest("details")!);
+  expect(detail.getByText(evidence)).toBeTruthy();
+  expect(detail.queryByText("Unrelated success.")).toBeNull();
+  expect(detail.queryByText("Old review.")).toBeNull();
+});
+
 it.each(["failed", "blocked"])("keeps a native answer visible when verification is %s", (verification) => {
   const current = {
     ...run, status: "failed", reason: "Verification did not establish all requirements.",

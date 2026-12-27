@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Your first workspace session
@@ -30,10 +30,11 @@ Choose workspace write access only when you want edits. Specify the scope and a 
 | Signal | What to do |
 | --- | --- |
 | Sending | The local service has not confirmed receipt yet. Check the pending state before resending. |
-| Running indicator | The current activity shares a row with the reply timestamp and fork action. Hover over the reply to see the time. Switch sessions freely. A completion dot identifies unseen work. |
+| Running indicator | The current activity shares a row with the reply timestamp and fork action. Hover over the reply to see the time. Switch sessions freely. A dot marks an unread result. Its label distinguishes completed, incomplete and cancelled work. |
 | Approval or question | Review the target and limits. For a host command, read the script or exact argument list, the working directory and the reason. Approving once does not change your session permission. |
 | Final message | Inspect [changed files](review.md), test failures and any unmet requirements. |
-| Answer saved, verification incomplete | Open the line under the answer for evidence gaps and continuation options. The files and answer remain visible. A failed check does not count as acceptance or trigger a restart. |
+| Answer saved, verification incomplete | Open the line under the answer for evidence gaps and continuation options. For a single gap, read the recorded explanation there or open the corresponding checkpoint. The files and answer remain visible. A failed check does not trigger a restart. |
+| Model request unconfirmed | Follow the HyperAgent update to the workspace session. Check the operation before taking further action. Opening a link does not repeat a request. |
 
 Hover for a timestamp. Use search for older sessions. Archiving retains history. Deletion can remove private messages and attachments and may require stopping active work. Backups and exported copies have separate lifetimes.
 

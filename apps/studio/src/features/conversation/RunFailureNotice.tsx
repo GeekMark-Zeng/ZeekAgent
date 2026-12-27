@@ -19,6 +19,8 @@ export function ReviewOutcome({ run }: { run: RecordValue }) {
   const report = record(acceptance.report);
   const items = report.status === outcome ? records(report.acceptance_items) : [];
   const passed = items.filter(item => item.status === "passed").length;
+  const unresolved = items.filter(item => item.status === outcome);
+  const explanation = unresolved.length === 1 ? text(unresolved[0].evidence).trim() : "";
   const issues = new Set(items.flatMap(item =>
     item.status !== "passed" && Array.isArray(item.issues) ? item.issues : [],
   ));
@@ -30,6 +32,9 @@ export function ReviewOutcome({ run }: { run: RecordValue }) {
         {items.length > 0 && <span className="delivery-review-count">{t("Passed")} {passed}/{items.length}</span>}
         <Glyph name="chevron" size={13} />
       </summary>
+      {explanation && explanation !== reason && explanation !== summary && (
+        <p className="delivery-review-evidence" data-no-i18n>{explanation}</p>
+      )}
       {issues.has("launch") && <p>{t("The checks need more recorded CLI launches.")}</p>}
       {issues.has("duplicate") && <p>{t("Separate requirements need distinct test assertions.")}</p>}
       {reason && reason !== summary && <p>{t(reason)}</p>}

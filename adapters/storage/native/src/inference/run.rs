@@ -215,12 +215,52 @@ fn failed(why: &str, code: &str) -> Value {
     json!({"severity":"error","code":code,"message":why,"details":{}})
 }
 
+// An unconfirmed POST must remain unreplayable. Retain only local categories
+// and the status line, never provider text, identifiers or the partial body.
+fn unconfirmed(e: &RequestError) -> Value {
+    let invalid =
+        "The model response was invalid or incomplete. Check the request before continuing.";
+    let limit =
+        "The model response exceeded the transfer limit. Check the request before continuing.";
+    let (kind, message) = match e.reason {
+        Failure::Network => (
+            "model_network",
+            "The connection was interrupted. Check the model request before continuing.",
+        ),
+        Failure::Timeout => (
+            "model_timeout",
+            "The model request timed out. Check its outcome before continuing.",
+        ),
+        Failure::Http(_) => (
+            "model_http",
+            "The provider returned an HTTP error. Check the model request before continuing.",
+        ),
+        Failure::Cancelled => (
+            "model_interrupted",
+            "The model request was interrupted. Check its outcome before continuing.",
+        ),
+        Failure::Limit | Failure::Protocol(zeekagent_models::DecodeError::Limit) => {
+            ("model_limit", limit)
+        }
+        Failure::Protocol(_) => ("model_protocol", invalid),
+        Failure::InvalidResponse => ("model_invalid_response", invalid),
+        Failure::Redirect => ("model_redirect", invalid),
+        _ => (
+            "model_unconfirmed",
+            "Reconcile the model request before continuing.",
+        ),
+    };
+    let mut diagnostic = failed(message, "operation_result_unknown");
+    diagnostic["details"]["failure_kind"] = json!(kind);
+    if let Some(status) = e.status {
+        diagnostic["details"]["http_status"] = json!(status);
+    }
+    diagnostic
+}
+
 fn error_detail(e: &RequestError) -> Value {
     if e.outcome == Outcome::Unknown {
-        return failed(
-            "Reconcile the model request before continuing.",
-            "operation_result_unknown",
-        );
+        return unconfirmed(e);
     }
     let (code, why) = match e.reason {
         Failure::Cancelled => ("cancelled", "The request was cancelled."),

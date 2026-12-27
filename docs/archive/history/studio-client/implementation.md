@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Studio integration checks
@@ -9,6 +9,7 @@ reviewed: 2026-12-27
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-28 · Recovery and evidence | In the final Windows client, the saved Goal answer and the matching checkpoint showed the same single gap among 19 requirements. All 27 checkpoints remained visible. Sol had one progress update and one linked blocker. Both directions of navigation worked, all nine checkpoints remained visible and resume stayed disabled. Reopening the records added no model calls. |
 | 2026-12-27 · Dynamic endpoints | A loopback request failed with `bad port`. The HTTP preview reproducer selected a blocked port, then issued a single POST on an allowed address after the fix. Exhausting the candidates closed every socket. Browser lease checks and timeouts were unchanged. |
 | 2026-12-27 · Edited files | In Studio the original message and change tree both showed +1 and −0 for the saved note. The separate replay had no edits. A three-line test fixture kept its original counts in four API views after a manual edit and service restart. |
 | 2026-12-27 · Checkpoint replay | Fixed a stale conversation after a fast replay and removed the inapplicable resume input from its confirmation. In the packaged desktop, a paused 12-checkpoint run continued after restart with the same five tool attempts. Replaying step 2 created a second run. Both replies and all 17 checkpoints appeared without refresh. File contents and modification time were unchanged. 110 focused tests and both type checks passed. |

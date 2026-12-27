@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Live comparison · meeting-room reservations
@@ -43,7 +43,7 @@ Goal took 43.4% less time. Its one nonzero exit came from a probe with four frac
 | Goal | 3 | 2 | Developer and independent reviewer used the same inputs. Each measured once. |
 | Sim, Terra / Astra | 1 / 2 | — | Astra changed its inputs between measurements. |
 
-### Last Goal sample
+### Third Goal sample
 
 | Work completed | Observations |
 | --- | --- |
@@ -74,13 +74,45 @@ The issue and result reached the conversation without refresh. Opening the works
 
 Reopening the recorded conversation in the fixed Windows client displayed one progress report, one decision request, one workspace result and one unsuccessful outcome, in that order. Both directions of navigation preserved the exact original user text. This checks the display of recorded events. The historical run remains blocked.
 
-### Final Sol session
+### Third Sol session
 
 The operator submitted the same single order with a new workspace name. The coordinator created one ticket after 13.78 s. The workspace received the instruction about 20 ms later. At 24.06 s the chat showed the checked Node.js and SQLite versions. At 64.86 s it showed the request for a decision. At 74.98 s the user question arrived. The client needed no refresh. Opening the question and selecting the sender returned to the exact original order.
 
 The worker spent 61.16 s active, with 11/11 model calls, 8/9 tool attempts and one successful process. It used 88,349 tokens. Dispatch and blocker evaluation cost 2,155 and 983 tokens respectively. Including both agents, use was 86,564 input and 4,923 output tokens, with 85.83% cache hits. The progress message reused a recorded observation without another model request.
 
 **Still waiting for input.** The write-scope request returned HTTP 200 but its local decision failed. No file, final delivery or benchmark followed. The old record lacks the raw proposal. The exact field that failed cannot be recovered. The [local service replay](../../tests/compatibility/coordination/routing.test.mjs) exercises workspace-only instructions, a narrower path, an omitted field, invalid release IDs and fabricated or incomplete evidence. It checks file admission and holds, not a new live delivery. New standalone checks record the failure category without copying private prompts or model arguments.
+
+## 28 December · two fresh live attempts
+
+The Windows build used service `da5f0c1c2720` and Studio archive `c867394d96de`. Each test used a new project under ZeekTest, workspace write permission and exactly one user input. Both projects started empty. The Sol project received only its local model reference before dispatch. The development prompt was unchanged. Only the destination name in the dispatch envelope changed. Neither run received guidance or a manual retry. The two runs overlapped. The elapsed times describe individual samples, so differences cannot be attributed to code changes alone.
+
+| Measurement | Terra Goal · R3 | Terra Goal · R4 | Sol dispatch · R3 | Sol dispatch · R4 |
+| --- | ---: | ---: | ---: | ---: |
+| Active workspace time | 274.12 s | 227.45 s | 61.16 s | 78.43 s |
+| Workspace model requests OK | 15/15 | 15/15 | 11/11 | 5/6 |
+| Tools OK | 19/19 | 19/20 | 8/9 | 4/4 |
+| Processes OK | 7/7 | 7/7 | 1/1 | 1/1 |
+| Reported tokens, including coordination | 160,598 | 139,495 | 91,487 | 32,923 known |
+| Cached input | 78.26% | 74.06% | 85.83% | Unknown |
+| Deliverables | 4/4 | 4/4 | 0/4 | 1/4 |
+| Independent CLI checks | 30/30 | 30/30 | No CLI | 30/30 |
+| Formal outcome | 18/19 blocked | 18/19 blocked | Awaiting input | Recovery required |
+
+### Terra · a missing link to an existing assertion
+
+In `rust-1228-r4-terra-goal`, seven tests passed. One of twelve simultaneous writers acquired the slot. Two 10,000-request measurements on the same inputs took 12.569 s and 12.659 s. The developer and independent verifier each ran the benchmark once. Goal requires an independent check. Neither result includes CLI startup overhead. One edit supplied an incomplete revision. The tool refused it and Terra corrected it. The run consumed 126,008 input and 13,487 output tokens, with 93,320 cached.
+
+The reviewer named the failing dimension, process and file. It described sharing the failure-recovery method but omitted the structured reference. This left the conditional identity check ineligible for a test edit. The new [reference step](../architecture/verification.md#one-missing-named-check-in-goal) asks the same reviewer to identify a verified method or decline. The original judgment stays blocked. This step can add one model request to an eligible future review. It cannot authorize a file write on its own.
+
+**Separate offline result.** A local fixture used digest-checked copies of the four R4 files with the original request and fresh processes. It reproduced 18/19, selected the verified recovery check, added one test for duplicate and cancelled IDs, ran eight tests and obtained **19/19** from a new read-only review. Only the test file changed. No live result was overwritten. Whether Terra makes the same selection unaided remains unverified.
+
+### Sol · successful dispatch, incomplete delivery
+
+In `rust-1228-r4-sol-hyper`, Sol created one work item at +13.54 s. The worker received it 31 ms later. The environment report arrived at +28.09 s without refresh. The worker wrote `booking.mjs` at the project root. Its sixth model request produced no confirmed result in 32.24 s. At +92.02 s the conversation reported the blocker. The session link and the sender both led to the correct record. There was one planning request and no extra inference for reporting.
+
+The CLI passed the independent checks. Tests, benchmark and README were missing. No final delivery or formal verdict was issued. Usage covers 2,129 coordinator tokens and 30,794 worker tokens. The last exchange has no receipt, so its cost and the complete cache rate are unknown. The old record cannot distinguish a transport interruption, an HTTP error or invalid response data. Elapsed time alone cannot prove a timeout.
+
+After the sample, [routing tests](../../tests/compatibility/providers/routing.test.mjs) checked these failure categories with loopback responses. A [restart replay](../../tests/compatibility/coordination/reports.test.mjs) kept one progress update and one linked blocker without forwarding or repeating the uncertain request. This does not establish successful live delivery.
 
 ## Check the actual files
 
@@ -91,6 +123,6 @@ The worker spent 61.16 s active, with 11/11 model calls, 8/9 tool attempts and o
 
 The first 22 checks include interval boundaries, malformed input, atomic changes, replay and two simultaneous writers on new and existing databases. Seven more exercise parallel rooms, dates, identifiers and invalid changes. A thirtieth check removes a recognized projection from a scratch copy and tests replay from the log. Report it as untested if the projection cannot be identified or cleared.
 
-All four initial projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. Seven delivered projects across all sessions passed the same 30 independent checks. The two initial Sim samples show a trade-off. Astra took 13.5% longer and used 32.4% more tokens than Terra while handling both extras. This sample cannot establish a model ranking.
+All four initial projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. Eight complete projects and the partial Sol CLI passed all 30 checks. In round four only Sol accepted `+00:00`. Neither project repopulated the deleted projection. The two initial Sim samples show a trade-off. Astra took 13.5% longer and used 32.4% more tokens than Terra while handling both extras. This sample cannot establish a model ranking.
 
 [Runtime comparison](rust-port.md) · [Load checks](stability.md)

@@ -1,5 +1,6 @@
-import { useId, useState } from "react";
-import { useTranslation } from "../../../../../packages/design-system/i18n";
+import { useContext, useId, useState } from "react";
+import { LanguageContext, useTranslation } from "../../../../../packages/design-system/i18n";
+import builtInChecks from "../../../../../packages/design-system/locales/verification.zh.json";
 import { useClient } from "../../state/client-context";
 import type { RecordValue } from "../../../../../packages/client-core/records";
 import { Glyph } from "../../../../../packages/design-system/ui";
@@ -30,6 +31,18 @@ const verdicts = [
   },
 ] as const;
 type Verdict = (typeof verdicts)[number]["kind"];
+
+// Only exact built-in checks are presentation copy. Keep all other
+// requirements and every recorded observation in the author's words.
+function RecordedRequirement({ value }: { value: string | null | undefined }) {
+  const t = useTranslation();
+  const language = useContext(LanguageContext);
+  if (language === "zh-CN" && value && Object.hasOwn(builtInChecks, value)) {
+    return <strong data-no-i18n title={value}>{builtInChecks[value as keyof typeof builtInChecks]}</strong>;
+  }
+  return <strong data-no-i18n>{value || t("No requirement text was recorded.")}</strong>;
+}
+
 function DetailFeedback({
   error,
   retry,
@@ -105,10 +118,7 @@ export function CheckpointVerification({
               <ol className="checkpoint-criteria">
                 {details.data.items.map((item, index) => (
                   <li key={index}>
-                    <strong data-no-i18n>
-                      {item.requirement ||
-                        t("No requirement text was recorded.")}
-                    </strong>
+                    <RecordedRequirement value={item.requirement} />
                     <div className="criterion-evidence">
                       <span>{t(kind.explanation)}</span>
                       <p data-no-i18n>

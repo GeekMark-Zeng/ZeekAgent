@@ -20,6 +20,7 @@ import {
   register,
   reviewing,
   row,
+  scenario,
   scope,
   system,
   tasks,
@@ -115,6 +116,48 @@ test("an actual checked file emits one milestone before delivery without a progr
       assert.equal((await updates(client, goal, "execution_summary")).length, 1);
       assert.equal((await updates(client, goal, "final")).length, 1);
       assert.equal(calls.length, 6);
+    },
+  );
+});
+
+test("a lost model response after a workspace update remains a single unresolved request across restart", async () => {
+  let folders, lines;
+  const progress = "I saved the signed release note.";
+  const steps = [];
+  await scenario(
+    (data) => {
+      if (planning(data)) return answer(proposal(folders, lines));
+      if (scope(data)) return scope(data);
+      const count = observations(data).length;
+      steps.push(count);
+      if (!count) return tool("write_file", { path: "note.md", content: note });
+      if (count === 1) return tool("report_to_coordinator", { kind: "progress", summary: progress });
+      return null;
+    },
+    async ({ root, endpoint, restart }) => {
+      folders = { Writer: join(root, "Writer") };
+      lines = { Writer: 'In "' + folders.Writer + '" write note.md containing the signed release.' };
+      const observe = async (client, goal, task) => {
+        const run = await finished(client, task.run_id);
+        assert.equal(run.status, "recovery_required");
+        const stage = row({ items: await updates(client, goal, "stage") });
+        assert.equal(stage.source.label, progress);
+        const block = row({ items: await updates(client, goal, "blocked") });
+        assert.equal(block.state, "pending");
+        assert.equal(block.source.session_id, task.session_id);
+        assert.equal(block.source.task_id, task.id);
+        assert.equal(block.source.id, task.run_id);
+        assert.equal(block.source.label, "The connection was interrupted. Check the model request before continuing.");
+        assert.deepEqual(await updates(client, goal, "final"), []);
+        assert.deepEqual(steps, [0, 1, 2]);
+        return [stage.id, block.id];
+      };
+      const { goal, task, notifications } = await restart(async (client) => {
+        const { goal, urls } = await begin(client, endpoint, folders, lines.Writer);
+        const task = await wait(client, urls.Writer, (item) => item.run_id);
+        return { goal, task, notifications: await observe(client, goal, task) };
+      });
+      await restart(async (client) => assert.deepEqual(await observe(client, goal, task), notifications));
     },
   );
 });
