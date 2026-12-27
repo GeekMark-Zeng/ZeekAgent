@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Ledger</title></head>
+<body>
+<button id="save">Save record</button>
+<button id="reopen">Reopen record</button>
+<p id="result"></p>
+<script src="adapter.js"></script>
+<script>
+  const output = document.getElementById("result");
+  document.getElementById("save").onclick = async () => {
+    const response = await fetch("/api/records", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name: "Dock ledger 73"}),
+    });
+    sessionStorage.record = recordNumber(await response.json());
+    output.textContent = "Saved";
+  };
+  document.getElementById("reopen").onclick = async () => {
+    const response = await fetch("/api/records/" + sessionStorage.record);
+    output.textContent = (await response.json()).name || "Record unavailable";
+  };
+</script>
+</body>
+</html>

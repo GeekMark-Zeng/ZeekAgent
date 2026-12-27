@@ -1,17 +1,8 @@
 // Only files matching the original manifests may count as a historical replay.
 // Browser workers receive the smaller read-only set in each scenario.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import {
-  closeSync,
-  fstatSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { checkedDirectory, digest, local, readRegular } from "../archives/inputs.mjs";
 import { dirname, join, resolve } from "node:path";
 import { materials } from "../../evaluation/tide/prepare.mjs";
 import { board, journey, proposal, views } from "./journeys.mjs";
@@ -19,7 +10,6 @@ import { board, journey, proposal, views } from "./journeys.mjs";
 const fixtures = resolve(import.meta.dirname, "../../evaluation/tide/fixtures");
 const read = (name) => JSON.parse(readFileSync(join(fixtures, name)));
 const { tide, lumen } = JSON.parse(readFileSync(join(import.meta.dirname, "seals.json")));
-const digest = (content) => createHash("sha256").update(content).digest("hex");
 
 export function seals() {
   const contract = read("criteria.json"),
@@ -53,56 +43,15 @@ export function seals() {
   });
 }
 
-export function checkedDirectory(directory) {
-  const info = lstatSync(directory);
-  assert.ok(
-    info.isDirectory() && !info.isSymbolicLink() && realpathSync(directory) === directory,
-    "Refusing a linked replay directory.",
-  );
-  return directory;
-}
-
-function local(root, name) {
-  const parts = name.split("/");
-  assert.ok(
-    parts.every((part) => part === ".zeek" || /^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/.test(part)),
-    "Unexpected archive path",
-  );
-  let path = checkedDirectory(root);
-  for (const part of parts.slice(0, -1)) path = checkedDirectory(join(path, part));
-  return join(path, parts.at(-1));
-}
-
 export function inputsFromArchive(archive, relative, manifest) {
   const source = local(archive, relative);
   assert.ok(lstatSync(source, { throwIfNoEntry: false }), "Missing sealed project " + relative);
   checkedDirectory(source);
   const result = new Map();
   for (const [name, expected] of Object.entries(manifest)) {
-    const path = local(source, name);
-    const stat = lstatSync(path, { bigint: true });
-    assert.ok(
-      stat.isFile() && !stat.isSymbolicLink() && stat.nlink === 1n && realpathSync(path) === path,
-      "Unsupported file or link in the archive",
-    );
-    assert.ok(stat.size <= 64n * 1024n * 1024n, "Oversized archive input");
-    const file = openSync(path, "r");
-    try {
-      const opened = fstatSync(file, { bigint: true });
-      assert.ok(
-        opened.isFile() &&
-          opened.nlink === 1n &&
-          opened.dev === stat.dev &&
-          opened.ino === stat.ino &&
-          opened.size === stat.size,
-        "File changed during archive inspection",
-      );
-      const bytes = readFileSync(file);
-      assert.equal(digest(bytes), expected, "Mismatched sealed digest for " + name);
-      if (/\.(?:html|m?js|css|json)$/.test(name) && !name.endsWith(".test.mjs")) result.set(name, bytes);
-    } finally {
-      closeSync(file);
-    }
+    const bytes = readRegular(source, name, 64 * 1024 * 1024);
+    assert.equal(digest(bytes), expected, "Mismatched sealed digest for " + name);
+    if (/\.(?:html|m?js|css|json)$/.test(name) && !name.endsWith(".test.mjs")) result.set(name, bytes);
   }
   return result;
 }

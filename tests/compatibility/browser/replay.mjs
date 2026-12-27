@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { checkedDirectory, produce, unchanged } from "./fixtures.mjs";
+import { checkedDirectory } from "../archives/inputs.mjs";
+import { produce, unchanged } from "./fixtures.mjs";
 
 const repository = resolve(import.meta.dirname, "../../..");
 const executable = "zeekagent-browser-worker.exe";
