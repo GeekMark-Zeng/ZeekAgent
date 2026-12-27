@@ -64,10 +64,7 @@ impl InspectionServer {
         })
         .await
         .map_err(|_| Error::unavailable())??;
-        let listener = TcpListener::bind(address)
-            .await
-            .map_err(|_| Error::unavailable())?;
-        let address = listener.local_addr().map_err(|_| Error::unavailable())?;
+        let (listener, address) = super::listener::bind(address).await?;
         Ok(Self {
             listener,
             app: Arc::new(Review {

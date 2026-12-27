@@ -8,6 +8,7 @@ mod catalog;
 mod event_io;
 mod files;
 mod inspection;
+mod listener;
 pub use inspection::InspectionServer;
 mod stream;
 mod transport;
@@ -18,7 +19,6 @@ use std::sync::Arc;
 
 use axum::{Router, extract::DefaultBodyLimit};
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
 use tokio::sync::watch;
 pub use zeekagent_browser::Host as BrowserHost;
 use zeekagent_domain::{Call, Reply};
@@ -142,10 +142,7 @@ impl Server {
                 "Expected a local listener and exact local origins.",
             ));
         }
-        let listener = TcpListener::bind(address)
-            .await
-            .map_err(|_| Error::unavailable())?;
-        let address = listener.local_addr().map_err(|_| Error::unavailable())?;
+        let (listener, address) = listener::bind(address).await?;
         let catalog = tokio::task::spawn_blocking(|| Catalog::load(&registered()))
             .await
             .map_err(|_| Error::unavailable())??;

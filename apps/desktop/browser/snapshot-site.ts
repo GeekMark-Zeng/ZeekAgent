@@ -1,8 +1,10 @@
 import type { Session } from "electron";
 import { createServer, type IncomingMessage, type Server } from "node:http";
+import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
+import blockedPorts from "../../../contracts/api/fetch-blocked-ports.json";
 
 type Resource = (
   url: string,
@@ -13,6 +15,7 @@ type Resource = (
   body: Uint8Array;
 }>;
 const previewOrigin = "https://preview.zeek.invalid/";
+const blocked = new Set(blockedPorts);
 const serviceMethods = new Set([
   "GET",
   "HEAD",
@@ -44,6 +47,41 @@ async function requestBody(request: IncomingMessage) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, size);
+}
+
+async function stopListening(server: Server) {
+  if (!server.listening) return;
+  const stopped = new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  server.closeAllConnections();
+  await stopped;
+}
+
+async function bindSnapshot() {
+  // Hold rejected ports until the OS picks another one. No candidate receives
+  // a request handler or a lease until its origin is safe for Fetch.
+  const candidates: Server[] = [];
+  try {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const server = createServer();
+      candidates.push(server);
+      server.requestTimeout = 10000;
+      server.headersTimeout = 10000;
+      server.maxConnections = 32;
+      await once(server.listen(0, "127.0.0.1"), "listening");
+      const address = server.address();
+      if (!address || typeof address === "string" || address.address !== "127.0.0.1")
+        throw new Error("Invalid HTTP snapshot listener.");
+      if (blocked.has(address.port)) continue;
+      await Promise.all(candidates.slice(0, -1).map(stopListening));
+      return { server, base: `http://127.0.0.1:${address.port}/` };
+    }
+    throw new Error("No Fetch-compatible HTTP snapshot port was available.");
+  } catch (error) {
+    await Promise.all(candidates.map(stopListening));
+    throw error;
+  }
 }
 
 // The page sees its real file/HTTP origin, but bytes still come only from its immutable snapshot.
@@ -82,13 +120,7 @@ export async function snapshotSite(
         errors.push(error);
       }
     }
-    if (server?.listening) {
-      const stopped = new Promise<void>((resolve, reject) =>
-        server!.close((error) => (error ? reject(error) : resolve())),
-      );
-      server.closeAllConnections();
-      await stopped;
-    }
+    if (server) await stopListening(server);
     if (errors.length) throw new AggregateError(errors, "Could not release snapshot protocols.");
   }
   const close = () => {
@@ -98,7 +130,8 @@ export async function snapshotSite(
   try {
     if (mode === "file") base = pathToFileURL(join(scratch, "site") + "/").href;
     if (mode === "http") {
-      server = createServer(async (request, response) => {
+      ({ server, base } = await bindSnapshot());
+      server.on("request", async (request, response) => {
         if (lease.signal.aborted || request.headers["x-zeek-snapshot"] !== key) {
           response.writeHead(403).end("Snapshot lease required");
           return;
@@ -142,14 +175,6 @@ export async function snapshotSite(
           response.writeHead(502).end("Snapshot resource unavailable");
         }
       });
-      server.requestTimeout = 10000;
-      server.headersTimeout = 10000;
-      server.maxConnections = 32;
-      await new Promise<void>((resolve, reject) => {
-        server!.once("error", reject);
-        server!.listen(0, "127.0.0.1", resolve);
-      });
-      base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     }
     const allows = (url: string) => !lease.signal.aborted && (url === "about:blank" || url.startsWith(base));
     for (const scheme of ["https", "http", "file"]) {

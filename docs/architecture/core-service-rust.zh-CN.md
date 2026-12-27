@@ -41,6 +41,16 @@ flowchart TB
 
 内置服务监听本机回环地址，由系统分配端口。宿主将就绪回执与本次启动身份核对，私有输入通道传递浏览器配对材料。退出或丢失所属进程后，服务停止接收新任务。独立开发服务有单独的[生命周期和资料目录选择规则](../guides/core-service.zh-CN.md)。一个资料目录同一时刻只有一个写入方。Studio 启动时不会自动迁移数据库。
 
+[API 监听器](../../adapters/api/native/src/listener.rs)和 [HTTP 快照预览](../../apps/desktop/browser/snapshot-site.ts)共享按 [Fetch 规范](https://fetch.spec.whatwg.org/#port-blocking)维护的[端口清单](../../contracts/api/fetch-blocked-ports.json)。最多检查 8 个动态候选，只有选定的监听器接收请求。其余套接字会关闭。手动指定的服务端口保持原值，选择端口不会重试业务操作。
+
+### Studio 如何判断服务能执行什么
+
+[健康检查与能力接口](../../adapters/api/native/src/capabilities.rs)描述当前服务实例。已挂载执行器的服务报告 `agent`、`branch`、`approval`、`mcp_tool`、`subgraph` 五类工作流节点和 `trusted_local` 后端。在 Windows 上启用容器后，还要检查本地 Linux 容器引擎和按摘要固定的命令镜像，确认可用才会报告 `isolated` 容器后端。检查不会拉取镜像或启动容器。仅提供接口的服务和只读核对服务都不声明执行后端。交互式伪终端仍不可用。
+
+探测在数据库事务外进行，时限为 750 毫秒。相同配置在 5 秒内可以复用引擎探测结果，命中可用缓存时仍会核对磁盘上的配置摘要。如果已启用的沙箱不可用，`getHealth` 返回 `degraded` 和 `sandbox_unavailable`。此时仍可连接服务，需要隔离的任务不会自动改用本地执行。
+
+能力清单只用于发现。每次启动操作都要重新核对工作区、有效权限、待处理决定和当时的执行策略。
+
 ## 一条消息怎样执行
 
 1. [渲染进程](../../apps/studio/)先显示待发送的消息。预加载脚本只提供[桥接契约](../../contracts/ipc/)声明的能力，受信任宿主校验操作并发送请求。重发同一写入时沿用幂等键，改变请求含义时必须用新键。

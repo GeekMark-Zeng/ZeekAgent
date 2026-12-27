@@ -15,6 +15,7 @@ function fixture(t) {
   for (const name of [
     "Cargo.lock",
     "Cargo.toml",
+    "contracts/api/fetch-blocked-ports.json",
     "apps/supervisor/src/main.rs",
     "apps/server/src/main.rs",
     "tooling/migration/native/src/main.rs",
@@ -69,6 +70,7 @@ test("native build input changes invalidate the release cache", (t) => {
   const { root, digest } = fixture(t);
   for (const input of [
     "Cargo.lock",
+    "contracts/api/fetch-blocked-ports.json",
     "apps/supervisor/src/main.rs",
     "adapters/storage/native/src/layout.sql",
     "tooling/migration/native/src/export/layouts.json",

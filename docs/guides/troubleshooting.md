@@ -12,6 +12,7 @@ reviewed: 2026-12-27
 | `ENOENT … package.json` | Start at the repository root containing `package.json` and `Cargo.toml`. Run `npm run desktop:dev`. |
 | PowerShell rejects npm.ps1 | Use `npm.cmd` in place of `npm`. |
 | No Electron executable | Run `npm run setup` for a fresh install or `npm run setup:electron` to restore Electron. |
+| Fetch reports `bad port` | A port can be free on the host and [blocked by Fetch](https://fetch.spec.whatwg.org/#port-blocking). Built-in services and HTTP snapshot previews filter dynamic assignments before publishing a URL. If you set an external port, choose an allowed one. |
 | Port 1420 busy | Check for a previous development window and shut it down normally. |
 | Cannot connect | Inspect connection mode, data path and [service logs](development-artifacts.md). Check readiness for an external endpoint. |
 | Database too old | Stop Studio and follow [offline maintenance](recovery.md). Preserve the existing directory. |

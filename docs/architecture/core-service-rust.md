@@ -41,6 +41,16 @@ flowchart TB
 
 In a bundled launch the owner selects loopback and an ephemeral port. It checks the readiness record against the launch identity. Browser pairing material travels through a private input channel. Shutdown and owner loss close admission. A standalone development process has an explicit lifetime and [profile selection rules](../guides/core-service.md). A profile has one writer owner. Studio startup never migrates data.
 
+The [API listener](../../adapters/api/native/src/listener.rs) and [HTTP snapshot preview](../../apps/desktop/browser/snapshot-site.ts) share a [port list](../../contracts/api/fetch-blocked-ports.json) based on [Fetch](https://fetch.spec.whatwg.org/#port-blocking). They accept at most eight dynamic assignments before startup fails. Only the accepted listener serves a request. An explicit service port stays fixed. Rejected sockets are released and no business operation is retried.
+
+### How Studio discovers execution support
+
+[Health and capabilities](../../adapters/api/native/src/capabilities.rs) describe this service instance. A service with a dispatcher reports the `agent`, `branch`, `approval`, `mcp_tool` and `subgraph` workflow nodes and the `trusted_local` backend. On Windows the `isolated` container backend also requires an enabled configuration, the local Linux engine and a verified command image pinned by digest. The check does not pull images or start containers. A transport-only server and an inspection service advertise no execution backends. Interactive pseudo-terminals remain unavailable.
+
+The 750 ms probe runs outside the database transaction. For five seconds a matching configuration can reuse the engine result. A positive cache hit still requires a current on-disk configuration digest. If the configured sandbox is unavailable, `getHealth` reports `degraded` and `sandbox_unavailable`. The service remains reachable. A task that needs isolation cannot silently switch to local execution.
+
+Capability discovery cannot grant execution. The workspace, effective permissions, pending decisions and current policy are checked when each action is admitted.
+
 ## One user message
 
 1. The [renderer](../../apps/studio/) renders the pending message. The preload exposes the [bridge](../../contracts/ipc/). The trusted host validates the operation and sends its typed request. Repeated writes use the original idempotency key. An edit with a new meaning requires a new key.

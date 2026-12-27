@@ -12,6 +12,7 @@ reviewed: 2026-12-27
 | `ENOENT … package.json` | 进入同时包含 `package.json` 和 `Cargo.toml` 的仓库根目录，执行 `npm run desktop:dev` |
 | PowerShell 拒绝 npm.ps1 | 把 `npm` 换成 `npm.cmd` |
 | 缺少 Electron 可执行文件 | 首次安装用 `npm run setup`，单独恢复 Electron 用 `npm run setup:electron` |
+| Fetch 提示 `bad port` | 系统分配的空闲端口可能被 [Fetch 规范](https://fetch.spec.whatwg.org/#port-blocking)禁用。内置服务和 HTTP 快照预览会在公布地址前筛选动态端口。手动指定的外部服务端口需要自行选用允许的端口。 |
 | 1420 端口已占用 | 检查先前打开的开发窗口，正常退出 |
 | 无法连接 | 核对连接模式、数据路径和[服务日志](development-artifacts.zh-CN.md)。外部服务还要检查就绪状态 |
 | 数据库格式旧 | 退出 Studio，按[离线维护步骤](recovery.zh-CN.md)升级。保留现有数据目录 |

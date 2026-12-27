@@ -1,5 +1,6 @@
 import type { Session } from "electron";
-import { expect, it } from "vitest";
+import { createServer, Server } from "node:http";
+import { expect, it, vi } from "vitest";
 import { snapshotSite } from "../../apps/desktop/browser/snapshot-site";
 
 function sessionFixture() {
@@ -41,6 +42,72 @@ it("retires only the protocols this site installed when another registration fai
     status: 200, body: new Uint8Array(),
   }))).rejects.toThrow("Already registered");
   expect([...handlers.entries()]).toEqual([["http", existing]]);
+});
+
+async function freeBlockedPort() {
+  for (const port of [10080, 6667, 6000, 5061]) {
+    const trial = createServer();
+    const free = await new Promise<boolean>((resolve) => {
+      trial.once("error", () => resolve(false));
+      trial.listen(port, "127.0.0.1", () => resolve(true));
+    });
+    if (free) {
+      await new Promise<void>((resolve) => trial.close(() => resolve()));
+      return port;
+    }
+  }
+  throw new Error("No local Fetch-blocked test port was free.");
+}
+
+it("discards a Fetch-blocked loopback candidate before the first application request", async () => {
+  const { ses, handlers } = sessionFixture();
+  const blocked = await freeBlockedPort();
+  const listen = Server.prototype.listen;
+  const candidate = vi.spyOn(Server.prototype, "listen").mockImplementationOnce(function (
+    this: Server, ...args: unknown[]
+  ) {
+    expect(args.slice(0, 2)).toEqual([0, "127.0.0.1"]);
+    return Reflect.apply(listen, this, [blocked, ...args.slice(1)]);
+  });
+  const ports: number[] = [];
+  const site = await snapshotSite(ses, "http", "C:/owned/scratch", "index.html",
+    async () => ({ status: 404, body: new Uint8Array() }), {
+      mount: "/api",
+      async exchange({ port }) {
+        ports.push(port);
+        return { status: 201, body: new TextEncoder().encode("saved") };
+      },
+    }).finally(() => candidate.mockRestore());
+  try {
+    const url = new URL("/api/records", site.entryUrl);
+    const response = await handlers.get("http")!(new Request(url, { method: "POST", body: "{}" }));
+    expect(response.status).toBe(201);
+    expect(url.hostname).toBe("127.0.0.1");
+    expect(site.allows(`http://127.0.0.1:${blocked}/index.html`)).toBe(false);
+    expect(ports).toEqual([Number(url.port)]);
+  } finally {
+    await site.close();
+  }
+});
+
+it("closes every rejected candidate without installing protocols when no Fetch port is available", async () => {
+  const { ses, handlers } = sessionFixture();
+  const servers = new Set<Server>();
+  const address = vi.spyOn(Server.prototype, "address").mockImplementation(function (this: Server) {
+    servers.add(this);
+    return { address: "127.0.0.1", port: 10080, family: "IPv4" };
+  });
+  try {
+    const start = snapshotSite(ses, "http", "C:/owned/scratch", "index.html", async () => {
+      throw new Error("Snapshot resources must not be requested during listener selection.");
+    });
+    await expect(start.then((site) => site.close())).rejects.toThrow(/Fetch-compatible/);
+    expect(servers.size).toBe(8);
+    expect([...servers].every((server) => !server.listening)).toBe(true);
+    expect(handlers.size).toBe(0);
+  } finally {
+    address.mockRestore();
+  }
 });
 
 it("requires a private lease at the loopback server and closes its listener", async () => {

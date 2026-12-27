@@ -52,7 +52,7 @@ export function sidecarFingerprint(
     inputs.push(...sources(join(repository, folder), false));
   }
   for (const folder of [
-    "contracts/api/openapi",
+    "contracts/api",
     "contracts/events",
     "contracts/schemas",
     "resources/vendor/mxc",
