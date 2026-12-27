@@ -1,6 +1,7 @@
 //! An offer exists only in the projection that supplied the proposal.
 //! The provider's original call stays untouched for signed continuations.
 //! Only selected, fully resolved arguments survive a pause, never the catalog.
+mod feedback;
 mod projection;
 use crate::{Cursor, Input, Step, state::signature};
 pub use projection::AdviceCache;
@@ -183,7 +184,7 @@ impl Input {
         if spare == 0 {
             return;
         }
-        self.offers = cache.project(scope, &mut self.request, &mut spare);
+        self.offers = cache.project(scope, &mut self.request, &mut spare, self.self_checks);
         self.estimated_input = capacity - spare;
     }
 }

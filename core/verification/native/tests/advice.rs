@@ -161,3 +161,142 @@ fn ambiguous_or_custom_test_collection_never_generates_shortcuts() {
         assert!(python_advice(path, SUITE).groups.is_none());
     }
 }
+
+#[test]
+fn dynamic_conversions_expose_values_that_can_collapse_to_one_representation() {
+    for (body, expected) in [
+        (
+            "return datetime.fromisoformat(x.replace('Z', '+00:00')).isoformat()",
+            json!([
+                "2000-01-01T00:00:00.1234561+00:00",
+                "2000-01-01T00:00:00.1234569+00:00"
+            ]),
+        ),
+        (
+            "return dt.time.fromisoformat(x)",
+            json!(["00:00:00.1234561", "00:00:00.1234569"]),
+        ),
+        ("return round(float(x), 2)", json!(["1.001", "1.002"])),
+        (
+            "return int(float(x))",
+            json!(["9007199254740992", "9007199254740993"]),
+        ),
+    ] {
+        let probes = examples(body);
+        let loss = probes
+            .iter()
+            .find(|p| p.kind == "precision_loss")
+            .expect(body);
+        assert_eq!(loss.line, 2);
+        assert_eq!(loss.inputs, expected);
+    }
+}
+
+#[test]
+fn statically_fixed_values_and_unknown_parsers_do_not_imply_precision_loss() {
+    for body in [
+        "return datetime.fromisoformat('2000-01-02T05:06:07')",
+        "return custom.fromisoformat(x)",
+        "return round(1.11,1)",
+        "return round(x,digits)",
+        "return round(x,1000000)",
+        "return time.fromisoformat('12:10:00')",
+        "return date.fromisoformat(x)",
+        "return int('42')",
+    ] {
+        assert!(!kinds(body).contains(&"precision_loss"), "{body}");
+    }
+}
+
+#[test]
+fn a_decoded_collection_keeps_its_origin_through_a_local_consumer() {
+    let code = r#"class Catalog:
+    def update(self, rows):
+        for index, row in enumerate(rows, 1):
+            meta, options = row['private_key'], row['other']
+            if meta.get('private_value') is None:
+                return index
+def ingest(payload):
+    records = json.loads(payload)
+    target = Catalog()
+    target.update(records['internal_rows'])
+"#;
+    let findings = python_advice("app.py", code).probes;
+    let shape = findings.iter().find(|r| r.kind == "mapping_shape").unwrap();
+    assert_eq!(shape.line, 5);
+    assert_eq!(shape.inputs, json!([null, [], 0, ""]));
+    let public = json!(findings).to_string();
+    assert!(!public.contains("private") && !public.contains("internal_rows"));
+}
+
+#[test]
+fn decoding_does_not_prove_the_type_of_each_child_access() {
+    for body in [
+        "return json.loads(x).get('secret')",
+        "data=json.loads(x)\nreturn data['tag'].items()",
+        "data=json.loads(x)\nchild = data.get('tag')\nreturn child.get('name')",
+        "data=json.loads(x)\nfor v in data:\n    print(v.keys())",
+        "try:\n    data=json.loads(x)\n    return data.get('nested',{}).get('field')\nexcept (TypeError,KeyError):\n    return None",
+        "data=json.loads(x)\ntry:\n    return data.get('k')\nexcept Exception:\n    raise",
+    ] {
+        assert!(kinds(body).contains(&"mapping_shape"), "{body}");
+    }
+}
+
+#[test]
+fn typed_local_and_unknown_values_do_not_inherit_a_decoded_shape() {
+    for body in [
+        "doc=json.loads(x)\nif not isinstance(doc,dict):\n    return None\nreturn doc.get('a')",
+        "doc=json.loads(x)\ntry:\n    return doc.get('a')\nexcept AttributeError:\n    return None",
+        "doc=json.loads(x)\ndoc=validate(doc)\nreturn doc.get('a')",
+        "doc=json.loads(x)\nother={}\nreturn other.get('a')",
+        "doc=json.loads(x)\ndef inner(doc):\n    return doc.get('a')\nreturn inner({})",
+        "return x.get('shape')",
+        "return json.loads(x,object_hook=normalize).get('a')",
+        "return json.loads(x) and {'literal':42}.get('a')",
+    ] {
+        assert!(!kinds(body).contains(&"mapping_shape"), "{body}");
+    }
+}
+
+#[test]
+fn unknown_rebindings_end_the_original_data_flow() {
+    for body in [
+        "doc=json.loads(x)\ndoc, other = sanitize()\nreturn doc.get('key')",
+        "doc=json.loads(x)\nfor doc, num in other:\n    print(doc.get('key'))",
+        "doc=json.loads(x)\nwith resource() as doc:\n    return doc.get('key')",
+    ] {
+        assert!(!kinds(body).contains(&"mapping_shape"), "{body}");
+    }
+}
+
+#[test]
+fn only_resolved_local_functions_propagate_decoded_arguments() {
+    let consumer = "def consume(value):\n    return value.get('id')\n";
+    for (rest, expected) in [
+        ("def read(x):\n    return consume(json.loads(x))\n", true),
+        (
+            "def read(x,consume):\n    return consume(json.loads(x))\n",
+            false,
+        ),
+        (
+            "def read(x):\n    consume = external\n    return consume(json.loads(x))\n",
+            false,
+        ),
+        (
+            "def read(x):\n    return other.consume(json.loads(x))\n",
+            false,
+        ),
+        (
+            "def consume(node): return 0\nconsume(json.loads(x))\n",
+            false,
+        ),
+    ] {
+        let found = python_advice("app.py", &format!("{consumer}{rest}")).probes;
+        assert_eq!(
+            found.iter().any(|p| p.kind == "mapping_shape"),
+            expected,
+            "{rest}"
+        );
+    }
+}

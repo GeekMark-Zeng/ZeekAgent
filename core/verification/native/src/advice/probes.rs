@@ -1,6 +1,9 @@
-//! Bounded counterexamples for operations observed in a single lexical scope.
+//! Bounded examples for conversions, error handling and decoded data flow.
 //! The only values derived from project text are numeric limits and field widths.
-use super::Probe;
+use super::{
+    Probe,
+    shapes::{Bindings, Flow},
+};
 use crate::cli::{literal, name};
 use rustpython_ast::{
     self as ast, CmpOp as Op, Constant, Expr, ExprContext, Ranged, Stmt, UnaryOp, Visitor,
@@ -88,7 +91,50 @@ fn digits(text: &str) -> Option<Value> {
         .then(|| json!([token, token.replacen('1', "\u{ff11}", 1)]))
 }
 
-fn decoded(expr: &Expr) -> bool {
+fn dynamic(value: &Expr) -> bool {
+    match value {
+        Expr::Name(_) | Expr::Subscript(_) | Expr::Attribute(_) => true,
+        Expr::Call(call) => {
+            call.args.iter().any(dynamic)
+                || matches!(&*call.func, Expr::Attribute(method) if dynamic(&method.value))
+        }
+        _ => false,
+    }
+}
+
+// Expose pairs of distinct inputs, not a verdict on whether the caller wants to quantize them.
+fn precision_pair(call: &ast::ExprCall) -> Option<Value> {
+    if !call.keywords.is_empty() {
+        return None;
+    }
+    match (&*call.func, call.args.as_slice()) {
+        (Expr::Attribute(a), [x]) if a.attr.as_str() == "fromisoformat" && dynamic(x) => {
+            match tail(&a.value) {
+                Some("datetime") => Some(json!([
+                    "2000-01-01T00:00:00.1234561+00:00",
+                    "2000-01-01T00:00:00.1234569+00:00"
+                ])),
+                Some("time") => Some(json!(["00:00:00.1234561", "00:00:00.1234569"])),
+                _ => None,
+            }
+        }
+        (Expr::Name(f), [Expr::Call(inner)])
+            if f.id.as_str() == "int"
+                && name(&inner.func) == Some("float")
+                && matches!(inner.args.as_slice(),[x] if dynamic(x)) =>
+        {
+            Some(json!(["9007199254740992", "9007199254740993"]))
+        }
+        (Expr::Name(f), [value, digits]) if f.id.as_str() == "round" && dynamic(value) => {
+            let digits = integer(digits).filter(|n| (0..=9).contains(n))?;
+            let zeros = "0".repeat(digits as usize);
+            Some(json!([format!("1.{zeros}1"), format!("1.{zeros}2")]))
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn decoded(expr: &Expr) -> bool {
     matches!(expr, Expr::Call(c) if c.keywords.is_empty() && matches!(&*c.func,Expr::Attribute(a)
         if name(&a.value)==Some("json") && matches!(a.attr.as_str(),"load"|"loads")))
 }
@@ -98,6 +144,7 @@ struct Caught {
     overflow: bool,
     missing: bool,
     wrong_type: bool,
+    attribute: bool,
 }
 
 impl Caught {
@@ -112,6 +159,7 @@ impl Caught {
                 Some("ArithmeticError" | "OverflowError") => self.overflow = true,
                 Some("KeyError" | "LookupError") => self.missing = true,
                 Some("TypeError") => self.wrong_type = true,
+                Some("AttributeError") => self.attribute = true,
                 _ => {}
             }
         }
@@ -121,6 +169,7 @@ impl Caught {
             overflow: true,
             missing: true,
             wrong_type: true,
+            attribute: true,
         }
     }
 }
@@ -150,6 +199,7 @@ enum Condition {
 
 #[derive(Default)]
 struct Scope {
+    bindings: Bindings,
     assigned: BTreeMap<String, u32>,
     decoded: BTreeMap<String, usize>,
     guarded: BTreeSet<String>,
@@ -191,6 +241,7 @@ impl Scope {
 }
 
 struct Walk {
+    flow: Flow,
     lines: Vec<usize>,
     tests: bool,
     scope: Scope,
@@ -227,8 +278,9 @@ impl Walk {
             self.visit_stmt(node)
         }
     }
-    fn nested(&mut self, body: Vec<Stmt>) {
+    fn nested(&mut self, body: Vec<Stmt>, bindings: Bindings) {
         let outer = std::mem::take(&mut self.scope);
+        self.scope.bindings = bindings;
         self.suite(body);
         self.finish();
         self.scope = outer;
@@ -244,6 +296,11 @@ impl Walk {
 
 pub(super) fn inspect(source: &str, body: Vec<Stmt>, tests: bool) -> Vec<Probe> {
     let mut scan = Walk {
+        flow: if tests {
+            Flow::default()
+        } else {
+            Flow::index(&body)
+        },
         lines: source
             .strip_prefix('\u{feff}')
             .unwrap_or(source)
@@ -256,7 +313,18 @@ pub(super) fn inspect(source: &str, body: Vec<Stmt>, tests: bool) -> Vec<Probe> 
     };
     scan.suite(body);
     scan.finish();
-    scan.probes.sort_by_key(|p| p.line);
+    if let Some(line) = scan.flow.first_access() {
+        scan.probes.push(Probe {
+            kind: "mapping_shape",
+            line,
+            inputs: json!([null, [], 0, ""]),
+            check: concat!(
+                "In valid JSON, replace just the object accessed here, even when nested. ",
+                "Check a clean rejection, unchanged state and a subsequent valid call."
+            ),
+        });
+    }
+    scan.probes.sort_by_key(|p| (!p.high_priority(), p.line));
     let mut kinds = BTreeSet::new();
     scan.probes
         .into_iter()
@@ -267,13 +335,15 @@ pub(super) fn inspect(source: &str, body: Vec<Stmt>, tests: bool) -> Vec<Probe> 
 
 impl Visitor for Walk {
     fn visit_stmt_class_def(&mut self, n: ast::StmtClassDef) {
-        self.nested(n.body)
+        self.nested(n.body, Bindings::default())
     }
     fn visit_stmt_function_def(&mut self, n: ast::StmtFunctionDef) {
-        self.nested(n.body)
+        let bindings = Bindings::function(n.start().into(), &n.args);
+        self.nested(n.body, bindings)
     }
     fn visit_stmt_async_function_def(&mut self, n: ast::StmtAsyncFunctionDef) {
-        self.nested(n.body)
+        let bindings = Bindings::function(n.start().into(), &n.args);
+        self.nested(n.body, bindings)
     }
     fn visit_expr_lambda(&mut self, n: ast::ExprLambda) {
         let outer = std::mem::take(&mut self.scope);
@@ -289,10 +359,44 @@ impl Visitor for Walk {
                 }
             }
         }
-        self.generic_visit_stmt_assign(n);
+        let updates = self.scope.bindings.assignments(&n.targets, &n.value);
+        self.visit_expr(*n.value);
+        for target in n.targets {
+            self.visit_expr(target);
+        }
+        self.scope.bindings.apply(updates);
+    }
+    fn visit_stmt_ann_assign(&mut self, n: ast::StmtAnnAssign) {
+        let updates = n.value.as_ref().map(|v| {
+            self.scope
+                .bindings
+                .assignments(std::slice::from_ref(&n.target), v)
+        });
+        if let Some(value) = n.value {
+            self.visit_expr(*value);
+        }
+        self.visit_expr(*n.target);
+        if let Some(updates) = updates {
+            self.scope.bindings.apply(updates);
+        }
+    }
+    fn visit_stmt_for(&mut self, n: ast::StmtFor) {
+        let update = self.scope.bindings.iteration(&n.target, &n.iter);
+        self.visit_expr(*n.iter);
+        self.visit_expr(*n.target);
+        self.scope.bindings.apply(update);
+        self.suite(n.body);
+        self.suite(n.orelse);
+    }
+    fn visit_withitem(&mut self, n: ast::WithItem) {
+        self.visit_expr(n.context_expr);
+        if let Some(target) = n.optional_vars {
+            self.visit_expr(*target);
+        }
     }
     fn visit_expr_name(&mut self, n: ast::ExprName) {
-        if n.ctx == ExprContext::Store {
+        if matches!(n.ctx, ExprContext::Store | ExprContext::Del) {
+            self.scope.bindings.store(n.id.as_str());
             *self.scope.assigned.entry(n.id.to_string()).or_default() += 1;
         }
     }
@@ -412,6 +516,24 @@ impl Visitor for Walk {
         if !self.tests {
             self.scope.methods.insert(fun.into());
             let line = self.line(&n);
+            self.flow.call(
+                &self.scope.bindings,
+                &n,
+                line,
+                self.scope.protected.attribute,
+            );
+            if let Some(pair) = precision_pair(&n) {
+                self.push(
+                    Condition::Always,
+                    line,
+                    "precision_loss",
+                    pair,
+                    concat!(
+                        "These can collapse during conversion. Compare both at the public entry. ",
+                        "If exact identity matters, reject excess precision before mutation or preserve the distinction."
+                    ),
+                );
+            }
             let args = n.args.as_slice();
             match fun {
                 "isascii" => {
@@ -423,12 +545,20 @@ impl Visitor for Walk {
                     if let [first, ty] = args
                         && let Some(id) = name(first)
                     {
-                        match tail(ty){
-                        Some("int")=>self.push(Condition::Integer(id.into()),line,"boolean_integer",json!([true,1]),
-                            "Both satisfy isinstance(value, int). Check the external type contract."),
-                        Some("bool")=>{self.scope.excludes_bool.insert(id.into());}
-                        _=>{}
-                    }
+                        match tail(ty) {
+                            Some("int") => self.push(
+                                Condition::Integer(id.into()),
+                                line,
+                                "boolean_integer",
+                                json!([true, 1]),
+                                "Both satisfy isinstance(value, int). Check the external type contract.",
+                            ),
+                            Some("bool") => {
+                                self.scope.excludes_bool.insert(id.into());
+                            }
+                            Some("dict" | "Mapping") => self.scope.bindings.known_map(id),
+                            _ => {}
+                        }
                     }
                 }
                 "fromisoformat" => {

@@ -262,6 +262,10 @@ impl Cursor {
             policy == ReviewPolicy::Required || review,
         )
     }
+    pub(crate) fn self_checks_enabled(&self) -> bool {
+        self.self_checks && !self.formal
+    }
+
     pub fn use_self_checks(&mut self) -> Result<(), Error> {
         if self.formal
             || self.step == Step::Review

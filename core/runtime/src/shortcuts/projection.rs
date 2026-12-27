@@ -1,4 +1,8 @@
-use super::{Binding, Offers, suffix};
+use super::{
+    Binding, Offers,
+    feedback::{Execution, Feedback},
+    suffix,
+};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -40,12 +44,16 @@ impl AdviceCache {
         scope: &str,
         request: &mut ModelRequest,
         spare: &mut u64,
+        autonomous: bool,
     ) -> Offers {
         let validation = request
             .tools
             .iter()
             .any(|t| t.name == "run" && t.parameters["properties"].get("test_set").is_some());
-        let mut visible = Projection::default();
+        let mut visible = Projection {
+            feedback: (validation && autonomous).then(Feedback::default),
+            ..Default::default()
+        };
         let mut next = [].iter();
         let mut start = 0;
         let mut examined = 0;
@@ -84,9 +92,7 @@ impl AdviceCache {
                                 .get("target")
                                 .is_none_or(|s| s == "validation") =>
                         {
-                            if !*failed {
-                                visible.tested(call, result);
-                            }
+                            visible.tested(call, result, *failed, spare);
                         }
                         ("delete_file" | "delete_directory" | "write" | "edit", _) => {
                             if let Some(path) = path(call) {
@@ -107,11 +113,18 @@ impl AdviceCache {
     }
 }
 
+pub(super) struct Source {
+    pub text: String,
+    pub advice: Arc<FileAdvice>,
+    pub written: bool,
+}
+
 #[derive(Default)]
 struct Projection {
     inspected: usize,
     offers: Offers,
-    bodies: BTreeMap<String, (String, Arc<FileAdvice>)>,
+    bodies: BTreeMap<String, Source>,
+    feedback: Option<Feedback>,
     validated: VecDeque<(String, Vec<String>)>,
 }
 
@@ -123,7 +136,7 @@ fn path(call: &ToolCall) -> Option<&str> {
     .then_some(path)
 }
 
-fn below(parent: &str, path: &str) -> bool {
+pub(super) fn below(parent: &str, path: &str) -> bool {
     parent == "."
         || parent == path
         || path
@@ -176,6 +189,24 @@ fn body(previous: Option<&str>, call: &ToolCall, row: &Value) -> Option<String> 
     (text.len() <= SOURCE_LIMIT && bytes_digest(text.as_bytes()) == row["digest"]).then_some(text)
 }
 
+fn publish(result: &mut String, row: &Value, spare: &mut u64) -> bool {
+    let expanded = row.to_string();
+    let size = |text: &str| {
+        estimate(&Message::Tool {
+            call_id: String::new(),
+            content: vec![text.into()],
+            failed: false,
+        })
+    };
+    let extra = size(&expanded).saturating_sub(size(result));
+    if extra > *spare {
+        return false;
+    }
+    *spare -= extra;
+    *result = expanded;
+    true
+}
+
 impl Projection {
     fn invalidate(&mut self) {
         self.offers = Offers::default();
@@ -190,28 +221,25 @@ impl Projection {
         self.bodies.retain(|p, _| !below(path, p));
     }
 
-    fn tested(&mut self, call: &ToolCall, result: &str) {
-        let Ok(row) = serde_json::from_str::<Value>(result) else {
+    fn tested(&mut self, call: &ToolCall, result: &mut String, failed: bool, spare: &mut u64) {
+        let Ok(mut row) = serde_json::from_str::<Value>(result) else {
             return;
         };
-        if row["exit_code"] != 0
-            || row["termination"] != "completed"
-            || row["stderr"]
-                .as_str()
-                .is_none_or(|s| passing_unittests(s).is_empty())
-        {
-            return;
-        }
         let Some(id) = row["process_id"].as_str() else {
             return;
         };
-        let inputs =
+        if row["termination"] != "completed" || (failed && row["exit_code"] == 0) {
+            return;
+        }
+        let inputs: Vec<String> =
             if let Some(paths) = call.arguments.get("input_paths").and_then(Value::as_array) {
                 paths
                     .iter()
                     .filter_map(Value::as_str)
                     .map(str::to_owned)
                     .collect()
+            } else if let Some(dir) = zeekagent_tools::inferred_unittest_root(&call.arguments) {
+                vec![dir.to_owned()]
             } else if let Some(Binding::Suite { path, .. }) = call
                 .arguments
                 .get("test_set")
@@ -224,10 +252,29 @@ impl Projection {
             } else {
                 return;
             };
-        if self.validated.len() >= ACTIVE_FILES {
-            self.validated.pop_front();
+        let passed = !failed
+            && row["exit_code"] == 0
+            && row["stderr"]
+                .as_str()
+                .is_some_and(|s| !passing_unittests(s).is_empty());
+        let feedback = self.feedback.as_mut().and_then(|notes| {
+            notes.observe(Execution {
+                call,
+                result: &row,
+                inputs: &inputs,
+                sources: &self.bodies,
+            })
+        });
+        if passed {
+            if self.validated.len() >= ACTIVE_FILES {
+                self.validated.pop_front();
+            }
+            self.validated.push_back((id.to_owned(), inputs));
         }
-        self.validated.push_back((id.to_owned(), inputs));
+        if let Some(info) = feedback {
+            row["execution_feedback"] = info;
+            publish(result, &row, spare);
+        }
     }
 
     fn file(
@@ -287,7 +334,7 @@ impl Projection {
         if validation
             && self.inspected < MAX_INSPECTED_BYTES
             && path.ends_with(".py")
-            && let Some(source) = body(prior.as_ref().map(|p| p.0.as_str()), call, &row)
+            && let Some(source) = body(prior.as_ref().map(|p| p.text.as_str()), call, &row)
             && source.len() <= MAX_INSPECTED_BYTES - self.inspected
         {
             self.inspected += source.len();
@@ -297,8 +344,9 @@ impl Projection {
                     .probes
                     .iter()
                     .filter(|probe| {
-                        prior.as_ref().is_none_or(|(_, a)| {
-                            !a.probes
+                        prior.as_ref().is_none_or(|a| {
+                            !a.advice
+                                .probes
                                 .iter()
                                 .any(|old| old.kind == probe.kind && old.inputs == probe.inputs)
                         })
@@ -328,23 +376,23 @@ impl Projection {
                     ));
                 }
             }
-            self.bodies.insert(path.into(), (source, advice));
+            let written = changed
+                || prior
+                    .as_ref()
+                    .is_some_and(|p| p.written && p.text == source);
+            self.bodies.insert(
+                path.into(),
+                Source {
+                    text: source,
+                    advice,
+                    written,
+                },
+            );
         }
-        let expanded = row.to_string();
-        let size = |text: &str| {
-            estimate(&Message::Tool {
-                call_id: String::new(),
-                content: vec![text.into()],
-                failed: false,
-            })
-        };
-        let extra = size(&expanded).saturating_sub(size(result));
-        if extra > *spare {
+        if !publish(result, &row, spare) {
             self.bodies.remove(path);
             return;
         }
-        *spare -= extra;
-        *result = expanded;
         self.offers.files.insert(path.into(), hash);
         for (key, selection) in selections {
             if self.offers.suites.insert(key, selection).is_some() {

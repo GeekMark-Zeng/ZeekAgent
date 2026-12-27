@@ -64,7 +64,7 @@ fn project(cursor: &Cursor, entries: Vec<(ToolCall, Value)>, cache: &mut AdviceC
         let tool = Message::Tool {
             call_id: c.call_id.clone(),
             content: vec![Content::Text(output.to_string())],
-            failed: false,
+            failed: output["exit_code"].as_i64().is_some_and(|code| code != 0),
         };
         view.add(
             vec![
@@ -344,4 +344,238 @@ fn invalid_cwd_and_arbitrary_commands_cannot_inherit_a_validation_scope() {
             "{args}"
         );
     }
+}
+
+fn validation_receipt(args: Value, stderr: &str, code: i32) -> (ToolCall, Value) {
+    (
+        call("run", args),
+        json!({"exit_code":code, "stdout":"", "stderr":stderr,
+    "process_id":"proc","operation_id":"record","termination":"completed",
+    "stderr_preview_truncated":false, "stderr_truncated":false,
+    "new_process_started":true}),
+    )
+}
+
+const PASSING: &str =
+    "test_read (test_sample.Rate.test_read) ... ok\n\nRan 1 test in 0.001s\n\nOK\n";
+
+#[test]
+fn successful_implicit_test_trees_track_only_files_under_the_resolved_cwd() {
+    let args = json!({"program":"python3","target":"validation","cwd":"checks","argv":["-B","-m","unittest","-v"]});
+    let input = project(
+        &fresh(),
+        vec![
+            validation_receipt(args, PASSING, 0),
+            receipt("checks-other/file.py", "answer = 1"),
+            receipt(TEST, CODE),
+            receipt("checks/source.py", "answer = 2"),
+        ],
+        &mut AdviceCache::default(),
+    );
+    assert!(result(&input, 1).get("check_changed_inputs").is_none());
+    assert_eq!(result(&input, 2)["check_changed_inputs"], json!(["proc"]));
+    assert!(result(&input, 3).get("check_changed_inputs").is_none());
+}
+
+#[test]
+fn unrelated_commands_cannot_invent_a_test_tree_from_console_text() {
+    for args in [
+        json!({"program":"python","cwd":"checks","argv":["-c","print('ok')"]}),
+        json!({"program":"python","target":"workspace","cwd":"checks","argv":["-m","unittest","-v"]}),
+        json!({"program":"python","cwd":"checks","argv":["-m","unittest","-v"],"input_paths":["other"]}),
+    ] {
+        let input = project(
+            &fresh(),
+            vec![validation_receipt(args, PASSING, 0), receipt(TEST, CODE)],
+            &mut AdviceCache::default(),
+        );
+        assert!(result(&input, 1).get("check_changed_inputs").is_none());
+    }
+}
+
+fn autonomous() -> Cursor {
+    let mut cursor = fresh();
+    cursor.use_self_checks().unwrap();
+    cursor
+}
+
+fn tests_in(dir: &str) -> (ToolCall, Value) {
+    validation_receipt(
+        json!({"program":"python","cwd":dir,"argv":["-m","unittest","-v"]}),
+        PASSING,
+        0,
+    )
+}
+
+const RELATED: &str = "checks/values.py";
+const CONVERSION: &str = "def transform(text):\n    return int(float(text))\n";
+
+#[test]
+fn a_test_summary_can_recall_written_inputs_once_within_its_own_tree() {
+    let mut cache = AdviceCache::default();
+    let entries = vec![
+        receipt(RELATED, CONVERSION),
+        tests_in("elsewhere"),
+        tests_in("checks"),
+        tests_in("checks"),
+    ];
+    let request = project(&autonomous(), entries.clone(), &mut cache);
+    let extra = &result(&request, 2)["execution_feedback"];
+    assert_eq!(extra["tests_run"], 1);
+    assert_eq!(
+        extra["optional_cases"],
+        json!([{"path":RELATED,"line":2,"kind":"precision_loss",
+        "inputs":["9007199254740992","9007199254740993"]}])
+    );
+    for i in [1, 3] {
+        assert!(result(&request, i).get("execution_feedback").is_none());
+    }
+    let older = project(&fresh(), entries, &mut cache);
+    assert!(result(&older, 2).get("execution_feedback").is_none());
+}
+
+#[test]
+fn failing_tracebacks_refer_only_to_visible_frames_without_quoting_untrusted_text() {
+    let args =
+        json!({"program":"python","cwd":"checks","input_paths":["checks"],"argv":["values.py"]});
+    let trace = r#"Traceback (most recent call last):
+  File "C:\private\source\checks\values.py", line 2, in transform
+    raise AttributeError('do not quote')
+AttributeError: arbitrary text
+"#;
+    let entries = vec![
+        receipt(RELATED, CONVERSION),
+        validation_receipt(args, trace, 1),
+    ];
+    let request = project(&autonomous(), entries, &mut AdviceCache::default());
+    let output = result(&request, 1);
+    assert_eq!(output["exit_code"], 1);
+    assert_eq!(output["stderr"], trace);
+    let info = &output["execution_feedback"];
+    assert_eq!(info["exception"], "AttributeError");
+    assert_eq!(info["path"], RELATED);
+    assert_eq!(info["line"], 2);
+    for raw in ["private", "quote", "arbitrary"] {
+        assert!(!info.to_string().contains(raw));
+    }
+}
+
+#[test]
+fn a_zero_case_summary_is_visible_even_with_a_zero_exit_status() {
+    let empty = "\r\n----------------------------------------------------------------------\r\nRan 0 tests in 0.000s\r\n\r\nOK\r\n";
+    let mut run = tests_in("checks");
+    run.1["stderr"] = json!(empty);
+    let request = project(
+        &autonomous(),
+        vec![run, receipt(TEST, CODE)],
+        &mut AdviceCache::default(),
+    );
+    let output = result(&request, 0);
+    assert_eq!(output["execution_feedback"]["tests_run"], 0);
+    assert_eq!(output["exit_code"], 0);
+    assert!(result(&request, 1).get("check_changed_inputs").is_none());
+}
+
+#[test]
+fn replayed_partial_or_unrelated_receipts_supply_no_new_feedback() {
+    let mut cache = AdviceCache::default();
+    for alter in [
+        json!({"new_process_started":false}),
+        json!({"reused_measurement":true}),
+        json!({"termination":"interrupted"}),
+        json!({"stderr_preview_truncated":true}),
+        json!({"stderr_truncated":true}),
+        json!({"stderr":"print('Ran 0 tests in 0.01s')\nOK"}),
+        json!({"stderr":"AttributeError: synthetic\n","exit_code":1}),
+        json!({"stderr":"Traceback (most recent call last):\n  File \"fake.py\", line 8\nExternalParty: text\n","exit_code":1}),
+    ] {
+        let mut run = tests_in("checks");
+        run.1
+            .as_object_mut()
+            .unwrap()
+            .extend(alter.as_object().unwrap().clone());
+        let request = project(
+            &autonomous(),
+            vec![receipt(RELATED, CONVERSION), run],
+            &mut cache,
+        );
+        assert!(
+            result(&request, 1).get("execution_feedback").is_none(),
+            "{alter}"
+        );
+    }
+}
+
+#[test]
+fn a_missing_superseded_or_read_only_source_cannot_supply_follow_up_cases() {
+    let mut cache = AdviceCache::default();
+    let read = (
+        call("read", json!({"path":RELATED})),
+        json!({"path":RELATED,"start_line":1,"next_line":null,
+        "digest":bytes_digest(CONVERSION.as_bytes()),"text":CONVERSION}),
+    );
+    for mut entries in [
+        vec![read],
+        vec![
+            receipt(RELATED, CONVERSION),
+            receipt(RELATED, "def transform(text): return text"),
+        ],
+        vec![
+            receipt(RELATED, CONVERSION),
+            (call("run", json!({"target":"workspace"})), json!({})),
+        ],
+        vec![
+            receipt(RELATED, CONVERSION),
+            (
+                call("delete_directory", json!({"path":"checks"})),
+                json!({}),
+            ),
+        ],
+    ] {
+        let index = entries.len();
+        entries.push(tests_in("checks"));
+        let request = project(&autonomous(), entries, &mut cache);
+        assert!(result(&request, index).get("execution_feedback").is_none());
+    }
+}
+
+#[test]
+fn a_quiet_suite_reports_its_count_without_inventing_named_tests() {
+    let args = json!({"program":"python","cwd":"checks","argv":["-m","unittest"],"input_paths":["checks"]});
+    let quiet = validation_receipt(args, "..\n-------\nRan 2 tests in 0.01s\n\nOK\n", 0);
+    let request = project(
+        &autonomous(),
+        vec![receipt(RELATED, CONVERSION), quiet, receipt(TEST, CODE)],
+        &mut AdviceCache::default(),
+    );
+    assert_eq!(result(&request, 1)["execution_feedback"]["tests_run"], 2);
+    assert!(result(&request, 2).get("check_changed_inputs").is_none());
+}
+
+#[test]
+fn multiple_sources_share_two_distinct_high_priority_examples() {
+    let request = project(
+        &autonomous(),
+        vec![
+            receipt("checks/a.py", "def valid(x):return 1<=x<4 and x.isdigit()"),
+            receipt("checks/b.py", CONVERSION),
+            receipt("checks/c.py", CONVERSION),
+            receipt(
+                "checks/z.py",
+                "def parse(s):return json.loads(s).get('hidden')",
+            ),
+            tests_in("checks"),
+            tests_in("checks"),
+        ],
+        &mut AdviceCache::default(),
+    );
+    let summary = result(&request, 4);
+    let kinds = summary["execution_feedback"]["optional_cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["kind"].as_str().unwrap())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(kinds, ["precision_loss", "mapping_shape"].into());
+    assert!(result(&request, 5).get("execution_feedback").is_none());
 }

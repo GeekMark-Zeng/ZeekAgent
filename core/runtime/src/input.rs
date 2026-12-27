@@ -168,6 +168,7 @@ impl Intent {
 }
 
 pub struct Input {
+    pub(crate) self_checks: bool,
     pub(crate) offer_scope: Option<String>,
     pub(crate) offers: crate::shortcuts::Offers,
     pub request: ModelRequest,
@@ -230,6 +231,7 @@ impl Input {
         request.messages.extend(messages);
         request.messages.extend(reminder);
         Ok(Self {
+            self_checks: access.single && access.can_write && cursor.self_checks_enabled(),
             offer_scope,
             offers: Default::default(),
             request,

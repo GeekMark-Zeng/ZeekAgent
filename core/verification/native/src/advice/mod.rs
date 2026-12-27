@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 mod probes;
+mod shapes;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Probe {
@@ -18,6 +19,16 @@ pub struct Probe {
     #[serde(skip_serializing_if = "Value::is_null")]
     pub inputs: Value,
     pub check: &'static str,
+}
+
+impl Probe {
+    /// Prioritize silent conversion and failed-write risks across files as well as within a file.
+    pub fn high_priority(&self) -> bool {
+        matches!(
+            self.kind,
+            "precision_loss" | "mapping_shape" | "commit_on_error"
+        )
+    }
 }
 
 #[derive(Default, Debug, PartialEq)]

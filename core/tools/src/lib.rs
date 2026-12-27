@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
 pub use tasks::COORDINATION;
+pub use validation::inferred_unittest_root;
 use zeekagent_model_api::{Parameter, ToolCall, ToolDefinition};
 
 #[derive(thiserror::Error, Debug, Eq, PartialEq)]

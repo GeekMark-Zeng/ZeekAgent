@@ -1,24 +1,30 @@
 //! Infer a single declared input tree only for an unambiguous, verbose
 //! unittest invocation with an explicit, local subdirectory.
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-fn suite(args: &Value) -> Option<&str> {
-    if args
-        .as_object()?
-        .keys()
-        .any(|key| !matches!(key.as_str(), "program" | "argv" | "cwd" | "timeout_seconds"))
-        || !matches!(args["program"].as_str(), Some("python" | "python3"))
+/// The execution catalog and the model's view must agree on the exact input tree.
+/// This is a syntactic selection only. It never grants access to a directory.
+pub fn inferred_unittest_root(args: &Map<String, Value>) -> Option<&str> {
+    if args.get("target").is_some_and(|v| v != "validation")
+        || args.keys().any(|key| {
+            !matches!(
+                key.as_str(),
+                "program" | "argv" | "cwd" | "timeout_seconds" | "target"
+            )
+        })
+        || !matches!(args.get("program")?.as_str(), Some("python" | "python3"))
     {
         return None;
     }
-    let tree = args["cwd"].as_str()?;
+    let tree = args.get("cwd")?.as_str()?;
     if tree.contains(['<', '>', '|', '"'])
         || tree.chars().any(char::is_control)
         || zeekagent_security::PathTarget::subtree(tree).is_err()
     {
         return None;
     }
-    let args = args["argv"]
+    let args = args
+        .get("argv")?
         .as_array()?
         .iter()
         .map(Value::as_str)
@@ -43,7 +49,7 @@ fn suite(args: &Value) -> Option<&str> {
 }
 
 pub(super) fn normalize(args: &mut Value) {
-    if let Some(path) = suite(args) {
+    if let Some(path) = args.as_object().and_then(inferred_unittest_root) {
         args["input_paths"] = json!([path]);
     }
     if args["program"] == "python3" {
