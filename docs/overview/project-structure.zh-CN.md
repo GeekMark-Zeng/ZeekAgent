@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # 仓库地图
 
 [English](project-structure.md) · [使用手册](../README.zh-CN.md)
 
-在根目录运行 `npm start`。首次准备客户端执行 `npm run setup`，开发原生服务时执行 `npm run core:setup`。npm 与 Cargo 分别读取根目录锁文件。`npm run fixtures:setup` 为离线转换、对照测试与契约检查准备锁定的 Python 环境。
+在根目录运行 `npm start`。首次准备客户端执行 `npm run setup`，开发原生服务时执行 `npm run core:setup`。npm 与 Cargo 分别读取根目录锁文件。使用[离线工具](../../tooling/migration/native/)导出历史数据。[兼容性测试](../../tests/compatibility/)启动独立的服务进程，用本机模拟端点回放协议。
 
 ~~~mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
 | [apps/server](../../apps/server/) | 服务装配、HTTP、事件流与启动配置 |
 | [apps/cli](../../apps/cli/) | 本机服务命令行客户端、离线模型适配器检查 |
 | [apps/supervisor](../../apps/supervisor/) | Studio 服务所有权、就绪与退出 |
-| [tooling/migration/native](../../tooling/migration/native/) | 离线导入、恢复和已核对数据目录的切换 |
+| [tooling/migration/native](../../tooling/migration/native/) | 离线导出、导入、恢复和已核对数据目录的切换 |
 | [packages/client-core](../../packages/client-core/) | 缓存、增量更新、分页与断线恢复 |
 | [packages/client-sdk](../../packages/client-sdk/) | 服务协议、生成类型和请求校验 |
 | [packages/desktop-bridge](../../packages/desktop-bridge/) | 从渲染进程访问受控宿主接口 |
@@ -55,6 +55,6 @@ flowchart LR
 
 - **更换 UI**　保留 [客户端状态](../../packages/client-core/) 和 [消息契约](../../contracts/ipc/)。只有受信任的宿主可以直接访问服务。
 - **更换引擎**　将[执行游标](../../core/runtime/src/state.rs)与[运行宿主](../../apps/server/src/runtime/)分开，由[内核](../../core/kernel/native/)控制生命周期。验证旧代次、等待、取消、未知操作和检查点恢复，保留证据与当前输入的绑定。
-- **更换语言**　先固定协议和行为测试。`npm run check:contracts` 核对生成类型与 JSON Schema。`npm run check:architecture` 检查 TypeScript 导入和 [Cargo 工作区](../../Cargo.toml)的依赖声明，包含目标平台和构建依赖。`npm run ci:architecture` 还会检查旧版夹具边界和仓库入口。检查范围不含工作区外的传递依赖。
+- **更换语言**　先固定协议和行为测试。`npm run check:contracts` 核对生成类型与 JSON Schema。`npm run check:architecture` 检查 TypeScript 导入和 [Cargo 工作区](../../Cargo.toml)的依赖声明，包含目标平台和构建依赖。`npm run ci:architecture` 还会检查封存的服务接口清单和开发入口。检查范围不含工作区外的传递依赖。
 
 [构建和调试](../guides/studio-development.zh-CN.md) · [验证步骤](../verification/README.zh-CN.md) · [本地产物](../guides/development-artifacts.zh-CN.md)

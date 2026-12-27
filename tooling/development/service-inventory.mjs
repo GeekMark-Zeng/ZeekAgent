@@ -25,6 +25,11 @@ function canonical(value) {
 const digest = value => createHash("sha256").update(canonical(value)).digest("hex");
 
 function reviewedHash(key, value, expected) {
+  if (key === "packages/client-sdk/generated/operations.json") {
+    // Same reviewed stepWorkflow description as in the source operation.
+    assert.equal(expected, "855683217f837ae30132bc7179c654756da6d96b8807c5f55f23ed5eabd18c71");
+    expected = "5945f5ae83e1c73fe171b37eb7a45d9040c4a821c159b09e7514921a92b681c5";
+  }
   if (key === "ProviderDefinition") {
     const old = json("evals/scenarios/core-service-v1-provider.json");
     assert.equal(digest(old), expected);
@@ -74,7 +79,16 @@ export function verifyService(binary) {
       if (!operation.operationId) continue;
       const key = method.toUpperCase() + " " + path;
       routes.push({ method, path, id: operation.operationId });
-      assert.equal(digest([item.parameters ?? [], operation]), baseline.operations[key]?.split(" ")[2], key);
+      const original = baseline.operations[key]?.split(" ")[2];
+      // The debugger documentation now describes the graph step directly.
+      // Pin both releases so no other wording or operation changes pass.
+      if (operation.operationId === "stepWorkflow") {
+        assert.equal(original, "812f9873a91ec3a72aea69993535eeec4637c66a4462e09f3cccdc931b39d4e8");
+        assert.equal(digest([item.parameters ?? [], operation]),
+          "599ff9dd7bebf078d5715858ac0d4de9dbf9f7e6e33280ce1b7c5e50c2c0595f", key);
+      } else {
+        assert.equal(digest([item.parameters ?? [], operation]), original, key);
+      }
     }
   }
   verifyRoutes(routes);

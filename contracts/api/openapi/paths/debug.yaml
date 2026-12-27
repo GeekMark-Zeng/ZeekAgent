@@ -191,8 +191,8 @@
     - Debug
     operationId: stepWorkflow
     summary: Advance one graph super-step
-    description: Requires paused state and a confirmed checkpoint. Parallel nodes advance together in a super-step;
-      this is not Python line stepping. Internal breakpoints are available only for declared debuggable subgraphs.
+    description: Requires paused state and a confirmed checkpoint. Parallel nodes advance together by one super-step.
+      Internal breakpoints are available only for declared debuggable subgraphs.
       If-Match must match the resource version; expected_version in the body must agree unless this is an approval
       request_version check, which is independent. The version target is the resource named by this operation, not
       automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns

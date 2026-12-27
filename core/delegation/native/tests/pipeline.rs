@@ -2,6 +2,17 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use zeekagent_delegation::{Error, ModulePlan};
 
+#[test]
+fn the_published_module_example_covers_both_owners_and_their_integration() {
+    let plan: ModulePlan = serde_json::from_str(include_str!(
+        "../../../../resources/workflows/module-pipeline.json"
+    ))
+    .unwrap();
+    plan.validate().unwrap();
+    assert!(plan.prerequisites(&["view".into()]).unwrap().is_empty());
+    assert_eq!(plan.scopes.iter().filter(|scope| scope.required()).count(), 3);
+}
+
 fn design() -> ModulePlan {
     let module = |name: &str| {
         json!({"id":name,"owner_key":name,"files":[format!("{name}.py")],

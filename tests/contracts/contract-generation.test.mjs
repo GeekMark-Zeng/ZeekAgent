@@ -12,6 +12,28 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
+import { openApiBundle } from "../../tooling/codegen/openapi-bundle.mjs";
+
+test("the modular entry inlines a sibling pointer while keeping local references and decimals", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "openapi-document-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "model"));
+  const entry = join(root, "openapi.yaml");
+  await writeFile(entry, "data:\n  $ref: 'model/shape.yaml#/a~1b'\n");
+  await writeFile(join(root, "model/shape.yaml"),
+    "'a/b':\n  minimum: 1.0\n  next:\n    $ref: '../openapi.yaml#/data'\n");
+  assert.equal(JSON.stringify(openApiBundle(entry)), '{"data":{"minimum":1.0,"next":{"$ref":"#/data"}}}');
+});
+
+test("a document outside the contract directory is never inlined", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "openapi-scope-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const entry = join(root, "contract", "openapi.yaml");
+  await mkdir(join(root, "contract"));
+  await writeFile(entry, "data:\n  $ref: '../unrelated.yaml#/value'\n");
+  await writeFile(join(root, "unrelated.yaml"), "value: {}\n");
+  assert.throws(() => openApiBundle(entry), /External reference/);
+});
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "studio-contract-generation-"));

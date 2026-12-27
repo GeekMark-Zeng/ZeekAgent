@@ -1,10 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import Ajv2020 from "ajv/dist/2020.js";
 const read = async (path) =>
   JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 const source = await read("../../contracts/api/openapi/openapi.json");
 const client = await read("../../packages/client-sdk/generated/operations.json");
+const examples = new Ajv2020({ strict: false, validateFormats: false });
+examples.addSchema({ components: source.components }, "urn:zeek:public");
+for (const [label, type, data] of [
+  ["turn schema", "TurnCreate", source.components.schemas.TurnCreate.examples[0]],
+  ["workspace configuration", "WorkspaceConfigurationPatch",
+    source.paths["/api/v1/workspaces/{workspace_id}/configuration"].patch.requestBody.content["application/json"].example],
+  ["new session", "SessionStarted", source.paths["/api/v1/sessions"].post.responses[201].content["application/json"].example],
+  ["new turn", "TurnCreate",
+    source.paths["/api/v1/sessions/{session_id}/turns"].post.requestBody.content["application/json"].example],
+]) {
+  test("the " + label + " example satisfies its public schema", () => {
+    const validate = examples.getSchema("urn:zeek:public#/components/schemas/" + type);
+    assert.ok(validate(data), examples.errorsText(validate.errors));
+  });
+}
 test("the shared desktop and frontend catalog exposes exactly the service operations and methods", () => {
   const expected = Object.entries(source.paths)
     .flatMap(([path, methods]) =>

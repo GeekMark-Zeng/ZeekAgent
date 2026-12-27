@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # 单独运行 CoreService
@@ -15,7 +15,7 @@ npm run core:cli -- --version
 npm run core:dev
 ~~~
 
-`core:setup` 按 Cargo 锁文件构建原生程序。独立服务默认使用 `.dev/core-service/local`。可传入 `--data-dir`，相对路径从仓库根目录解析。启动命令不会升级或覆盖旧库。选择历史数据前请阅读[数据恢复指南](recovery.zh-CN.md)。
+`core:setup` 按 Cargo 锁文件构建原生程序。独立启动时，先读取 `--data-dir`，其次读取 `ZEEK_DATA_DIR`，两者均未指定时使用 `.dev/core-service/local`。相对路径从仓库根目录解析。迁移后的只读核对必须显式传入 `--data-dir`。启动命令不会升级或覆盖旧库。选择历史数据前请阅读[数据恢复指南](recovery.zh-CN.md)。
 
 ### 在第二个终端检查就绪状态
 

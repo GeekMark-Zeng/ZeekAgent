@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # Run CoreService separately
@@ -15,7 +15,7 @@ npm run core:cli -- --version
 npm run core:dev
 ~~~
 
-`core:setup` builds the native programs from the locked Cargo workspace. The standalone service defaults to `.dev/core-service/local`. Pass `--data-dir` to choose a different profile. Relative paths start at the repository root. Startup never upgrades or overwrites a legacy database. See [recovery](recovery.md) before selecting old data.
+`core:setup` builds the native programs from the locked Cargo workspace. A standalone launch uses `--data-dir`, then `ZEEK_DATA_DIR`, then `.dev/core-service/local`, in that order. Read-only migration review always requires an explicit `--data-dir`. Relative paths start at the repository root. Startup never upgrades or overwrites a legacy database. See [recovery](recovery.md) before selecting old data.
 
 ### Check readiness in a second terminal
 
