@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  answer,
+  body,
+  names,
+  observations,
+  reviewing,
+  scope,
+  tool,
+} from "../coordination/scenario.mjs";
+import {
+  begin,
+  chat,
+  configure,
+  model,
+  project,
+  result,
+  workspace,
+} from "../providers/service.mjs";
+
+const source = `export function record(state, id, units) {
+  if (!Number.isSafeInteger(units) || units < 1 || state[id]) return false;
+  state[id] = units;
+  return true;
+}
+export function total(state) { return Object.values(state).reduce((a, b) => a + b, 0); }
+`;
+const suite = `import test from "node:test";
+import assert from "node:assert/strict";
+import { record, total } from "./ledger.mjs";
+test("input_types", () => { assert.equal(record({}, "A", "1"), false); });
+test("invalid_units", () => { assert.equal(record({}, "A", -1), false); });
+test("entity_identity", () => {
+  const s = {A:2}; assert.equal(record(s,"A",3),false); assert.deepEqual(s,{A:2});
+});
+test("relationship_integrity", () => {
+  const s = {A:2}; record(s,"B",3); assert.equal(total(s),5);
+});
+test("accepted_transition", () => {
+  const s = {}; assert.ok(record(s,"A",1)); assert.equal(total(s),1);
+});
+test("failure_recovery", () => {
+  const s = {}; assert.equal(record(s,"A",0),false); assert.deepEqual(s,{});
+  assert.ok(record(s,"A",2)); assert.deepEqual(JSON.parse(JSON.stringify(s)),{A:2});
+});
+`;
+const extra = `test("independent_composition", () => {
+  const s = {};
+  assert.ok(record(s,"A",2)); assert.equal(record(s,"A",3),false);
+  assert.ok(record(s,"B",5)); assert.deepEqual(s,{A:2,B:5}); assert.equal(total(s),7);
+});
+`;
+const files = ["ledger.mjs", "test.mjs"];
+const run = () =>
+  tool("run_validation", {
+    program: "node",
+    argv: ["--test", "test.mjs"],
+    input_paths: files,
+  });
+
+function submit(plan, proof) {
+  const refs = new Map(
+    Object.entries(proof.assertion_refs).map(([key, row]) => [
+      row.test_name,
+      key,
+    ]),
+  );
+  const passed = refs.has("independent_composition");
+  const status = passed ? "passed" : "blocked";
+  const checked = { dependency_paths: files, process_ids: [proof.process_id] };
+  const evidence =
+    "Invalid entries were rejected and accepted entries contributed to the total.";
+  const claim = (requirement, methods) => ({
+    ...checked,
+    requirement,
+    status: "passed",
+    evidence_kind: "execution",
+    evidence,
+    scenario: {
+      given: "A fresh ledger.",
+      when: "Record valid and invalid quantities.",
+      then: "Only valid entries count.",
+      oracle: "Add the distinct accepted quantities by hand.",
+      observed: evidence,
+      assertions: methods.map((name) => {
+        assert.ok(refs.has(name), name);
+        return refs.get(name);
+      }),
+    },
+  });
+  const claims = plan.assigned.map(({ label, criterion_id, requirement }) => ({
+    ...claim(requirement, ["invalid_units", "accepted_transition"]),
+    criterion_id,
+    source_passage_ids: [label],
+  }));
+  for (const { id, requirement } of plan.checks)
+    if (!claims.some((c) => c.criterion_id === id)) {
+      claims.push({
+        ...claim(requirement, ["invalid_units", "accepted_transition"]),
+        criterion_id: id,
+      });
+    }
+  for (const { id, requirement } of plan.coverage) {
+    if (id === "independent_composition" && !passed) {
+      claims.push({
+        ...checked,
+        coverage_id: id,
+        requirement,
+        status,
+        evidence: "Missing independent expected state.",
+      });
+    } else {
+      claims.push({ ...claim(requirement, [id]), coverage_id: id });
+    }
+  }
+  return tool("submit_verification", {
+    ...checked,
+    status,
+    summary: evidence,
+    findings: [],
+    affected_paths: plan.changed_files,
+    acceptance_items: claims,
+  });
+}
+
+test("a Goal supplement appends one independent test then requires a fresh review on the new bytes", async (t) => {
+  const { folder, restart } = await project(t);
+  await writeFile(join(folder, "ledger.mjs"), source);
+  const trace = [];
+  const respond = (name, value) => {
+    trace.push(name);
+    return value;
+  };
+  let developer = 0;
+  const fixture = await chat(t, (data) => {
+    assert.ok(trace.length < 15, "unexpected repeated execution");
+    const constraint = scope(data);
+    if (constraint) return constraint;
+    if (reviewing(data)) {
+      const results = observations(data);
+      if (!results.length) return respond("review run", run());
+      const proof = results.at(-1).verification;
+      assert.ok(proof, JSON.stringify(results.at(-1)).slice(0, 340));
+      return respond(
+        "review " + proof.tests.length,
+        submit(body(data.messages[1]), proof),
+      );
+    }
+    switch (++developer) {
+      case 1:
+        return respond(
+          "write",
+          tool("write_file", { path: "test.mjs", content: suite }),
+        );
+      case 2:
+        return respond("suite", run());
+      case 3:
+        return respond("first", answer("The release checks executed."));
+      case 4:
+        assert.equal(names(data).has("write_file"), false);
+        assert.equal(names(data).has("edit_file"), true);
+        return respond(
+          "add",
+          tool("edit_file", {
+            path: "test.mjs",
+            expected_digest:
+              "sha256:" + createHash("sha256").update(suite).digest("hex"),
+            edits: [{ old_text: suite, new_text: suite + "\n" + extra }],
+          }),
+        );
+      case 5:
+        return respond("suite", run());
+      default:
+        return respond(
+          "last",
+          answer("The new test now checks a total of seven."),
+        );
+    }
+  });
+  await restart(async (client) => {
+    await configure(client, fixture.endpoint, {
+      model_profiles: [model("fixture", { tool_calling: true })],
+    });
+    const task = await begin(
+      client,
+      "Write automated tests in test.mjs for the ledger.mjs database import. Run tests for valid and invalid quantities and verify the totals.",
+      {
+        workspace_id: await workspace(client, folder),
+        permission_level: "workspace_full",
+        harness_mode: "standard",
+        verification_strategy: "goal",
+      },
+    );
+    const completed = await result(client, task);
+    fixture.check();
+    assert.deepEqual(trace, [
+      "write",
+      "suite",
+      "first",
+      "review run",
+      "review 6",
+      "add",
+      "suite",
+      "last",
+      "review run",
+      "review 7",
+    ]);
+    assert.equal(completed.status, "succeeded", completed.reason);
+    assert.equal(await readFile(join(folder, "ledger.mjs"), "utf8"), source);
+    assert.equal(
+      await readFile(join(folder, "test.mjs"), "utf8"),
+      suite + "\n" + extra,
+    );
+  });
+});

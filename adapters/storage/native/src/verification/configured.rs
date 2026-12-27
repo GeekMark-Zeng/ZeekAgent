@@ -425,7 +425,6 @@ impl Checks {
         plan: &Plan,
         result: &super::Assessment,
     ) {
-        use super::Next;
         // Do not keep asking a reviewer to recover a command that is disabled
         // or cannot be executed under the current access and input contract.
         let missing = plan.observer.role != Role::Developer
@@ -437,9 +436,7 @@ impl Checks {
                     .any(|i| i.requirement == check && i.status == Status::Blocked)
             });
         if self.blocked() || missing && result.status != Status::Failed {
-            decision.next = Next::Preserve;
-            decision.read_only = true;
-            decision.consumes_repair = false;
+            decision.preserve();
         }
     }
 }

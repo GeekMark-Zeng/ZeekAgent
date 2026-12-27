@@ -36,6 +36,8 @@ Register the two folders first. Check **Task settings** beside the composer. Per
 
 Right-click a message to reply to it. Click the quote to return. A quote gives context without expanding permissions.
 
+**Workspace or folder?** In “Dispatch one ticket to the Release workspace, write note.md”, the registered workspace is the root. A later “only under Release/” still restricts edits to the folder inside it. The service separates the opening address only when one verified recipient owns the original passage. It preserves the original message and checks the remaining instructions verbatim.
+
 ### Read progress
 
 A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. In the workspace conversation, select the HyperAgent sender to jump to the original request. Your own follow-ups keep the You label. Optional progress excerpts have a separate preference. Required approvals stay in the source session.

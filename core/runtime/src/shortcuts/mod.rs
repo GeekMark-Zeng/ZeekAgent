@@ -12,6 +12,36 @@ use zeekagent_model_api::{ModelProfile, ToolCall};
 use zeekagent_tools::{Invalid, Request, Surface};
 use zeekagent_verification::digest;
 
+pub(crate) fn supplement_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "read_file"
+            | "list_directory"
+            | "search_content"
+            | "search_files"
+            | "read_artifact"
+            | "edit_file"
+            | "run_validation"
+            | "manage_context"
+            | "submit_verification"
+            | "report_to_coordinator"
+            | "list_handoffs"
+            | "read_handoff"
+    )
+}
+
+fn supplements_existing_text(edit: &serde_json::Value) -> bool {
+    let (Some(old), Some(new)) = (edit["old_text"].as_str(), edit["new_text"].as_str()) else {
+        return false;
+    };
+    edit["replace_all"] != true
+        && !old.trim().is_empty()
+        && (new
+            .strip_prefix(old)
+            .is_some_and(|s| s.starts_with('\n') || s.starts_with("\r\n"))
+            || new.strip_suffix(old).is_some_and(|s| s.ends_with('\n')))
+}
+
 #[derive(Default)]
 pub(crate) struct Offers {
     files: BTreeMap<String, String>,
@@ -246,8 +276,30 @@ impl Cursor {
         }
     }
 
+    pub fn test_supplement(&self) -> Option<&serde_json::Value> {
+        self.repair.as_ref()?.get("test_only")
+    }
+
     pub fn resolve_tool(&self, surface: &Surface, call: &ToolCall) -> Result<Request, Invalid> {
         self.verify(call).map_err(|_| Invalid::Arguments)?;
+        if let Some(target) = self.test_supplement() {
+            let action = surface.resolve(call)?;
+            if !supplement_tool(&action.name) {
+                return Err(Invalid::Unavailable);
+            }
+            if action.name == "edit_file" {
+                let args = &action.arguments;
+                if args["path"] != target["path"]
+                    || args["expected_digest"] != target["digest"]
+                    || !args["edits"].as_array().is_some_and(|edits| {
+                        edits.len() == 1 && supplements_existing_text(&edits[0])
+                    })
+                {
+                    return Err(Invalid::Unavailable);
+                }
+            }
+            return Ok(action);
+        }
         if self.selections.is_empty() {
             return surface.resolve(call);
         }

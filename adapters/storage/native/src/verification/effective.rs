@@ -132,9 +132,7 @@ impl Repairs {
     /// evidence or status. Only withdraw a now-unavailable repair transition.
     pub(super) fn constrain(self, decision: &mut Decision) {
         if decision.next == Next::RepairProduct && !self.available() {
-            decision.next = Next::Preserve;
-            decision.read_only = true;
-            decision.consumes_repair = false;
+            decision.preserve();
         }
     }
 }

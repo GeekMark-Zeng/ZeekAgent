@@ -77,6 +77,71 @@ fn tools(access: &Access, cursor: &Cursor) -> Vec<String> {
         .collect()
 }
 
+fn supplement() -> (Access, Cursor) {
+    let access = Access {
+        single: false,
+        command: true,
+        delegate: true,
+        disabled: ["dynamic_tools".to_owned()].into(),
+        ..editable()
+    };
+    let mut state = Cursor::start("run", 1, "actor", true).unwrap();
+    state.reviewed = Some("first".into());
+    state.repair = Some(
+        json!({"test_only":{"path":"test.mjs","digest":format!("sha256:{}", "a".repeat(64))}}),
+    );
+    (access, state)
+}
+
+#[test]
+fn supplement_does_not_offer_a_general_execution_channel() {
+    let (access, state) = supplement();
+    let offered = tools(&access, &state);
+    assert!(offered.iter().any(|s| s == "edit_file"));
+    assert!(offered.iter().any(|s| s == "run_validation"));
+    for denied in [
+        "write_file",
+        "delete_file",
+        "run_shell",
+        "start_agent_task",
+        "run_workflow",
+    ] {
+        assert!(!offered.iter().any(|s| s == denied), "{denied}");
+    }
+}
+
+#[test]
+fn supplement_resumes_with_the_exact_test_digest_and_preserves_existing_assertions() {
+    for variant in [
+        "insert", "product", "stale", "erase", "all", "revoked", "multiple",
+    ] {
+        let (mut access, mut state) = supplement();
+        let old = "assert.equal(amount, 1);";
+        let mut edit = json!({
+            "path":"test.mjs","expected_digest":format!("sha256:{}", "a".repeat(64)),
+            "edits":[{"old_text":old, "new_text":format!("{old}\nassert.equal(rate, 2);")}]
+        });
+        match variant {
+            "product" => edit["path"] = json!("main.mjs"),
+            "stale" => edit["expected_digest"] = json!(format!("sha256:{}", "b".repeat(64))),
+            "erase" => edit["edits"][0]["new_text"] = json!(""),
+            "all" => edit["edits"][0]["replace_all"] = json!(true),
+            "multiple" => edit["edits"] = json!([edit["edits"][0], edit["edits"][0]]),
+            "revoked" => access.can_write = false,
+            _ => (),
+        }
+        let proposal = call("edit_file", edit);
+        state
+            .accepted(&response(vec![proposal.clone()]), "reply")
+            .unwrap();
+        let resumed = Cursor::resume(state.checkpoint().unwrap(), "run", 1, "actor").unwrap();
+        let accepted = resumed
+            .resolve_tool(&access.tools(&resumed), &proposal)
+            .is_ok();
+        assert_eq!(accepted, variant == "insert", "{variant}");
+    }
+}
+
 #[test]
 fn single_developer_uses_only_the_four_development_aliases_and_discovery() {
     assert_eq!(

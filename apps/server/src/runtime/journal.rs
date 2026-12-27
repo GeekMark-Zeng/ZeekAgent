@@ -250,6 +250,12 @@ fn verdict(
         frame.cursor.input_changed().map_err(|_| invalid())?;
         frame.cursor.formal = true;
         frame.cursor.reviewed = Some(version);
+        if let Some(target) = decision.test_only {
+            // Only a host-selected path and pinned digest cross this boundary.
+            // The previous reviewer's prose is not a new developer instruction.
+            frame.cursor.repair = Some(json!({"test_only":target}));
+            return Ok(None);
+        }
         let items=report["acceptance_items"].as_array().into_iter().flatten()
             .filter(|item|item["status"]!="passed")
             .map(|item|json!({"requirement":item["requirement"],"issues":item["issues"],"evidence":item["evidence"]}))

@@ -57,6 +57,8 @@ flowchart TD
 
 复核员收到准确的要求、覆盖维度和可用的[短引用](../../core/verification/native/src/references.rs)。哪些要求必须有两条不同断言，由同一套[判定逻辑](../../core/verification/native/src/assessment.rs)确定。服务先还原完整引用，再校验[报告结构](../../contracts/schemas/verification-report.schema.json)和有效证据。已删除文件按[原始归属](../../core/verification/native/src/removals.rs)核对，观察结果不能悄悄改绑到另一项要求。
 
+开启自动证据绑定时，[复核适配器](../../apps/server/src/review/criteria.rs)为原始要求分配当前任务专用的短编号。新回复写入日志前，服务逐项精确还原完整编号。其他复核的短编号、误抄和未知编号都会阻止提交，服务不会按相似文本猜测。正式报告及旧日志继续使用完整编号。关闭自动绑定后不发短编号。
+
 ### 缺口怎样处理
 
 上一轮复核受阻，且系统按原有规则安排了第二次独立复核时，新复核者可以看到[证据缺口](../../adapters/storage/native/src/verification/feedback.rs)。服务端先核对本次准入、父任务、运行代次、输入、权限、变更、环境和冻结文件。传递的内容限于已知问题类型、当前覆盖项和缺少绑定的原文标签。复核者仍须独立查看当前资料并给出完整判断。上一轮的回答、私有笔记和断言引用不会传入，复核次数保持不变。
@@ -70,6 +72,14 @@ flowchart TD
 | 复核轮次已用完 | 按[收尾决策](../../core/verification/native/src/decision.rs)列出未解决项，缺少证明的项目继续保留。 |
 
 [复核宿主](../../apps/server/src/review.rs)将每项动作绑定到输入快照和决策。恢复检查点不会重置可用轮次。已确认的失败优先于缺少引用。
+
+### Goal 缺少独立预期时
+
+同一产品的两种计算可能同时出错。组合测试应根据外部约定独立推算最终记录和总数，用独立命名的测试明确断言。
+
+首位独立复核者只发现这一项缺口，且回执能定位到唯一一份本次修改、确实运行过并有通过证据的测试文件时，系统可安排[一次受限补充](../../core/verification/native/src/decision.rs)。只允许浏览器证据的要求、原文缺失、产品失败、权限不可用、补修额度用尽或已无复核机会，都不能走这条路径。
+
+服务在消耗原有补修次数前重新检查授权。[开发游标](../../core/runtime/src/shortcuts/mod.rs)锁定测试路径和摘要，只能在保留原匹配文本的条件下做一次插入。禁止整文件替换、业务代码修改、Shell 执行、子任务委派及外部扩展。新断言仍须在当前输入上运行，并交给下一位独立复核者判定。可查看[服务回放](../../tests/compatibility/runtime/goal-supplement.test.mjs)。
 
 ## 耗时基准
 

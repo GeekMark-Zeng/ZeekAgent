@@ -147,6 +147,18 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     let mut decision = decide_review(plan, result, &histories);
     repairs.constrain(&mut decision);
     frozen.project.constrain(&mut decision, plan, result);
+    if let Some(target) = &decision.test_only
+        && (!compatible
+            || !super::readiness::can_supplement(
+                db,
+                req,
+                lease,
+                &plan.developer.invocation_id,
+                &target.path,
+            )?)
+    {
+        decision.preserve();
+    }
     if result.status == Status::Passed && decision.next != Next::Complete {
         return Err(conflict());
     }
@@ -385,7 +397,7 @@ fn admit(
         if !lease.run["execution_limit"].is_null(){
             let fixing=decision.next==Next::RepairProduct;
             let report=&doc["checkpoint"];
-            let count=if fixing{
+            let count=if fixing && decision.test_only.is_none(){
                 report["findings"].as_array().into_iter().flatten()
                     .filter(|item|item.as_str().is_some_and(|s|!s.trim().is_empty())).count()
             }else if report["status"]=="blocked"{
@@ -417,11 +429,21 @@ pub fn admit_repair(db: &Connection, req: &Call, lease: &Lease, parent: &str) ->
         return Err(conflict());
     }
     let repairs = super::effective::Repairs::load(db, lease)?;
-    if !repairs.available()
+    let correct_source = match &decision.test_only {
+        Some(_) => doc["status"] == "blocked" && doc["observed_by"]["role"] == "reviewer",
+        None => doc["status"] == "failed",
+    };
+    if !correct_source
+        || !repairs.available()
         || doc["requirements"]["automatic"] != true
         || doc["requirements"]["max_repairs"]
             .as_u64()
             .is_none_or(|n| n <= u64::from(repairs.spent))
+    {
+        return Ok(false);
+    }
+    if let Some(target) = &decision.test_only
+        && !super::readiness::can_supplement(db, req, lease, parent, &target.path)?
     {
         return Ok(false);
     }

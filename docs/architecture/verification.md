@@ -57,6 +57,8 @@ The [readiness pass](../../adapters/storage/native/src/verification/readiness.rs
 
 The reviewer receives exact criteria, required dimensions and available [short assertion references](../../core/verification/native/src/references.rs). The same [assessment logic](../../core/verification/native/src/assessment.rs) determines which criteria require two distinct assertions. A compact reference is resolved before the full [report schema](../../contracts/schemas/verification-report.schema.json) and live evidence checks run. Removed files are checked against their [original attribution](../../core/verification/native/src/removals.rs). An observation cannot silently cover a different requirement.
 
+The [review adapter](../../apps/server/src/review/criteria.rs) gives each original requirement a short reference tied to the current assignment and its full ID. It resolves exact matches before the journal records a new response. A copied ID from another review, an altered character or an unknown reference blocks the proposal. The service never fixes an ID by matching similar text. The stored report and older journal entries keep their canonical IDs. Disabling automatic evidence binding also disables this projection.
+
 ### Results and repair
 
 A second independent reviewer can receive [evidence gaps](../../adapters/storage/native/src/verification/feedback.rs) from its immediately preceding blocked review. The service checks the admission, parent, generation, input, authority, changes, environment and frozen files. It shares only recognized issue codes, current coverage keys and labels without a binding. The reviewer still has to inspect the current sources and make a complete decision. No response text, private notes or earlier assertion keys are transferred. This projection creates no additional review slot.
@@ -70,6 +72,14 @@ A second independent reviewer can receive [evidence gaps](../../adapters/storage
 | Review rounds exhausted | Apply the [closing decision](../../core/verification/native/src/decision.rs) and report unresolved items. A missing proof stays open. |
 
 [The review host](../../apps/server/src/review.rs) keys each action to the input snapshot and decision. Restoring a checkpoint cannot replenish the allowed rounds. A confirmed failure takes precedence over an incomplete reference.
+
+### A missing independent expectation in Goal
+
+Comparing two calculations inside the same product can mask a shared error. For a high-risk sequence, derive the expected records and totals independently and assert those values in a distinct named case.
+
+[One bounded supplement](../../core/verification/native/src/decision.rs) is possible when the first independent reviewer finds this single gap and the submitted process references identify exactly one changed test file with a passing witness. A browser-only requirement, missing original, product failure, unavailable permission, exhausted repair allowance or absence of another reviewer does not qualify.
+
+The service rechecks authorization before reserving the existing repair allowance. The [developer cursor](../../core/runtime/src/shortcuts/mod.rs) carries the test path and exact digest. One insertion can preserve and extend the matching text. File replacement, product edits, shell execution, delegation and external tools remain closed. The test has to execute on current inputs and the next independent reviewer still has to decide. See the [service replay](../../tests/compatibility/runtime/goal-supplement.test.mjs).
 
 ## Expensive measurements
 

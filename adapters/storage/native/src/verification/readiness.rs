@@ -1,5 +1,5 @@
-//! A reminder is allowed only before the first review and only if the current
-//! developer can still edit a relevant test and validate its closed inputs.
+//! Reminders and bounded test supplements require the current developer
+//! to be able to edit a relevant test and validate its closed inputs.
 use super::{Materialized, prepare};
 use crate::{
     Call, Error, Result, Store, configuration, delegations,
@@ -8,7 +8,7 @@ use crate::{
 };
 use rusqlite::{Connection, params};
 use serde_json::Value;
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 use zeekagent_security::{FileEffect, PermissionLevel};
 use zeekagent_verification::{MissingEvidence, ReadinessGap, missing_evidence};
 
@@ -20,6 +20,64 @@ fn automatic(config: &Value) -> bool {
             .as_u64()
             .is_some_and(|count| count > 0)
         && verification["checks"].as_array().is_some_and(Vec::is_empty)
+}
+
+fn live_tools(db: &Connection, req: &Call, lease: &Lease) -> Result<Option<BTreeSet<String>>> {
+    if !automatic(&settings::read(db)?)
+        || execution::effective_permission(db, req, lease)? < PermissionLevel::WorkspaceFull
+        || !lease.run["execution_limit"].is_null()
+            && !matches!(
+                lease.run["execution_limit"]["permission_level"].as_str(),
+                Some("workspace_full" | "full")
+            )
+    {
+        return Ok(None);
+    }
+    let tools = configuration::allowed_tools(db, &lease.configuration)?;
+    if !tools.contains("run_validation")
+        || !inference::run::run_binding(db, lease)?
+            .model()
+            .is_some_and(|model| model.tool_calling)
+    {
+        return Ok(None);
+    }
+    Ok(Some(tools))
+}
+
+fn eligible(config: &Value) -> bool {
+    automatic(config)
+        && [
+            "workflow",
+            "workflow_parent",
+            "replay_preview_id",
+            "historical_boundary",
+        ]
+        .iter()
+        .all(|key| config[*key].is_null())
+}
+
+/// A test supplement is a narrower form of developer repair. The reviewer
+/// never receives a write grant, and a missing capability stops admission.
+pub(super) fn can_supplement(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    parent: &str,
+    path: &str,
+) -> Result<bool> {
+    let config = &lease.configuration;
+    if !eligible(config)
+        || !super::abbreviations(lease)
+        || config["harness"]["mode"] != "standard"
+        || config["execution_mode"] != "trusted_local"
+        || !live_tools(db, req, lease)?.is_some_and(|tools| tools.contains("edit_file"))
+    {
+        return Ok(false);
+    }
+    let edit = delegations::guard(db, lease, parent, "edit_file")?;
+    Ok(edit.writable(path, FileEffect::Write, false)
+        && edit.readable(path)
+        && delegations::guard(db, lease, parent, "run_validation")?.readable(path))
 }
 
 /// A small, stable preview before the developer designs a suite. Only
@@ -46,12 +104,19 @@ pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Optio
             .map(|row| &row.id)
             .collect::<Vec<_>>()
     };
-    Ok(Some(serde_json::json!({
+    let mut outline = serde_json::json!({
         "distinct_checks": names(false),
         "if_applicable": names(true),
         "unit": "A different named test or browser assertion per applicable behavior. A rerun counts once.",
         "failure_recovery": "Check preserved state, then a successful change and reopening where applicable."
-    })))
+    });
+    if rows.iter().any(|row| row.id == "independent_composition") {
+        outline["independent_composition"] = serde_json::json!(concat!(
+            "In a distinct combination test compare the final state to independently derived expected values. ",
+            "Agreement between two product outputs alone is insufficient."
+        ));
+    }
+    Ok(Some(outline))
 }
 
 impl Materialized {
@@ -62,33 +127,21 @@ impl Materialized {
         lease: &Lease,
         mut paths: MissingEvidence,
     ) -> Result<Option<ReadinessGap>> {
-        if !automatic(&settings::read(db)?)
-            || !super::effective::Repairs::load(db, lease)?.available()
+        if !super::effective::Repairs::load(db, lease)?.available()
             || db
                 .prepare_cached(
                     "SELECT 1 FROM zeek_verification_reviews WHERE run_id=? AND generation=?",
                 )?
                 .exists(params![lease.run_id, lease.generation])?
-            || execution::effective_permission(db, req, lease)? < PermissionLevel::WorkspaceFull
-            || !lease.run["execution_limit"].is_null()
-                && !matches!(
-                    lease.run["execution_limit"]["permission_level"].as_str(),
-                    Some("workspace_full" | "full")
-                )
         {
             return Ok(None);
         }
+        let Some(tools) = live_tools(db, req, lease)? else {
+            return Ok(None);
+        };
         let current = prepare(db, req, lease, &self.request)?;
         if current.key != self.key {
             return Err(super::conflict());
-        }
-        let tools = configuration::allowed_tools(db, &lease.configuration)?;
-        if !tools.contains("run_validation")
-            || !inference::run::run_binding(db, lease)?
-                .model()
-                .is_some_and(|model| model.tool_calling)
-        {
-            return Ok(None);
         }
         let actor = &self.request.invocation_id;
         let read = delegations::guard(db, lease, actor, "run_validation")?;
@@ -125,16 +178,8 @@ impl Materialized {
         let config = &lease.configuration;
         let plan = self.plan();
         if !self.abbreviations_allowed()
-            || !automatic(config)
+            || !eligible(config)
             || self.project_fingerprint().is_some()
-            || [
-                "workflow",
-                "workflow_parent",
-                "replay_preview_id",
-                "historical_boundary",
-            ]
-            .iter()
-            .any(|key| !config[*key].is_null())
             || plan.developer.read_only
             || !plan.requires_independent
             || !plan

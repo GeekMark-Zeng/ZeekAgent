@@ -118,6 +118,15 @@ impl Access {
         if let Some(allowed) = &self.allowed_tools {
             available.retain(|name| allowed.contains(name));
         }
+        if cursor.test_supplement().is_some() {
+            available.retain(|name| super::shortcuts::supplement_tool(name));
+            // Do not carry extensions, shell tools, aliases or cached selections
+            // from general development into a single-file test supplement.
+            return zeekagent_standard::surface(available, &cursor.loaded)
+                .with_local_programs(self.local_programs.as_ref())
+                .with_tool_timeout(self.tool_timeout_seconds)
+                .all_authorized();
+        }
         let selected;
         let selected = if self.coordinator && self.handoffs {
             selected = cursor

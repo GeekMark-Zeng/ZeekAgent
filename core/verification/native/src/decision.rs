@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeSet;
 
-use crate::{Actor, Assessment, Issue, Plan, Role, RunScope, Status, Strategy, digest};
+use crate::{Actor, Assessment, Issue, Plan, Role, RunScope, Status, Strategy, Witness, digest};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,6 +44,17 @@ pub struct Decision {
     pub operation_key: String,
     pub read_only: bool,
     pub consumes_repair: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_only: Option<TestSupplement>,
+}
+
+/// This limits one repair to a test observed by the reviewer. It does not
+/// give the developer access to anything outside the current file scope.
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestSupplement {
+    pub path: String,
+    pub digest: String,
 }
 
 impl Decision {
@@ -53,8 +64,78 @@ impl Decision {
             operation_key: key,
             read_only: action != Next::RepairProduct,
             consumes_repair: action == Next::RepairProduct,
+            test_only: None,
         }
     }
+
+    pub fn preserve(&mut self) {
+        self.next = Next::Preserve;
+        self.test_only = None;
+        self.read_only = true;
+        self.consumes_repair = false;
+    }
+}
+
+// A missing independent expectation can be repaired in an existing, passing
+// test. A path named by a blocked item alone is never evidence for that file.
+fn supplement(plan: &Plan, result: &Assessment) -> Option<TestSupplement> {
+    let mut pending = result.items.iter().filter(|v| v.status != Status::Passed);
+    let gap = pending.next()?;
+    if pending.next().is_some()
+        || gap.criterion_id.is_some()
+        || gap.obligation_id.is_some()
+        || gap.coverage_id.as_deref() != Some("independent_composition")
+        || !plan.coverage.iter().any(|c| {
+            c.id == "independent_composition"
+                && c.requirement == gap.requirement
+                && !c.browser_required
+        })
+        || result.original_report["status"] != "blocked"
+        || !result.original_report["findings"].as_array()?.is_empty()
+    {
+        return None;
+    }
+    let mut eligible = BTreeSet::new();
+    for (item, raw) in result
+        .items
+        .iter()
+        .zip(result.original_report["acceptance_items"].as_array()?)
+    {
+        if item.status != Status::Passed {
+            continue;
+        }
+        for witness in &item.assertions {
+            let Witness::Method { path, name } = witness else {
+                continue;
+            };
+            if plan.changed_paths.contains(path)
+                && plan.readable.contains(path)
+                && plan.cli_entry.as_ref() != Some(path)
+                && crate::regression::test_source(path)
+                && gap.dependency_paths.contains(path)
+                && item.dependency_paths.contains(path)
+                && raw["scenario"]["assertions"]
+                    .as_array()
+                    .is_some_and(|refs| {
+                        refs.iter().any(|r| {
+                            r["test_path"] == *path
+                                && r["test_name"] == *name
+                                && gap.process_ids.iter().any(|id| r["process_id"] == *id)
+                        })
+                    })
+            {
+                eligible.insert(path);
+            }
+        }
+    }
+    if eligible.len() != 1 {
+        return None;
+    }
+    let path = eligible.first()?;
+    Some(TestSupplement {
+        path: (*path).clone(),
+        digest: plan.snapshot.manifest.files.get(*path)?.digest.clone(),
+    })
 }
 
 /// Scheduling advice only. The writer must consume the selected operation key
@@ -206,6 +287,26 @@ pub fn decide_review(plan: &Plan, result: &Assessment, history: &ReviewHistory) 
         return next(Next::Preserve);
     }
     if plan.strategy == Strategy::Goal {
+        if plan.observer.role == Role::Reviewer {
+            if history.attempts.is_empty()
+                && history.repairs < plan.max_repairs
+                && !plan.developer.read_only
+                && plan.scope.development_id.is_some()
+                && plan.requires_process
+                && reasons == BTreeSet::from([Issue::Blocked])
+                && let Some(target) = supplement(plan, result)
+            {
+                // Collection of the developer's report may already have used
+                // this snapshot. Only this separate, bounded repair is new.
+                let key = digest(&json!(["test-supplement/1", identity, target]));
+                if !history.read_only_followups.contains(&key) {
+                    let mut repair = Decision::create(Next::RepairProduct, key);
+                    repair.test_only = Some(target);
+                    return repair;
+                }
+            }
+            return next(Next::Preserve);
+        }
         return next(if !attempted && !independent_current {
             Next::IndependentReview
         } else {

@@ -37,6 +37,7 @@ for (const strategy of ["standard", "goal"]) {
     assert.match(current, /failure_recovery/);
     assert.match(current, /if_applicable/);
     assert.equal(current.includes("independent_composition"), strategy === "goal");
+    assert.equal(current.includes("independently derived expected values"), strategy === "goal");
   });
 }
 
