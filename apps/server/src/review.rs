@@ -15,6 +15,7 @@ use zeekagent_storage::{
 };
 use zeekagent_tools::{Mode, Surface};
 use zeekagent_verification::{ReadinessEntry, digest, parse_submission, submission_schema};
+mod composition;
 mod configured;
 mod criteria;
 mod gap;
@@ -196,6 +197,9 @@ async fn ask(
         None
     };
     let mut request = journal.request(&tools, initial, changes);
+    if let Some(blocked) = composition::prepare(host, view, &mut journal, &mut request).await? {
+        return Ok(blocked);
+    }
     checks.include(view, &mut request.model);
     let submitted = inspect(host, tools, request, &mut journal).await?;
     gap::identify(host, store, view, &mut journal, submitted, cancel).await

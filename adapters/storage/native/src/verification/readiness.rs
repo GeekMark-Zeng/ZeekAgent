@@ -117,6 +117,21 @@ pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Optio
             "corruption, protection, original upload, restoration and reload in the same view."
         ));
     }
+    if !rows.is_empty()
+        && input
+            .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '.' | '_'))
+            .any(|word| {
+                let word = word.trim_matches('.');
+                word.eq_ignore_ascii_case("node.js")
+                    || word.ends_with(".mjs")
+                    || word.ends_with(".cjs")
+            })
+    {
+        outline["node_tests"] = serde_json::json!(concat!(
+            "For Node, use separate top-level node:test cases with unique literal names and assertions. ",
+            "Use node --test <file> with all inputs. A direct script or printed PASS label is supporting output only."
+        ));
+    }
     if rows.iter().any(|row| row.id == "failure_recovery") {
         outline["failure_recovery"] = serde_json::json!(
             "Check preserved state, then a successful change and reopening where applicable."

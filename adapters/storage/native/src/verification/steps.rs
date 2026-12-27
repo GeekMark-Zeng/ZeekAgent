@@ -86,6 +86,36 @@ fn check(db: &Connection, req: &Call, lease: &Lease, invocation: &str) -> Result
     Ok(())
 }
 
+fn step_key(lease: &Lease, invocation: &str, ordinal: u64, fingerprint: &str) -> Result<String> {
+    if !fingerprint.starts_with("sha256:") || fingerprint.len() != 71 {
+        return Err(conflict());
+    }
+    Ok(digest(&json!([
+        "review-step/1",
+        lease.run_id,
+        lease.generation,
+        invocation,
+        ordinal,
+        fingerprint
+    ])))
+}
+
+/// A review already started with the original inspection protocol must
+/// resume at its original ordinal. This lookup never reserves a dispatch.
+pub fn started_with(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    invocation: &str,
+    fingerprint: &str,
+) -> Result<bool> {
+    check(db, req, lease, invocation)?;
+    let key = step_key(lease, invocation, 0, fingerprint)?;
+    Ok(db.prepare_cached(
+        "SELECT 1 FROM zeek_verification_steps WHERE invocation_id=? AND ordinal=0 AND fingerprint=?"
+    )?.exists(params![invocation, key])?)
+}
+
 pub fn reserve_step(
     db: &Connection,
     req: &Call,
@@ -95,17 +125,7 @@ pub fn reserve_step(
     fingerprint: &str,
 ) -> Result<Resume> {
     check(db, req, lease, invocation)?;
-    if !fingerprint.starts_with("sha256:") || fingerprint.len() != 71 {
-        return Err(conflict());
-    }
-    let key = digest(&json!([
-        "review-step/1",
-        lease.run_id,
-        lease.generation,
-        invocation,
-        ordinal,
-        fingerprint
-    ]));
+    let key = step_key(lease, invocation, ordinal, fingerprint)?;
     let prior:Option<(String,Option<String>,Option<String>)>=db.prepare_cached(
         "SELECT fingerprint,reply_json,reply_digest FROM zeek_verification_steps WHERE invocation_id=? AND ordinal=?"
     )?.query_row(params![invocation,ordinal],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;

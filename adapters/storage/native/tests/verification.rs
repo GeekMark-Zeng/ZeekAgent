@@ -163,6 +163,7 @@ async fn a_completed_provider_step_is_only_replayed_for_its_original_request() {
         trial
             .apply(move |db, req, lease| {
                 let hash = bytes_digest(b"model");
+                assert!(!verification::started_with(db, req, lease, &actor, &hash)?);
                 let verification::Resume::Begin(slot) =
                     verification::reserve_step(db, req, lease, &actor, 0, &hash)?
                 else {
@@ -170,6 +171,14 @@ async fn a_completed_provider_step_is_only_replayed_for_its_original_request() {
                 };
                 let expected = json!({"calls":[{"name":"read_file","arguments":{"path":SOURCE}}]});
                 verification::settle_step(db, req, lease, slot, &expected)?;
+                assert!(verification::started_with(db, req, lease, &actor, &hash)?);
+                assert!(!verification::started_with(
+                    db,
+                    req,
+                    lease,
+                    &actor,
+                    &bytes_digest(b"other")
+                )?);
                 assert!(
                     matches!(verification::reserve_step(db,req,lease,&actor,0,&hash)?,
                 verification::Resume::Recorded(reply) if reply==expected)

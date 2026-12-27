@@ -377,7 +377,8 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         };
         if !process.successful()
             || (command::python_arguments(process).is_none()
-                && command::NodeRunner::parse(process).is_none())
+                && command::NodeRunner::parse(process).is_none()
+                && (required < 2 || command::NodeRunner::explicit_suite(process).is_none()))
         {
             continue;
         }
@@ -413,6 +414,23 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         let Proof::Command(tests) = &record.proof else {
             continue;
         };
+        // With zero recognized tests there is no source in TestIndex to
+        // select. Use only the developer's explicit, verified suite input to
+        // offer the existing one-shot reminder. Never grant a witness for it.
+        if required >= 2
+            && process.actor == plan.developer
+            && tests.sources().next().is_none()
+            && let Some(path) = command::NodeRunner::explicit_suite(process)
+            && plan.cli_entry.as_ref() != Some(&path)
+            && plan.changed_paths.contains(&path)
+            && let Some(file) = record.inputs.files.get(&path)
+            && facts
+                .sources
+                .get(&path)
+                .is_some_and(|s| file.matches(s.as_bytes()))
+        {
+            missing.distinct_checks.insert(path);
+        }
         for (path, canonical) in tests.sources() {
             // A different discovery root or a repeated run never creates
             // a second method. Two separate single launches do not add up.

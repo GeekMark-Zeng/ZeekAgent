@@ -34,7 +34,7 @@ pub use readiness::test_outline;
 pub(crate) use record::passed_document;
 pub use record::{admit_repair, latest_decision, markdown, record, require_pass, review_admission};
 pub use resolve::{Evaluated, Materialized};
-pub use steps::{Reservation, Resume, reserve_step, settle_step, supersede};
+pub use steps::{Reservation, Resume, reserve_step, settle_step, started_with, supersede};
 
 fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
     v[key]

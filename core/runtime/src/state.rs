@@ -54,6 +54,8 @@ const CLI_RETRY_HINT: &str = concat!(
 const DISTINCT_HINT: &str = concat!(
     "The frozen suite exposes fewer distinct named checks than the required review dimensions. ",
     "One large test or a rerun counts once. Keep passing checks intact. ",
+    "For Node, register literal test names with node:test and use node --test <file>. ",
+    "Self-printed PASS labels and inline probes cannot supply named assertions. ",
     "Add separate named tests for unproven behaviors through the real interface. Cover input types, ",
     "valid and invalid boundaries, identity and relationships where applicable, a dependent operation, ",
     "and a rejection followed by a successful change and reopen. ",

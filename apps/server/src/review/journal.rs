@@ -82,6 +82,16 @@ impl<'a> Journal<'a> {
         prompt::request(surface, self.original, &self.context, initial, changes)
     }
 
+    pub async fn started_with(&self, protocol: &Value) -> Result<bool> {
+        let fingerprint = digest(&json!([self.context, protocol]));
+        let lease = self.lease.clone();
+        let actor = self.invocation.clone();
+        let req = call(self.store, "reviewFirstStep");
+        self.store
+            .read(move |db| verification::started_with(db, &req, &lease, &actor, &fingerprint))
+            .await
+    }
+
     pub async fn generate(
         &mut self,
         host: &impl ReviewHost,

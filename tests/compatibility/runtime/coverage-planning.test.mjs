@@ -45,6 +45,16 @@ test("a self-directed task receives no formal test obligations", async (t) => {
   assert.doesNotMatch(await opening(t, "sim", "standard"), /input_types|independent_composition/);
 });
 
+test("a Node database assignment exposes the actual test runner before the first write", async (t) => {
+  const current = await opening(t, "standard", "goal", "Use Node.js for the CLI. " + work);
+  assert.match(current, /node:test/);
+  assert.match(current, /node --test/);
+});
+
+test("a language-neutral assignment is not directed to a specific runner", async (t) => {
+  assert.doesNotMatch(await opening(t, "standard", "goal"), /node_tests/);
+});
+
 test("mentioning a database in a chat does not start test planning", async (t) => {
   const chat = "What is a relational database? Explain in one sentence.";
   assert.doesNotMatch(await opening(t, "standard", "standard", chat), /input_types|failure_recovery/);

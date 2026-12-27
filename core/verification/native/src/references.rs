@@ -124,9 +124,20 @@ impl AssertionCatalog {
             }
             if receipt_only {
                 row["receipt_only"] = json!(true);
-                row["reason"] = json!(
-                    "Supporting output only. Cite a named assertion from an executed test file or browser step."
-                );
+                row["reason"] = if crate::command::NodeRunner::explicit_suite(record)
+                    .is_some_and(|path| proof.inputs.files.contains_key(&path))
+                {
+                    json!(concat!(
+                        "No named assertion was bound to this Node suite. ",
+                        "A successful process or printed label is supporting output only. ",
+                        "Check for registered node:test cases before using node --test. ",
+                        "Do not invent method names or re-run an unchanged custom script."
+                    ))
+                } else {
+                    json!(
+                        "Supporting output only. Cite a named assertion from an executed test file or browser step."
+                    )
+                };
             }
             if !launches.is_empty() {
                 row["verified_cli_launches"] = json!(launches);

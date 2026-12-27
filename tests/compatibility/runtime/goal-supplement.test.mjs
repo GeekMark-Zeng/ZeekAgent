@@ -57,6 +57,11 @@ const composition = `test("independent_composition", () => {
 });
 `;
 const files = ["ledger.mjs", "test.mjs"];
+const forecast = {
+  given: "An empty ledger",
+  operations: ["record A with 2 units", "retry A with 3", "record B with 5"],
+  expected: "A: 2 and B: 5, total 7. The duplicate is refused.",
+};
 const run = () =>
   tool("run_validation", {
     program: "node",
@@ -133,6 +138,73 @@ function submit(plan, proof, gap, omitReference) {
   });
 }
 
+test("a custom script gets one chance to register its tests before the first Goal review", async (t) => {
+  const { folder, restart } = await project(t);
+  await writeFile(join(folder, "ledger.mjs"), source);
+  const suite = shared + identity + composition;
+  const script = suite.replace(
+    'import test from "node:test";',
+    'const test = (name, f) => { f(); console.log("PASS", name); };',
+  );
+  const digest = "sha256:" + createHash("sha256").update(script).digest("hex");
+  const trace = [];
+  const dev = [
+    tool("write_file", { path: "test.mjs", content: script }),
+    tool("run_validation", { program: "node", argv: ["test.mjs"], input_paths: files }),
+    answer("The direct script passed."),
+    tool("edit_file", {
+      path: "test.mjs",
+      expected_digest: digest,
+      edits: [{ old_text: script, new_text: suite }],
+    }),
+    run(),
+    answer("All seven registered tests passed."),
+  ];
+  const fixture = await chat(t, (data) => {
+    const constraint = scope(data);
+    if (constraint) return constraint;
+    if (names(data).has("record_expected_case")) {
+      trace.push("derive");
+      return tool("record_expected_case", forecast);
+    }
+    const seen = observations(data);
+    if (reviewing(data)) {
+      trace.push("inspect");
+      if (!seen.length) return run();
+      const proof = seen.at(-1).verification;
+      assert.equal(proof.tests.length, 7);
+      return submit(body(data.messages[1]), proof, "independent_composition");
+    }
+    if (dev.length === 3) {
+      trace.push("prepare");
+      const latest = seen.at(-1);
+      assert.equal(latest.exit_code, 0);
+      assert.equal(latest.stdout.match(/PASS /g).length, 7);
+      assert.match(JSON.stringify(data.messages), /fewer distinct named checks/);
+    }
+    assert.ok(dev.length, "unexpected extra developer turn");
+    return dev.shift();
+  });
+  await restart(async (client) => {
+    await configure(client, fixture.endpoint, { model_profiles: [model("fixture", { tool_calling: true })] });
+    const task = await begin(
+      client,
+      "Write automated tests in test.mjs for the ledger.mjs database import. Run tests for valid and invalid quantities and verify the totals.",
+      {
+        workspace_id: await workspace(client, folder),
+        permission_level: "workspace_full",
+        harness_mode: "standard",
+        verification_strategy: "goal",
+      },
+    );
+    const completed = await result(client, task);
+    fixture.check();
+    assert.equal(completed.status, "succeeded", completed.reason);
+    assert.deepEqual(trace, ["prepare", "derive", "inspect", "inspect"]);
+    assert.equal(await readFile(join(folder, "test.mjs"), "utf8"), suite);
+  });
+});
+
 for (const [gap, present, extra, selection] of [
   ["independent_composition", identity, composition],
   ["entity_identity", composition, identity],
@@ -156,6 +228,14 @@ for (const [gap, present, extra, selection] of [
       assert.ok(trace.length < 15, "unexpected repeated execution");
       const constraint = scope(data);
       if (constraint) return constraint;
+      if (names(data).has("record_expected_case")) {
+        assert.deepEqual([...names(data)], ["record_expected_case"]);
+        const contract = body(data.messages[1]);
+        assert.match(JSON.stringify(contract), /ledger\.mjs database import/);
+        assert.deepEqual(Object.keys(contract).sort(), ["assignment", "requirement"]);
+        assert.doesNotMatch(JSON.stringify(data.messages), /invalid_units|failure_recovery|current_execution/);
+        return respond("derive", tool("record_expected_case", forecast));
+      }
       if (names(data).has("identify_shared_check")) {
         assert.ok(selection, "a complete submission should never need an extra call");
         assert.deepEqual([...names(data)], ["identify_shared_check"]);
@@ -166,6 +246,7 @@ for (const [gap, present, extra, selection] of [
         return respond("identify", tool("identify_shared_check", { source: selection }));
       }
       if (reviewing(data)) {
+        assert.deepEqual(body(data.messages[1]).pre_inspection_case, forecast);
         const results = observations(data);
         if (!results.length) return respond("review run", run());
         const proof = results.at(-1).verification;
@@ -246,7 +327,7 @@ for (const [gap, present, extra, selection] of [
       const completed = await result(client, task);
       fixture.check();
       if (selection === "not_offered") {
-        assert.deepEqual(trace, ["write", "suite", "first", "review run", "review 6", "identify"]);
+        assert.deepEqual(trace, ["write", "suite", "first", "derive", "review run", "review 6", "identify"]);
         assert.equal(completed.status, "failed");
         assert.equal(await readFile(join(folder, "test.mjs"), "utf8"), suite);
         return;
@@ -255,12 +336,14 @@ for (const [gap, present, extra, selection] of [
         "write",
         "suite",
         "first",
+        "derive",
         "review run",
         "review 6",
         ...(selection ? ["identify"] : []),
         "add",
         "suite",
         "last",
+        "derive",
         "review run",
         "review 7",
       ]);

@@ -55,6 +55,10 @@ flowchart TD
 
 [准备度检查](../../adapters/storage/native/src/verification/readiness.rs)仅适用于满足条件的自动验收和当前可写的测试。服务为可信命令回执建立一次有上限的索引，合并提示失败后的状态变化、重复启动和独立测试数量等缺口。估计最低执行数量时排除允许通过检查源码来判断适用性的维度，正式复核仍会判定源码检查是否成立。提醒只发一次，不计为通过，也不消耗复核轮次。
 
+明确指定的 Node 测试脚本有时退出码为零，却没有一条可识别的断言。需要多项独立检查时，[命令选择器](../../core/verification/native/src/command.rs)也能将这种情况定位到本轮修改的测试文件。命令回执、作用域、文件版本和写权限仍须匹配。应使用 `node:test` 注册用例并执行 `node --test <文件>`。打印的标签和进程成功状态都不能充当断言。
+
+内置 Goal 复核需要独立组合检查时，[复核者](../../apps/server/src/review/composition.rs)在每次符合条件的复核中增加一次模型请求。它只看到分配到的原文和组合检查要求，先记录初始状态、相互影响的操作和预期结果，再接触测试、回执或上一轮的缺口。[日志](../../adapters/storage/native/src/verification/steps.rs)将预测绑定到本次检查，并保留旧复核的步骤顺序。预测格式无效时不会进入检查。有效预测本身不计分，仍须对照实际行为并引用一条独立执行的断言。复核轮次不增加。
+
 复核员收到准确的要求、覆盖维度和可用的[短引用](../../core/verification/native/src/references.rs)。哪些要求必须有两条不同断言，由同一套[判定逻辑](../../core/verification/native/src/assessment.rs)确定。服务先还原完整引用，再校验[报告结构](../../contracts/schemas/verification-report.schema.json)和有效证据。已删除文件按[原始归属](../../core/verification/native/src/removals.rs)核对，观察结果不能悄悄改绑到另一项要求。
 
 开启自动证据绑定时，[复核适配器](../../apps/server/src/review/criteria.rs)为原始要求分配当前任务专用的短编号。新回复写入日志前，服务逐项精确还原完整编号。其他复核的短编号、误抄和未知编号都会阻止提交，服务不会按相似文本猜测。正式报告及旧日志继续使用完整编号。关闭自动绑定后不发短编号。

@@ -533,6 +533,42 @@ pub(crate) fn node_launch_count(record: &ProcessReceipt, file: &str, entry: &str
 }
 
 impl NodeRunner {
+    /// A direct script can finish successfully without running a single
+    /// registered test. This selector is for diagnostics only. In particular
+    /// it must never feed the assertion recorder or launch accounting.
+    pub(crate) fn explicit_suite(record: &ProcessReceipt) -> Option<String> {
+        let args = &record.arguments;
+        let argv = args["argv"].as_array()?;
+        let path = match argv.as_slice() {
+            [file]
+                if args["command"].is_null()
+                    && matches!(args["program"].as_str(), Some("node" | "node.exe")) =>
+            {
+                let file = file.as_str()?;
+                if file.starts_with('-') {
+                    return None;
+                }
+                format!("{}{}", Self::directory(args)?, normalized(file)?)
+            }
+            _ => {
+                let mut runner = Self::parse(record)?;
+                if runner.files.len() != 1 {
+                    return None;
+                }
+                runner.files.pop_first()?
+            }
+        };
+        (crate::javascript::script(&path) && crate::regression::test_source(&path)).then_some(path)
+    }
+
+    fn directory(args: &serde_json::Value) -> Option<String> {
+        Some(match args.get("cwd") {
+            None => String::new(),
+            Some(v) if v == "." => String::new(),
+            Some(v) => format!("{}/", normalized(v.as_str()?)?),
+        })
+    }
+
     pub fn parse(record: &ProcessReceipt) -> Option<Self> {
         let args = &record.arguments;
         let program = args["program"].as_str()?.rsplit(['\\', '/']).next()?;
@@ -544,11 +580,7 @@ impl NodeRunner {
         {
             return None;
         }
-        let cwd = match args.get("cwd") {
-            None => String::new(),
-            Some(v) if v == "." => String::new(),
-            Some(v) => format!("{}/", normalized(v.as_str()?)?),
-        };
+        let cwd = Self::directory(args)?;
         let mut files = BTreeSet::new();
         for value in &argv[1..] {
             let arg = value.as_str()?;

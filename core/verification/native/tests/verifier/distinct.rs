@@ -107,3 +107,90 @@ fn revoked_or_stale_proofs_never_request_changes_to_an_inaccessible_test() {
     facts.authorized.clear();
     assert!(missing_evidence(&plan, &facts).distinct_checks.is_empty());
 }
+
+fn custom_suite(runner: &[&str]) -> (Plan, Facts) {
+    let (mut plan, mut facts) = suite(&[]);
+    let path = "input.test.mjs";
+    let source = concat!(
+        "import assert from 'node:assert/strict';\n",
+        "const run = (name, f) => { f(); console.log('PASS '+name); };\n",
+        "run('reject', () => assert.throws(() => JSON.parse('bad')));\n"
+    );
+    plan.snapshot
+        .manifest
+        .files
+        .insert(path.into(), FileVersion::new(source.as_bytes(), false));
+    facts.sources.insert(path.into(), source.into());
+    let receipt = &mut facts.processes[0];
+    receipt.arguments["argv"] = json!(runner);
+    receipt.command_digest = digest(&receipt.arguments);
+    receipt.input_digest = plan
+        .snapshot
+        .manifest
+        .project(&receipt.input_paths)
+        .unwrap()
+        .digest();
+    let ExecutionOutput::Command {
+        stdout,
+        stdout_digest,
+        ..
+    } = &mut receipt.output
+    else {
+        unreachable!();
+    };
+    *stdout = "PASS reject\n".into();
+    *stdout_digest = bytes_digest(stdout.as_bytes());
+    facts
+        .action_digests
+        .insert(receipt.operation_id.clone(), receipt.action_digest());
+    (plan, facts)
+}
+
+#[test]
+fn a_successful_unindexed_node_suite_is_a_readiness_gap_and_never_a_witness() {
+    for args in [vec!["./input.test.mjs"], vec!["--test", "input.test.mjs"]] {
+        let (plan, facts) = custom_suite(&args);
+        let catalog = AssertionCatalog::observe(&plan, &facts, true).available();
+        assert_eq!(catalog[0]["receipt_only"], true);
+        assert!(catalog[0]["reason"].as_str().unwrap().contains("node:test"));
+        assert_eq!(
+            missing_evidence(&plan, &facts).distinct_checks,
+            ["input.test.mjs".to_owned()].into(),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn a_direct_script_requires_a_current_authorized_test_to_request_review_preparation() {
+    for reason in [
+        "stale",
+        "hidden",
+        "unknown",
+        "withdrawn",
+        "modified",
+        "unchanged",
+        "foreign",
+        "other",
+    ] {
+        let (mut plan, mut facts) = custom_suite(&["input.test.mjs"]);
+        match reason {
+            "stale" => plan.snapshot.environment_digest = bytes_digest(b"changed"),
+            "hidden" => {
+                plan.readable.remove("input.test.mjs");
+            }
+            "unknown" => facts.processes[0].completed = false,
+            "withdrawn" => facts.authorized.clear(),
+            "modified" => {
+                facts
+                    .sources
+                    .insert("input.test.mjs".into(), "different".into());
+            }
+            "unchanged" => plan.changed_paths.clear(),
+            "foreign" => facts.processes[0].scope.generation += 1,
+            "other" => (plan, facts) = custom_suite(&["benchmark.mjs"]),
+            _ => unreachable!(),
+        }
+        assert!(missing_evidence(&plan, &facts).gap().is_none(), "{reason}");
+    }
+}
