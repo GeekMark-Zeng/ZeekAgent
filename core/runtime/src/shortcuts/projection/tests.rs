@@ -1,11 +1,74 @@
+use crate::{Access, AdviceCache, Cursor, Input};
 use serde_json::{Value, json};
 use zeekagent_context::{Owner, Source, View};
 use zeekagent_model_api::{Completion, Content, Message, ModelProfile, ModelResponse, ToolCall};
-use zeekagent_runtime::{Access, AdviceCache, Cursor, Input};
-use zeekagent_verification::bytes_digest;
+use zeekagent_verification::{FileAdvice, Probe, TestGroups, bytes_digest};
 
 const TEST: &str = "checks/test_sample.py";
-const CODE: &str = "class Rate(unittest.TestCase):\n    def test_read(self): pass\n    def test_benchmark(self): pass\n";
+const CODE: &str = "Suite snapshot: test_read and test_benchmark";
+const NUMBER: &str = "Validation for the name field";
+const MAPPING: &str = "Mapping input";
+
+// The verifier owns parsing. Exercise the projection with its cached result
+// keyed by the same path and complete receipt digest used in production.
+fn analyzed() -> AdviceCache {
+    let mut cache = AdviceCache::default();
+    let suite = FileAdvice {
+        probes: vec![],
+        groups: Some(TestGroups {
+            quick: vec!["test_sample.Rate.test_read".into()],
+            benchmark: vec!["test_sample.Rate.test_benchmark".into()],
+        }),
+    };
+    cache
+        .entries
+        .insert((TEST.into(), bytes_digest(CODE.as_bytes())), suite.into());
+    for (path, text, kind, inputs) in [
+        ("main.py", NUMBER, "digit_identity", Value::Null),
+        (
+            "main.py",
+            "Validation for the check field",
+            "digit_identity",
+            Value::Null,
+        ),
+        ("checks/a.py", NUMBER, "digit_identity", Value::Null),
+        ("checks/z.py", MAPPING, "mapping_shape", json!([[], null])),
+        (
+            RELATED,
+            CONVERSION,
+            "precision_loss",
+            json!(["9007199254740992", "9007199254740993"]),
+        ),
+        (
+            "checks/b.py",
+            CONVERSION,
+            "precision_loss",
+            json!(["9007199254740992", "9007199254740993"]),
+        ),
+        (
+            "checks/c.py",
+            CONVERSION,
+            "precision_loss",
+            json!(["9007199254740992", "9007199254740993"]),
+        ),
+    ] {
+        let probe = Probe {
+            kind,
+            inputs,
+            line: text.lines().count(),
+            check: "Compare nearby inputs",
+        };
+        cache.entries.insert(
+            (path.into(), bytes_digest(text.as_bytes())),
+            FileAdvice {
+                probes: vec![probe],
+                groups: None,
+            }
+            .into(),
+        );
+    }
+    cache
+}
 
 fn caller() -> Access {
     Access {
@@ -127,11 +190,7 @@ fn fresh() -> Cursor {
 
 #[test]
 fn an_accepted_selection_restores_without_the_source_map() {
-    let input = project(
-        &fresh(),
-        vec![receipt(TEST, CODE)],
-        &mut AdviceCache::default(),
-    );
+    let input = project(&fresh(), vec![receipt(TEST, CODE)], &mut analyzed());
     let request = call(
         "run",
         json!({"test_set":result(&input,0)["test_sets"]["quick"]}),
@@ -159,11 +218,7 @@ fn an_accepted_selection_restores_without_the_source_map() {
 
 #[test]
 fn a_substituted_method_invalidates_the_committed_selection() {
-    let input = project(
-        &fresh(),
-        vec![receipt(TEST, CODE)],
-        &mut AdviceCache::default(),
-    );
+    let input = project(&fresh(), vec![receipt(TEST, CODE)], &mut analyzed());
     let request = call(
         "run",
         json!({"test_set":result(&input,0)["test_sets"]["quick"]}),
@@ -181,11 +236,7 @@ fn a_substituted_method_invalidates_the_committed_selection() {
 
 #[test]
 fn a_short_revision_cannot_address_a_different_path() {
-    let input = project(
-        &fresh(),
-        vec![receipt(TEST, CODE)],
-        &mut AdviceCache::default(),
-    );
+    let input = project(&fresh(), vec![receipt(TEST, CODE)], &mut analyzed());
     let token = result(&input, 0)["revision_ref"].clone();
     let request = call(
         "write",
@@ -201,7 +252,7 @@ fn a_short_revision_cannot_address_a_different_path() {
 
 #[test]
 fn no_selection_survives_a_missing_or_noncurrent_body() {
-    let mut cache = AdviceCache::default();
+    let mut cache = analyzed();
     let old = receipt(TEST, CODE);
     let snapshot = project(&fresh(), vec![old.clone()], &mut cache);
     let request = call(
@@ -235,11 +286,7 @@ fn no_selection_survives_a_missing_or_noncurrent_body() {
 
 #[test]
 fn a_selection_cannot_inject_other_commands_or_widen_execution() {
-    let input = project(
-        &fresh(),
-        vec![receipt(TEST, CODE)],
-        &mut AdviceCache::default(),
-    );
+    let input = project(&fresh(), vec![receipt(TEST, CODE)], &mut analyzed());
     let key = result(&input, 0)["test_sets"]["quick"].clone();
     for mut args in [
         json!({"target":"workspace"}),
@@ -261,9 +308,9 @@ fn a_selection_cannot_inject_other_commands_or_widen_execution() {
 
 #[test]
 fn an_edit_reconstructs_only_a_verified_replacement_and_does_not_repeat_advice() {
-    let old = "def name(x): return x.isdigit()\n";
+    let old = NUMBER;
     let new = old.replace("name", "check");
-    let mut cache = AdviceCache::default();
+    let mut cache = analyzed();
     let action = call(
         "edit",
         json!({"path":"main.py","expected_digest":bytes_digest(old.as_bytes()),
@@ -330,7 +377,7 @@ fn invalid_cwd_and_arbitrary_commands_cannot_inherit_a_validation_scope() {
         json!({"cwd":"wild*"}),
         json!({"target":"workspace"}),
         json!({"shell":"powershell"}),
-        json!({"argv":["-c","print(1)"]}),
+        json!({"argv":["-c","not a test runner"]}),
         json!({"argv":["-m","unittest","discover","-s","../outside","-v"]}),
         json!({"argv":["-m","unittest","-v","../file.py"]}),
         json!({"write_paths":[]}),
@@ -366,11 +413,11 @@ fn successful_implicit_test_trees_track_only_files_under_the_resolved_cwd() {
         &fresh(),
         vec![
             validation_receipt(args, PASSING, 0),
-            receipt("checks-other/file.py", "answer = 1"),
+            receipt("checks-other/file.py", "unrelated content"),
             receipt(TEST, CODE),
-            receipt("checks/source.py", "answer = 2"),
+            receipt("checks/source.py", "new content"),
         ],
-        &mut AdviceCache::default(),
+        &mut analyzed(),
     );
     assert!(result(&input, 1).get("check_changed_inputs").is_none());
     assert_eq!(result(&input, 2)["check_changed_inputs"], json!(["proc"]));
@@ -380,14 +427,14 @@ fn successful_implicit_test_trees_track_only_files_under_the_resolved_cwd() {
 #[test]
 fn unrelated_commands_cannot_invent_a_test_tree_from_console_text() {
     for args in [
-        json!({"program":"python","cwd":"checks","argv":["-c","print('ok')"]}),
+        json!({"program":"python","cwd":"checks","argv":["-c","unrelated command"]}),
         json!({"program":"python","target":"workspace","cwd":"checks","argv":["-m","unittest","-v"]}),
         json!({"program":"python","cwd":"checks","argv":["-m","unittest","-v"],"input_paths":["other"]}),
     ] {
         let input = project(
             &fresh(),
             vec![validation_receipt(args, PASSING, 0), receipt(TEST, CODE)],
-            &mut AdviceCache::default(),
+            &mut analyzed(),
         );
         assert!(result(&input, 1).get("check_changed_inputs").is_none());
     }
@@ -408,11 +455,11 @@ fn tests_in(dir: &str) -> (ToolCall, Value) {
 }
 
 const RELATED: &str = "checks/values.py";
-const CONVERSION: &str = "def transform(text):\n    return int(float(text))\n";
+const CONVERSION: &str = "Sample input\nNumber conversion\n";
 
 #[test]
 fn a_test_summary_can_recall_written_inputs_once_within_its_own_tree() {
-    let mut cache = AdviceCache::default();
+    let mut cache = analyzed();
     let entries = vec![
         receipt(RELATED, CONVERSION),
         tests_in("elsewhere"),
@@ -440,14 +487,14 @@ fn failing_tracebacks_refer_only_to_visible_frames_without_quoting_untrusted_tex
         json!({"program":"python","cwd":"checks","input_paths":["checks"],"argv":["values.py"]});
     let trace = r#"Traceback (most recent call last):
   File "C:\private\source\checks\values.py", line 2, in transform
-    raise AttributeError('do not quote')
+    [do not quote this diagnostic]
 AttributeError: arbitrary text
 "#;
     let entries = vec![
         receipt(RELATED, CONVERSION),
         validation_receipt(args, trace, 1),
     ];
-    let request = project(&autonomous(), entries, &mut AdviceCache::default());
+    let request = project(&autonomous(), entries, &mut analyzed());
     let output = result(&request, 1);
     assert_eq!(output["exit_code"], 1);
     assert_eq!(output["stderr"], trace);
@@ -468,7 +515,7 @@ fn a_zero_case_summary_is_visible_even_with_a_zero_exit_status() {
     let request = project(
         &autonomous(),
         vec![run, receipt(TEST, CODE)],
-        &mut AdviceCache::default(),
+        &mut analyzed(),
     );
     let output = result(&request, 0);
     assert_eq!(output["execution_feedback"]["tests_run"], 0);
@@ -478,14 +525,14 @@ fn a_zero_case_summary_is_visible_even_with_a_zero_exit_status() {
 
 #[test]
 fn replayed_partial_or_unrelated_receipts_supply_no_new_feedback() {
-    let mut cache = AdviceCache::default();
+    let mut cache = analyzed();
     for alter in [
         json!({"new_process_started":false}),
         json!({"reused_measurement":true}),
         json!({"termination":"interrupted"}),
         json!({"stderr_preview_truncated":true}),
         json!({"stderr_truncated":true}),
-        json!({"stderr":"print('Ran 0 tests in 0.01s')\nOK"}),
+        json!({"stderr":"log: 'Ran 0 tests in 0.01s'\nOK"}),
         json!({"stderr":"AttributeError: synthetic\n","exit_code":1}),
         json!({"stderr":"Traceback (most recent call last):\n  File \"fake.py\", line 8\nExternalParty: text\n","exit_code":1}),
     ] {
@@ -508,7 +555,7 @@ fn replayed_partial_or_unrelated_receipts_supply_no_new_feedback() {
 
 #[test]
 fn a_missing_superseded_or_read_only_source_cannot_supply_follow_up_cases() {
-    let mut cache = AdviceCache::default();
+    let mut cache = analyzed();
     let read = (
         call("read", json!({"path":RELATED})),
         json!({"path":RELATED,"start_line":1,"next_line":null,
@@ -518,7 +565,7 @@ fn a_missing_superseded_or_read_only_source_cannot_supply_follow_up_cases() {
         vec![read],
         vec![
             receipt(RELATED, CONVERSION),
-            receipt(RELATED, "def transform(text): return text"),
+            receipt(RELATED, "revised, no conversion"),
         ],
         vec![
             receipt(RELATED, CONVERSION),
@@ -546,7 +593,7 @@ fn a_quiet_suite_reports_its_count_without_inventing_named_tests() {
     let request = project(
         &autonomous(),
         vec![receipt(RELATED, CONVERSION), quiet, receipt(TEST, CODE)],
-        &mut AdviceCache::default(),
+        &mut analyzed(),
     );
     assert_eq!(result(&request, 1)["execution_feedback"]["tests_run"], 2);
     assert!(result(&request, 2).get("check_changed_inputs").is_none());
@@ -557,17 +604,14 @@ fn multiple_sources_share_two_distinct_high_priority_examples() {
     let request = project(
         &autonomous(),
         vec![
-            receipt("checks/a.py", "def valid(x):return 1<=x<4 and x.isdigit()"),
+            receipt("checks/a.py", NUMBER),
             receipt("checks/b.py", CONVERSION),
             receipt("checks/c.py", CONVERSION),
-            receipt(
-                "checks/z.py",
-                "def parse(s):return json.loads(s).get('hidden')",
-            ),
+            receipt("checks/z.py", MAPPING),
             tests_in("checks"),
             tests_in("checks"),
         ],
-        &mut AdviceCache::default(),
+        &mut analyzed(),
     );
     let summary = result(&request, 4);
     let kinds = summary["execution_feedback"]["optional_cases"]

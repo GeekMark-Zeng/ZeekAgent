@@ -18,6 +18,9 @@ const ACTIVE_FILES: usize = 64;
 // Expiring a suggestion never removes the caller's original observations.
 const MAX_INSPECTED_BYTES: usize = 4 * 1024 * 1024;
 
+#[cfg(test)]
+mod tests;
+
 /// Scoped to one running invocation. Caching analysis never proves visibility,
 /// consumes a new read, stores a file body or survives a restart.
 #[derive(Default)]

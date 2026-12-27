@@ -60,27 +60,16 @@ impl Programs {
         if let Some(base) = std::env::var_os("ProgramFiles") {
             add("node", PathBuf::from(base).join("nodejs"), "node.exe");
         }
-        let python = if dev {
-            std::fs::read_to_string(source.join(".venv/pyvenv.cfg"))
-                .ok()
-                .and_then(|data| {
-                    data.lines()
-                        .find_map(|s| s.strip_prefix("home = ").map(PathBuf::from))
-                })
-        } else {
-            None
-        };
-        if let Some(home) = python.or_else(|| {
-            [
-                "C:/Python314",
-                "C:/Python313",
-                "C:/Python312",
-                "C:/Python311",
-            ]
-            .into_iter()
-            .map(PathBuf::from)
-            .find(|path| path.join("python.exe").is_file())
-        }) {
+        if let Some(home) = [
+            "C:/Python314",
+            "C:/Python313",
+            "C:/Python312",
+            "C:/Python311",
+        ]
+        .into_iter()
+        .map(PathBuf::from)
+        .find(|path| path.join("python.exe").is_file())
+        {
             add("python", home, "python.exe");
         }
         Self::select(&broker, tools, packaged)

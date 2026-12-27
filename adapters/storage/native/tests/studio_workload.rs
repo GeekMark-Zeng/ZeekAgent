@@ -1,4 +1,4 @@
-//! Disposable, opt-in fixture for tests/benchmarks/native_studio_workload.py.
+//! Disposable, opt-in fixture for tests/benchmarks/studio.mjs.
 //! No fixture route is part of the service. Only the explicit, empty scratch
 //! directory can be initialized, and no model is contacted by the generator.
 use serde_json::{Value, json};

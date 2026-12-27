@@ -415,8 +415,8 @@ mod tests {
         let mut image = Archive::default();
         image
             .files
-            .insert("server.py".into(), b"print(42)".to_vec());
-        fs::write(scope.root.join("server.py"), b"print(13)").unwrap();
+            .insert("server.mjs".into(), b"approved payload".to_vec());
+        fs::write(scope.root.join("server.mjs"), b"replaced payload").unwrap();
         assert!(image.hold(&scope).is_err());
     }
 }
