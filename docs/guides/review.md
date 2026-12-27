@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Review a change
@@ -15,6 +15,8 @@ reviewed: 2026-12-27
 | Which files did this task edit? | The task's final reply → edited files |
 | What did one checkpoint record? | Changes → Recent task → By checkpoint |
 | Which check blocked delivery? | Checkpoints → expand the recorded results |
+
+When you return to an inactive session, the timeline fetches the latest checkpoint list. A finished run or a recovery request also updates replay availability in the visible session.
 
 **Trace one change.** Click a file under a checkpoint to open that version of the diff. Switch between unified and side-by-side views, step between changes or expand folded lines. The checkpoint shortcut returns to the corresponding timeline entry. Checkpoints without changed files stay out of the file picker.
 

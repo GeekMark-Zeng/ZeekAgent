@@ -15,4 +15,4 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Studio integration checks](history/studio-client/implementation.md) | historical | 2026-12-28 | df4a2fca9a20 |
+| [Studio integration checks](history/studio-client/implementation.md) | historical | 2026-12-28 | 82b735a1d768 |

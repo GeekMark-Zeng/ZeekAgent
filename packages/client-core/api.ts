@@ -224,9 +224,9 @@ export class CoreApi {
       const query = this.queries.get(key);
       if (!query || query.count <= 1) {
         this.queries.delete(key);
-        // Task details can contain active questions, grants and session links.
-        // Once unwatched they no longer receive scoped invalidations.
-        if (operation === "getHyperTask" ||
+        // Questions, grants and replay eligibility can change while a view is
+        // hidden. After the last watcher leaves it misses scoped invalidations.
+        if (operation === "getHyperTask" || operation === "listCheckpoints" ||
           operation === "getHyperNotificationPreferences" || operation === "getHyperLatestProgressReport" ||
           operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
           operation === "listHyperContextSources" || operation === "listHyperContextInputPassages" ||

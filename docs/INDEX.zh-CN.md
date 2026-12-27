@@ -40,7 +40,7 @@ reviewed: 2026-12-28
 | [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-27 | ebb23a4af643 |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-27 | 47bce22c61e3 |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-27 | a3fe5f3929c9 |
-| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-27 | 79852962919f |
+| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-28 | 40fe75cb378f |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-28 | 3b020417d6d2 |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-27 | 5d16379fdf94 |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-28 | eb42aceb0a93 |

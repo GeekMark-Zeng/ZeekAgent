@@ -131,6 +131,29 @@ function setup(
     </PreferencesProvider>,
   );
 }
+it("reads the finished checkpoint list when returning from another conversation", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext();
+  const options = { path: { session_id: "working" } };
+  client.api.set("listCheckpoints", options, { items: [{ ...earlier, recoverable: false }] });
+  bridge.request.mockImplementation(async (op, request) => ({
+    data: { items: op === "listCheckpoints" && request.path.session_id === "working" ? [recent, earlier] : [] },
+  }));
+  const timeline = (session: string) => (
+    <PreferencesProvider>
+      <ClientTestContext value={client}><CheckpointsPanel sessionId={session} /></ClientTestContext>
+    </PreferencesProvider>
+  );
+  const view = render(timeline("working"));
+  expect(screen.getByRole("button", { name: /Step 4/ })).toBeTruthy();
+  view.rerender(timeline("other"));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("listCheckpoints", { path: { session_id: "other" } }));
+  view.rerender(timeline("working"));
+  expect(await screen.findByRole("button", { name: /Step 12/ })).toBeTruthy();
+  expect(bridge.request.mock.calls.filter(([op, arg]) =>
+    op === "listCheckpoints" && arg.path.session_id === "working")).toHaveLength(1);
+});
+
 it("keeps resolving an older checkpoint when its catalog is refreshed during paging", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

@@ -9,6 +9,7 @@ reviewed: 2026-12-28
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-28 · Checkpoint freshness | The timeline showed only five of eighteen checkpoints after switching away during execution. The last viewer now releases the list. Returning requests one fresh list. Finish and recovery events refresh the owning session only. Three regression cases failed before the fix. All 79 focused tests passed afterward. |
 | 2026-12-28 · Work item details | Six [two-window runs](../../../verification/stability.md) checked 144 activations. Each fetched the selected task once. Closing the last view releases the cached detail. A mismatched objective cannot expose instructions or actions. The median expansion P95 was 61.75 ms on the 32 Hz desktop and still exceeded 60 ms. |
 | 2026-12-28 · Recovery and evidence | In the final Windows client, the saved Goal answer and the matching checkpoint showed the same single gap among 19 requirements. All 27 checkpoints remained visible. Sol had one progress update and one linked blocker. Both directions of navigation worked, all nine checkpoints remained visible and resume stayed disabled. Reopening the records added no model calls. |
 | 2026-12-27 · Dynamic endpoints | A loopback request failed with `bad port`. The HTTP preview reproducer selected a blocked port, then issued a single POST on an allowed address after the fix. Exhausting the candidates closed every socket. Browser lease checks and timeouts were unchanged. |

@@ -6,6 +6,21 @@ import { CoreApi } from "../../packages/client-core/api";
 import type { ServiceEvent } from "../../packages/client-sdk/protocol";
 afterEach(() => vi.useRealTimers());
 
+it.each(["run.finished", "recovery.required"])(
+  "refreshes only the owning checkpoint list when %s changes replay eligibility",
+  type => {
+    vi.useFakeTimers();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
+    for (const session_id of ["s1", "s2"]) api.watch("listCheckpoints", { path: { session_id } });
+    const read = vi.spyOn(api, "read").mockResolvedValue({});
+    const queue = new EventRefresh(api);
+    queue.accept(event(type, {}));
+    vi.advanceTimersByTime(250);
+    expect(read.mock.calls.map(([, opts]) => opts?.path?.session_id)).toEqual(["s1"]);
+    queue.dispose();
+  },
+);
+
 it("refreshes conversation markers for native progress preferences without reloading dispatch or history", () => {
   vi.useFakeTimers();
   const api = new CoreApi((...args) => sendServiceRequest(...args));

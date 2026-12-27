@@ -68,6 +68,7 @@ const operations: Record<string, readonly OperationId[]> = {
   ],
   "run.finished": [
     "getRun",
+    "listCheckpoints",
     "getSession",
     "listSessions",
     "listHyperAgents",
@@ -101,6 +102,7 @@ const operations: Record<string, readonly OperationId[]> = {
   "checkpoint.confirmed": ["getRun", "listCheckpoints"],
   "recovery.required": [
     "getRun",
+    "listCheckpoints",
     "listRunOperations",
     "listRunUnknownOperations",
     "getRunUnknownOperation",
