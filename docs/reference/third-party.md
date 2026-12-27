@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # Dependencies and distribution
@@ -12,11 +12,11 @@ reviewed: 2026-12-22
 | Studio, Electron and packaging | [package.json](../../package.json) · [npm lock](../../package-lock.json) |
 | Native service, CLI, supervisor, monitor, browser worker and migration utility | [Cargo workspace](../../Cargo.toml) · [Cargo.lock](../../Cargo.lock) |
 | Native runtime, isolation broker and browser SDK | [Assembly](../../tooling/packaging/prepare-sidecar.mjs) · [Runtime checks](../../tooling/packaging/native-runtime.mjs) · [Vendor files](../../resources/vendor/) |
-| Legacy offline export and compatibility fixtures | [pyproject.toml](../../pyproject.toml) · [uv.lock](../../uv.lock) · [Legacy constraints](../../requirements.lock.txt) |
+| Offline export and history verification | [Migration CLI](../../tooling/migration/native/) · [History reader](../../adapters/storage/history-rs/) · [Compatibility suite](../../tests/compatibility/) |
 
-Use the root npm and Cargo lockfiles for [Studio builds](../guides/studio-development.md). The shipped core runs without Python or dynamically installed model SDKs. Keep the locked legacy environment separately for [offline export](../guides/recovery.md) and compatibility tests. Experiments manage their own dependencies.
+Use the root npm and Cargo lockfiles for [Studio builds](../guides/studio-development.md). The same Rust workspace builds the service and [offline maintenance program](../guides/recovery.md). Provider routes and model profiles are [embedded metadata](../../resources/providers/model-profiles/README.md). No model SDK is installed at request time. Experiments use their own dependencies.
 
-The Windows [Node lock](../../resources/browser_sdk/node-runtime.json) records the version and SHA-256 digests of the executable and license. Workspace tools prefer the registered system Node. If it is absent, the assembled service grants the isolated process access only to the verified `browser_sdk/node.exe`. The SDK directory stays private. Python and npm still require separate trusted installations.
+The Windows [Node lock](../../resources/browser_sdk/node-runtime.json) records the version and SHA-256 digests of the executable and license. Workspace tools prefer the registered system Node. If it is absent, the assembled service grants the isolated process access only to the verified `browser_sdk/node.exe`. The SDK directory stays private. Other project tools, including npm, require a trusted installation.
 
 ### Update and release checks
 

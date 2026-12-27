@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # 安全地注册工具
@@ -13,3 +13,5 @@ reviewed: 2026-12-22
 4. 实际执行结果与模型建议分别记录。结果未知时，先核对原操作再决定是否重复执行。
 
 执行 `cargo test -p zeekagent-tools` 核对[工具契约](../../../core/tools/tests/)，用 `cargo test -p zeekagent-storage --test delegations` 检查[模块归属](../../../adapters/storage/native/tests/delegations/modules.rs)。开放执行前请核对[隔离边界](../../architecture/tools.zh-CN.md)。
+
+运行 `cargo test --locked -p zeekagent-delegation --test pipeline` 验证[双模块示例](../../../resources/workflows/module-pipeline.json)。示例包含两项局部检查和一项联调检查，不会写入用户资料。

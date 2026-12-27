@@ -3,381 +3,109 @@ status: current
 reviewed: 2026-12-27
 ---
 
-# CoreService 2.0 architecture for a Rust implementation
+# Inside CoreService
 
-[简体中文](core-service-rust.zh-CN.md) · [Handbook](../README.md) · [Phases A–I, acceptance and rollback](../roadmap/core-service-rust-migration.md)
+[简体中文](core-service-rust.zh-CN.md) · [Handbook](../README.md)
 
-**Studio builds the Rust service, CLI and supervisor from this workspace.** A clean Windows test without a Python service environment remains a [requirement for release](../roadmap/core-service-rust-migration.md#phase-i). This page describes the candidate and its safety requirements. See the [verification record](../verification/rust-port.md) for measured coverage, open issues and the status of live data. Read [system boundaries](system.md) and [recovery](../guides/recovery.md) before choosing a profile.
-
-| Question | Where to look |
-| --- | --- |
-| What changes and how does Studio stay compatible? | [Scope and deployment](#scope) |
-| How does a model call become resumable work? | [Runtime](#runtime) · [Harnesses and context](#harness) |
-| How do multiple providers connect and how are tool effects constrained? | [Model integration](#models) · [Permissions and isolation](#security) |
-| What happens after power loss during a write? Can an old task resume? | [Storage and recovery](#storage) · [Historical data](#history) |
-| Who can declare success? | [HyperAgent coordination](#coordination) · [Formal acceptance](#verification) |
-
-<a id="scope"></a>
-
-## Scope and deployment
-
-### Reference implementation
-
-At `7d9abb9`, `apps/server`, `core`, `harnesses` and `adapters` contain 1,616 Python files and 211,261 lines including comments and blank lines. Execution engines account for 82,096 lines and storage for 63,254. The repository also has about 178,000 lines of Python tests. Measure progress by verified behavior. Line counts describe scale only.
-
-The [HTTP contract](../../contracts/api/openapi/openapi.json) at `1.0.0-rc.188` covers 196 paths, 243 operations and 546 models. The [event contract](../../contracts/events/stored-event.schema.json) defines 42 event types. The database is `current-26`. Use these counts to detect omissions. Track changes to the supported service throughout development and verify the inventory again before cutover.
-
-### Eight design decisions
-
-| ID | Proposal | Consequence |
-| --- | --- | --- |
-| R01 | Implement CoreService in Rust | The service, CLI, supervisor, database maintenance and model transport run without Python. Authorize project toolchains separately. |
-| R02 | Own the Agent Runtime | The kernel controls transitions, scheduling, interruption and identity of external operations. |
-| R03 | Remove LangGraph and LangChain from production | Versioned execution state supports recovery. Use legacy frameworks only in an isolated offline conversion step. |
-| R04 | Own the model interface and reuse Rust protocol libraries | Libraries are replaceable. The service owns model selection, credentials, networking, continuation and accounting. |
-| R05 | Keep SQLite WAL | Order business writes and checkpoint commits together. Use an independent read-only snapshot for long history scans. |
-| R06 | Use a modular monolith with isolated processes | Agents are asynchronous tasks by default. Keep process boundaries around user code, third-party tools and browser execution. |
-| R07 | Retain React and Electron | Preserve user interactions, HTTP, SSE, IPC and client SDK contracts. Replace the bundled launch chain. |
-| R08 | Develop in isolation and switch the complete store after validation | One service owns each data directory. Prohibit dual writes, duplicated paid requests and concurrent changes to a user's project by the two implementations. |
-
-### Processes and trust boundaries
+A request to “edit this file and check the result” crosses four independently testable boundaries. Studio identifies a session. The service freezes the task and its authority. The runtime proposes one transition. A host records the result of each action before the next transition can use it.
 
 ~~~mermaid
 flowchart TB
-  UI[Studio renderer] --> Bridge[Restricted preload bridge]
-  Bridge --> Host[Electron host]
-  Host -->|Launch and supervise| Sup[zeekagent-supervisor.exe]
-  Sup --> Service[zeekagent-server.exe]
-  Host <-->|Loopback HTTP and SSE| Service
-  CLI[Rust CLI] -->|Online requests| Service
-  subgraph Modules[CoreService internals]
-    App[Application services and sessions] --> Coord[HyperAgent]
-    App --> Queue[Scheduler]
-    Coord --> Queue
-    Queue --> Runtime[Kernel and harness]
-    Runtime --> Context[Context and memory]
-    Runtime --> Models[Model interface]
-    Runtime --> Checks[Formal acceptance]
-    Runtime --> Tools[Tools and authorization]
-    Checks -->|Request checks| Tools
-    Runtime --> Store[Transactions and recovery]
-    Store --> Events[Committed events]
-  end
-  Service --> App
-  Events --> Service
-  Store --> Data[(SQLite and artifacts)]
-  Models --> Net[Managed model transport]
-  Tools --> Workers[Isolated executors and MCP]
-  Tools <-->|Paired protocol| Browser[Electron browser host]
-  Maintenance[Offline maintenance CLI] -.->|After shutdown and exclusive access| Data
+  R[Studio renderer] <-->|typed IPC| H[Electron host]
+  CLI[Local CLI] --> A
+  H <-->|HTTP and SSE| A[Native API]
+  A --> S[Application and worker queues]
+  S <--> J[(SQLite journal and file references)]
+  S --> T[Task host]
+  T <--> C[Execution cursor]
+  T --> P[Harness and context]
+  T --> M[Model adapter]
+  T --> B[Authorized tool or browser]
+  T --> V[Verification when selected]
+  M --> E[Model receipt]
+  B --> E
+  V --> E
+  E --> J
+  J -. committed events .-> A
 ~~~
 
-- **Desktop.** Retain the sandbox and restricted IPC. The host locates the supervisor under trusted application resources. A one-time handshake verifies the process, version and readiness. Models, project settings and service responses cannot select the launcher. Development, installed and temporary profiles stay separate.
-- **Service.** Bind locally over loopback. Check Host, Origin, request size, resource scope and versions. Health and recovery progress are available during startup. Dispatch begins only after reconciliation. Closing Studio must leave a separately started external service running.
-- **Execution environments.** The supervisor and executors manage process trees. Python, Node.js, external MCP and other project tools use dedicated environments on demand. A missing interpreter blocks only work that requires it. Locate browser resources independently of `core-runtime/Lib/site-packages`.
-- **Shutdown.** Stop dispatch, settle commits already in progress, reconcile workers and release eligible leases and the directory lock. The supervisor may reap only processes it owns. A client disconnect alone does not cancel a run.
+## Process ownership
 
-### Repository and dependency direction
-
-The root [Cargo workspace](../../Cargo.toml) declares 30 crates. Where the same directory also holds the legacy reference, look under `native/` for the current crate. The [migration CLI](../../tooling/migration/native/Cargo.toml) runs offline and separately from the server.
-
-| Location | Responsibility |
-| --- | --- |
-| `apps/{server,cli,supervisor}` | Entry points, lifecycle, dependency assembly and platform startup. |
-| `apps/{studio,desktop}`, `packages/` | Existing UI, host, client state, generated SDK, bridge and design system. |
-| `core/{domain,kernel}` | Domain identity, invariants, pure transitions and effect boundaries. |
-| `core/{runtime,scheduler,delegation,coordination}` | Agent lifecycle, capacity, delegation and work order dependencies. |
-| `core/{context,memory,models,tools,workflows}` | Model input, durable memory, invocation semantics, tool descriptions and workflow versions. |
-| `core/{security,verification}` | Authorization, evidence checks and acceptance decisions. |
-| `harnesses/{minimal,standard}` | Which capabilities to present and how to organize execution. |
-| `adapters/{api,storage,models,diagnostics,processes,sandbox,containers,browser,network,credentials,mcp}` | HTTP, SQLite, artifacts, migrations, diagnostics, protocols and controlled system calls. |
-| `contracts/`, `resources/` | Retain public contracts, tools, skills, provider records and prompts. Version storage formats independently. |
-| `tests/`, `evals/`, `tooling/`, `docs/` | Behavioral comparisons, fault injection, load testing, release tooling and bilingual documentation. |
-
-Applications compose policy and adapters. The domain has no Tokio, HTTP, SQLite or provider SDK dependency. The storage adapter owns database operations and exposes typed transactions. The [legacy SQL inventory](../../storage-adapters.json) remains a reference for comparing old behavior. Run `npm run ci:architecture` when changing crate dependencies.
-
-[Cargo.lock](../../Cargo.lock) pins the build. Tokio and Axum host the local API. reqwest handles controlled HTTP transport, Serde maps payloads, rusqlite uses bundled SQLite with backup support and clap parses CLI arguments.
-
-<a id="runtime"></a>
-
-## Runtime
-
-### Ownership and lifetime
-
-| Identity | Lifetime and invariant |
-| --- | --- |
-| `Session`, `Turn` | A session holds many turns. Repeating an accepted request returns the same turn. Quoting a message grants no read access. |
-| `Objective`, `WorkItem` | A coordination session may have several independent objectives. Each owns its requirements and work orders. An order binds to an objective revision and workspace. |
-| `Development`, `Run` | A development can span runs. A run generation distinguishes live execution from superseded work. |
-| `Invocation`, `Attempt` | An invocation identifies a developer or reviewer. An attempt identifies an individual call. Retrying model transport cannot create another objective or order. |
-| `Operation` | A run or background job owns each external effect. A run also binds its generation. Reconnection grants no new authorization. |
-| `Checkpoint`, `Snapshot` | A checkpoint identifies where to continue. A snapshot identifies immutable review inputs. Version them separately. |
-| `Evidence`, `Acceptance` | Evidence records observations. Acceptance evaluates requirements against the policy and applicable inputs, retaining earlier verdicts. |
-
-### How a transition works
-
-Given confirmed state and one input event, the kernel computes the next state, domain events and requested effects. Record time, generated identities and external observations as explicit inputs. Identical state and inputs should produce identical decisions. Offline replay compares decisions and requested effects without executing commands or calling models.
-
-~~~mermaid
-flowchart TD
-  A[Claim and check generation] --> B[Handle controls and new input]
-  B --> C[Project context and allowed tools]
-  C --> D[Request model]
-  D --> E{What arrived?}
-  E -->|Tool call| F[Resolve target and evaluate policy]
-  F -->|Ask| G[Persist wait state]
-  G -->|Recheck after reply| B
-  F -->|Deny| B
-  F -->|Allow| H[Register operation and recheck before execution]
-  H -->|Known outcome| J[Commit receipt and progress]
-  J --> B
-  H -->|Unknown outcome| K[Reconcile effects]
-  E -->|Proposed answer| L[Settle child tasks and effects]
-  L --> M{Verify under policy}
-  M -->|Missing citations and a check remains| N[One targeted read-only check]
-  N -->|New information| M
-  N -->|No new information| P
-  M -->|Confirmed defect with repairs left| B
-  M -->|Passed, failed, unnecessary or still blocked| P[Record answer and acceptance separately]
-  E -->|Incomplete or interrupted| K
-  K -->|Reconciled outcome| J
-  K -->|Unresolved| Q[Preserve recovery point and protected resources]
-~~~
-
-1. Reserve capacity. Check status, revision, generation and lease in a short transaction. A losing claimant starts no external work.
-2. Read current control requests. Resolve follow-up, pause, cancellation or continuation. Freeze ordinary defaults at admission. Apply tightened permissions at every subsequent execution boundary.
-3. Commit the intended operation and state change atomically. Interact with models, tools and people outside transactions. Commit the validated receipt, state and events after the effect. Late results from superseded generations may help reconciliation but cannot overwrite current state.
-4. Save recovery positions at model return, tool settlement, waits, review and delivery boundaries. Settle child tasks before publishing an answer. Track execution success separately from formal acceptance.
-
-The [run state](../../core/runtime/src/state.rs) governs legal transitions. The six phases `context`, `intent`, `execute`, `verify`, `fix` and `response` describe progress.
-
-| Run state | Control rule |
-| --- | --- |
-| `queued`, `running` | Queue, claim, execute. Only the live lease owner may commit progress. |
-| `waiting_approval`, `waiting_input`, `paused` | Persist the wait condition and completed operations. Recheck input and access on resume. |
-| `cancelling`, `cancelled` | Stop dispatch and await process and transaction settlement. Reconcile uncertainty before confirming cancellation. |
-| `recovery_required` | Retain unknown outcomes, related resources and the review entry point. Do not declare completion. |
-| `succeeded`, `failed` | This run has ended. Delivery can still fail review or lack required evidence. |
-
-### Scheduling and concurrency
-
-Track run, model, browser, process, review and maintenance capacity separately from workspace write leases. Return idle execution slots during approval, input and child waits. A waiting parent must release the last slot its child needs. Release exclusive write leases only after ruling out active effects, unknown outcomes and protected dependencies.
-
-Prioritize cancellation, revocation and recovery, then foreground input, approvals, ordinary execution and maintenance. Raise priority as work ages and share capacity fairly across workspaces. Bound queues and apply backpressure without losing accepted work. In-memory notifications wake workers. Durable records rebuild their queues. Measure queue delay, claims, lock holds, model waits and execution separately.
-
-<a id="harness"></a>
-
-## Harnesses and context
-
-HyperAgent coordinates in Standard mode. Each workspace freezes a [harness policy](../../contracts/runtime/harness.schema.json) and [execution limits](../../contracts/runtime/execution-limit.schema.json) at admission. Tools are filtered after authorization. Choosing Goal for a new task selects Standard before its tools are bound.
-
-| Workspace mode | Ordinary acceptance | Goal acceptance |
+| Program | Responsibility | Entry |
 | --- | --- | --- |
-| Minimal `sim` v3 | One workspace agent develops, tests, fixes and replies directly. It has no formal review step. | New Goal tasks use Standard. Existing Sim tasks keep their original policy. |
-| Standard | Planning, specialist delegation, parallel development and workflows are available. | Recheck objective revisions, retaining independent judgments and focused repairs. |
+| Studio | Owns the desktop windows, typed bridge, local service lifetime and browser views | [Desktop](../../apps/desktop/) |
+| `zeekagent-supervisor` | Supervises the bundled launch and ties shutdown to the owner | [Supervisor](../../apps/supervisor/) |
+| `zeekagent-server` | Composes the HTTP listener, storage, worker pools, run host and browser pairing | [Server entry](../../apps/server/src/main.rs) |
+| `zeekagent` | Queries the local service and exposes explicit local maintenance commands | [CLI](../../apps/cli/) |
+| `zeekagent-migrate` | Operates on stopped profiles, transfer packages, backups and reviewed cutovers | [Maintenance](../../tooling/migration/native/) |
 
-The developer starts with permitted entries among `read`, `write`, `edit`, `run` and `search_tools`. The last entry discovers optional tools, including `manage_context`, `ask_user`, `report_to_coordinator`, browser actions and MCP. The service excludes child agents and `submit_verification` from new Sim tasks, rejects a second developer in the same generation and rebinds the policy from trusted configuration on recovery. A protected joint handoff enters Standard at dispatch.
+In a bundled launch the owner selects loopback and an ephemeral port. It checks the readiness record against the launch identity. Browser pairing material travels through a private input channel. Shutdown and owner loss close admission. A standalone development process has an explicit lifetime and [profile selection rules](../guides/core-service.md). A profile has one writer owner. Studio startup never migrates data.
 
-### Model control of the working set
+## One user message
 
-| Material | Who can change it | Persistence boundary |
+1. The [renderer](../../apps/studio/) renders the pending message. The preload exposes the [bridge](../../contracts/ipc/). The trusted host validates the operation and sends its typed request. Repeated writes use the original idempotency key. An edit with a new meaning requires a new key.
+2. The [API adapter](../../adapters/api/native/src/) checks the route, request size, loopback authority and browser origin. State-dependent commands carry version or generation preconditions. The service records a turn, run and scheduled work. A successful queue response means admission, not completion.
+3. The [scheduler](../../core/scheduler/) tracks capacity and wakeups. [Workers](../../apps/server/src/workers.rs) claim ready work with a lease. Model calls, file snapshots and subprocesses run outside the database write transaction. The host checks the owner again when publishing a result.
+4. The [cursor](../../core/runtime/src/state.rs) chooses between `Model`, `Tools`, `AwaitAnswer`, `Review` and `Complete`. The [run host](../../apps/server/src/runtime/) supplies observations and performs I/O. Restoring the cursor requires the matching run, generation and actor.
+5. The journal saves action results, checkpoints and user-visible events. The client reads the committed projection and follows updates. After a disconnect, [event positions](../reference/api/api-events.md) allow replay. A stale cursor calls for a fresh snapshot.
+
+## Who makes each decision?
+
+| Question | Owner | Rule |
 | --- | --- | --- |
-| System rules, original request, current requirements and unresolved constraints | Runtime and authorized user instructions | Keep versions. The model cannot release active hard constraints. |
-| Working material, recent messages and result summaries | The model may inspect, pin, summarize, release and recall | Change future inputs. Preserve original text, receipts, approvals and checkpoints separately. |
-| Older messages and large artifacts | Scoped references | Recheck access, version, ownership and digest on recall. Stale references cannot authorize edits. |
-| Long-term memory | Memory service and user settings | Preserve session isolation and explicit sharing boundaries. Clearing context retains memory. |
+| What should happen next? | [Runtime](../../core/runtime/) and [task strategy](../../harnesses/) | The strategy limits the choices the model can see. |
+| What information may this call see? | [Context](../../core/context/native/) and [storage projection](../../adapters/storage/native/src/context/) | Rebuild a working view from authorized sources. Edits to the view leave stored history intact. |
+| May an action execute? | [Policy](../../core/security/native/), [tool contracts](../../core/tools/) and the host | Resolve scope, input version, effective permission, approval and isolation against current state. |
+| What must be verified? | [Verification](../../core/verification/native/) and [review host](../../apps/server/src/review.rs) | Bind original requirements to the current files, authorized reads and actual executions. |
+| Who owns a delegated result? | [Delegation](../../core/delegation/native/) and [coordination](../../core/coordination/native/) | Keep the source instruction, recipient, scope and result revision together. |
 
-`manage_context` supports `inspect`, `pin`, `summarize`, `release` and `recall`. Preserve [context generations and override rules](../guides/context.md). Near the actual model window, shorten retrievable results first and leave room for valid output. If required instructions still do not fit, explain the limitation and retain acceptance conditions.
+### Task modes
 
-Keep a stable prefix of system instructions, tool definitions, project constraints, history and settled tool batches where possible. Place new messages and transient information later. Apply cache policy only to the outgoing copy. Compare provider usage for development, coordination and review separately. Omit per-task token budgets, scheduled summaries, model calls for periodic progress and score-based mode changes.
+**Sim** gives one workspace agent control over investigation, testing, repair and delivery. It can manage its working context. Its answer records what the agent did. The host still settles pending effects. A new Sim task records `not_required` for formal verification.
 
-<a id="models"></a>
+**Standard** supports bounded delegation and policy-selected verification. **Goal** selects Standard and preserves its independent review requirements. A review uses a frozen input set and a separate read-only authority. Receipt collection, missing checks and product repairs have different outcomes. See [verification](verification.md) for the decision rules.
 
-## Model integration
+**HyperAgent** has its own conversation and goals. A dialogue turn can answer, clarify or delegate. An accepted plan binds source passages to workspaces before execution. Each work item has its own workspace session. Reports retain the source identity and result revision. An ordinary summary and a formally accepted result are distinct. [Coordination guide](../guides/hyperagent.md).
 
-### Separate provider, protocol and model
-
-The [registry](../../resources/providers/provider_integrations.json) contains 83 integration entries and 18 protocol labels at baseline. The [bundle](../../resources/providers/bundled-provider-sdks.json) lists 15 integrations. Of the 66 entries declaring `openai_chat`, 57 currently use a native SDK. A shared protocol label suggests a candidate adapter. Authentication, tools, errors and usage require independent checks.
-
-~~~mermaid
-flowchart LR
-  Agent[Agent Runtime] --> Binding[Selected provider and model binding]
-  Binding --> Caps[Resolve model and endpoint capabilities]
-  Caps --> Adapter[Select bound protocol adapter]
-  Adapter --> Transport[Managed networking and credentials]
-  Transport --> Provider[User-selected endpoint]
-  Provider --> Stream[Parse deltas and finish reasons]
-  Stream --> Agent
-~~~
-
-| Route | Design and boundary |
-| --- | --- |
-| OpenAI Responses | The [Responses decoder](../../adapters/models/native/src/responses/mod.rs) distinguishes completion and truncation. The adapter handles field omission, tool IDs, continuation and cache options. |
-| Common protocols | [Protocol adapters](../../adapters/models/native/src/lib.rs) share a controlled HTTP client. The [compatibility matrix](../../adapters/models/native/compatibility.csv) records supported routes and limitations. |
-| Configurable endpoints | Declare protocol, address, authentication, capabilities and parameter differences for verified compatible endpoints. A user-selected gateway is an explicit endpoint. |
-| Specialized integration | Dedicated Rust adapters handle Azure deployments and identities, Vertex, Bedrock, asynchronous jobs and other distinct semantics. Missing parity blocks cutover. |
-
-Requests carry a frozen binding revision, message blocks, tool definitions, output constraints, cancellation handle and request identity. Adapters translate the protocol. The transport resolves credential references and verifies endpoints, proxies, redirects and response bounds. Track streaming, parallel tools, multimodal and structured output, reasoning, caching, embeddings, context window and output maximum. Keep discovered, declared and verified capabilities separate. Omit parameters that depend on unknown capabilities. Block with a specific reason if a required capability is unavailable.
-
-### Streaming contract
-
-| Normalized event | Runtime action |
-| --- | --- |
-| `ResponseStarted`, `TextDelta`, `ReasoningSummaryDelta` | Show only public content supplied by the provider, in invocation order. Never synthesize an absent reasoning summary. |
-| `ToolCallStarted`, `ToolArgumentsDelta`, `ToolCallCompleted` | Assemble concurrent arguments by call ID. Admit execution only after completion and validation. Never run truncated arguments. |
-| `Usage` | Track input, output, cache reads and writes, reasoning, total and cost. Preserve provider accounting and source. Distinguish estimated and unavailable figures. |
-| `Completed`, `Incomplete`, `Failed` | Preserve termination reason, request ID and recoverability. Duplicate terminal events cannot count usage or dispatch tools twice. |
-
-Scope opaque continuation data to its session and endpoint. Keep it out of Studio, ordinary logs and other models. Encode `false`, `null` and omission distinctly. Never silently insert `strict`, lower output limits or switch models or providers. When delivery to the model is uncertain, reconcile provider request status and available receipts first. Retry only when safe. A local commit failure must never trigger another model request by itself.
-
-Test discovery, chat, streaming chunks, tool round trips, embeddings, multimodal input, authentication, cancellation, rate limits, disconnection, usage, caching and configuration migration for each applicable entry. Use synthetic or redacted fixtures for repeated whitespace, truncation, injected parameters and cache regressions. Preserve [model routing](../guides/providers-and-models.md) and workspace overrides. Keep keys, full prompts and unrestricted responses out of test records.
-
-<a id="security"></a>
-
-## Permissions and isolation
-
-### Authorizing one tool call
-
-1. **Proposal.** A model can issue only a `ProposedAction`. A trusted adapter determines the tool, real paths, arguments, network destination, input and output scope and expected effects. A model's assertion of read-only behavior is insufficient.
-2. **Effective permission.** Retain `workspace_readonly`, `workspace_full` and `full`. Apply user, workspace, session, order, child, run, tool and isolation limits. Distinguish hard denial, user confirmation and automatic admission. One-time approval cannot exceed a hard ceiling.
-3. **Binding and recheck.** Bind grants to the normalized action, target identity, workspace, generation, permission revision, lease and applicable lifetime. Recheck edited arguments. Only the policy module can construct an `AuthorizedAction`. The executor rechecks immediately before the effect. Revocation, path changes and expiry invalidate that grant.
-4. **Execution and settlement.** Use the chosen backend and record an `ExecutionReceipt`. Tool visibility, permission and system isolation are separate checks. If the required backend is unavailable, refuse the action. Never silently fall back to a more privileged host.
-
-| Boundary | Required controls |
-| --- | --- |
-| Files and Git | Handle case, relative paths, symlinks, junctions, target replacement and the distinction between unlinking and deleting a target. Recheck handle identity, file version and expected digest for sensitive writes. Preserve the explicit instruction requirement for Git mutations. |
-| Processes and containers | Obtain process-tree control before execution. Limit environment, inherited handles, working directory, inputs, outputs and network. Validate immutable inputs in private scratch space. Authorize containers and trusted host commands separately. |
-| Browser | Verify host pairing, run owner, navigation, uploads, downloads, mounted services and isolated profile. Preserve accessible names, dynamic options, native touch, viewport and assertion receipts. |
-| MCP and networking | The [protocol adapter](../../adapters/mcp/native/src/protocol.rs) separates connection, invocation and requests for additional input. Check local commands, destinations and credential scope again before sending. Reconcile an interrupted request before it can run again. |
-| Workspace handoffs | Bind to exact files, versions, recipient and purpose. Stop new reads after withdrawal and recheck downstream evidence. A reference or path string confers no read rights. |
-
-Keep Windows [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) for process-tree control, and retain ownership, creation time and exit evidence for short-lived processes. Cancelling a Tokio handle cannot reliably stop work that has already entered a blocking task, as described in [Tokio's cancellation guidance](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html). Stop dispatch, request cancellation, check the process tree, settle writes and receipts, then release eligible resources. Retain `recovery_required` when an outcome is uncertain.
-
-<a id="storage"></a>
-
-## Storage and recovery
-
-### Write order and events
-
-[SQLite transactions](https://www.sqlite.org/lang_transaction.html) allow one active writer at a time. A dedicated thread drains a bounded write queue. A separate pool serves reads and read-only connections serve checkpoint history. State tables record current facts, committed events support synchronization and audits, and checkpoints identify where to resume. Connect these records through a common commit boundary or explicit, verifiable version references.
-
-| Write | Safe optimization | Preserve |
-| --- | --- | --- |
-| Text deltas, heartbeats and progress | Coalesce adjacent unacknowledged fragments or redundant updates within an attempt. | Order, acknowledgement position, cancellation boundaries, final messages and usage. |
-| Model registration, context observations and phase changes | Combine redundant reads and related writes in one logical transaction. | Call identity, input revision, ownership and atomicity. |
-| Checkpoints and large artifacts | Chunk, compress and deduplicate outside the transaction. Verify staged artifacts before committing references. | Complete logical snapshots, parent relationships, pending writes, reference counts, rollback and recovery checks. |
-| Approvals, leases, external operations, verification and terminal states | Commit at their own legal boundaries. Revalidate versions before committing. | Keep authorization and effect boundaries intact. Receipts must agree with state. |
-
-Never hold a transaction while waiting for a model, network, user, directory scan or bulk compression. Retry a busy write only when it demonstrably never began. Reconcile interrupted commits first. Release WAL snapshots when closing cursors. Long lists must not occupy a write connection. Bound file and message buffers and apply backpressure. Remove orphaned artifacts only after ruling out leases, references and recovery dependencies.
-
-Preserve HTTP routes, status codes, errors, ETags, `If-Match`, `Idempotency-Key` and pagination. Identical content under the same key returns the original result. Reject a different payload under that key. SSE publishes committed events only and tolerates duplicate delivery. Preserve [subscription scope and snapshot reconnection](../reference/api/api-events.md). Resume with an opaque `Last-Event-ID`. A 410 for an expired cursor points to a new snapshot. Invalidate old cursors when the database generation changes. Keep message references, forks, per-turn changes and navigation in both directions between checkpoints and diffs.
-
-### Crashes during external operations
+## Persistence and recovery
 
 ~~~mermaid
 sequenceDiagram
-  participant R as Runtime
-  participant D as Authoritative store
-  participant X as Controlled executor
-  R->>D: Commit operation identity, input digest and scope
-  D-->>R: Registered
-  R->>X: Request execution with current generation and lease
-  X->>X: Recheck target and perform effect
-  X-->>R: Verifiable result
-  R->>D: Commit receipt, state and event atomically
-  D-->>R: Confirm commit position
-  Note over R,X: Reconcile interruptions using the original operation identity
+  participant H as Host
+  participant J as Journal
+  participant X as External action
+  H->>J: Authorize and record intent
+  J-->>H: Operation identity and current owner
+  H->>X: Execute once
+  alt Confirmed outcome
+    X-->>H: Observed result
+    H->>J: Verify ownership and settle
+    J-->>H: Committed progress
+  else Outcome unresolved
+    H->>J: Preserve the pending operation
+    J-->>H: Reconciliation required
+  end
 ~~~
 
-| Original state | Action on restart |
-| --- | --- |
-| `not_started` | Reschedule after proving the operation never reached the executor. |
-| `running` | Find the original process, request identity, receipts and resource ownership. Move to `unknown` if unresolved. |
-| `succeeded` | Use the confirmed result. Do not repeat the operation. Assess its eligibility as current evidence separately. |
-| `failed` | Record actual effects and apply the remaining retry policy. Failure does not guarantee unchanged external state. |
-| `unknown` | Preserve the operation, affected resources and reconciliation path. Wait for human review if the outcome cannot be established. |
+The [bounded writer](../../adapters/storage/native/src/writer.rs) separates time queued, lock acquisition and transaction duration. Control requests have a distinct queue. Read-side projections use separate connections. SQLite WAL permits readers to see a consistent committed state. No request timeout alone proves that an effect was rolled back.
 
-**Example.** Power fails after a file replacement and before receipt commit. Check the original operation, working copy, file version, expected before and after digests and trusted execution record. Reconstruct a receipt only when the effect can be attributed to this write. Matching bytes alone cannot identify the writer. If unresolved, block another overwrite and protect the relevant write lease. Apply the same principle to billable model calls, external MCP actions and processes.
+A [checkpoint](../../adapters/storage/native/src/execution/checkpoints.rs) belongs to a session, run, generation and configuration. **Continue** re-enters eligible work after validating its current boundary. **Replay** requires a terminal source, an idle session and a matching [impact preview](../../adapters/storage/native/src/execution/replay/preview.rs). It starts a new execution against current files. Previous approvals and successful reviews do not authorize new effects. A fork has its own conversation boundary. See [review and recovery](../guides/review.md).
 
-On startup acquire exclusive directory ownership, check versions and interrupted maintenance, restore lease and task relationships, reconcile in-flight effects, inspect working copies and checkpoints, then rebuild the runnable queue. Keep paused tasks paused. Independently check database and run generations, permission revisions, lease tokens, child execution generations, input revisions and delivery versions.
+### Older profiles
 
-<a id="history"></a>
+The [history reader](../../adapters/storage/history-rs/) handles the supported historical layouts offline. Export an offline copy, import into a separate directory, inspect the review digest and compare sessions, checkpoints, settings and credential availability. Keep the original profile and its matching executable until the new binding and rollback have been checked. [Recovery commands](../guides/recovery.md).
 
-## Historical data and checkpoints
+## Model and tool boundary
 
-### New format
+[Model types](../../core/models/) describe role, content, tool calls, completion and usage. The [provider adapter](../../adapters/models/native/) chooses the wire protocol, checks capabilities and binds an approved route and credential revision. A discovered model, saved configuration and admitted request are three different states. [Provider settings](../guides/providers-and-models.md) explain the selection order.
 
-Version the database, run state, checkpoints, events, evidence and model messages independently. Specify serialized fields and compatibility rules in contracts. Avoid dependencies on Rust memory layout, enum ordinals or SDK objects. Retain identity relationships from the [checkpoint reference](../../contracts/runtime/checkpoint.schema.json).
+A write is checked against its intended path and revision. Commands use the approved executable and frozen inputs. Browser actions use a paired [browser host](../../adapters/browser/native/) and isolated storage. An MCP tool goes through [its own transport](../../adapters/mcp/native/) and the same action boundaries. None of these outputs can change the authority for a later call.
 
-| Checkpoint contents | Checks before continuation |
-| --- | --- |
-| Format and runtime versions, thread, namespace, checkpoint and parent | Interpretable versions, intact chain and references owned by the target session. |
-| Run identity, generation, configuration digest, phase and next step | Same accepted instructions and applicable policy. |
-| Context and message references, pending input, children, approvals and operations | No lost work or repeated confirmed actions. Recheck live permissions. |
-| Working copy, file snapshots, review state, evidence references and commit position | Matching inputs, preserved invalidation reasons and consistent cursors and records. |
+## Change one layer
 
-Store large content by digest. Separate logical snapshots from physical storage and keep every protected recovery point fully reconstructible. Test field order, numbers, Unicode, times and nulls in legacy canonical JSON as well as compressed chunks, digests and pending writes. Mark new encodings explicitly. Never present a recomputed digest as an original receipt.
+- To replace a view, retain the typed bridge, event offsets and operation semantics. Run the affected client tests with the real host.
+- To change an execution strategy, keep serialization compatibility and test interruption between model, tool, commit and resume. Verify that the same completed effect cannot run twice.
+- To add a provider, exercise request encoding, streaming, tool results, cancellation and refusal on loopback before a live test.
+- To change a storage layout, use the [offline process](../guides/recovery.md). Verify both the forward route and rollback against independent profiles.
 
-### Exporting and importing legacy data
-
-The existing store checks the LangGraph version. [Legacy checkpoints](../../adapters/storage/internal/persistence/checkpoint_io.py) contain [framework-serialized state and pending writes](https://reference.langchain.com/python/langgraph/checkpoints). Reading SQLite rows alone cannot establish resumability.
-
-~~~mermaid
-flowchart LR
-  A[Stop service and verify a consistent backup] --> B[Isolated exporter matching the legacy version]
-  B --> C[Versioned bundle and manifest]
-  C --> D[Import into a separate Rust profile]
-  D --> E[Compare records and exercise recovery]
-  E -->|Pass| F[Await fresh snapshot checks and cutover in phase I]
-  E -->|Fail| G[Quarantine candidate and retain source]
-~~~
-
-Run the exporter in isolation with an allowlist of known types and no network, models, plugins or task execution. Report unknown or unsafe records individually. Preserve source IDs, versions, field semantics, relationships, content digests and provenance in the bundle. Carry credential references without plaintext secrets. The importer checks paths, sizes, versions, digests, foreign keys and repeat imports. Journal progress for safe interruption and continuation.
-
-| Data | Success criteria |
-| --- | --- |
-| Workspaces, configuration, models, credentials and long-term memory | Paths, aliases, scopes, inheritance, overrides and explicit nulls remain intact. Secure references resolve or have a confirmed replacement binding. |
-| Sessions, messages, quotes, forks, attachments and diffs | Identities, versions, parent relationships, digests and original navigation work. |
-| Goals, orders, verification, reports and deliveries | Preserve decisions, observations, scope, independent reviewers, versions and withdrawals. Import cannot improve a verdict. |
-| Completed checkpoints | Compare each previously available inspection, preview, restore or branching operation. |
-| Paused, approval-pending, input-pending and resumable work | Restore equivalent control points and pending relationships. Verify the next legal step and the operations that must not repeat. |
-| Unknown effects, stale evidence and old backups | Unresolved states remain unresolved, invalidation reasons are visible and backups have a verified restoration path. |
-
-Block cutover if any previously valid recovery path lacks an equivalent conversion. During migration the old service retains authority over the source. Keep legacy conversion tools and compatibility material separately. The production Rust package contains neither the old service nor a Python fallback runtime. See [phase H](../roadmap/core-service-rust-migration.md#phase-h) and [phase I](../roadmap/core-service-rust-migration.md#phase-i) for the cutover boundaries.
-
-<a id="coordination"></a>
-
-## HyperAgent coordination
-
-Retain [existing conversation rules](../guides/hyperagent.md). Chat does not dispatch work. Explicit follow-ups append to the original goal even after delivery. Ambiguity triggers only a clarification. An explicit new task creates one goal. New permission and Goal settings apply only to new work. Follow-ups inherit their original scope and subsequent restrictions. Private context stays separate across sessions.
-
-Before dispatch, associate substantive requirements in the original request with owners and participants. Keep compound conditions together. Punctuation and conjunctions cannot become requirements. Workspaces use their own frozen model and execution settings. HyperAgent owns the combined conclusion and must not dispatch another order solely for aggregation.
-
-**Example across workspaces.** Data publishes version 1, Service consumes it to build an API, and Web saves and reopens a record through that API. Bind each delivery to the source workspace, order, run, version, digest, allowed recipient and actual consumption receipt. When Data publishes version 2, invalidate dependent Service and Web evidence along the consumption chain. Independent documentation checks remain valid. Offering an unread file cannot satisfy joint verification. Revocation stops further reads and preserves history and invalidation reasons.
-
-Derive milestones and blockers from committed events, trusted tool outcomes or existing workspace replies. Deduplicate by goal revision, order, run generation and phase. Deliver directly in chat with source links and no extra model call for progress. Ordinary delegations can summarize finished, failed and unfinished work first. Explicit verification requests, Goal, handoffs and recovery checks retain separate decisions. Respect visibility rules for links and restricted explanations after archival.
-
-HyperAgent derives updates from existing results without another model request. For Sim, it stores a reference to the original reply, checks the session, workspace, generation, revision and digest before displaying a short excerpt, and hides references after archival. A completed execution can have no formal delivery. It cannot satisfy a verified dependency, produce an acceptance receipt or count as an independent review.
-
-<a id="verification"></a>
-
-## Formal verification
-
-The following rules apply to Standard, protected handoffs and previously frozen formal runs. Retain original wording, ownership, criteria, required observations and independence in the [verification report contract](../../contracts/schemas/verification-report.schema.json). Trace each verdict through **request → criterion → assertion → receipt → input snapshot and environment**. The model submits a judgment. The service validates evidence identity and applicability. Store original requirements, facts and successive decisions separately.
-
-| Scenario | Required or excluded evidence |
-| --- | --- |
-| Read-only audit | Check explicit requirements even when intent classification says verification is unnecessary. Validate actual source reads, line numbers and reader identity. Listings, failed reads and paraphrases do not count. |
-| CLI and data | Require named tests, reachable assertions, real entry points, native launch records and matching snapshots. One launch cannot prove a restart. Distinguish success, business rejection and transient faults on retry. Check the original state after failure. |
-| Browser | Match actual actions to assertions. Check options by accessible name and compare the effective viewport with content width. Record narrow layout, touch, refresh, corrupt saves and writes after recovery separately. Screenshots cannot replace behavior. An emulated viewport cannot prove physical device support. |
-| Evidence reuse | Original and current permissions, owner, command, closed inputs, environment and policy must still match. Count repeated assertions once. Recheck only missing or invalid observations. Preserve independent review requirements. |
-| Benchmarks and handoffs | Preserve [benchmark reuse conditions](verification.md). Reference the original process. Even when only the timeout changes, check both limits and the original digest. Never ignore a newer failure. Require consumption of the exact handoff version. |
-
-Keep passed, failed, blocked and invalidated results distinct. Use static analysis only for suggestions and diagnosis. A new version, wrong owner, missing source or duplicate evidence cannot confer a pass.
-
-- **Missing references only.** Prefer scoped read-only citation repair. When a report reaches 64 items, carry missing original IDs separately. Preserve observed defects. Citation repair does not consume a writable repair attempt.
-- **Missing execution or actual defects.** Request the necessary controlled check or use a remaining repair attempt. Avoid identical blocked reviews when inputs and valid observations have not changed. Keep existing handling of transient infrastructure failures.
-- **Standard with ordinary verification.** After two independent reviews in the same development task and run generation, apply the [closing conditions](verification.md) to assess whether the main task may close. Allow at most one read-only closing review only for isolated automatic verification when independent judgment remains necessary and ownership and policy match. Account for its model usage separately. Return gaps and a recovery point if proof is unavailable.
-- **Goal mode.** Track all active requirements, independence and invalidation across rounds. Normal closing logic cannot replace mandatory independent review. The final answer, formal verdict and Markdown export refer to the same decision version.
-
-[Implementation sequence, quantitative baselines and cutover criteria](../roadmap/core-service-rust-migration.md)
+[Repository map](../overview/project-structure.md) · [Interface and behavior checks](../verification/rust-port.md) · [Release checklist](../roadmap/core-service-rust-migration.md)

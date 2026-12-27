@@ -16,7 +16,7 @@
 
 在仓库根目录构建。请先准备 Node.js 22.12+、npm、MSVC x64 版 Rust、C++ 生成工具和 Windows SDK。初始化会安装锁定版本的客户端依赖，首次构建服务时还会下载锁定版本的 Rust 依赖。
 
-**已有旧版数据时**，请另开 PowerShell，在启动 Studio **之前**设置以下变量，使用独立空目录试用 Rust 候选服务。关闭该终端后变量即失效。完成[离线迁移与恢复核对](docs/guides/studio-development.zh-CN.md)前，请同时保留日常数据和与其匹配的原运行时。
+**已有旧版数据时**，请另开 PowerShell，在启动 Studio **之前**设置以下变量，使用独立目录启动随包的 Rust 服务。关闭该终端后变量即失效。完成[离线迁移与恢复核对](docs/guides/studio-development.zh-CN.md)前，请同时保留日常数据和与其匹配的原运行时。
 
 ~~~powershell
 $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
@@ -47,6 +47,12 @@ npm run desktop:dev
 | 复用固定的研发步骤 | 配置[工作流、智能体和技能](docs/guides/automation.zh-CN.md) |
 
 ![左右对照快捷键与存档处理的代码变更](docs/assets/diff.png)
+
+## 一条消息怎样执行
+
+Electron 宿主连接本机的 Rust 服务。每项任务都保留执行记录，工具运行前核对权限和隔离输入。可以从检查点继续符合条件的任务，也可以先预览再重放。跨工作区时，HyperAgent 把用户的委托与各工作区会话关联起来。
+
+[查看详细架构](docs/architecture/core-service-rust.zh-CN.md) · [对比任务模式](docs/verification/results.zh-CN.md) · [了解恢复行为](docs/guides/review.zh-CN.md)
 
 ## 在根目录开发
 

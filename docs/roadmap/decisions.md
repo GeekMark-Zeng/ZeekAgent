@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-27
 ---
 
 # Scope decisions
@@ -19,7 +19,7 @@ The 67 identifiers below preserve the decisions of 2026-12-16. Reopening a defer
 | V03 | Ordinary and Goal repairs P3 and P4 |
 | V04 | Held-out business regression |
 
-A06 and A07 covered local SDK isolation and Windows packaging. V01 completed both seven-workspace runs. Its two booking runs remained open. V03 fixed six seeded defects per sample. External checks passed in 2/2 ordinary and 1/2 Goal samples, with no autonomous formal delivery in the four original runs. Subsequent P4 touch and recovery replay passed 8/8. V04 covered inventory and browser regressions. See [current verification](../verification/README.md).
+A06 and A07 covered provider isolation and Windows packaging. These are historical samples. V01 completed both seven-workspace runs. Its two booking runs remained open. V03 fixed six seeded defects per sample. External checks passed in 2/2 ordinary and 1/2 Goal samples, with no autonomous formal delivery in the four original runs. Subsequent P4 touch and recovery replay passed 8/8. V04 covered inventory and browser regressions. See [current verification](../verification/README.md).
 
 ## Deferred
 
@@ -42,12 +42,12 @@ A06 and A07 covered local SDK isolation and Windows packaging. V01 completed bot
 | P05 | Plugin update and rollback |
 | P06 | Plugin dependency locks |
 | P07 | Custom slash commands |
-| P08 | Python extension host |
+| P08 | In-process scripting extension host |
 | P09 | Client extension panels |
 | P10 | Media and document parsing |
 | P12 | Standalone web or terminal UI |
 | P14 | Automatic SDK updates |
-| P15 | Public Python packages and platform wheels |
+| P15 | Public scripting SDK and platform-specific binary packages |
 | A03 | Dedicated transport process |
 | A04 | React Flow 13 assessment |
 | A05 | SQLAlchemy 2.1 assessment |

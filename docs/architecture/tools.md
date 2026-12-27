@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # Tool access and isolation
@@ -17,6 +17,10 @@ A visible tool is a possible action. Each call still passes authorization and li
 | Browser | Assigned host, isolated profile, allowed navigation and inputs | Viewport, actions, assertions and captured result |
 | Delegate | Task scope, workspace and authorized input | Assignment and the recipient's own receipts |
 
+### Choosing command inputs
+
+A validation needs a closed set of `input_paths`. Declare only the source files, fixtures and tests the command needs. A literal `["."]` explicitly selects the available tree. Omitting the field cannot silently widen access. Workspace commands keep their own permission and write checks.
+
 ### Before granting access
 
 - Check the effective user, project and agent settings. A later restriction can narrow existing access. A subtask cannot acquire a sibling project's files merely by naming them.
@@ -30,7 +34,7 @@ Connecting an MCP server and running a tool are separate decisions. Check the to
 
 ### Browser checks
 
-Use visible labels or accessible names. For a mobile interaction, require a recorded touch action and its resulting state. Compare scrollable width with the actual viewport. Verify recovery after reload against the expected state. Browser screenshots and action receipts answer different questions.
+Use visible labels or accessible names. For a mobile interaction, require a recorded touch action and its resulting state. Compare scrollable width with the actual viewport. Verify recovery after reload against the expected state. Supported vision models can see the authorized screenshot. A read of an image artifact rechecks the session, visibility and source. Text-only models retain the reference. A screenshot alone cannot stand in for the recorded action.
 
 [Review results](verification.md) · [Workspace changes](../guides/review.md)
 

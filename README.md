@@ -16,7 +16,7 @@ Ask a question in one project or give HyperAgent a release check that spans seve
 
 Build from the repository root with Node.js 22.12+, npm, Rust for the MSVC x64 host, C++ Build Tools and a Windows SDK. Setup installs the locked client dependencies. The first service build also fetches the locked Rust crates.
 
-**Already using Studio?** This build packages the Rust candidate. In a separate PowerShell window, set the following variable **before** starting Studio to try it in an empty profile. Close that shell to discard the override. Keep your usual profile and its matching runtime together until [offline migration and recovery checks](docs/guides/studio-development.md) are complete.
+**Already using Studio?** Studio ships the Rust service and keeps migration offline. In a separate PowerShell window, set the following variable **before** starting Studio to try it in an empty profile. Close that shell to discard the override. Keep your usual profile and its matching runtime together until [offline migration and recovery checks](docs/guides/studio-development.md) are complete.
 
 ~~~powershell
 $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
@@ -47,6 +47,12 @@ Workspace data lives on this machine. A remote model can receive your prompt and
 | Reuse a procedure | [Workflows, agents and skills](docs/guides/automation.md) |
 
 ![Reviewing changes to keyboard shortcuts and saved data side by side](docs/assets/diff.png)
+
+## How it works
+
+The Electron host owns the connection to a Rust service. Each task has a durable execution record. Tools check permissions and isolated inputs before acting. A checkpoint can resume eligible work or preview a separate replay. HyperAgent links a coordination request to the workspace sessions that carry it out.
+
+[Explore the architecture](docs/architecture/core-service-rust.md) · [Compare the task modes](docs/verification/results.md) · [Inspect recovery behavior](docs/guides/review.md)
 
 ## Develop from the root
 

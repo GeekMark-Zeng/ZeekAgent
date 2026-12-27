@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Run an isolated MCP server in a Linux image
@@ -28,6 +28,15 @@ LABEL org.zeekagent.mcp.guard="1"
 ~~~
 
 For reviewed network access, add `LABEL org.zeekagent.mcp.proxy="1"` to the final stage. Build in your controlled image pipeline. Inspect the installed image with `docker image inspect --format '{{.Id}}' your-local-image`. Keep the full `sha256:` image ID with 64 lowercase hexadecimal digits. A tag or repository digest cannot select this image for the service.
+
+### Check the engine and image
+
+~~~powershell
+npm run core:cli -- sandbox status
+npm run core:cli -- sandbox prepare --image your-local-image
+~~~
+
+The second command checks the local image and prints a configuration fragment. Use `--command` for workspace commands and `--routed` for controlled forwarding. Only the explicit CLI option `--pull` requests a download from the selected registry. Verify the source and pin a tag or digest before using it. These commands do not change Studio settings.
 
 ### Configure a test profile
 

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-27
 ---
 
 # Control what reaches the next turn
@@ -28,3 +28,9 @@ Missing workspace fields inherit user values. Explicit false and permitted null 
 Studio shows a view of the conversation. The service assembles a model input separately and can retain summaries and references to older material. Check the context view to see which sources actually contributed. Shared windows must leave room for output. Use provider-reported input, output and cache data when comparing calls.
 
 Background cleanup can drop reproducible task copies after safe settlement. Active leases, running processes, unresolved effects and durable snapshot dependencies still need protection. See [recovery](recovery.md).
+
+### Directory instructions
+
+The service resolves user and profile instructions, project rules and the ancestors of an affected path. A nested `AGENTS.md` applies below its own folder. Instructions can narrow how an agent works, but cannot grant a filesystem permission. Only the acting agent’s own eligible view counts as having received a rule.
+
+If an applicable file changes or appears before a write, the operation can return `instructions_required` without changing files. Read the updated rule, check the requested change and retry only when permitted. See [rule selection](../../adapters/storage/native/src/context/instructions.rs) and [write checks](../../apps/server/src/runtime/workspace/instructions.rs).

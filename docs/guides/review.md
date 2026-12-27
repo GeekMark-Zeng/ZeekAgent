@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-20
+reviewed: 2026-12-27
 ---
 
 # Review a change
@@ -20,6 +20,14 @@ reviewed: 2026-12-20
 
 When switching from edited files or all changes to a checkpoint, Studio keeps the selected file if present. If the preview omits it, Studio checks the full list before falling back to the first file.
 
-**Choose a safe next step.** Fork below a task's edited files to explore another direction. Before resuming, preview the checkpoint, check its source task, and reconcile pending or uncertain actions. External writes and current project files can outlive the recorded conversation.
+### Continue, replay or fork?
+
+| Action | Use it for | What to check |
+| --- | --- | --- |
+| Continue from checkpoint | Continue eligible interrupted work in the original run. | Use the latest confirmed checkpoint. Reconcile pending operations first. |
+| Preview recovery | Start a separate run from an earlier step. | Wait for the session to become idle. Compare the changed paths and external effects before confirming. |
+| Fork | Start a separate conversation at a selected message. | Open the action below that task’s edited files. |
+
+Replaying a checkpoint uses the current files. To undo a local edit, use the project’s own version history. If files, permissions or the task generation change after preview, open a new preview. An unknown effect needs reconciliation before another attempt.
 
 For a web change, try the same flow at desktop and narrow widths. Verify the visible result after reload and keep the actual viewport with the evidence. A simulated viewport does not establish physical device compatibility.

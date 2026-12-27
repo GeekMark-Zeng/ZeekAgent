@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # 一条消息如何变成任务
@@ -25,6 +25,8 @@ flowchart TD
 3. [执行图](execution.zh-CN.md)选择上下文和工具。产生实际效果之前检查权限、归属和输入。浏览器与文件传输由宿主管理。
 4. 提交后的变化产生[事件](../reference/api/api-events.zh-CN.md)。客户端重连后可重建界面。[验收](verification.zh-CN.md)把结论与当前输入绑定。
 
+[CoreService 内部架构与故障处理](core-service-rust.zh-CN.md)
+
 ### 代码入口
 
 | 关注点 | 入口 |
@@ -34,4 +36,4 @@ flowchart TD
 | 持久化和查询 | [原生存储](../../adapters/storage/native/) · [历史数据](../../adapters/storage/history-rs/) |
 | 页面和宿主 | [桌面桥接](../reference/studio-ipc.zh-CN.md) |
 
-跨模块使用公开接口。调整依赖后，在根目录执行 `npm run ci:architecture`，检查 Rust 工作区、客户端和保留的离线样本。切换数据库前请阅读[原生构建验证记录](../verification/rust-port.zh-CN.md)。
+跨模块使用公开接口。调整依赖后，在根目录执行 `npm run ci:architecture`，检查 Rust 依赖关系、客户端导入、契约生成和开发入口。切换数据库前请阅读[原生构建验证记录](../verification/rust-port.zh-CN.md)。

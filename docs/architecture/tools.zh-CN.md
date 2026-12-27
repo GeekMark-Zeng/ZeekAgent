@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-22
+reviewed: 2026-12-27
 ---
 
 # 工具权限与隔离
@@ -35,3 +35,9 @@ reviewed: 2026-12-22
 [验收机制](verification.zh-CN.md) · [工作区变更](../guides/review.zh-CN.md)
 
 [注册工具与参数示例](../implementation/core-service/tool-contracts.zh-CN.md)
+
+### 选择命令输入和读取图像
+
+验证命令通过 `input_paths` 声明所需的源码、测试和样本文件。`["."]` 表示显式选择整个获准范围。遗漏字段时服务不能自动扩大读权限。工作区命令另行核对权限与写入范围。
+
+有视觉能力的模型可以查看获准访问的截图。回读图像产物时再次核对所属会话、权限和来源。纯文本模型保留引用。截图本身不能替代动作回执。

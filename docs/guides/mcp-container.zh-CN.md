@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # 在 Linux 镜像中运行隔离的 MCP 服务
@@ -28,6 +28,15 @@ LABEL org.zeekagent.mcp.guard="1"
 ~~~
 
 如果需要经过审批的网络访问，在最终阶段加上 `LABEL org.zeekagent.mcp.proxy="1"`。通过受控流程构建镜像后，使用 `docker image inspect --format '{{.Id}}' your-local-image` 查看已安装的镜像。请保留完整的镜像 ID，格式为 `sha256:` 加 64 位小写十六进制字符。此处不能使用标签或镜像仓库摘要。
+
+### 检查引擎和镜像
+
+~~~powershell
+npm run core:cli -- sandbox status
+npm run core:cli -- sandbox prepare --image your-local-image
+~~~
+
+第二条命令检查本机镜像并输出配置片段。需要工作区命令时加 `--command`，需要受控转发时加 `--routed`。只有在命令行显式提供 `--pull` 才会向所选镜像仓库请求下载。使用前核对来源并固定标签或摘要。这些命令不会改写 Studio 设置。
 
 ### 配置测试环境
 

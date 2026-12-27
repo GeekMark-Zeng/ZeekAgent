@@ -35,7 +35,7 @@ HyperAgent coordinates across workspaces. A new dependency or multi-participant 
 
 The [Rust cursor](../../core/runtime/src/state.rs) records model turns, pending actions and the reply boundary. The [host](../../apps/server/src/runtime/) binds the completion policy from the frozen task on every open. A checkpoint cannot grant a policy change. Version 1 and 2 tasks retain their previous review rules.
 
-Both paths use the [native journal](../../apps/server/src/runtime/journal.rs). A write-scope decision may require a separate restricted model request by the same agent. It has no action tools. Approvals, isolation, cancellation, current ownership and unknown effects remain host decisions. A final reply waits for background work and reconciliation. Sim records `not_required` and the actual answer, with no verification report or pass. Standard uses the [review decision](../../core/verification/native/src/decision.rs). Older framework checkpoints require [offline conversion](../guides/recovery.md).
+Both paths use the [native journal](../../apps/server/src/runtime/journal.rs). A write-scope decision may require a separate restricted model request by the same agent. It has no action tools. Approvals, isolation, cancellation, current ownership and unknown effects remain host decisions. A final reply waits for background work and reconciliation. Sim records `not_required` and the actual answer, with no verification report or pass. Standard uses the [review decision](../../core/verification/native/src/decision.rs). Imported checkpoints require [offline conversion](../guides/recovery.md).
 
 ### What the model sees
 
@@ -43,7 +43,7 @@ A request combines the active role, task, allowed capabilities, retained convers
 
 A file revision reference resolves only against the current request's verified file result. A stale or ambiguous reference cannot authorize an edit. Large results can be reread from authorized artifacts. Reducing the model view leaves the durable history and evidence intact. Model context capacity and reported usage are separate measurements.
 
-For autonomous minimal tasks, `input_probes` and `execution_feedback` are [optional leads](verification.md). The agent chooses whether to test, repair, rerun or answer. The projection uses only visible, authorized results and spare context. It makes no model call, starts no process and creates no checkpoint or acceptance record. A verbose unittest call with an implicit input tree uses the [same directory resolution](../../core/tools/src/validation.rs) as execution. Later edits in that tree can identify affected prior checks.
+For autonomous minimal tasks, `input_probes` and `execution_feedback` are [optional leads](verification.md). The agent chooses whether to test, repair, rerun or answer. The projection uses only visible, authorized results and spare context. It makes no model call, starts no process and creates no checkpoint or acceptance record. Later edits to the declared input tree can identify affected prior checks.
 
 ### Interrupt and resume
 
