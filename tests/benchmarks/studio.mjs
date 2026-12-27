@@ -200,6 +200,19 @@ export function distribution(samples, key) {
   };
 }
 
+export function panelCommits(samples) {
+  for (const sample of samples) {
+    assert.ok(sample.queueMs <= sample.shellCommitMs && sample.shellCommitMs <= sample.shellMs,
+      "Expected a panel update before observing its first frame");
+    assert.ok(sample.shellCommitMs <= sample.detailCommitMs && sample.detailCommitMs <= sample.contentMs,
+      "Expected the requested detail before observing its first frame");
+  }
+  return {
+    shellCommitMs: distribution(samples, "shellCommitMs"),
+    detailCommitMs: distribution(samples, "detailCommitMs"),
+  };
+}
+
 async function waitFor(read, seconds, check) {
   const signal = AbortSignal.timeout(seconds * 1000);
   while (true) {
@@ -332,6 +345,7 @@ async function clicks(root, build, observer, model, history, first, client, chec
       clickToPaintMs: taps.length ? distribution(taps, "duration") : null,
       clickHandlingMs: taps.length ? distribution(taps, "processingMs") : null,
       longFrames: clock.events.reduce((n, sample) => n + sample.frames.length, 0),
+      ...panelCommits(samples),
       ...Object.fromEntries(metrics.map((name) => [name, distribution(samples, name)])),
     };
   });

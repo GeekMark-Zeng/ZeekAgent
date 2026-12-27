@@ -163,7 +163,11 @@ function installMixedViews() {
     const y = Math.floor(rect.top + rect.height / 2);
     if (!row.contains(document.elementFromPoint(x, y))) throw Error("Work item is obscured: " + outcome);
     measurement = new Promise((resolve, reject) => {
-      const deadline = setTimeout(() => reject(Error("No visible detail for " + outcome)), 8000);
+      let commits;
+      const deadline = setTimeout(() => {
+        commits?.disconnect();
+        reject(Error("No visible detail for " + outcome));
+      }, 8000);
       row.addEventListener(
         "pointerdown",
         (event) => {
@@ -176,6 +180,20 @@ function installMixedViews() {
           let shell;
           let frameIntervalMs;
           const queueMs = performance.now() - event.timeStamp;
+          // Observe the DOM separately without reading layout or changing the two-frame gate.
+          const root = row.closest(".hyper-activity-panel");
+          let shellCommitMs;
+          let detailCommitMs;
+          commits = new MutationObserver(() => {
+            if (row.isConnected || !root.querySelector(".hyper-activity-header > button:not(.hyper-activity-filter)"))
+              return;
+            shellCommitMs ??= performance.now() - event.timeStamp;
+            if (root.querySelector(".hyper-activity-detail")?.textContent.includes(outcome)) {
+              detailCommitMs = performance.now() - event.timeStamp;
+              commits.disconnect();
+            }
+          });
+          commits.observe(root, { childList: true, characterData: true, subtree: true });
           let feedbackQueued = false;
           const observe = (tick) => {
             const panel = document.querySelector(".hyper-activity-panel");
@@ -195,12 +213,15 @@ function installMixedViews() {
               // The second frame follows a render opportunity for the verified content.
               requestAnimationFrame(() => {
                 clearTimeout(deadline);
+                commits.disconnect();
                 observations.measured.push({ start: event.timeStamp, end: performance.now() });
                 resolve({
                   outcome,
                   trusted: event.isTrusted,
                   clickStartMs: performance.timeOrigin + event.timeStamp,
                   queueMs,
+                  shellCommitMs,
+                  detailCommitMs,
                   shellMs: shell,
                   frameIntervalMs,
                   contentMs,

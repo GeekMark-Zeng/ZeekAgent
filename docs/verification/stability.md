@@ -13,6 +13,21 @@ Read the [reproduction guide](README.md) before comparing a build. Use the same 
 
 Each round has two objectives, 14 orders per objective, 24 execution slots and ten concurrent model calls. The first wave must reach both concurrency thresholds. Acceptance requires 28 distinct completed work orders, two browser receipts, 142 local calls and one final notification per objective. The HTTP, business and driver deadlines are 8, 120 and 200 seconds.
 
+### Native Windows package, 27 December
+
+[Runtime fingerprint](../../evals/runners/runtime.mjs) `da5f0c1c2720`, Studio archive `a13222b6c401`. All three rounds reached 24 active runs and 10 simultaneous model requests. Each used 142 loopback requests and completed 28/28 orders. Time limits stayed at 8, 120 and 200 seconds.
+
+| Round | Elapsed | Queue P95 | Claim P95 | Service peak | After release | Service + browser peak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5.23 s | 116.56 ms | 58.13 ms | 118.82 MiB | 114.93 MiB | 1,719.15 MiB |
+| 2 | 5.58 s | 115.69 ms | 54.38 ms | 117.07 MiB | 113.74 MiB | 1,712.21 MiB |
+| 3 | 5.45 s | 123.46 ms | 49.69 ms | 117.84 MiB | 114.15 MiB | 1,708.01 MiB |
+| Median | **5.45 s** | **116.56 ms** | **54.38 ms** | **117.84 MiB** | **114.15 MiB** | **1,712.21 MiB** |
+
+The separate screenshot task also completed, using five local responses. The comparison below used an earlier driver. Only the paired runs within that series support a direct comparison.
+
+### Earlier paired runs
+
 The last **historical paired series** from 26 December used three alternating pairs on one host, with 84/84 successful orders per build. These are the medians of the per-run measurements from the recorded `67dd6b8d719c` comparison.
 
 | Historical sample | Elapsed | Queue P95 | Claim P95 | Service peak | After release | Service + browser peak |
@@ -30,8 +45,28 @@ The [400-order replay](README.md#reproduce-the-400-work-order-replay) exercises 
 
 Compare samples at the same phase within each service lifetime. Working set includes reserved capacity. Live heap, committed heap and database counters can overlap. Short runs can find a leak candidate but cannot exclude long-term growth. The [24-hour check](README.md#interpret-a-day-long-replay) remains separate.
 
+**27 December sample**　All 400 orders finished. The 40 measured rounds totalled 119.02 seconds, excluding startup, shutdown and the restart. Of 1,653 local requests, 13 returned injected HTTP 429s. Resubmitting the last pre-restart request triggered zero new calls. Both integrity and foreign key checks passed.
+
+| After releasing work | Working set | Live default heap | SQLite | Handles | Threads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First process, 20 rounds | 127.18 MiB | 58.35 MiB | 11.37 MiB | 240 | 41 |
+| Second process, 20 rounds | 128.70 MiB | 59.50 MiB | 11.89 MiB | 244 | 43 |
+
+These are separate process lifetimes. The sample does not establish a daily leak rate.
+
 ## Desktop responsiveness
 
 Use a packaged build for the two-window run. Record time until expansion and time until details render separately. Look at the full distribution, including missed clicks, and check whether background work finished. A faster service alone does not establish that the interface met its responsiveness target.
+
+On 27 December the [two-window test](../../tests/benchmarks/studio.mjs) opened 481 messages and an 80,000-line diff alongside 20 read-only work orders in five workspaces. All tasks finished. All 24 trusted clicks reached the requested work item. One long frame was observed.
+
+| Milestone after pointer input | P95 | Target |
+| --- | ---: | --- |
+| Panel updated in the document | 8.6 ms | Diagnostic |
+| Requested content in the document | 12.7 ms | Diagnostic |
+| Expansion after a rendering opportunity | **62.0 ms** | **Missed** ≤ 60 ms |
+| Detail after a rendering opportunity | 62.1 ms | Passed ≤ 100 ms |
+
+The display reported 32 Hz. Median idle frame spacing was 31.2 ms. The original gate waits for another frame after observing a visible panel, so two refresh intervals alone can cost about 62.5 ms on this desktop. A [separate observer](../../tests/client/helpers/hyperagent-mixed-views.cjs) times document updates without forcing layout. Those timings do not replace the original gate. The result for expansion remains open.
 
 [Native compatibility](rust-port.md) · [Real sessions](results.md)

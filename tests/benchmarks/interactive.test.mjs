@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mixedPrompt, startMixedModel } from "../client/helpers/mixed-load-model.mjs";
 import { continueBrowserRun } from "../client/helpers/mixed-load-controls.mjs";
-import { distribution } from "./studio.mjs";
+import { distribution, panelCommits } from "./studio.mjs";
 import { keepScope } from "./release-model.mjs";
 
 async function fixture(t, options) {
@@ -40,6 +40,14 @@ test("interactive replay keeps the offered tool scope before issuing browser act
 test("the two-window gate measures the upper percentile over all 24 trusted clicks", () => {
   const points = Array.from({ length: 24 }, (_, i) => ({ ms: i + 1 }));
   assert.deepEqual(distribution(points, "ms"), { samples: 24, median: 12.5, p95: 23, max: 24 });
+});
+
+test("a two-window sample cannot substitute frame timing for a missing or late content update", () => {
+  const sample = { queueMs: 2, shellCommitMs: 8, detailCommitMs: 12, shellMs: 32, contentMs: 33 };
+  assert.equal(panelCommits([sample]).detailCommitMs.p95, 12);
+  for (const detailCommitMs of [undefined, 1, 34]) {
+    assert.throws(() => panelCommits([{ ...sample, detailCommitMs }]), /requested detail/);
+  }
 });
 
 test("interactive replay discovers the browser rather than reporting success before any receipt", async (t) => {
