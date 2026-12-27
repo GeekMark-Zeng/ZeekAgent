@@ -42,6 +42,8 @@ Right-click a message to reply to it. Click the quote to return. A quote gives c
 
 A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. In the workspace conversation, select the HyperAgent sender to jump to the original request. Your own follow-ups keep the You label. Optional progress excerpts have a separate preference. Required approvals stay in the source session.
 
+New profiles show progress in the conversation. Turning off **Show progress in the objective conversation** hides those excerpts while keeping decision requests and results visible. A hidden excerpt stays unread until viewed. **Show stage reminders on the navigation icon** affects the badge independently. Restoring the setting makes earlier messages available again without another model request.
+
 Open a work item in Activity to inspect its instructions and replies. Back returns to your place in the list. On a narrow window, use Open activity to bring up the same controls.
 
 Independent work may run concurrently within capacity and workspace limits. A Sim task returns a short excerpt with a link to the workspace conversation. **Workspace execution finished** means the answer is available. Open it to see what ran and what remains. No formal verdict is issued. Choose Standard for [formal verification](../architecture/verification.md). A new Goal or a handoff requiring evidence uses Standard. Follow-ups keep the original policy.

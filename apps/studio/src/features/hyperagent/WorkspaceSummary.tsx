@@ -266,6 +266,19 @@ export function briefWorkspaceReport(value: string) {
   }).join("");
 }
 
+// Earlier notices carried at most 160 scalar values, current ones carry 180.
+// Only apply that convention to the preview, never to a fetched original.
+export function workspacePreview(body: string, raw: unknown) {
+  if (!body || /[.!?\u3002\uff01\uff1f\u2026]$/u.test(body)) return body;
+  const label = text(raw);
+  if (label.length < 160 || label.length > 360 || ![160, 180].includes(Array.from(label).length)) return body;
+  const marked = body.trimEnd() + "\u2026";
+  const finished = briefWorkspaceSummary(marked);
+  const omitted = body.slice(finished.length);
+  // A clipped caution must not turn a mixed result into a success message.
+  return blocker.test(omitted) || limitation.test(omitted) ? marked : finished;
+}
+
 export function briefWorkspaceSummary(value: unknown, limit = summaryLimit) {
   const summary = text(value).trim();
   const characters = Array.from(summary.slice(0, limit * 2));

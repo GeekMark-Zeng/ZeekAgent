@@ -9,6 +9,7 @@ reviewed: 2026-12-27
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-27 · Report previews | Two production notices ended at 180 characters within a filename or sentence. Studio now uses complete sentences or indicates omitted text while retaining failures. All 70 conversation panel tests and both type checks passed. In Windows Studio the Sol record showed four distinct updates and both links led back to the exact request. |
 | Native package and history | The packaged server matched the frozen 243-operation inventory. Two synthetic profiles served 13 and 18 read-only requests with unchanged contents. The real desktop showed 23 checkpoints on a paused run and four paths with 21 operations in a completed run's preview. No paid replay was confirmed. |
 | Workspace model selection | Selecting a model in Settings stays in the owning window. The saved override was confirmed for a single test workspace while the global default remained unset. |
 | Recovery and messages | Reviewed a recovery preview with four changed paths and 21 operations. Recovery messages, tool types and provider refusal categories use localized text. The UI retains external source highlighting while its examples use native project files. |

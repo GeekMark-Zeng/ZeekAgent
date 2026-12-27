@@ -6,7 +6,7 @@ import { number, record, records, text, type RecordValue } from "../../../../../
 import { Glyph } from "../../../../../packages/design-system/ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
 import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./coordination-notices";
-import { briefWorkspaceReport, briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
+import { briefWorkspaceReport, briefWorkspaceSummary, workspacePreview, WorkspaceSessionLinks } from "./WorkspaceSummary";
 import { WorkspaceReplyContent, workspaceReplyProse } from "./WorkspaceReplyContent";
 import { ConfirmWorkspace } from "./ConfirmWorkspace";
 import { openNoticeWorkspace } from "./workspace-navigation";
@@ -214,10 +214,7 @@ function StageFindings({ sources }: { sources: RecordValue[] }) {
   return <div className="hyper-stage-findings">{sources.map(source => {
     const body = briefWorkspaceReport(workspaceReplyProse(source.label))
       .replace(/(?:\*\*|\x60)/gu, "").replace(/^\s*[-*+]\s+/gmu, "").trim();
-    // Historical notification labels stop at 160 Unicode characters without
-    // a marker. Preserve complete sentences even when removing markup shortens a clip.
-    const clipped = Array.from(text(source.label)).length === 160 && !/[.!?\u3002\uff01\uff1f\u2026]$/u.test(body);
-    const excerpt = briefWorkspaceSummary(clipped && body ? body + "\u2026" : body, 126);
+    const excerpt = briefWorkspaceSummary(workspacePreview(body, source.label), 126);
     return <section key={JSON.stringify([source.session_id, source.id, source.version])}>
       <WorkspaceSessionLinks sources={[source]} />
       {excerpt && <p className="hyper-reply-excerpt" data-no-i18n>{excerpt}</p>}

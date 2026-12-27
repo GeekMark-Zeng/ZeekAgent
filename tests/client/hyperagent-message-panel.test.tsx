@@ -287,6 +287,30 @@ it("ends a clipped batched stage preview before a partial record ID", async () =
   expect(bubble.textContent).toBe("The signed amounts differ.");
 });
 
+it("ends a fixed-width workspace report before an unfinished filename", async () => {
+  const outcome = "Creation was denied by the project policy.";
+  const cut = " Please include the following in the current scope: " + "docs/".repeat(19);
+  const label = (outcome + cut).slice(0, 171) + "example.t";
+  expect(Array.from(label)).toHaveLength(180);
+  const row = { id: "ticket", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { kind: "workspace_report", id: "note", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [row] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = await screen.findByText(/^Creation was denied/);
+  expect(bubble.textContent).toBe(outcome);
+});
+
+it("keeps a clipped blocker visible even after a successful sentence", async () => {
+  const label = ("The build passed. Deployment failed because the endpoint " + "cannot be reached ".repeat(9))
+    .slice(0, 180);
+  const row = { id: "ticket", objective_id: "goal", state: "pending", purpose: "workspace_report",
+    source: { kind: "workspace_report", id: "note", report_kind: "needs_decision", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [row] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = await screen.findByText(/Deployment failed/);
+  expect(bubble.textContent).toMatch(/\u2026$/);
+});
+
 const delivered = {
   id: "delivered", objective_id: "rooms", state: "recorded", purpose: "final", source_count: 1,
   published_at: "2026-12-13T12:31:15Z", semantic_revision: 1,

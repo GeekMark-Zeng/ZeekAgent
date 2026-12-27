@@ -4,7 +4,7 @@ import { number, record, text, type RecordValue } from "../../../../../packages/
 import { useQuery } from "../../state/queries";
 import { ArtifactPreview } from "../conversation/ArtifactPreview";
 import { conversationBlocks } from "../../../../../packages/client-core/conversation/conversation-activity";
-import { briefWorkspaceReport } from "./WorkspaceSummary";
+import { briefWorkspaceReport, workspacePreview } from "./WorkspaceSummary";
 
 const artifactImage = /!\[[^\]\r\n]*\]\(\/api\/v1\/artifacts\/([a-zA-Z0-9_-]+)\/content(?:\s+"[^"\r\n]*")?\)/g;
 
@@ -36,7 +36,8 @@ export function WorkspaceReplyContent({ source, fallback, brief = false, textOnl
     message.content_digest === digest;
   const blocks = current ? conversationBlocks(message) : [];
   const answer = blocks.filter(block => block.type === "text").map(block => text(block.text)).join("\n\n");
-  const prose = brief ? workspaceReplyProse(answer) || workspaceReplyProse(fallback) :
+  const prose = brief ? workspaceReplyProse(answer) ||
+    workspacePreview(workspaceReplyProse(fallback), source.label ?? source.excerpt) :
     answer.replace(artifactImage, "").trim() || fallback;
   if (textOnly) return prose ? <MarkdownMessage text={brief ? briefWorkspaceReport(prose) : prose} /> : null;
   const visuals = new Set(blocks.filter(block => block.type === "image" || block.type === "artifact")
