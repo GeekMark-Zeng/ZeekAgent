@@ -141,10 +141,9 @@ function benchmark(t) {
   const electron = join(root, "node_modules/electron/dist/electron.exe");
   mkdirSync(dirname(electron), { recursive: true });
   writeFileSync(electron, "fixture");
-  writeFileSync(join(root, "tooling/core.mjs"), `
-    const env = process.env;
-    console.log(JSON.stringify({ file: process.argv.at(-1), worker: env.ZEEK_TEST_NATIVE_BROWSER,
-      packaged: env.ZEEK_TEST_PACKAGED, legacy: env.ZEEK_HYPER_SATURATION, native: env.ZEEK_NATIVE_SATURATION }));
+  mkdirSync(join(root, "tests/benchmarks"), { recursive: true });
+  writeFileSync(join(root, "tests/benchmarks/driver.mjs"), `
+    console.log(JSON.stringify({ mode: process.argv[2], worker: process.env.ZEEK_TEST_NATIVE_BROWSER }));
   `);
   const runtime = join(root, "desktop-resources/core-runtime");
   cpSync(distribution(t), runtime, { recursive: true });
@@ -161,10 +160,10 @@ function benchmark(t) {
 }
 
 const windows = { skip: process.platform !== "win32" };
-test("both saturation samples require a package built from the current sources", windows, (t) => {
+test("all release samples require a package built from the current sources", windows, (t) => {
   const { root, launch } = benchmark(t);
   writeFileSync(join(root, "apps/server/src/main.rs"), "a newer service");
-  for (const flags of [[], ["--legacy"]]) {
+  for (const flags of [[], ["--endurance"]]) {
     const result = launch(...flags);
     assert.notEqual(result.status, 0, "A valid receipt from stale sources admitted a workload.");
     assert.match(result.stderr, /prepare:sidecar/);
@@ -172,14 +171,13 @@ test("both saturation samples require a package built from the current sources",
   }
 });
 
-test("legacy and native saturation fixtures share the selected packaged worker", windows, (t) => {
+test("the saturation and replay drivers share the verified packaged worker", windows, (t) => {
   const { runtime, launch } = benchmark(t);
-  for (const flags of [[], ["--legacy"]]) {
+  for (const flags of [[], ["--endurance"], ["--smoke"], ["--screenshots"]]) {
     const result = launch(...flags);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout.trim().split("\n").at(-1)), {
-      file: flags.length ? "tests/benchmarks/test_hyperagent_saturation.py" : "tests/benchmarks/test_native_saturation.py",
-      worker: runtime, packaged: "1", legacy: "1", native: flags.length ? "0" : "1",
+      mode: flags[0]?.slice(2) ?? "saturation", worker: runtime,
     });
   }
 });
@@ -210,7 +208,7 @@ test("an older seed executable cannot be built from a different checkout for a l
 
 test("a successful drive is discarded when its package changes mid-measurement", windows, (t) => {
   const { root, launch } = benchmark(t);
-  writeFileSync(join(root, "tooling/core.mjs"), `
+  writeFileSync(join(root, "tests/benchmarks/driver.mjs"), `
     import { writeFileSync } from "node:fs";
     writeFileSync("desktop-resources/core-runtime/zeekagent-server.exe", "other bytes");
   `);

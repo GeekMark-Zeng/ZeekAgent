@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { keepScope } from "../../benchmarks/release-model.mjs";
 
 export async function startMixedModel() {
   const cycles = Number(process.env.STUDIO_MIXED_CYCLES || 12);
@@ -16,30 +17,17 @@ export async function startMixedModel() {
       metrics.active++;
       metrics.peak = Math.max(metrics.peak, metrics.active);
       const context = JSON.stringify(value.messages || []);
-      const schema = JSON.stringify(value.response_format || {});
       let content = "";
       let calls;
-      if (context.includes("Generate a concise conversation title")) {
-        content = '{"title":"Mixed load browser observation"}';
-      } else if (
-        schema.includes("task_constraint") ||
-        schema.includes("IntentDecision")
-      ) {
-        content = JSON.stringify({
-          intent: "question",
-          complexity: "complex",
-          estimated_files: 0,
-          needs_verification: false,
-          reason:
-            "Primary work is read-only browser observation with executed assertions.",
-          task_constraint: {
-            action: "keep",
-            evidence: "",
-            write_scope: null,
-            release_ids: [],
-            question: "",
-          },
-        });
+      if (context.includes("conversation title")) {
+        content = "Mixed load browser observation";
+      } else if (value.tools?.some((tool) => tool.function?.name === "resolve_task_scope")) {
+        calls = [{
+          index: 0,
+          id: randomUUID(),
+          type: "function",
+          function: { name: "resolve_task_scope", arguments: JSON.stringify(keepScope) },
+        }];
       } else {
         const toolNames = new Map(
           (value.messages || []).flatMap((message) =>

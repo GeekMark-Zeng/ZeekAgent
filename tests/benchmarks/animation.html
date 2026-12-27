@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mixed load lab</title>
+  <style>
+    body{background:#101e31;color:#d7eeff;font:18px sans-serif;padding:24px}
+    button{padding:12px;background:#4db8ec;border:0;border-radius:8px}
+    canvas{display:block;margin-top:16px;border:1px solid #356}
+  </style>
+</head>
+<body>
+  <h1>Mixed load browser fixture</h1>
+  <button id="step">Advance</button>
+  <p id="count">0</p>
+  <canvas width="900" height="500"></canvas>
+  <script>
+    window.clicks = window.keys = window.frames = 0;
+    step.onclick = () => {
+      count.textContent = String(++clicks);
+      localStorage.saved = String(clicks);
+    };
+    onkeydown = event => { if (event.isTrusted) keys++; };
+    const ctx = document.querySelector('canvas').getContext('2d');
+    function draw() {
+      frames++;
+      ctx.fillStyle = '#101e31';
+      ctx.fillRect(0, 0, 900, 500);
+      for (let i=0; i<160; i++) {
+        ctx.fillStyle = 'hsl(' + i*13 + ' 70% 65%)';
+        ctx.beginPath();
+        ctx.arc((i*83+frames*2)%900,250+Math.sin(i+frames/30)*200,4,0,Math.PI*2);
+        ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

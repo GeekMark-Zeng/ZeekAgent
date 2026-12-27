@@ -1,6 +1,6 @@
-// Legacy desktop baseline with Python history fixtures. Use evals/runners/load.mjs for native runs.
-import { spawn, execFile } from "node:child_process";
-import { promisify } from "node:util";
+// Interactive desktop probe sharing the native history and large-diff seed.
+import { spawn } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
 import { once } from "node:events";
 import {
   mkdtemp,
@@ -15,14 +15,16 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { startMixedModel } from "./mixed-load-model.mjs";
 import { assertMixedResponsiveness } from "./mixed-load-verdict.mjs";
+import { seed } from "../../benchmarks/studio.mjs";
+import { environment } from "../../benchmarks/native-service.mjs";
 
 const studio = resolve(import.meta.dirname, "../../..");
-const base = resolve(studio, ".dev/studio-client/tmp/mixed-load");
+const base = resolve(studio, ".dev/studio-client/tmp");
 await mkdir(base, { recursive: true });
-const root = await mkdtemp(join(base, "sample-"));
+const root = await mkdtemp(join(base, "native-mixed-"));
 const reports = resolve(
   studio,
-  ".dev/studio-client/reports/mixed-load-2026-11-06",
+  ".dev/studio-client/reports/mixed-load",
 );
 await mkdir(reports, { recursive: true });
 await writeFile(join(reports, "active.json"), JSON.stringify({ root }));
@@ -70,44 +72,45 @@ async function request(path, body, version) {
   return value;
 }
 try {
-  const prepared = await promisify(execFile)(
-    resolve(studio, ".venv/Scripts/python.exe"),
-    [join(import.meta.dirname, "mixed-load-seed.py"), root, model.endpoint],
-    {
-      cwd: studio,
-      windowsHide: true,
-      env: {
-        ...process.env,
-        ZEEK_USER_HOME: join(root, "home"),
-        STUDIO_MIXED_KEY: "local-fixture",
-      },
-      maxBuffer: 2 * 1024 * 1024,
-      timeout: 120000,
-    },
-  );
-  process.stdout.write(prepared.stdout);
-  const fixture = JSON.parse(
-    await readFile(join(root, "fixture.json"), "utf8"),
-  );
+  await seed(root, model.endpoint);
+  const db = new DatabaseSync(join(root, "profile/core-dev/native.sqlite3"), { readOnly: true });
+  let fixture;
+  try {
+    const [history, ...tasks] = db.prepare(
+      "SELECT s.id, w.display_name AS title, s.permission_level, r.id AS run " +
+      "FROM zeek_sessions s JOIN zeek_workspaces w ON w.id=s.workspace_id " +
+      "JOIN zeek_runs r ON r.session_id=s.id ORDER BY w.display_name",
+    ).all();
+    assert.equal(history.title, "Mixed load - long history");
+    assert.equal(tasks.length, 5);
+    assert.ok(tasks.every((task) => task.permission_level === "workspace_readonly"));
+    fixture = { history, diff_run: history.run, tasks, history_messages: 481, diff_rows: 80000 };
+  } finally {
+    db.close();
+  }
+  const page = await readFile(join(import.meta.dirname, "../../benchmarks/animation.html"));
+  for (const [i, session] of fixture.tasks.entries()) {
+    assert.equal(session.title, "Mixed load - task " + (i + 1));
+    await writeFile(join(root, "projects", session.title, "index.html"), page, { flag: "wx" });
+  }
+  await writeFile(join(root, "fixture.json"), JSON.stringify(fixture), { flag: "wx" });
   record.fixture = fixture;
   record.originalSources = await sources(fixture);
   const env = {
-    ...process.env,
+    ...environment(),
     STUDIO_MIXED_ROOT: root,
     STUDIO_PROFILE_DIR: join(root, "profile"),
     ZEEK_USER_HOME: join(root, "home"),
-    STUDIO_MIXED_KEY: "local-fixture",
     STUDIO_DEV_SERVER: "0",
     STUDIO_MIXED_ENTRY: join(studio, "dist-desktop/main.cjs"),
   };
-  delete env.ELECTRON_RUN_AS_NODE;
   electron = spawn(
     join(studio, "node_modules/electron/dist/electron.exe"),
     [join(import.meta.dirname, "mixed-load-app.cjs")],
     {
       cwd: studio,
       env,
-      windowsHide: false,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     },
   );
