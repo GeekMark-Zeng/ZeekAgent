@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # 文档索引
@@ -22,11 +22,11 @@ reviewed: 2026-12-26
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-26 | 9cd1bac39992 |
-| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-22 | 5fc67c38d8d9 |
+| [CoreService 2.0 全面 Rust 化架构设计](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-27 | 90409dd6aeed |
+| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-27 | 4a85dcda0951 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-22 | d2527e89694b |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-22 | f1b58ceb68cb |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-26 | c51307c223ff |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-27 | 9d2982b9d770 |
 
 ## guides
 
@@ -36,12 +36,12 @@ reviewed: 2026-12-26
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-22 | 402565415fea |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-26 | 6a5b745a55d3 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-26 | 9c51f29e79f7 |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-27 | 9e1e3e3d5116 |
 | [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-26 | 566c6c1d79bc |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-26 | 2d631a860abf |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-26 | c20c7d7f45b8 |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-26 | 4d6fc3f12f1f |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-27 | 076b664af0a5 |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-26 | 6371f4d343ba |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |
 
@@ -69,7 +69,7 @@ reviewed: 2026-12-26
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-19 | a1594dad0df5 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | b798ada8e1b7 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | a195d35af476 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-22 | 5fa10f5dc98f |
 | [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 94886f8225d1 |
 
@@ -83,7 +83,7 @@ reviewed: 2026-12-26
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-26 | c5bc110db131 |
+| [CoreService 2.0 Rust 迁移计划](roadmap/core-service-rust-migration.zh-CN.md) | 计划 | 2026-12-27 | 84b729f1643f |
 | [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-19 | dbe56b8b07cd |
 
 ## verification
@@ -91,6 +91,6 @@ reviewed: 2026-12-26
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-26 | 39e99b5ee7b6 |
-| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-26 | 5bda27ea0cfc |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-26 | 2793e699c888 |
+| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-27 | 2e4c697ca947 |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-27 | 1dcd869fdf20 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

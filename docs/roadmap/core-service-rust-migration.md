@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # CoreService 2.0 migration plan for Rust
@@ -9,7 +9,7 @@ reviewed: 2026-12-26
 
 **Keep the existing service responsible for daily data until recovery, isolation and compatibility are demonstrated.** The development build now packages the Rust candidate. The [verification record](../verification/rust-port.md) distinguishes completed checks from outstanding work. Use an [isolated profile](../guides/studio-development.md) for trials. Phase I still requires a separate cutover decision. The [recorded scope](decisions.md) and targets below remain in force.
 
-## Release checks on 26 December 2026
+## Release checks on 27 December 2026
 
 A working Windows candidate exists. The following checks describe its evidence. A missing environment still blocks retirement.
 
@@ -17,7 +17,7 @@ A working Windows candidate exists. The following checks describe its evidence. 
 | --- | --- | --- |
 | A–B | The [Windows contract check](../verification/rust-port.md#windows-gate) matched all 243 operations. Local measurements cover the writer, claims and process tree. | The original Python workload exited unexpectedly once. Keep the failed run with the paired results. |
 | C–D | Controlled transports cover 84 of 86 protocol combinations. Studio used the same OpenAI binding for discovery and two live tasks. Windows isolation and the browser worker ran on the host. | Trusted Azure CLI, Apple Foundation, SpendGuard and additional provider environments need evidence. The Linux guard still needs a linked binary and a real engine. |
-| E–G | Two live tasks and [offline handoff tests](../verification/rust-port.md#current-candidate) cover dispatch, review, evidence reuse and failure reporting. | Both [live objectives](../verification/results.md) stayed open. The second reached 9/14. Later fixes have offline evidence only. |
+| E–G | Three [live tasks](../verification/results.md) and [offline handoff tests](../verification/rust-port.md#current-candidate) cover dispatch, review, self-directed replies and evidence reuse. | Both formal attempts stayed open. The third completed without a formal gate and cannot demonstrate a passing independent review. |
 | H | Compatibility cases for current-10 through current-26 and a stopped copy of user history were checked. Cold backup, restart, activation and rollback used isolated data. | A future activation needs a fresh stopped export and a matching backup. |
 | I | The packaged service ran with only System32 on its search path. The installed development toolchain was available separately for project work. | A clean Windows installation, deployment review and the [two-window limit](../verification/rust-port.md#current-candidate) remain open. The old service still owns daily data. |
 
@@ -145,7 +145,7 @@ Implement the [deterministic kernel](../architecture/core-service-rust.md#runtim
 
 **Acceptance**
 
-- Use fixed model events to read, write, edit, run and reply from an empty directory. Identical state and input yield identical decisions. Minimal mode cannot delegate development but can still request mandatory independent review.
+- Use fixed model events to read, write, edit, run and reply from an empty directory. Identical state and input yield identical decisions. Sim v3 has one developer, no delegated development and no required reviewer. Test Standard, Goal and previously frozen reviews separately.
 - Test `inspect`, `pin`, `summarize`, `release` and `recall`. Under context pressure preserve user wording, mandatory conditions and recoverable references. Compare stable prefixes on fixed inputs and prevent recall of private material from another session.
 - Restart after model responses, file replacement, approvals, checkpoints and cancellation. No repeated completed steps, automatic resumption of paused work or starvation by waiters. Late results from a previous generation cannot affect a newer run. Pass the relevant [fault checks](#faults).
 
@@ -287,7 +287,7 @@ Start with fixed offline replays. Live runs require separate agreement on provid
 
 | Scenario | What to check |
 | --- | --- |
-| [Meeting-room system](../../evals/scenarios/meeting-room.json) | Match the model, minimal harness and normal verification in the [original conditions](../verification/results.md). Use independent sessions and empty directories. Change only the directory name. No follow-up guidance or manual retries. Inspect real deliverables, concurrency, exceptions, first and final verification. |
+| [Meeting-room system](../../evals/scenarios/meeting-room.json) | Use the [same model and prompt](../verification/results.md) in independent sessions and empty directories. Change only the directory name. No follow-up or manual retry. Compare actual delivery, concurrency, error paths, repeated observations, usage and cache hits. Report formal results only for tasks that ran formal checks. |
 | Read-only audit and Goal | Check actual reads, source lines, independent review, traceable references and unchanged workspace contents. |
 | Five-workspace development and seven-workspace handoff | Compare order count, concurrency, consumption receipts, revocation, progress and final conclusions against actual outcomes. |
 | Browser and recovery | Prefer preserved LumenBoard and P4 artifacts. Test desktop, narrow layouts, touch, corrupt saves and recovery separately. Never reuse another environment's verdict. |

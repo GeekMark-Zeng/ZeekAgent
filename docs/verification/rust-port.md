@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Verification record for the native CoreService
@@ -16,7 +16,7 @@ reviewed: 2026-12-26
 | Windows candidate | [Latest package](#current-candidate) · 243 operations match. [History and diffs](#windows-gate) opened in the desktop app. |
 | Service load | [Same-host pairs](#paired-gate) · 34.23 s to 4.76 s median. [Restart](#restart-gate) · 400/400 completed. The earlier failed legacy sample is recorded separately. |
 | Desktop latency | All 20 orders completed at 32 Hz. Expansion P95 was 62.2 ms, above the 60 ms limit. Details took 62.3 ms, within 100 ms. |
-| Two live tasks | [Meeting room](#live-handoff) · Both objectives stayed open. The second reached 9/14. The next package was tested offline. |
+| Three live tasks | [Meeting room](results.md) · The first two formal runs stayed open. The second reached 9/14. Sim v3 returned the third answer in 158.33 s without a formal verdict. |
 | External environments | A clean Windows installation, trusted Azure CLI identity, supported live provider paths, and a linked guard with a real Linux engine still need evidence. Apple Foundation and SpendGuard have separate platform requirements. |
 | Production data | No live activation. Keep the matching old runtime, the original profile, and recovery materials. Any future switch starts with a new consistent export, never this rehearsal copy. |
 
@@ -584,7 +584,17 @@ Studio at `0f2d6d1` produced installer `9cfdd07f11b9`, runtime manifest `105f55f
 
 <a id="current-candidate"></a>
 
-### Current Windows candidate · 26 December
+### Current Windows candidate · 27 December
+
+The [third live task](results.md) used server `74d01ba90bb5` and manifest `f1378e3557ab`. The initial client showed the reply automatically. Its unread dot stayed visible because the native notification ID and rendered anchor differed. The corrected client marked just the visible conversation read. Reopening the same profile confirmed all three conversations, four changed files, the diff, 23 checkpoints and both directions of the assignment link. No replay or extra model request ran. The final unsigned installer starts with SHA-256 `3c1ad072deab`. Only the client changed after the live task.
+
+**Coverage across builds.** The [contract](../../contracts/runtime/harness.schema.json), runtime and Studio changes are in `0248935`, `7879737` and `0617b1b`. The latest results for the 387 current test IDs in 46 native compatibility files all passed. This includes both former skips from the five-project fixture. Of these tests, 12 and nine ran directly against the packaged service in the two groups below. The Rust cursor and storage suites, release-only Node sandbox checks, UI regressions, type checks, Clippy and the bilingual catalogs were checked separately. Counts from overlapping reruns are not added together.
+
+- **Runtime.** One workspace invocation per generation. The [completion tests](../../tests/compatibility/test_native_autonomous.py) cover a failed check followed by repair, read-only delegation, archival, tool discovery and fresh process boundaries. [Measurement tests](../../tests/compatibility/test_native_process.py) reused a developer's benchmark with a 270-passage input and no review checklist. A captured command was not repeated on checkpoint replay.
+- **Isolation.** All 243 operations match. The [contract check](../../tooling/rust_inventory.py) admits the new version only if removing that one enum value restores both original hashes. The frozen migration baseline is unchanged. The package passed five binary checks, 20 local model completions across two service starts, 12 packaged scenarios and nine protected handoff and release cases. Two simulated approval checks failed their first file assertion under load, then passed focused rechecks and six rounds with changed inputs and replaced grants as controls. The first failure was not reproduced.
+- **Decision.** The autonomous receipt is execution history only. Neither a passing formal report nor new authority can be derived from it. The live run exercised test expansion after success. A model fixing a failed product test remains unobserved in this sample.
+
+### Previous Windows candidate · 26 December
 
 The package with code from `37282af` and `4f3b2d9` was checked offline. SHA-256 prefixes are `cb8f1aa51cba` for the unsigned installer, `4f3f7ef6d521` for the manifest and `b3f0f296d22e` for the server. All five package checks passed. All 243 operations matched. Two isolated starts covered 20 local calls in five sessions, including approval, denial, dispatch, independent review, Markdown and recovery.
 

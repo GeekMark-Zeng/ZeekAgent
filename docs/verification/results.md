@@ -1,11 +1,40 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # A meeting-room booking system
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md) · [Stability and evidence replay](stability.md)
+
+## Single-agent Sim on Windows · 27 December 2026
+
+**One new conversation, one work item and one workspace agent.** Studio sent the [same task](../../evals/scenarios/meeting-room.json) once to OpenAI `gpt-6.1-terra`, changing only the empty directory to `sundial-1227a`. All three tasks used the same registered ZeekTest workspace and workspace write permission. There were no extra instructions or manual retries. The first two used Sim v2. The third used Sim v3 with no formal gate.
+
+| Observation | 1226a | 1226b | 1227a |
+| --- | ---: | ---: | ---: |
+| Submit to workspace finish | 442.46 s | 690.24 s | **158.33 s** |
+| Dispatch / workspace execution | 11.23 / 431.19 s | 9.81 / 680.38 s | 9.42 / 148.84 s |
+| Delivered files / tests passing in the final suite | 5 / 5 | 4 / 8 | 4 / 7 |
+| Formal review | Neither submission parsed | 9 of 14 passed | Skipped by design |
+| Successful tool attempts | 32/34 | 45/48 | 10/10 |
+| Successful command processes | 8/9 | 15/18 | 3/3 |
+| Exact file rereads / reads | 5/10 | 8/15 | 0/0 |
+| Benchmark starts / distinct input digests | 3/1 | 6/5 | 1/1 |
+| Total benchmark process time / duplicate time | 67.58 / 44.44 s | 147.31 / 35.80 s | 21.05 / 0 s |
+| Coordinator + workspace model requests | 1 + 31 | 1 + 37 | 1 + 12 |
+| Workspace input / output tokens | 248,618 / 25,187 | 425,299 / 36,334 | 74,127 / 8,685 |
+| Cached / uncached workspace input | 206,061 / 42,557 | 341,302 / 83,997 | 61,891 / 12,236 |
+| Cached share of workspace input | 82.88% | 80.25% | 83.49% |
+| Total tokens including dispatch | 275,331 | 463,233 | **84,379** |
+
+**How it finished.** The agent inspected two directories, wrote the program and tests, ran all seven tests, measured 10,000 requests, wrote the Chinese README and strengthened cancellation replay, idempotency and calendar boundary tests. All seven passed again. The second run used changed test bytes. There was no failed product test, so this sample cannot establish spontaneous bug repair. A separate [offline case](../../tests/compatibility/test_native_autonomous.py) recorded a failed check, an edit and a successful rerun by one agent. The real task has 23 checkpoints, one `main_agent`, zero reviewer calls and a `not_required` disposition. HyperAgent automatically closed the objective, showed an excerpt with a working link and made no extra summarization call. There was no separate progress message before that reply.
+
+**What changed.** Compared with 1226b, wall time fell 77.1% and total usage fell 81.8%. The previous run used 217,498 tokens in 15 review requests. The developer alone used 243,303 tokens then and 82,052 now. Its own cached share barely changed, from 84.08% to 84.21%. The new total also includes 760 tokens for a restricted scope request by the same agent and 1,567 for HyperAgent. The old developer already had 23/23 successful tools. Its reviewers had 22/25. A repeated read matches path, digest and line range. The new task had no file reads and two directory listings. A single different implementation with different review obligations cannot isolate a runtime speedup.
+
+**Quality check outside the task.** In a disposable copy, the supplied seven tests and the README sequence passed. Separate CLI processes confirmed room selection, tie-breaking, leap-day and midnight boundaries, rejection without losing the original booking, retries of accepted and declined requests, cancellation, export and replay in a new database. Four pairs racing for one room had exactly one winner each. Two more pairs checked identical and conflicting requests with the same key. The original four files retained their hashes. These observations were never inserted into the run.
+
+**Limits.** The benchmark used seed 1227 and a single process. All 10,000 attempts succeeded in 20.817 s, or 480.4 attempts/s. Process time above includes startup. Different seeds and workloads prevent a direct throughput comparison. The new program rejected oversized integers and invalid dates but silently merged timestamps ending in `.0000001Z` and `.0000009Z` under the same key. The previous program rejected excess precision. A manually malformed replay with a null request emitted a traceback and left zero events. The README limits replay to trusted, complete exports. The sample was left unchanged.
 
 ## Second Rust run · 26 December 2026
 
