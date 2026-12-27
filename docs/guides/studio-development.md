@@ -75,7 +75,9 @@ In VS Code, **ZeekAgent: Full stack** starts the desktop host and attaches the r
 
 A session can use UTF-8 `AGENTS.md` files without enabling a model tool. Keep private guidance in the physical service profile. The service reads the common `home/.agents/AGENTS.md` in that profile, then `AGENTS.md` in the profile root. A server launched with an explicit `ZEEK_USER_HOME` uses `.agents/AGENTS.md` under that home for the common file. Keep an independent copy if that directory is external.
 
-Workspace instructions follow the profile rules. They apply from the project root down to the relevant directory. A write affected by a new or changed rule returns `instructions_required` before changing the file. The next model input includes the current instructions. For recursive deletion, the broker checks the already captured subtree. Rules cannot expand the actor's read or write authority. Check the observed context's `instruction_sources` to identify the exact retained document versions.
+Workspace instructions follow the profile rules, from the project root down to the applicable directory. Together these files must fit within 4 MiB. Use regular files without hard links or junctions. Rules cannot expand the caller’s read or write authority. The observed context’s `instruction_sources` identify the exact retained versions.
+
+A write affected by a new or changed rule returns `instructions_required` before changing the file. The next model input includes the current instructions. An original-byte copy checks both source and destination folders. Recursive deletion reuses the captured subtree. A delegated task on a private snapshot uses that snapshot’s readable files and its own edits.
 
 ### Data directories and application updates
 

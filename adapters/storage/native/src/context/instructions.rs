@@ -14,7 +14,7 @@ pub struct Seen(BTreeMap<String, Value>);
 
 impl Seen {
     pub fn read(db: &Connection, owner: &Lease, invocation: &str) -> Result<Self> {
-        let mut q=db.prepare_cached(
+        let mut q = db.prepare_cached(
             "SELECT json_extract(a.snapshot_json,'$.origin.instruction_key'),r.value,
                     json_extract(a.snapshot_json,'$.digest')
              FROM zeek_contexts c,json_each(c.snapshot_json,'$.instruction_sources') r
@@ -24,9 +24,11 @@ impl Seen {
                WHERE last.invocation_id=?1 AND last.session_id=?2 AND last.context_epoch=?3
                  AND t.execution_key NOT GLOB 'scope/*' ORDER BY last.ordinal DESC LIMIT 1)
                AND json_extract(a.snapshot_json,'$.origin.invocation_id')=?1
+               AND json_extract(a.snapshot_json,'$.origin.session_id')=?2
                AND json_extract(a.snapshot_json,'$.origin.run_id')=?4
                AND json_extract(a.snapshot_json,'$.origin.generation')=?5
-               AND json_extract(a.snapshot_json,'$.origin.purpose')='instructions'")?;
+               AND json_extract(a.snapshot_json,'$.origin.purpose')='instructions'",
+        )?;
         let mut rows = q.query(params![
             invocation,
             owner.session_id,
@@ -214,10 +216,13 @@ impl Sources {
                        "invocation_id":actor}
                 });
                 // A rate-limited request may retry the identical frozen input.
-                if db.execute("INSERT INTO zeek_artifacts(id,snapshot_json) VALUES(?,?) ON CONFLICT(id) DO NOTHING",
-                    params![id,record.to_string()])?==0{
-                    let prior=artifacts::get(db,id)?;
-                    if prior["digest"]!=record["digest"] || prior["origin"]!=record["origin"]{
+                let inserted = db.execute(
+                    "INSERT INTO zeek_artifacts(id,snapshot_json) VALUES(?,?) ON CONFLICT(id) DO NOTHING",
+                    params![id,record.to_string()]
+                )?;
+                if inserted == 0 {
+                    let prior = artifacts::get(db, id)?;
+                    if prior["digest"] != record["digest"] || prior["origin"] != record["origin"] {
                         return Err(changed());
                     }
                 }

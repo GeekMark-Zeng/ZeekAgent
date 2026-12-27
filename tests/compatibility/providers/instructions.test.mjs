@@ -1,11 +1,12 @@
 // These samples run against disposable, independent Studio profiles only.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { scope, tool } from "../coordination/scenario.mjs";
-import { answer, begin, chat, configure, model, project, result, sessionPath, workspace } from "./service.mjs";
+import { answer, begin, chat, configure, model, project, result, schema, sessionPath, workspace } from "./service.mjs";
 
 const system = (body) => JSON.stringify(body.messages.filter((m) => ["system", "developer"].includes(m.role)));
 const rules = (path, text) => writeFile(join(path, "AGENTS.md"), text);
@@ -54,14 +55,16 @@ async function fixture(t, handle, { tools = true, global = false } = {}) {
 }
 
 async function observed(client, task) {
-  const context = await client.get(sessionPath(task) + "/context");
+  const context = schema("Context", await client.get(sessionPath(task) + "/context"));
   const references = context.instruction_sources ?? [];
   const sources = [];
   for (const ref of references) {
-    const meta = await client.get("/artifacts/" + ref.id);
+    const meta = schema("Artifact", await client.get("/artifacts/" + ref.id));
     assert.equal(meta.version, ref.version);
     assert.equal(meta.digest, ref.digest);
-    sources.push(await (await client.fetch("/artifacts/" + ref.id + "/content")).text());
+    const text = await (await client.fetch("/artifacts/" + ref.id + "/content")).text();
+    assert.equal("sha256:" + createHash("sha256").update(text).digest("hex"), ref.digest);
+    sources.push(text);
   }
   return sources;
 }
@@ -77,6 +80,29 @@ test("text-only conversations load user and private profile instructions in orde
     assert.ok(system.includes(user) && system.indexOf(user) < system.indexOf(profile));
     assert.ok(!system.includes(sibling));
     assert.deepEqual(await observed(client, task), [user, profile]);
+  });
+});
+
+test("the joint instruction size limit is checked before any model input is sent", async (t) => {
+  const world = await fixture(t, () => answer("Unexpected."), { global: true, tools: false });
+  await rules(world.profile, "a".repeat(4 * 1024 * 1024 - 1));
+  await world.restart(async (client) => {
+    const task = await world.run(client);
+    assert.notEqual((await result(client, task)).status, "succeeded");
+    assert.deepEqual(world.requests, []);
+  });
+});
+
+test("a profile instruction cannot use a hard link to read an unrelated document", async (t) => {
+  const world = await fixture(t, () => answer("Unexpected."), { tools: false });
+  const outside = join(world.root, "unrelated.txt");
+  await writeFile(outside, sibling);
+  await link(outside, join(world.profile, "AGENTS.md"));
+  await world.restart(async (client) => {
+    const task = await world.run(client);
+    assert.notEqual((await result(client, task)).status, "succeeded");
+    assert.deepEqual(world.requests, []);
+    assert.equal(await readFile(outside, "utf8"), sibling);
   });
 });
 
@@ -214,5 +240,33 @@ test("a fresh session cannot reuse another workspace's observed instructions", a
     assert.equal(world.requests.length, 2);
     assert.ok(!world.requests[0].system.includes(sibling));
     assert.ok(!world.requests[1].system.includes(nested));
+  });
+});
+
+test("copying original bytes considers both the source and destination rule sets", async (t) => {
+  const data = Buffer.from([0, 1, 7, 255, 90]);
+  const source_digest = "sha256:" + createHash("sha256").update(data).digest("hex");
+  const world = await fixture(t, ({ folder }, exchange, n) => {
+    exchange.written = existsSync(join(folder, "to", "copy.bin"));
+    if (n > 2) return answer("Done.");
+    return tool("write", { path: "to/copy.bin", source_path: "from/source.bin", source_digest });
+  });
+  for (const dir of ["from", "to"]) await mkdir(join(world.folder, dir));
+  await writeFile(join(world.folder, "from", "source.bin"), data);
+  await rules(join(world.folder, "from"), top);
+  await rules(join(world.folder, "to"), nested);
+  await world.restart(async (client) => {
+    const task = await world.run(client, {
+      workspace_id: await workspace(client, world.folder),
+      permission_level: "workspace_full",
+    });
+    assert.equal((await result(client, task)).status, "succeeded");
+    assert.deepEqual(
+      world.requests.map((r) => r.written),
+      [false, false, true],
+    );
+    assert.ok(world.requests[1].system.includes(top) && world.requests[1].system.includes(nested));
+    assert.deepEqual(await observed(client, task), [top, nested]);
+    assert.deepEqual(await readFile(join(world.folder, "to", "copy.bin")), data);
   });
 });

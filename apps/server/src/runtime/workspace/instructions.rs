@@ -7,13 +7,22 @@ use zeekagent_model_api::{Content, Message};
 use zeekagent_storage::context::instructions::{Documents, Instructions, Seen};
 
 const NAME: &str = "AGENTS.md";
+const PATH_LIMIT: usize = 4 * 1024 * 1024;
 #[derive(Default)]
-struct Paths(BTreeSet<(usize, String)>);
+struct Paths {
+    names: BTreeSet<(usize, String)>,
+    bytes: usize,
+}
+
+enum Input {
+    Live(Box<(execution::CopyTarget, FileScope, FileScope)>),
+    Private(delegations::PrivateInstructions),
+}
 
 impl Paths {
     fn include(&mut self, path: &str, directory: bool) {
         if path == "."
-            || path.len() > 4096
+            || path.chars().count() > 4096
             || path.contains(['\\', ':', '\0'])
             || path.split('/').any(|s| {
                 s.is_empty()
@@ -36,8 +45,24 @@ impl Paths {
             depth += 1;
             prefix.push_str(segment);
             prefix.push('/');
-            self.0.insert((depth, format!("{prefix}{NAME}")));
+            if self.bytes > PATH_LIMIT {
+                break;
+            }
+            if self.names.insert((depth, format!("{prefix}{NAME}"))) {
+                self.bytes += prefix.len() + NAME.len();
+            }
         }
+    }
+
+    fn files(&self) -> Result<impl Iterator<Item = &str>> {
+        if self.bytes > PATH_LIMIT {
+            return Err(Error::new(
+                413,
+                "payload_too_large",
+                "Too many instruction paths.",
+            ));
+        }
+        Ok(std::iter::once(NAME).chain(self.names.iter().map(|(_, s)| s.as_str())))
     }
 
     fn observe(&mut self, messages: &[Message]) {
@@ -55,7 +80,8 @@ impl Paths {
                     };
                     let name = call.name.as_str();
                     if name == "read"
-                        && let Some(folder) = call.arguments.get("directory").and_then(Value::as_str)
+                        && let Some(folder) =
+                            call.arguments.get("directory").and_then(Value::as_str)
                     {
                         self.include(folder, true);
                         continue;
@@ -91,6 +117,12 @@ impl Paths {
                         continue;
                     };
                     self.include(path, matches!(name, "list_directory" | "delete_directory"));
+                    if matches!(name, "write_file" | "write")
+                        && let Some(source) =
+                            call.arguments.get("source_path").and_then(Value::as_str)
+                    {
+                        self.include(source, false);
+                    }
                     if name == "delete_directory"
                         && let Some(Content::Text(value)) = content.first()
                         && let Ok(value) = serde_json::from_str::<Value>(value)
@@ -118,17 +150,16 @@ impl Paths {
         self,
         profile: &std::path::Path,
         seen: &Seen,
-        files: Option<(&native::Files, &FileScope)>,
+        files: &native::Files,
+        scope: &FileScope,
     ) -> Result<Documents> {
         let mut docs = Documents::globals(profile, seen)?;
-        if let Some((files, scope)) = files {
-            for name in std::iter::once(NAME.to_owned()).chain(self.0.into_iter().map(|(_, s)| s)) {
-                if scope.readable(&name) {
-                    let bytes=files.instruction(&name).map_err(|_|denied(
-                        "An applicable AGENTS.md could not be read safely. Check its location, links and size."
-                    ))?;
-                    docs.workspace(seen, &name, bytes)?;
-                }
+        for name in self.files()? {
+            if scope.readable(name) {
+                let bytes = files.instruction(name).map_err(|_| {
+                    denied("Cannot read AGENTS.md safely. Check its location, links and size.")
+                })?;
+                docs.workspace(seen, name, bytes)?;
             }
         }
         Ok(docs)
@@ -153,37 +184,61 @@ impl Runs {
         for messages in exchanges {
             paths.observe(messages);
         }
-        let seen = self.seen_instructions(owner.clone(), invocation).await?;
-        let profile = self.store.directory().to_owned();
-        let target = if owner.workspace_id.is_some() && owner.working_copy_id.is_some() {
-            let job = Job {
-                owner,
-                invocation: invocation.to_string(),
-                key: String::new(),
-                public_call: None,
-                suite_source: None,
-                read_only: true,
-            };
-            match job.target(&self.store, "read_file").await {
-                Ok(target) => Some(target),
-                Err(e) if e.status == 403 => None,
-                Err(e) => return Err(e),
-            }
-        } else {
-            None
-        };
+        let store = self.store.clone();
+        let req = call(&store, "selectInstructionSources");
+        let actor = invocation.to_owned();
+        let (seen, paths, input) = store
+            .read(move |db| {
+                let seen = Seen::read(db, &owner, &actor)?;
+                let select = || {
+                    if owner.workspace_id.is_none() || owner.working_copy_id.is_none() {
+                        return Ok(None);
+                    }
+                    let config = execution::capture_target(
+                        db,
+                        &req,
+                        Owner::Run(&owner),
+                        CaptureStage::Current,
+                    )?;
+                    let policy = mandate(db, &owner)?;
+                    if delegations::candidate_task_id(db, &actor)?.is_some() {
+                        let names = paths.files()?.map(String::from).collect();
+                        let scoped = delegations::PrivateInstructions::select(
+                            db, &req, &owner, &actor, names,
+                        )?;
+                        return Ok(Some(Input::Private(scoped)));
+                    }
+                    let scope = delegations::guard(db, &owner, &actor, "read_file")?;
+                    Ok(Some(Input::Live(Box::new((config, scope, policy)))))
+                };
+                let input: Result<Option<Input>> = select();
+                let input = match input {
+                    Err(e) if e.status == 403 => None,
+                    other => other?,
+                };
+                Ok((seen, paths, input))
+            })
+            .await?;
         tokio::task::spawn_blocking(move || {
-            let files = target
-                .as_ref()
-                .map(|target| target.tree.files().map(|files| (files, &target.tree.scope)))
-                .transpose()
-                .map_err(|_| denied("Cannot verify the project instruction root."))?;
-            let documents = paths.load(
-                &profile,
-                &seen,
-                files.as_ref().map(|(files, scope)| (files, *scope)),
-            )?;
-            documents.prepare(&profile)
+            let profile = store.directory();
+            let docs = match input {
+                Some(Input::Private(source)) => {
+                    let mut docs = Documents::globals(profile, &seen)?;
+                    source.visit(profile, |path, bytes| docs.workspace(&seen, path, bytes))?;
+                    docs
+                }
+                Some(Input::Live(target)) => {
+                    let (config, scope, policy) = *target;
+                    let target = Target::open(&store, config, scope, policy, None)?;
+                    let files = target
+                        .tree
+                        .files()
+                        .map_err(|_| denied("Cannot verify the project instruction root."))?;
+                    paths.load(profile, &seen, &files, &target.tree.scope)?
+                }
+                None => Documents::globals(profile, &seen)?,
+            };
+            docs.prepare(profile)
         })
         .await
         .map_err(|_| Error::unavailable())?
@@ -211,6 +266,14 @@ impl Runs {
         };
         if !scope.writable(path, effect, descendants.is_some()) {
             return Ok(None);
+        }
+        if name == "write_file"
+            && let Some(source) = request.arguments["source_path"].as_str()
+        {
+            if !scope.readable(source) {
+                return Err(denied("The copy source is outside the current read scope."));
+            }
+            paths.include(source, false);
         }
         paths.include(path, descendants.is_some());
         if let Some(manifest) = descendants {
@@ -260,15 +323,15 @@ impl Runs {
             .seen_instructions(job.owner.clone(), &job.invocation)
             .await?;
         let profile = self.store.directory().to_owned();
-        let docs = tokio::task::spawn_blocking(move || {
-            paths.load(&profile, &seen, Some((&files, &scope)))
-        })
-        .await
-        .map_err(|_| Error::unavailable())??;
-        Ok(docs.changed().then(||Observation::success(name,json!({
-            "status":"instructions_required","changed":false,
-            "sources":docs.workspace_sources(),
-            "message":"No files changed. Review the newly applicable AGENTS.md instructions before retrying."
-        }))))
+        let docs = tokio::task::spawn_blocking(move || paths.load(&profile, &seen, &files, &scope))
+            .await
+            .map_err(|_| Error::unavailable())??;
+        Ok(docs.changed().then(|| {
+            Observation::success(name, json!({
+                "status":"instructions_required", "changed":false,
+                "sources":docs.workspace_sources(),
+                "message":"No files changed. Review the newly applicable AGENTS.md instructions before retrying."
+            }))
+        }))
     }
 }

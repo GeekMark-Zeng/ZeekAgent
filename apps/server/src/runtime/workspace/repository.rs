@@ -69,7 +69,7 @@ impl Runs {
                     name: name.clone(),
                     arguments: request.arguments.clone(),
                 };
-                let step = self.dispatch_one(inquiry, probe, cancel, None).await?;
+                let step = Box::pin(self.dispatch_one(inquiry, probe, cancel, None)).await?;
                 let Progress::Finished(receipt) = step else {
                     return Ok(step);
                 };
@@ -106,7 +106,7 @@ impl Runs {
         if cancel.cancelled() {
             return Err(invalid());
         }
-        self.dispatch_one(job, request, cancel, Some(remote)).await
+        Box::pin(self.dispatch_one(job, request, cancel, Some(remote))).await
     }
 
     pub(super) async fn prepare_git(
