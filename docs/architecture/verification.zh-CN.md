@@ -51,6 +51,8 @@ flowchart TD
 
 ### 第一次复核之前
 
+在允许写入且启用自动验证的标准和 Goal 任务中，用户明确要求开发或测试数据行为时，开发者可在第一次编辑前看到简短的[测试计划](../../adapters/storage/native/src/verification/readiness.rs)。计划和复核使用[同一套覆盖规则](../../core/verification/native/src/requirements.rs)，区分需要单独证明的行为和仅在特定数据模型下适用的检查。计划不会生成验收结果、授予文件访问权或触发额外的模型调用。浏览器和持久化要求最终以实际快照为准。普通聊天和极简模式不加入这份计划。
+
 [准备度检查](../../adapters/storage/native/src/verification/readiness.rs)仅适用于满足条件的自动验收和当前可写的测试。服务为可信命令回执建立一次有上限的索引，合并提示失败后的状态变化、重复启动和独立测试数量等缺口。估计最低执行数量时排除允许通过检查源码来判断适用性的维度，正式复核仍会判定源码检查是否成立。提醒只发一次，不计为通过，也不消耗复核轮次。
 
 复核员收到准确的要求、覆盖维度和可用的[短引用](../../core/verification/native/src/references.rs)。哪些要求必须有两条不同断言，由同一套[判定逻辑](../../core/verification/native/src/assessment.rs)确定。服务先还原完整引用，再校验[报告结构](../../contracts/schemas/verification-report.schema.json)和有效证据。已删除文件按[原始归属](../../core/verification/native/src/removals.rs)核对，观察结果不能悄悄改绑到另一项要求。

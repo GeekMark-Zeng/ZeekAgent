@@ -30,6 +30,7 @@ pub use policy::{current_policy, live_policy, self_directed};
 pub use prepare::{
     FrozenReview, ReviewRequest, prepare, requested_at_open, required_for_run, requirements,
 };
+pub use readiness::test_outline;
 pub(crate) use record::passed_document;
 pub use record::{admit_repair, latest_decision, markdown, record, require_pass, review_admission};
 pub use resolve::{Evaluated, Materialized};

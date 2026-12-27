@@ -252,14 +252,7 @@ impl Requirements {
             });
         }
         if data {
-            self.require("input_types","Check wrong input types and accepted boundary values, including types retained by the next action.",false,false);
-            self.require("entity_identity","Distinguish entity collisions from repeated references. Verify that IDs remain unambiguous during creation, import and update. If inapplicable, inspect the original source.",false,true);
-            self.require("relationship_integrity","Verify identity, totals and multiplicity for repeated, shared or dangling links. Check persistence and the next dependent action or cite the absence of such relationships.",false,true);
-            self.require("accepted_transition","Exercise a valid boundary through the actual entry, perform a dependent action and check resulting totals and saved state.",rendered,false);
-            self.require("failure_recovery","Check that a failed change does not partially commit or falsely succeed. Perform the next valid operation, reopen persisted data and check consistency.",false,false);
-            if strategy == Strategy::Goal {
-                self.require("independent_composition","Independently derive a high-risk combination from the public contract before reading the tests. Calculate the expected result independently and cite a distinct assertion.",rendered,false);
-            }
+            self.data_coverage(strategy, rendered);
         }
         let backup = self.criteria.iter().any(|c| c.kind == Kind::BackupRestore);
         if rendered && (backup || data && self.criteria.iter().any(|c| c.persistent)) {
@@ -269,6 +262,79 @@ impl Requirements {
             return Err(Error::Limit);
         }
         Ok(())
+    }
+
+    /// Early outline only. The final plan always uses the actual files, actor,
+    /// policy and project checks. User text never supplies a coverage key.
+    pub fn test_outline(text: &str, strategy: Strategy) -> Vec<Coverage> {
+        if !DATA.is_match(text) || !Self::requests_execution(text) {
+            return vec![];
+        }
+        let mut outline = Self::default();
+        outline.data_coverage(strategy, false);
+        outline.coverage
+    }
+
+    fn data_coverage(&mut self, strategy: Strategy, rendered: bool) {
+        self.require(
+            "input_types",
+            concat!(
+                "Check wrong input types and accepted boundary values, including types retained by ",
+                "the next action.",
+            ),
+            false,
+            false,
+        );
+        self.require(
+            "entity_identity",
+            concat!(
+                "Distinguish entity collisions from repeated references. Verify that IDs remain ",
+                "unambiguous during creation, import and update. If inapplicable, inspect the ",
+                "original source.",
+            ),
+            false,
+            true,
+        );
+        self.require(
+            "relationship_integrity",
+            concat!(
+                "Verify identity, totals and multiplicity for repeated, shared or dangling links. ",
+                "Check persistence and the next dependent action or cite the absence of such ",
+                "relationships.",
+            ),
+            false,
+            true,
+        );
+        self.require(
+            "accepted_transition",
+            concat!(
+                "Exercise a valid boundary through the actual entry, perform a dependent action ",
+                "and check resulting totals and saved state.",
+            ),
+            rendered,
+            false,
+        );
+        self.require(
+            "failure_recovery",
+            concat!(
+                "Check that a failed change does not partially commit or falsely succeed. Perform ",
+                "the next valid operation, reopen persisted data and check consistency.",
+            ),
+            false,
+            false,
+        );
+        if strategy == Strategy::Goal {
+            self.require(
+                "independent_composition",
+                concat!(
+                    "Independently derive a high-risk combination from the public contract before ",
+                    "reading the tests. Calculate the expected result independently and cite a ",
+                    "distinct assertion.",
+                ),
+                rendered,
+                false,
+            );
+        }
     }
 
     fn require(&mut self, id: &str, requirement: &str, browser: bool, inspection: bool) {

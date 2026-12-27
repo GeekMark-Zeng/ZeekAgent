@@ -22,6 +22,38 @@ fn automatic(config: &Value) -> bool {
         && verification["checks"].as_array().is_some_and(Vec::is_empty)
 }
 
+/// A small, stable preview before the developer designs a suite. Only
+/// policy-owned keys leave this projection. No prompt text is copied.
+pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Option<Value>> {
+    if !automatic(&lease.configuration)
+        || lease.configuration["harness"]["mode"] != "standard"
+        || !lease.configuration["workflow"].is_null()
+        || !lease.configuration["workflow_parent"].is_null()
+    {
+        return Ok(None);
+    }
+    let policy = super::live_policy(db, lease)?;
+    let rows = super::Requirements::test_outline(
+        input,
+        serde_json::from_value(policy["strategy"].clone())?,
+    );
+    if rows.is_empty() || !automatic(&settings::read(db)?) {
+        return Ok(None);
+    }
+    let names = |conditional| {
+        rows.iter()
+            .filter(|row| row.inspection_allowed == conditional)
+            .map(|row| &row.id)
+            .collect::<Vec<_>>()
+    };
+    Ok(Some(serde_json::json!({
+        "distinct_checks": names(false),
+        "if_applicable": names(true),
+        "unit": "A different named test or browser assertion per applicable behavior. A rerun counts once.",
+        "failure_recovery": "Check preserved state, then a successful change and reopening where applicable."
+    })))
+}
+
 impl Materialized {
     fn can_revisit(
         &self,

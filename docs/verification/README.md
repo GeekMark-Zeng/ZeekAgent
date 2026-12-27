@@ -95,7 +95,7 @@ The [two-window workload](../../tests/benchmarks/studio.mjs) verifies the instal
 
 `node evals/runners/coding.mjs list` shows six small projects. The opt-in `run` operation requires a loopback service, model reference, fresh work directory, label, conditions and new output file. It can incur provider charges. The [native grader](../../evals/native/src/grade.rs) executes a separate oracle inside a read-only Windows sandbox. Changed protected files, missing outcomes and unconfirmed cancellation remain visible. Use `compare` only for complete reports with matching models, conditions and trial sets.
 
-`npm run eval:room -- sundial-0123a` only prints the meeting-room prompt. For a live comparison, use independent empty workspaces and fresh sessions. Keep the task text and permissions fixed. Record actual model, harness, duration, tool success, billed token counts, cache reads, delivery evidence and manual interventions. Separate an autonomous completion from a formal verdict.
+Use `npm run eval:room -- --direct` for the [direct comparison](results.md). The separate `npm run eval:room -- sundial-0123a` scenario asks HyperAgent to dispatch a capacity-based booking task to a named directory. Both commands only print text. For a live comparison, use independent empty workspaces and fresh sessions. Keep the task text and permissions fixed. Record actual model, harness, duration, tool success, billed token counts, cache reads, delivery evidence and manual interventions. Separate an autonomous completion from a formal verdict.
 
 ### Inspect one recorded run
 

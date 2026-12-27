@@ -120,7 +120,17 @@ impl Runs {
             && !access.disabled.contains("resource_feedback")
             && (cycle.is_multiple_of(8) || cycle.is_multiple_of(3)))
         .then(|| frame.invocation.clone());
-        let (model,skills,labels,recall,usage,released)=self.store.read(move|db|{
+        let planning = !access.single
+            && access.review
+            && access.can_write
+            && access.validation
+            && frame.cursor.formal
+            && frame.cursor.readiness_available()
+            && access
+                .allowed_tools
+                .as_ref()
+                .is_none_or(|tools| tools.contains("run_validation"));
+        let (model,skills,labels,recall,usage,released,outline)=self.store.read(move|db|{
             let usage=note_for.map(|id| execution::get_invocation(db,&id)
                 .map(|mut invocation|invocation["usage"].take())).transpose()?;
             let binding=run::run_binding(db,&owner)?;
@@ -134,7 +144,12 @@ impl Runs {
                 }
             }
             let released=zeekagent_storage::hyper::released_duties(db,&owner)?;
-            Ok((binding,skills,labels,recall,usage,released))
+            let outline = if planning {
+                zeekagent_storage::verification::test_outline(db, &owner, &recall_query)?
+            } else {
+                None
+            };
+            Ok((binding,skills,labels,recall,usage,released,outline))
         }).await?;
         let mut required = Vec::<String>::new();
         let agent = &config["agent_binding"];
@@ -170,6 +185,11 @@ impl Runs {
                 } else {
                     "read-only"
                 }
+            ));
+        }
+        if let Some(checks) = outline {
+            required.push(format!(
+                "Preliminary verification plan within the existing task scope.\n{checks}"
             ));
         }
         if access.coordinator {

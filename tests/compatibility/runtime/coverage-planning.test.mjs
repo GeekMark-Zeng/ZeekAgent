@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { scope } from "../coordination/scenario.mjs";
+import { reply } from "../providers/fixture.mjs";
+import { begin, chat, configure, model, project, result, workspace } from "../providers/service.mjs";
+
+const work = "Implement a database import CLI. Run tests that verify invalid quantities and persisted totals.";
+
+async function opening(t, mode, strategy, prompt = work) {
+  const { folder, restart } = await project(t);
+  let request;
+  const fixture = await chat(t, (data) => {
+    const pick = scope(data);
+    if (pick) return pick;
+    request = data;
+    return reply(400, { error: { code: "invalid_value", message: "End this planning fixture." } });
+  });
+  await restart(async (client) => {
+    await configure(client, fixture.endpoint, { model_profiles: [model("fixture", { tool_calling: true })] });
+    const start = await begin(client, prompt, {
+      harness_mode: mode,
+      verification_strategy: strategy,
+      permission_level: "workspace_full",
+      workspace_id: await workspace(client, folder),
+    });
+    await result(client, start);
+  });
+  fixture.check();
+  assert.ok(request);
+  return JSON.stringify(request.messages.filter((message) => message.role === "system"));
+}
+
+for (const strategy of ["standard", "goal"]) {
+  test(strategy + " can plan distinct checks from the effective review policy before writing files", async (t) => {
+    const current = await opening(t, "standard", strategy);
+    assert.match(current, /input_types/);
+    assert.match(current, /failure_recovery/);
+    assert.match(current, /if_applicable/);
+    assert.equal(current.includes("independent_composition"), strategy === "goal");
+  });
+}
+
+test("a self-directed task receives no formal test obligations", async (t) => {
+  assert.doesNotMatch(await opening(t, "sim", "standard"), /input_types|independent_composition/);
+});
+
+test("mentioning a database in a chat does not start test planning", async (t) => {
+  const chat = "What is a relational database? Explain in one sentence.";
+  assert.doesNotMatch(await opening(t, "standard", "standard", chat), /input_types|failure_recovery/);
+});
