@@ -85,6 +85,129 @@ pub(crate) fn admission_runtime(db: &Connection) -> Result<(zeekagent_network::L
     Ok((web, fingerprint.to_owned()))
 }
 
+/// Public status can inspect a published selection but cannot obtain the
+/// underlying settings or use this value to authorize a command.
+#[derive(PartialEq)]
+pub struct CommandImage {
+    scope: Scope,
+    source_digest: String,
+    settings: zeekagent_containers::Settings,
+}
+
+impl CommandImage {
+    pub async fn selected(store: &Store) -> Result<Option<Self>> {
+        let profile = store.directory().to_owned();
+        store
+            .read(move |db| {
+                let row: Option<(String, String)> = db
+                    .prepare_cached(
+                        "SELECT digest,json_extract(view_json,'$.runtime.sandbox')
+                   FROM zeek_configuration_sources WHERE scope=''
+                    AND json_extract(view_json,'$.runtime.sandbox.enabled')=1
+                    AND NOT EXISTS(SELECT 1 FROM zeek_configuration_claims WHERE scope='')",
+                    )?
+                    .query_row([], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .optional()?;
+                let Some((source_digest, raw)) = row else {
+                    return Ok(None);
+                };
+                let settings = zeekagent_containers::Settings::parse(&serde_json::from_str(&raw)?)
+                    .map_err(|_| Error::unavailable())?;
+                Ok(Some(Self {
+                    scope: Scope::load(db, &profile, None, false)?,
+                    source_digest,
+                    settings,
+                }))
+            })
+            .await
+    }
+
+    /// A manual edit may precede the next settings refresh. Cached engine
+    /// results must never bypass this check of the actual local source.
+    pub async fn current(&self) -> bool {
+        if self.settings.image().is_err() {
+            return false;
+        }
+        let mut scope = self.scope.clone();
+        let source = tokio::task::spawn_blocking(move || {
+            scope.pin_identity()?;
+            Ok::<_, Error>(hash(scope.read(NAME)?.as_deref()))
+        })
+        .await;
+        matches!(source, Ok(Ok(digest)) if digest == self.source_digest)
+    }
+
+    /// Only the Windows workspace adapter can currently publish isolated output.
+    pub async fn available(&self) -> bool {
+        cfg!(windows) && self.inspect(&zeekagent_containers::Engine::local()).await
+    }
+
+    async fn inspect(&self, engine: &zeekagent_containers::Engine) -> bool {
+        self.current().await
+            && engine.command_image(&self.settings, false).await.is_ok()
+            && self.current().await
+    }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn the_command_image_probe_only_reads_local_engine_metadata() -> Result<()> {
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use zeekagent_containers::{Connector, Engine, Pending, Pipe};
+
+    struct Peer(Arc<Mutex<Vec<String>>>, String);
+    impl Connector for Peer {
+        fn open(&self) -> Pending<'_, Box<dyn Pipe>> {
+            let log = self.0.clone();
+            let id = self.1.clone();
+            Box::pin(async move {
+                let (client, server) = tokio::io::duplex(4096);
+                tokio::spawn(async move {
+                    let mut io = BufReader::new(server);
+                    let mut line = String::new();
+                    io.read_line(&mut line).await.unwrap();
+                    log.lock().unwrap().push(line.trim_end().to_owned());
+                    let data = if line.contains("/info ") {
+                        json!({"OSType":"linux"})
+                    } else {
+                        json!({"Id":id,"Os":"linux","Config":{"Labels":{
+                            "org.zeekagent.mcp.guard":"1","org.zeekagent.command.guard":"1"}}})
+                    }
+                    .to_string();
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{data}",
+                        data.len()
+                    );
+                    io.get_mut().write_all(response.as_bytes()).await.unwrap();
+                });
+                Ok(Box::new(client) as Box<dyn Pipe>)
+            })
+        }
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let store = Store::open(root.path().join("profile")).await?;
+    let image = format!("sha256:{}", "e".repeat(64));
+    let settings = json!({"settings":{"sandbox":{"enabled":true,"image":image}}});
+    std::fs::write(store.directory().join(NAME), settings.to_string()).unwrap();
+    super::startup(&store).await?;
+    let selected = CommandImage::selected(&store).await?.unwrap();
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let engine = Engine::with_connector(Arc::new(Peer(requests.clone(), image.clone())));
+    let ready = selected.inspect(&engine).await;
+    store.shutdown().await?;
+    assert!(ready);
+    assert_eq!(
+        *requests.lock().unwrap(),
+        [
+            "GET /v1.43/info HTTP/1.1".to_owned(),
+            format!("GET /v1.43/images/{image}/json HTTP/1.1")
+        ]
+    );
+    Ok(())
+}
+
 /// A recovered legacy snapshot cannot prove the original user declaration.
 /// Only an active native run may select its own unchanged local image.
 pub fn container_settings(

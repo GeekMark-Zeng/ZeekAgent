@@ -2,7 +2,7 @@
 //! their actual source files. Only an already authorized request may write them.
 mod document;
 pub(crate) use document::admission_runtime;
-pub use document::{container_settings, container_settings_on_disk};
+pub use document::{CommandImage, container_settings, container_settings_on_disk};
 mod files;
 mod history;
 mod journal;

@@ -150,6 +150,11 @@ async fn the_public_review_contract_exposes_no_controls_credential_or_raw_attach
     let data = Fixture::new().await;
     let live = data.start().await;
     let operations = live.read("/api/v1/capabilities").await;
+    assert_eq!(operations["workflow_node_types"], json!([]));
+    assert_eq!(operations["execution_backends"], json!([]));
+    assert_eq!(operations["pty"], false);
+    assert_eq!(operations["diagnostics"][0]["code"], "history_review");
+    assert_eq!(operations["diagnostics"][0]["details"]["read_only"], true);
     let catalog = live.read("/openapi.json").await;
     let allowed = operations["implemented_operations"].as_array().unwrap();
     assert!(allowed.contains(&json!("listCheckpoints")));

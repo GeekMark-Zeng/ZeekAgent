@@ -19,6 +19,9 @@ struct Live {
 
 impl Live {
     async fn start(root: &Path) -> Self {
+        Self::bind(root, false).await
+    }
+    async fn bind(root: &Path, executor: bool) -> Self {
         let server = Server::bind(
             "127.0.0.1:0".parse().unwrap(),
             root.join("db"),
@@ -28,9 +31,18 @@ impl Live {
         .unwrap();
         let origin = format!("http://{}/api/v1", server.address());
         let (end, rx) = oneshot::channel();
-        let join = tokio::spawn(server.serve(async {
+        let shutdown = async {
             let _ = rx.await;
-        }));
+        };
+        let join = if executor {
+            let mut stop = server.resources().shutdown;
+            tokio::spawn(server.serve_with(shutdown, async move {
+                let _ = stop.wait_for(|v| *v).await;
+                Ok(())
+            }))
+        } else {
+            tokio::spawn(server.serve(shutdown))
+        };
         let client = Client::builder()
             .timeout(Duration::from_secs(8))
             .no_proxy()
@@ -211,6 +223,75 @@ async fn browser_allowlist_cannot_be_widened_to_remote_origins() {
         .await;
     }
     api.stop().await;
+}
+
+#[tokio::test]
+async fn capabilities_expose_the_running_workflow_executor_to_studio() {
+    let root = tempfile::tempdir().unwrap();
+    let api = Live::bind(root.path(), true).await;
+    let caps = read(api.get("/capabilities"), 200).await;
+    api.stop().await;
+    assert_eq!(
+        caps["workflow_node_types"],
+        json!(["agent", "branch", "approval", "mcp_tool", "subgraph"])
+    );
+    assert_eq!(caps["execution_backends"], json!(["trusted_local"]));
+    assert_eq!(caps["client_authentication"], "none");
+    assert_eq!(caps["pty"], false);
+    assert_eq!(caps["diagnostics"], json!([]));
+}
+
+#[tokio::test]
+async fn capabilities_do_not_advertise_an_executor_on_a_transport_only_server() {
+    let (_root, api) = fixture().await;
+    let caps = read(api.get("/capabilities"), 200).await;
+    api.stop().await;
+    assert_eq!(caps["workflow_node_types"], json!([]));
+    assert_eq!(caps["execution_backends"], json!([]));
+    assert_eq!(caps["diagnostics"], json!([]));
+}
+
+#[tokio::test]
+async fn capabilities_and_health_report_a_missing_command_image_without_disabling_local_work() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = root.path().join("db");
+    Store::open(profile.clone())
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+    std::fs::write(
+        profile.join("config.yaml"),
+        "settings:\n  sandbox:\n    enabled: true\n",
+    )
+    .unwrap();
+    let api = Live::bind(root.path(), true).await;
+    let caps = read(api.get("/capabilities"), 200).await;
+    let health = read(api.get("/health"), 200).await;
+    api.stop().await;
+    assert_eq!(health["status"], "degraded");
+    assert_eq!(health["storage"], "ready");
+    assert_eq!(caps["execution_backends"], json!(["trusted_local"]));
+    assert_eq!(caps["diagnostics"][0]["code"], "sandbox_unavailable");
+    assert_eq!(health["diagnostics"], caps["diagnostics"]);
+}
+
+#[tokio::test]
+async fn capabilities_recheck_a_published_sandbox_change_in_the_same_profile() {
+    let root = tempfile::tempdir().unwrap();
+    let api = Live::bind(root.path(), true).await;
+    let config = root.path().join("db/config.yaml");
+    std::fs::write(&config, "settings:\n  sandbox:\n    enabled: true\n").unwrap();
+    read(api.get("/service/settings"), 200).await;
+    let disabled = read(api.get("/capabilities"), 200).await;
+    std::fs::write(config, "settings:\n  sandbox:\n    enabled: false\n").unwrap();
+    read(api.get("/service/settings"), 200).await;
+    let current = read(api.get("/capabilities"), 200).await;
+    api.stop().await;
+    assert_eq!(disabled["diagnostics"][0]["code"], "sandbox_unavailable");
+    assert_eq!(current["diagnostics"], json!([]));
+    assert_eq!(current["execution_backends"], json!(["trusted_local"]));
 }
 
 #[tokio::test]

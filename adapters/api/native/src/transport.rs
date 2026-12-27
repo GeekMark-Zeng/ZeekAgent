@@ -318,6 +318,9 @@ async fn invoke(
     key: Option<RequestKey>,
     write: bool,
 ) -> Result<Reply> {
+    if !write && matches!(call.operation.as_str(), "getHealth" | "getCapabilities") {
+        return app.status(&call.operation).await;
+    }
     if !write && zeekagent_storage::execution::CHANGE_READS.contains(&call.operation.as_str()) {
         return zeekagent_storage::execution::read_changes(&app.store, call).await;
     }

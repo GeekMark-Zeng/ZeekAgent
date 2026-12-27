@@ -3,6 +3,7 @@
 
 mod access;
 mod browser;
+mod capabilities;
 mod catalog;
 mod event_io;
 mod files;
@@ -99,6 +100,7 @@ impl Default for DocumentLimits {
 
 struct App {
     documents: DocumentLimits,
+    executor: Option<capabilities::Executor>,
     address: SocketAddr,
     origins: Vec<String>,
     catalog: Catalog,
@@ -163,6 +165,7 @@ impl Server {
         let (release, released) = tokio::sync::oneshot::channel();
         let app = Arc::new(App {
             documents,
+            executor: None,
             address,
             origins,
             store: Arc::new(store),
@@ -197,7 +200,7 @@ impl Server {
 
     pub async fn serve(self, shutdown: impl Future<Output = ()> + Send + 'static) -> Result<()> {
         let mut stopped = self.app.stop.subscribe();
-        self.serve_with(shutdown, async move {
+        self.run(shutdown, async move {
             let _ = stopped.wait_for(|stop| *stop).await;
             Ok(())
         })
@@ -207,6 +210,19 @@ impl Server {
     /// Wait for both the dispatcher and transport before dropping storage.
     /// A failed dispatcher closes admission instead of leaving a healthy idle endpoint.
     pub async fn serve_with(
+        mut self,
+        shutdown: impl Future<Output = ()> + Send + 'static,
+        workers: impl Future<Output = Result<()>> + Send + 'static,
+    ) -> Result<()> {
+        // Only this entry point mounts the dispatcher. A transport-only
+        // server has the same routes but cannot execute a workflow.
+        Arc::get_mut(&mut self.app)
+            .ok_or_else(Error::outstanding)?
+            .executor = Some(Default::default());
+        self.run(shutdown, workers).await
+    }
+
+    async fn run(
         self,
         shutdown: impl Future<Output = ()> + Send + 'static,
         workers: impl Future<Output = Result<()>> + Send + 'static,
@@ -315,22 +331,6 @@ fn snapshot(db: &Connection, call: &Call) -> Result<Reply> {
 impl App {
     fn apply(&self, db: &Connection, call: &Call) -> Result<Reply> {
         match call.operation.as_str() {
-            "getHealth" => Ok(Reply::json(
-                200,
-                json!({
-                    "status":"ok", "service_version":env!("CARGO_PKG_VERSION"),"storage":"ready","diagnostics":[]
-                }),
-            )),
-            "getCapabilities" => Ok(Reply::json(
-                200,
-                json!({
-                    "api_version":"v1","openapi_version":"3.1.0","workflow_node_types":[],
-                    "execution_backends":[],"pty":false,"client_authentication":"none",
-                    "limits":self.running["limits"],"implemented_operations":self.catalog.implemented,
-                    "diagnostics":[{"code":"implementation_in_progress","severity":"info","path":null,"details":{},
-                        "message":"Only the listed operations are implemented in this release."}]
-                }),
-            )),
             "getRun" | "getJob" => snapshot(db, call),
             "getArtifact" => {
                 let row = artifacts::get(
