@@ -103,6 +103,12 @@ pub enum Mutation {
         content: Vec<u8>,
         expected_digest: Option<String>,
     },
+    Copy {
+        source_path: String,
+        source_digest: String,
+        expected_digest: Option<String>,
+        max_bytes: usize,
+    },
     Edit {
         edits: Vec<TextEdit>,
         expected_digest: String,
@@ -160,6 +166,7 @@ pub struct PreparedRead {
 pub struct PreparedMutation {
     target: Prepared,
     mutation: Mutation,
+    source_binding: Option<Box<Binding>>,
 }
 
 fn valid_digest(value: &str) -> bool {
@@ -330,10 +337,13 @@ impl Files {
     pub fn prepare_mutation(&self, path: &str, mutation: Mutation) -> Result<PreparedMutation> {
         let (tool, step, effect, expected) = match &mutation {
             Mutation::Write {
-                content,
-                expected_digest,
+                expected_digest, ..
+            }
+            | Mutation::Copy {
+                expected_digest, ..
             } => {
-                if content.len() > MAX_FILE_BYTES {
+                if matches!(&mutation,Mutation::Write{content,..} if content.len() > MAX_FILE_BYTES)
+                {
                     return Err(Error::FileLimit);
                 }
                 let step = if expected_digest.is_some() {
@@ -380,15 +390,53 @@ impl Files {
         if guard.existing().is_some() != expected.is_some() {
             return Err(Error::FileConflict);
         }
+        let mut source_binding = None;
         let inputs = match &mutation {
             Mutation::Write { content, .. } => text::digest(content),
+            Mutation::Copy {
+                source_path,
+                source_digest,
+                max_bytes,
+                ..
+            } => {
+                if self.external.is_some()
+                    || source_path.eq_ignore_ascii_case(path)
+                    || !self.scope.readable(source_path)
+                    || !valid_digest(source_digest)
+                {
+                    return Err(Error::FileScope);
+                }
+                let input =
+                    Guard::open(&self.root, &self.denied, source_path, false, OpenAs::Read)?;
+                let bytes = input.bounded_bytes((*max_bytes).min(MAX_FILE_BYTES))?;
+                if text::digest(&bytes) != *source_digest {
+                    return Err(Error::FileConflict);
+                }
+                let binding = Box::new(input.binding);
+                let key = text::digest(
+                    &serde_json::to_vec(&(
+                        "copy-from/1",
+                        source_path,
+                        source_digest,
+                        max_bytes,
+                        &binding,
+                    ))
+                    .map_err(io::Error::other)?,
+                );
+                source_binding = Some(binding);
+                key
+            }
             Mutation::Edit { edits, .. } => {
                 text::digest(&serde_json::to_vec(edits).map_err(io::Error::other)?)
             }
             Mutation::Delete { .. } => String::new(),
         };
         let target = self.prepare(path, guard, tool, effect, (step, expected, inputs))?;
-        Ok(PreparedMutation { target, mutation })
+        Ok(PreparedMutation {
+            target,
+            mutation,
+            source_binding,
+        })
     }
 }
 
@@ -557,6 +605,9 @@ impl PreparedMutation {
         let expected = match &self.mutation {
             Mutation::Write {
                 expected_digest, ..
+            }
+            | Mutation::Copy {
+                expected_digest, ..
             } => expected_digest.as_ref(),
             Mutation::Edit {
                 expected_digest, ..
@@ -566,8 +617,34 @@ impl PreparedMutation {
         if before_digest.as_ref() != expected {
             return Err(Error::FileConflict);
         }
+        // Reopen the exact source after admission. Hold its no-write/no-delete
+        // handle and parent pins until the destination is atomically published.
+        let mut source_guard = None;
         let after = match self.mutation {
             Mutation::Write { content, .. } => Some(content),
+            Mutation::Copy {
+                source_path,
+                source_digest,
+                max_bytes,
+                ..
+            } => {
+                let files = &self.target.files;
+                let input = Guard::open(
+                    &files.root,
+                    &files.denied,
+                    &source_path,
+                    false,
+                    OpenAs::Read,
+                )?;
+                input.ensure(self.source_binding.as_deref().ok_or(Error::FileConflict)?)?;
+                let bytes = input.bounded_bytes(max_bytes.min(MAX_FILE_BYTES))?;
+                if text::digest(&bytes) != source_digest {
+                    return Err(Error::FileConflict);
+                }
+                grant.verify(&live()?, &self.target.action)?;
+                source_guard = Some(input);
+                Some(bytes)
+            }
             Mutation::Edit { edits, .. } => Some(text::apply(
                 before.as_deref().ok_or(Error::FileConflict)?,
                 &edits,
@@ -615,6 +692,9 @@ impl PreparedMutation {
             guard.create_parents()?;
             let changed = atomic::write(&guard.path, &stage, &bytes, before.is_some(), || {
                 grant.consume(&live()?, &self.target.action)?;
+                if let Some(pin) = &source_guard {
+                    pin.verify_replacement()?;
+                }
                 guard.verify_replacement()
             });
             if changed.is_err() && !plan.created_parents.is_empty() {

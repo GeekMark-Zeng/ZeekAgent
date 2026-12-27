@@ -4,6 +4,8 @@
 mod container;
 #[path = "files/removal.rs"]
 mod removal;
+#[path = "files/source_copy.rs"]
+mod source_copy;
 
 use std::fs;
 use std::io;

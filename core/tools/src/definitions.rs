@@ -6,6 +6,28 @@ pub(super) const VALIDATION: &str = concat!(
     "Write only to its system temp directory (ZEEK_VALIDATION_SCRATCH)."
 );
 
+pub(super) fn writer(copy: bool) -> Entry {
+    let path = json!({"type":"string","minLength":1,"maxLength":4096});
+    let digest = json!({"type":"string","pattern":"^sha256:[a-f0-9]{64}$"});
+    let mut description="For a new file omit expected_digest. To replace a file supply its latest whole-file digest.".to_owned();
+    let mut schema = json!({
+        "type":"object","additionalProperties":false,"required":["path","content"],
+        "properties":{"path":path,"content":{"type":"string"},"encoding":{"type":"string","enum":["utf-8","base64"]},
+        "expected_digest":digest}
+    });
+    if copy {
+        description.push_str(" To copy exact workspace bytes, omit content and encoding and supply source_path plus its source_digest.");
+        schema["properties"]["source_path"] = path;
+        schema["properties"]["source_digest"] = digest;
+        schema["required"] = json!(["path"]);
+        schema["oneOf"] = json!([
+            {"required":["content"],"not":{"anyOf":[{"required":["source_path"]},{"required":["source_digest"]}]}},
+            {"required":["source_path","source_digest"],"not":{"required":["content"]},"properties":{"encoding":{"const":"utf-8"}}}
+        ]);
+    }
+    Entry::from_schema("write_file", &description, schema)
+}
+
 pub(super) fn catalog() -> Vec<Entry> {
     let path = json!({"type":"string","minLength":1,"maxLength":4096});
     let digest = json!({"type":"string","pattern":"^sha256:[a-f0-9]{64}$"});
@@ -113,12 +135,7 @@ pub(super) fn catalog() -> Vec<Entry> {
             json!({"artifact_id":path,"offset":offset,"max_bytes":{"type":"integer","minimum":1,"maximum":32768}}),
             &["artifact_id"],
         ),
-        Entry::new(
-            "write_file",
-            "For a new file omit expected_digest. To replace a file supply its latest whole-file digest.",
-            json!({"path":path,"content":text,"encoding":{"type":"string","enum":["utf-8","base64"]},"expected_digest":digest}),
-            &["path", "content"],
-        ),
+        writer(true),
         Entry::new(
             "edit_file",
             "Apply ordered exact edits against the whole-file digest. Each old_text must match once unless replace_all.",

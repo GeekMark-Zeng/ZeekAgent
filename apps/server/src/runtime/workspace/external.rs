@@ -100,7 +100,7 @@ pub(super) async fn prepare(
         let path = reviewed.arguments["path"].as_str().ok_or_else(invalid)?;
         let failed = |e: native::Error| Error::new(422, "invalid_request", &reason(&e));
         let selected = native::ExternalTarget::bind(&reviewed.name, path).map_err(failed)?;
-        let raw = files::translate(reviewed, path).map_err(failed)?;
+        let raw = files::translate(reviewed, path, None).map_err(failed)?;
         let program = Executor::prepare_external(&subject, &selected, raw).map_err(failed)?;
         let target = selected.descriptor(workspace.as_deref());
         let mut arguments = files::normalized(reviewed);

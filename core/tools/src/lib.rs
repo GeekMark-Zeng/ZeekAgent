@@ -130,6 +130,7 @@ pub enum Mode {
 }
 
 static EXPLICIT_VERIFICATION: LazyLock<Entry> = LazyLock::new(|| definitions::verification(false));
+static CONTENT_WRITE: LazyLock<Entry> = LazyLock::new(|| definitions::writer(false));
 
 static ISOLATED_COMMAND: LazyLock<Entry> = LazyLock::new(|| {
     let mut parameters = CATALOG["run_shell"].parameters.clone();
@@ -327,6 +328,11 @@ impl Surface {
     }
 
     fn entry(&self, name: &str) -> &Entry {
+        if name == "write_file"
+            && (self.external_reads_only || !self.available.contains("read_file"))
+        {
+            return &CONTENT_WRITE;
+        }
         if self.external_reads_only
             && let Some(entry) = EXTERNAL_READS.get(name)
         {
@@ -578,6 +584,18 @@ impl Surface {
         }
         if !self.entry(name).validator.is_valid(&args) {
             return Err(Invalid::Arguments);
+        }
+        if name == "write_file"
+            && let Some(source) = args["source_path"].as_str()
+        {
+            let path = args["path"].as_str().ok_or(Invalid::Arguments)?;
+            if source.eq_ignore_ascii_case(path)
+                || [source, path]
+                    .into_iter()
+                    .any(|key| zeekagent_security::PathTarget::file(key).is_err())
+            {
+                return Err(Invalid::Arguments);
+            }
         }
         Ok(Request {
             name: name.to_string(),

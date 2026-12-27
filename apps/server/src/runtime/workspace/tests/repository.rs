@@ -89,6 +89,94 @@ async fn finish(host: &Runs, owner: Arc<Lease>, out: Progress) -> Result<Observa
         .await
 }
 
+#[tokio::test]
+async fn source_copy_is_one_atomic_workspace_change_with_no_model_supplied_bytes() {
+    let project = tempfile::tempdir().unwrap();
+    fixture::run(Some(project.path()),"workspace_full",async |host,owner,actor|{
+        let bytes=b"\xef\xbb\xbf\r\n\0\xff\n";
+        let digest=zeekagent_verification::bytes_digest(bytes);
+        fs::write(project.path().join("original.bin"),bytes).unwrap();
+        let mut args=json!({"source_path":"original.bin","source_digest":digest,"path":"files/copy.bin"});
+        for (key,input) in [("source_path",json!("../other.bin")),
+            ("source_digest",json!(zeekagent_verification::bytes_digest(b"old"))),
+            ("content",json!("mixed"))]{
+            let mut invalid=args.clone();
+            invalid[key]=input;
+            let out=issue(host,owner.clone(),actor,key,"write_file",invalid).await?;
+            assert!(matches!(out,Progress::Skip(_)),"{key}");
+            assert!(!project.path().join("files").exists());
+        }
+        let out=issue(host,owner.clone(),actor,"copy","write_file",args.take()).await?;
+        let response=finish(host,owner.clone(),out).await?;
+        assert!(!response.failed,"{}",response.value);
+        assert_eq!(response.value["digest"],digest);
+        assert_eq!(fs::read(project.path().join("files/copy.bin")).unwrap(),bytes);
+        let id=response.value["operation_id"].as_str().unwrap().to_owned();
+        host.store.read(move|db|{
+            let op=effects::get(db,&id)?;
+            assert_eq!(op["normalized_action"]["arguments"]["source_path"],"original.bin");
+            assert_eq!(op["normalized_action"]["arguments"]["source_digest"],digest);
+            assert!(op["normalized_action"]["arguments"].get("content").is_none());
+            let changes=execution::recorded_changes(db,&owner.run_id)?;
+            assert_eq!(changes["total"],1);
+            assert_eq!(changes["files"][0]["path"],"files/copy.bin");
+            Ok(())
+        }).await
+    }).await
+}
+
+#[tokio::test]
+async fn source_copy_refuses_a_write_only_agent_even_with_a_known_digest() {
+    let project = tempfile::tempdir().unwrap();
+    let config = project.path().join(".zeek/agents");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(
+        config.join("zeekagent.yaml"),
+        json!({"name":"zeekagent","type":"main","extends":"builtin","tools":["write_file"]})
+            .to_string(),
+    )
+    .unwrap();
+    fixture::run(Some(project.path()),"workspace_full",async |host,owner,actor|{
+        let model=owner.clone();
+        let tools=host.store.read(move|db|zeekagent_storage::configuration::allowed_tools(db,&model.configuration)).await?;
+        assert!(tools.contains("write_file")&&!tools.contains("read_file"),"{tools:?}");
+        fs::write(project.path().join("original.bin"),b"data").unwrap();
+        let args=json!({"source_path":"original.bin","source_digest":zeekagent_verification::bytes_digest(b"data"),
+            "path":"copy.bin"});
+        let out=issue(host,owner.clone(),actor,"copy","write_file",args).await?;
+        assert!(matches!(out,Progress::Skip(_)));
+        assert!(!project.path().join("copy.bin").exists());
+        host.store.read(move|db|{
+            let count:u64=db.query_row("SELECT count(*) FROM zeek_operations WHERE run_id=?",[owner.run_id.as_str()],|r|r.get(0))?;
+            assert_eq!(count,0);
+            Ok(())
+        }).await
+    }).await
+}
+
+#[tokio::test]
+async fn source_copy_rechecks_the_configured_byte_limit_before_admission() {
+    let project = tempfile::tempdir().unwrap();
+    fixture::run(Some(project.path()),"workspace_full",async|host,owner,actor|{
+        let input=vec![55;4096];
+        fs::write(project.path().join("source.bin"),&input).unwrap();
+        let args=json!({"path":"result.bin","source_path":"source.bin","source_digest":zeekagent_verification::bytes_digest(&input)});
+        let job=Job{owner,invocation:actor.into(),key:"copy".into(),public_call:None,suite_source:None,read_only:false};
+        let request=Request{name:"write_file".into(),arguments:args};
+        let target=job.target(&host.store,"write_file").await?;
+        let stop=Cancellation::new();
+        let Ok(plan)=host.prepare_local(&job,target,request,&stop).await? else{panic!("Expected an admitted source");};
+        host.store.write(|db|{
+            db.execute("UPDATE zeek_settings SET body=json_set(body,'$.working_copies.max_file_bytes',1024)",[])?;
+            Ok(())
+        }).await?;
+        let progress=host.execute_plan(job,plan,&stop,None).await?;
+        assert!(matches!(progress,Progress::Skip(_)));
+        assert!(!project.path().join("result.bin").exists());
+        Ok(())
+    }).await
+}
+
 async fn propose(host: &Runs, owner: Arc<Lease>, actor: &str) -> Result<Progress> {
     issue(
         host,

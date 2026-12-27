@@ -142,8 +142,37 @@ impl Runs {
         mut request: Request,
         stop: &Cancellation,
     ) -> Result<std::result::Result<Prepared, Observation>> {
-        if matches!(request.name.as_str(), "write_file" | "edit_file" | "delete_file")
-            && let Some(response) = self.instruction_gate(job, &target, &request, None).await?
+        let source_limit = if request.name == "write_file"
+            && let Some(source) = request.arguments["source_path"].as_str()
+        {
+            if job.read_only
+                || request.arguments.get("content").is_some()
+                || !target.tree.scope.readable(source)
+            {
+                return Err(denied(
+                    "Copying a workspace file requires a readable source and writable destination.",
+                ));
+            }
+            let source = source.to_owned();
+            let key = job.key.clone();
+            let actor = job.invocation.clone();
+            let owner = job.owner.clone();
+            let req = call(&self.store, "checkWorkspaceCopy");
+            Some(
+                self.store
+                    .read(move |db| {
+                        execution::validate_lease(db, &req, &owner)?;
+                        delegations::source_copy_limit(db, &owner, &actor, &key, &source)
+                    })
+                    .await?,
+            )
+        } else {
+            None
+        };
+        if matches!(
+            request.name.as_str(),
+            "write_file" | "edit_file" | "delete_file"
+        ) && let Some(response) = self.instruction_gate(job, &target, &request, None).await?
         {
             return Ok(Err(response));
         }
@@ -356,7 +385,11 @@ impl Runs {
                 _ => {
                     let path = request.arguments["path"].as_str().unwrap_or(".");
                     location["path"] = json!(path);
-                    files::translate(&request, path).map_err(message)?
+                    if let Some(limit)=source_limit {
+                        location["source_path"]=request.arguments["source_path"].clone();
+                        location["source_max_bytes"]=json!(limit);
+                    }
+                    files::translate(&request, path,source_limit).map_err(message)?
                 }
             };
             let plan = match raw {
@@ -379,6 +412,10 @@ impl Runs {
             }
             .map_err(|error| {
                 if name == "write_file" && matches!(error, native::Error::FileConflict) {
+                    if source_limit.is_some(){
+                        return Error::new(422,"invalid_request",
+                            "The source or destination changed. Recheck both file digests before copying.");
+                    }
                     // A failed replacement must never be retried as an unconditional write.
                     Error::new(422, "invalid_request", concat!(
                         "Write precondition failed. List the parent to check the path. ",

@@ -719,6 +719,33 @@ fn file_authority(
     Ok(limits)
 }
 
+/// Copying existing bytes is both a read and a mutation. Validate before
+/// preflight and again in every live effect grant, including resumed work.
+pub fn source_copy_limit(
+    db: &Connection,
+    lease: &Lease,
+    invocation: &str,
+    key: &str,
+    source: &str,
+) -> Result<usize> {
+    let allowed = configuration::allowed_tools(db, &lease.configuration)?;
+    if !allowed.contains("read_file")
+        || !allowed.contains("write_file")
+        || PathTarget::file(source).is_err()
+        || !guard_keyed(db, lease, invocation, "read_file", key)?.readable(source)
+    {
+        return Err(forbidden());
+    }
+    let size = |config: &Value| {
+        config["working_copies"]["max_file_bytes"]
+            .as_u64()
+            .filter(|n| *n > 0)
+            .ok_or_else(conflict)
+    };
+    let limit = size(&lease.configuration)?.min(size(&crate::settings::read(db)?)?);
+    Ok(limit.min(zeekagent_sandbox::MAX_FILE_BYTES as u64) as usize)
+}
+
 pub(crate) fn check_action(
     db: &Connection,
     lease: &Lease,
@@ -765,6 +792,27 @@ pub(crate) fn check_action(
             let path = field(args, "path")?;
             if target["path"] != path || !scope.readable(path) {
                 return Err(forbidden());
+            }
+            if tool == "write_file"
+                && (args.get("source_path").is_some() || args.get("source_digest").is_some())
+            {
+                let source = field(args, "source_path")?;
+                let digest = field(args, "source_digest")?;
+                if target["source_path"] != source
+                    || source.eq_ignore_ascii_case(path)
+                    || !scope.readable(source)
+                    || args.get("content").is_some()
+                    || args.get("encoding").is_some_and(|v| v != "utf-8")
+                    || !digest.strip_prefix("sha256:").is_some_and(|d| {
+                        d.len() == 64
+                            && d.bytes()
+                                .all(|n| n.is_ascii_hexdigit() && !n.is_ascii_uppercase())
+                    })
+                    || target["source_max_bytes"]
+                        != source_copy_limit(db, lease, invocation, key, source)?
+                {
+                    return Err(forbidden());
+                }
             }
             let effect = match tool {
                 "read_file" => return Ok(scope),

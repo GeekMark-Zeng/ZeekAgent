@@ -17,7 +17,11 @@ pub(super) fn normalized(request: &Request) -> Value {
     args
 }
 
-pub(super) fn translate(request: &Request, path: &str) -> native::Result<native::Request> {
+pub(super) fn translate(
+    request: &Request,
+    path: &str,
+    source_limit: Option<usize>,
+) -> native::Result<native::Request> {
     let args = &request.arguments;
     let text = |key: &str| args[key].as_str().ok_or_else(bad);
     let number = |key: &str| args[key].as_u64().and_then(|n| usize::try_from(n).ok());
@@ -54,6 +58,21 @@ pub(super) fn translate(request: &Request, path: &str) -> native::Result<native:
         }
         "write_file" | "edit_file" | "delete_file" => {
             let change = match request.name.as_str() {
+                "write_file"
+                    if args.get("source_path").is_some() || args.get("source_digest").is_some() =>
+                {
+                    if args.get("content").is_some()
+                        || args.get("encoding").is_some_and(|v| v != "utf-8")
+                    {
+                        return Err(bad());
+                    }
+                    Mutation::Copy {
+                        source_path: text("source_path")?.to_owned(),
+                        source_digest: text("source_digest")?.to_owned(),
+                        expected_digest: expected,
+                        max_bytes: source_limit.ok_or(native::Error::FileScope)?,
+                    }
+                }
                 "write_file" if binary => Mutation::base64(text("content")?, expected)?,
                 "write_file" => Mutation::Write {
                     content: text("content")?.as_bytes().to_vec(),
