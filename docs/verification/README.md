@@ -1,74 +1,73 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 ---
 
 # Choose a verification path
 
 [简体中文](README.zh-CN.md) · [Handbook](../README.md)
 
-Start with the smallest meaningful test for a change. For defects, reproduce the failing behavior first. Keep test data separate from the daily profile.
+Start with the smallest check that demonstrates the behavior. For a defect, reproduce the failing case before editing the implementation. Keep the daily Studio profile and real projects outside automated tests.
 
-| Change | Root command |
+| Surface | Run from the repository root |
 | --- | --- |
-| Command routing | `npm run test:entry` |
-| Desktop component | `npm test -- tests/client/hyperagent-message-panel.test.tsx` |
-| Server behavior | `npm run core:test -- -p zeekagent-coordination` |
-| HTTP contract | `npm run check:contracts` and `npm run test:contracts` |
+| Startup and architecture | `npm run test:entry` and `npm run check:architecture` |
+| Renderer | `npm test -- tests/client/hyperagent-message-panel.test.tsx` |
+| Core policy | `npm run core:test -- -p zeekagent-coordination` |
+| Public contract | `npm run check:contracts` and `npm run test:contracts` |
 | Documentation | `npm run test:docs` and `npm run check:docs` |
-| Desktop release | `npm run desktop:pack` verifies the image. `npm run test:sidecar` checks the supervisor, native CLI and workspace persistence across restart. |
+| Windows runtime | `npm run prepare:sidecar` then `npm run test:sidecar` |
+| Packaged desktop | `npm run desktop:pack` checks the built image and native executables |
 
-### Validate the real desktop
+## Validate the real desktop
 
-Use a temporary profile. Open a workspace, inspect a previous task and diff, switch language and theme, and check keyboard focus in a narrow window. Exercise a declined permission, disconnection, pending work and normal shutdown. Use `npm run test:desktop-live` for the dedicated Windows suite after preparing the desktop runtime. It checks that the window hides within 500 ms, a second launch cannot reopen a closing window, and the local service shuts down and storage flushes.
+Use a disposable profile and a dedicated project. Inspect a previous task and its changes, switch languages and themes, and try keyboard navigation at a narrow width. Decline an approval, disconnect and reconnect, and verify pending work before closing. Test restoration only on a disposable project. Select a checkpoint, review the impact preview, restore it and confirm the files, source messages and permissions agree with that boundary.
 
-### Compare workloads
+Run `npm run test:desktop-live` after preparing the runtime for the Windows integration suite. The checks include hiding the window within 500 ms of closing, rejecting a second launch during shutdown and confirming that the service stops and flushes its store.
 
-Use the Windows x64 host with the MSVC Rust toolchain, Node, Electron and the locked Python fixtures. Run `npm run fixtures:setup` and `npm run prepare:sidecar` from the repository root. Use `node evals/runners/runtime.mjs` to check the current sources, compiler, Node version and packaged files without running a workload. Keep the same checkout and package throughout the comparison. Reject runs with changed source or manifest hashes.
+## Test the real service without a model account
 
-| Command | Service and driver |
+The [coordination checks](../../tests/compatibility/coordination/) launch the packaged service with an empty profile and a private loopback model. Every request goes through the real HTTP client boundary. Test sessions exercise routing, verified deliveries, report visibility, read grants, interruption and replay. Use a Windows x64 host with Node.js, the Rust MSVC toolchain and the installed desktop dependencies. Run `npm run core:setup` once to cache the locked native dependencies. The measurement commands build their helper offline.
+
+~~~powershell
+npm run prepare:sidecar
+node --test --test-concurrency=1 tests/compatibility/coordination/*.test.mjs
+npm run eval:load -- --screenshots
+~~~
+
+The screenshot check requires one successful simulated order and five local model requests. It checks the image digest against the archived browser report and rejects mismatched session, run, generation and report identifiers.
+
+## Compare workloads
+
+Run `node evals/runners/runtime.mjs` to check the installed runtime against the checkout. The [load driver](../../tests/benchmarks/workload.mjs) uses a private database and a real Electron browser. The local model never contacts a provider. Keep code, package and host conditions fixed. A change to the runtime manifest invalidates a sample.
+
+| Command | Required observations |
 | --- | --- |
-| `npm run eval:load` | The native service runs in its own process. The Python driver and local model communicate with it over loopback HTTP. |
-| `npm run eval:load -- --legacy` | The previous service runs from the locked fixtures. Its process includes the Python driver, in-process ASGI requests and a simulated model transport. The old desktop launcher is unnecessary. |
+| `npm run eval:load` | Two objectives with 14 work orders each. Reach 24 active runs and 10 simultaneous model requests before releasing the first wave. Verify 28 independent result owners, two browser receipts, 142 model requests and one final notification per objective. |
+| `npm run eval:load -- --smoke` | Run two ten-order rounds with one service restart, a contended writer, one rate-limit reply and no extra call during replay. |
+| `npm run eval:load -- --endurance` | Exercise the full 400-order restart scenario below. |
+| `npm run eval:load -- --studio` | Exercise two installed Studio bundles in separate windows. Run `npm run desktop:pack` first. |
 
-Both use the same packaged browser worker, SDK and [workload](../../tests/benchmarks/test_hyperagent_saturation.py). Each run checks two groups of 14 work orders, 24 execution slots, ten model slots and 142 local requests. The workload has 120 seconds and the child process has 200 seconds. Alternate the starting order across at least three pairs. Retain failures and take the median of the individual P95 values.
+The 24-slot trial keeps the 120-second workload deadline, 200-second driver deadline and eight-second HTTP timeout. For a comparison, alternate builds in at least three pairs, keep all failed attempts and use the median of the per-run P95 values. Record tool failures, timeouts and integrity failures separately.
 
-A cleanup marker alone cannot establish a clean shutdown. The two drivers keep a single browser waiter, require exit code zero and reject an exit after 12 seconds. The legacy child starts with `-X faulthandler`. When a process fails, record its exit code and any available diagnostic trace locally. Keep diagnostic reruns separate from the complete paired series. See the [Windows results](rust-port.md#paired-gate).
-
-Report the service peak separately from `service_and_browser_peak_mib`, sampled every 50 ms across the service and the browser job. Check `max_gap_ms` for sampling delays. The `event_loop` metric follows the Python driver in both runs. Only the previous service shares that loop. Process memory and CPU therefore have different measurement boundaries.
-
-| Comparison | Matching scope |
-| --- | --- |
-| Total peak | `service_and_browser_peak_mib.with_driver` adds the driver at each sample. Count the shared legacy PID once. Concurrent working sets can include shared pages. |
-| Live after the workload | `live_mib.with_driver` samples all three roles after 300 ms while still paired. Check `delay_ms`. The historical `released_mib` includes different parts of shutdown in each runtime. |
-| Writes | Report sample counts. Python measures lock acquisition and Rust measures how long committed jobs waited for the writer. |
-
-`npm run eval:room -- sundial-0123a` only prints the fixed prompt. It does not submit a task. Choose a fresh directory for every run and verify model and mode in Studio.
-
-- Keep the model, prompt, permission, acceptance requirements, worker count and timeouts fixed. Use independent workspaces. Keep manual interventions separate.
-- For [event replay](../../tests/runtime/test_hyperagent_event_replay.py), set `ZEEK_HYPER_REPLAY` to `smoke` for two boards or `burst` for 40 consecutive boards. The latter restarts after 20, checks database integrity after each stop and records browser cleanup. Only `24h` can qualify long-term resource use. Enable `ZEEK_HYPER_NATIVE_HEAP=1` to compare live allocations and committed heap space. The SQLite counter covers the loaded process and can be unavailable on static builds.
-- A provider test sends data and may be billed. Record actual usage, cached input and provider errors separately from offline results. Do not save keys or unrestricted payloads.
+- **Latency.** `claims` measures the time between the persisted creation and the first running event. `writer_queue` measures admission to the shared writer. `event_loop` belongs to the Node driver. `desktop` describes the browser host.
+- **Memory.** Compare `service_mib` with `service_and_browser_peak_mib`. The native observer samples the service and browser job together about every 50 ms. `with_driver` adds the driver once. Summed working sets can include shared pages. Check sample counts, `max_gap_ms` and the actual delay of the idle sample. A single peak cannot establish a leak.
+- **Shutdown.** Require the browser cleanup receipt, a successful exit within 12 seconds and no surviving job members. The stopped store must pass integrity and foreign key checks.
 
 ### Reproduce the 400-work-order replay
 
-Use a fresh PowerShell session at the repository root. Each board dispatches ten real work orders with a deterministic local model and a paired Electron browser. The journal under the new temporary directory includes the restart, resource samples and final status. Always choose a new test directory because pytest clears its base directory.
+Use `npm run eval:load -- --endurance`. Each round tests a duplicate submission, pause and resume, one real browser check and nine note inspections. The driver restarts the service after round 20. Replaying the last request must return its previous objective with zero new calls. The complete series expects 1,653 local requests, including 13 injected HTTP 429 responses.
 
-After round 20 the native service restarts. Resubmitting the preceding request must return its completed objective without another model call. Expect 41 local requests per round plus 13 injected rate-limit responses across 40 rounds, for 1,653 total. Both stops must pass SQLite integrity and foreign key checks and leave no browser processes. Confirm the service was alive until the explicit stop, and reject missing memory samples. Report heap, SQLite and process trends separately for each PID.
-
-```powershell
-$env:ZEEK_NATIVE_ENDURANCE = '1'
-$env:ZEEK_TEST_PACKAGED = '1'
-$run = Join-Path $env:TEMP ('zeek-replay-' + [guid]::NewGuid())
-npm.cmd run fixtures:test -- -q -s --basetemp=$run tests/benchmarks/test_native_endurance.py -k service_restart
-```
+Capture the JSON output outside the temporary profile. Compare native heap allocation, committed memory, SQLite bytes, thread and handle counts within each service lifetime. Review idle samples and integrity checks at both stops.
 
 ### Check two Studio windows
 
-Use a fresh PowerShell session with the locked Cargo dependencies available offline. Run `npm run desktop:pack` first. Keep the default build and release directories. The check compares the installed runtime, the package and the sources before and after the test. One window opens 481 messages and an 80,000-line diff while the other handles 20 read-only orders across five workspaces. The test measures 24 trusted clicks. The native harness uses offscreen windows with background throttling disabled. Five model replies wait during the 20 initial visits and four repeat visits. Report the refresh rate and two-frame timing alongside P95. Foreground window checks are separate.
+The [two-window workload](../../tests/benchmarks/studio.mjs) verifies the installed bundle and runtime before and after measurement. One window opens 481 messages and an 80,000-line diff. A second handles 20 read-only work orders across five workspaces. The driver holds five model replies during 24 trusted clicks, then verifies all results. Report display refresh and frame intervals alongside the 60 ms expansion and 100 ms detail P95 thresholds. The windows run offscreen. Foreground interaction is a separate check.
 
-```powershell
-$env:ZEEK_HYPER_STUDIO_LOAD = '1'
-npm.cmd run fixtures:test -- -q -s tests/benchmarks/native_studio_workload.py
-```
+## Compare coding results
 
-[Windows stability](stability.md) · [Meeting-room results](results.md) · [Test fixtures](../../tests/evaluation/tide/fixtures/)
+`node evals/runners/coding.mjs list` shows six small projects. The opt-in `run` operation requires a loopback service, model reference, fresh work directory, label, conditions and new output file. It can incur provider charges. The [native grader](../../evals/native/src/grade.rs) executes a separate oracle inside a read-only Windows sandbox. Changed protected files, missing outcomes and unconfirmed cancellation remain visible. Use `compare` only for complete reports with matching models, conditions and trial sets.
+
+`npm run eval:room -- sundial-0123a` only prints the meeting-room prompt. For a live comparison, use independent empty workspaces and fresh sessions. Keep the task text and permissions fixed. Record actual model, harness, duration, tool success, billed token counts, cache reads, delivery evidence and manual interventions. Separate an autonomous completion from a formal verdict.
+
+[Windows stability](stability.md) · [Meeting-room results](results.md)
