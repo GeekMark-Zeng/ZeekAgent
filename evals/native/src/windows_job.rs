@@ -109,11 +109,12 @@ fn members(job: &Owned, proxy: u32) -> io::Result<BTreeSet<u32>> {
         .collect())
 }
 
-fn process_memory(pid: u32) -> io::Result<Memory> {
+fn process_memory(pid: u32, detailed: bool) -> io::Result<(Memory, u32)> {
     let mut data = Memory {
         cb: size_of::<Memory>() as u32,
         ..Default::default()
     };
+    let mut handles = 0;
     // SAFETY: query access only. The API receives a live, exact-sized counter structure.
     unsafe {
         let process = Owned::new(OpenProcess(
@@ -122,17 +123,17 @@ fn process_memory(pid: u32) -> io::Result<Memory> {
             pid,
         ))?;
         ok(K32GetProcessMemoryInfo(process.0, &mut data, data.cb))?;
+        if detailed {
+            ok(GetProcessHandleCount(process.0, &mut handles))?;
+        }
     }
-    Ok(data)
+    Ok((data, handles))
 }
 
-fn resources(pid: u32) -> io::Result<(u32, u32)> {
-    let mut handles = 0;
+fn thread_count(pid: u32) -> io::Result<u32> {
     let mut threads = 0;
     // SAFETY: THREADENTRY32 has seven 32-bit fields, the first one is the structure size.
     unsafe {
-        let process = Owned::new(OpenProcess(PROCESS_QUERY_INFORMATION, 0, pid))?;
-        ok(GetProcessHandleCount(process.0, &mut handles))?;
         let snapshot = Owned::new(CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0))?;
         let mut data = THREADENTRY32::default();
         data.dwSize = size_of_val(&data) as u32;
@@ -151,8 +152,8 @@ fn resources(pid: u32) -> io::Result<(u32, u32)> {
             }
         }
     }
-    assert!(threads > 0 && handles > 0);
-    Ok((threads, handles))
+    assert!(threads > 0);
+    Ok(threads)
 }
 
 fn sample(
@@ -165,27 +166,24 @@ fn sample(
 ) -> io::Result<()> {
     let pids = members(job, proxy)?;
     assert!(!pids.contains(&driver) && !pids.contains(&service) && service != driver);
-    let data = process_memory(service)?;
-    let own = process_memory(driver)?;
+    let (data, handles) = process_memory(service, detailed)?;
+    let (own, _) = process_memory(driver, false)?;
     let pages = pids
         .iter()
-        .copied()
-        .map(process_memory)
+        .map(|&pid| process_memory(pid, detailed))
         .collect::<io::Result<Vec<_>>>();
     if !pids.contains(&browser) || pids != members(job, proxy)? || pages.is_err() {
         println!("unstable");
         return Ok(());
     }
     let pages = pages?;
-    let ws: usize = pages.iter().map(|p| p.WorkingSetSize).sum();
-    let private: usize = pages.iter().map(|p| p.PagefileUsage).sum();
-    let (threads, handles) = if detailed {
-        resources(service)?
-    } else {
-        (0, 0)
-    };
+    let ws: usize = pages.iter().map(|(p, _)| p.WorkingSetSize).sum();
+    let private: usize = pages.iter().map(|(p, _)| p.PagefileUsage).sum();
+    let tree_handles: u64 = pages.iter().map(|(_, n)| u64::from(*n)).sum();
+    let (host, host_handles) = &pages[pids.iter().position(|&pid| pid == browser).unwrap()];
+    let threads = if detailed { thread_count(service)? } else { 0 };
     println!(
-        "sample {} {} {} {} {} {} {} {} {} {} {}",
+        "sample {} {} {} {} {} {} {} {} {} {} {} {browser} {} {host_handles} {tree_handles} {}",
         data.WorkingSetSize,
         data.PagefileUsage,
         data.PeakWorkingSetSize,
@@ -196,7 +194,9 @@ fn sample(
         private,
         threads,
         handles,
-        data.QuotaPagedPoolUsage
+        data.QuotaPagedPoolUsage,
+        host.PagefileUsage,
+        pages.len()
     );
     Ok(())
 }

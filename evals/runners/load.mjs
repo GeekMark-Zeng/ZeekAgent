@@ -6,7 +6,7 @@ import { checkedRuntime, runtime } from "./runtime.mjs";
 
 const { repository: core } = layout();
 const flags = process.argv.slice(2);
-const modes = ["--endurance", "--smoke", "--screenshots", "--studio"];
+const modes = ["--endurance", "--day", "--smoke", "--screenshots", "--studio"];
 if (flags.length > 1 || (flags.length && !modes.includes(flags[0]))) {
   throw new Error("Expected npm run eval:load [-- " + modes.join("|") + "].");
 }
@@ -38,11 +38,11 @@ try {
       cwd: core,
       stdio: "inherit",
       windowsHide: true,
-      timeout:
-        mode === "endurance" ? 5_200_000 : mode === "studio" ? 600_000 : mode === "smoke" ? 400_000 : 200_000,
+      timeout: { endurance: 5_200_000, day: 86_800_000, studio: 600_000, smoke: 400_000 }[mode] ?? 200_000,
       env: {
         ...process.env,
         ZEEK_TEST_NATIVE_BROWSER: runtime,
+        ZEEK_LOAD_MANIFEST: receipt.receiptHash,
         ZEEK_HYPER_SATURATION: "1",
         GIT_CEILING_DIRECTORIES: scratch,
       },

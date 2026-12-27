@@ -9,7 +9,8 @@ const observer = buildHelper("zeekagent-replay-job");
 const scenarios = new Map([
   ["saturation", saturation],
   ["endurance", endurance],
-  ["smoke", (root, observer) => endurance(root, observer, 2)],
+  ["smoke", (root, observer) => endurance(root, observer, "smoke")],
+  ["day", (root, observer) => endurance(root, observer, "24h")],
   ["screenshots", screenshots],
   ["studio", async (root, observer) => (await import("./studio.mjs")).studio(root, observer)],
 ]);

@@ -9,7 +9,8 @@ import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { build } from "esbuild";
 import { runtime } from "../../evals/runners/runtime.mjs";
-import { complete, rounded, serviceCounters } from "./measurements.mjs";
+import { complete, serviceCounters } from "./measurements.mjs";
+import { processSnapshot } from "./replay.mjs";
 
 export const repo = resolve(import.meta.dirname, "../..");
 export const electron = join(repo, "node_modules/electron/dist/electron.exe");
@@ -240,7 +241,9 @@ export async function startJob(observer, args, env, input = "") {
   const child = processLines(observer, [electron, ...args], { ...environment(), ...env });
   child.send(input);
   try {
-    assert.match(await child.receive(), /^ready \d+$/);
+    const ready = await child.receive();
+    assert.match(ready, /^ready \d+$/);
+    child.browserPid = Number(ready.slice(6));
     return child;
   } catch (error) {
     child.kill();
@@ -250,24 +253,16 @@ export async function startJob(observer, args, env, input = "") {
 }
 
 async function snapshot(host, service, detailed = false) {
-  host.send([service.pid, process.pid, Number(detailed)].join(" "));
-  const frame = await host.receive(3000);
-  if (frame === "unstable") return null;
-  const [type, ...fields] = frame.split(" ");
-  assert.equal(type, "sample");
-  assert.equal(fields.length, 11);
-  const data = fields.map(Number);
-  assert.ok(data.every((n) => Number.isSafeInteger(n) && n >= 0));
-  const mib = (i) => rounded(data[i] / 2 ** 20);
-  const counters = (i) => ({ WorkingSetSize: mib(i), PagefileUsage: mib(i + 1) });
-  return {
-    service: { ...counters(0), PeakWorkingSetSize: mib(2), PeakPagefileUsage: mib(3) },
-    driver: counters(4),
-    browser: counters(6),
-    threads: data[8],
-    handles: data[9],
-    pool_kib: Math.floor(data[10] / 1024),
-  };
+  const deadline = performance.now() + 3000;
+  while (true) {
+    const remaining = Math.floor(deadline - performance.now());
+    assert.ok(remaining > 0, "The paired browser membership did not stabilize");
+    host.send([service.pid, process.pid, Number(detailed)].join(" "));
+    const point = processSnapshot(await host.receive(remaining), service.pid, host.browserPid, detailed);
+    if (point || !detailed) return point;
+    // A renderer may finish between two membership samples. Keep the same three-second deadline.
+    await sleep(15);
+  }
 }
 
 export async function paired(profile, root, observer, run, { observe = false } = {}) {
@@ -313,6 +308,12 @@ export async function paired(profile, root, observer, run, { observe = false } =
       assert.equal(cleanup.remaining, 0);
       assert.equal(cleanup.studioAlive, true);
       assert.ok(cleanup.metrics.samples > 0);
+      if (observe) {
+        const released = JSON.parse(await readFile(join(root, "before-shutdown.json"), "utf8"));
+        assert.equal(released.executions, 0);
+        assert.equal(released.extraPages, 0);
+        assert.equal(released.retainedOwners, 0);
+      }
       return { ...result, desktop: cleanup.metrics };
     },
     { measure: true },

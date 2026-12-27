@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { constants, PerformanceObserver } from "node:perf_hooks";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
+import { checkedRuntime } from "../../evals/runners/runtime.mjs";
+import { recorded } from "./replay.mjs";
 import { Board, ReleaseModel, exactlyOne, withLoopback } from "./release-model.mjs";
 import { combined, peaks, rounded, summary, verifyRestart } from "./measurements.mjs";
 import { coordinator, initialize, paired } from "./native-service.mjs";
@@ -47,10 +49,7 @@ async function diagnose(path, run) {
       ["zeek_runs", "status"],
       ["zeek_hyper_work_items", "state"],
     ]) {
-      console.error(
-        table,
-        db.prepare("SELECT " + state + ",COUNT(*) AS total FROM " + table + " GROUP BY 1").all(),
-      );
+      console.error(table, db.prepare("SELECT " + state + ",COUNT(*) AS total FROM " + table + " GROUP BY 1").all());
     }
     throw error;
   } finally {
@@ -214,9 +213,7 @@ async function observe(db, client, model, epoch, check, snapshot) {
 export async function saturation(root, observer) {
   const profile = join(root, "service");
   const path = join(profile, "native.sqlite3");
-  const model = new ReleaseModel(
-    ["Blue", "Green"].map((label) => new Board(join(root, "projects"), projects, label)),
-  );
+  const model = new ReleaseModel(["Blue", "Green"].map((label) => new Board(join(root, "projects"), projects, label)));
   return withLoopback(model, async (endpoint, check) => {
     await initialize(profile, endpoint, slots);
     const result = await paired(profile, join(root, "host"), observer, async (client, service, snapshot) => {
@@ -314,8 +311,7 @@ async function completeBoard(path, db, client, board, epoch, cycle, check) {
     assert.ok(active <= 5);
     peak = Math.max(peak, active);
     if (peak >= 2 && !controls.length) {
-      for (const action of ["pause", "resume"])
-        controls.push(await control(client, id, epoch, cycle, action, signal));
+      for (const action of ["pause", "resume"]) controls.push(await control(client, id, epoch, cycle, action, signal));
     }
     if (state.closure === "completed") break;
     const rows = await client.tasks(id, { signal });
@@ -328,50 +324,63 @@ async function completeBoard(path, db, client, board, epoch, cycle, check) {
   assert.equal((await client.capacity()).available, 5);
   assert.equal(column(db, "SELECT count(*) FROM zeek_runs"), 10 * (cycle + 1));
   assert.equal(board.rateLimits - before, Number(rate));
-  console.log(
-    JSON.stringify({
-      cycle,
-      seconds: rounded((performance.now() - start) / 1000),
-      peak_seats: peak,
-      peak_first_model_requests: board.peak,
-      accept_ms,
-      control_ms: controls,
-      rate_limits: board.rateLimits - before,
-      events: column(db, "SELECT max(sequence) FROM zeek_events"),
-      db_bytes: statSync(path).size,
-      wal_bytes: existsSync(path + "-wal") ? statSync(path + "-wal").size : 0,
-    }),
-  );
-  return id;
+  const info = {
+    cycle,
+    seconds: rounded((performance.now() - start) / 1000),
+    peak_seats: peak,
+    peak_first_model_requests: board.peak,
+    accept_ms,
+    control_ms: controls,
+    rate_limits: board.rateLimits - before,
+    events: column(db, "SELECT max(sequence) FROM zeek_events"),
+    db_bytes: statSync(path).size,
+    wal_bytes: existsSync(path + "-wal") ? statSync(path + "-wal").size : 0,
+  };
+  console.log(JSON.stringify(info));
+  return { id, info };
 }
 
 async function counters(service, snapshot) {
   const { memory, writes } = await service.sample();
   const point = await snapshot(true);
-  const { handles, threads, pool_kib } = point;
+  const { handles, threads, pool_kib, tree } = point;
   assert.ok(handles > 0 && threads > 0);
-  return { memory, writes: writes.writer_queue, process: combined(point).service, handles, threads, pool_kib };
+  return { memory, writes: writes.writer_queue, process: combined(point).service, handles, threads, pool_kib, tree };
 }
 
-export async function endurance(root, observer, rounds = 40) {
+export function endurance(root, observer, profile = "burst") {
+  return recorded(root, profile, async (replay) => {
+    const result = await measureBoards(root, observer, replay);
+    assert.equal(checkedRuntime().receiptHash, process.env.ZEEK_LOAD_MANIFEST, "Service changed during the replay");
+    return result;
+  });
+}
+
+async function measureBoards(root, observer, replay) {
   const profile = join(root, "service");
   const path = join(profile, "native.sqlite3");
   const board = new Board(join(root, "projects"));
   const model = new ReleaseModel([board]);
   return withLoopback(model, async (endpoint, check) => {
     await initialize(profile, endpoint, 5);
-    let previous,
+    let hostDigest,
+      previous,
       epoch,
       expected = 0;
     const samples = [];
     for (const phase of [0, 1]) {
-      const start = phase * (rounds / 2);
-      const stop = start + rounds / 2;
+      const start = replay.boards;
+      const host = join(root, "host-" + phase);
       const settings = await paired(
         profile,
-        join(root, "host-" + phase),
+        host,
         observer,
         async (client, service, snapshot) => {
+          const digest = createHash("sha256")
+            .update(readFileSync(join(host, "browser.cjs")))
+            .digest("hex");
+          hostDigest ??= digest;
+          assert.equal(digest, hostDigest, "Browser changed during the replay");
           if (!phase) {
             await board.register(client);
             epoch = await client.enable(5);
@@ -385,14 +394,21 @@ export async function endurance(root, observer, rounds = 40) {
             console.log(JSON.stringify({ restart: start, new_requests: 0 }));
           }
           await diagnose(path, async (db) => {
-            for (let cycle = start; cycle < stop; cycle++) {
-              assert.equal(model.count, expected);
-              previous = await completeBoard(path, db, client, board, epoch, cycle, check);
-              const requests = 41 + Number(cycle % 3 === 1);
-              expected += requests;
-              assert.equal(model.count, expected);
-              console.log(JSON.stringify({ cycle, sample: await counters(service, snapshot), requests }));
-            }
+            await replay.phase(
+              phase,
+              async (cycle) => {
+                assert.equal(model.count, expected);
+                const { id, info } = await completeBoard(path, db, client, board, epoch, cycle, check);
+                previous = id;
+                const requests = 41 + Number(cycle % 3 === 1);
+                expected += requests;
+                assert.equal(model.count, expected);
+                const sample = await counters(service, snapshot);
+                console.log(JSON.stringify({ cycle, sample, requests }));
+                return { info, sample };
+              },
+              () => assert.equal(model.count, expected, "Idle replay made an unexpected request"),
+            );
           });
           await sleep(2000);
           assert.equal(model.count, expected);
@@ -400,12 +416,12 @@ export async function endurance(root, observer, rounds = 40) {
         },
         { observe: true },
       );
-      integrity(path, 10 * stop);
+      integrity(path, 10 * replay.boards);
       assert.equal(model.count, expected);
       samples.push(settings);
     }
-    assert.equal(model.count, 41 * rounds + board.rateLimits);
-    return { verified: 10 * rounds, model_requests: model.count, rate_limits: board.rateLimits, samples };
+    assert.equal(model.count, 41 * replay.boards + board.rateLimits);
+    return { verified: 10 * replay.boards, model_requests: model.count, rate_limits: board.rateLimits, samples };
   });
 }
 
