@@ -118,6 +118,20 @@ pub(super) fn parse(text: &str) -> Option<ast::Suite> {
         return None;
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let tokens = bounded_tokens(lexer::lex(text, Mode::Module))?;
+    ast::Suite::parse_tokens(tokens, "<sealed test>").ok()
+}
+
+#[cfg(test)]
+mod source_limits;
+
+#[cfg(test)]
+pub(crate) mod fixtures;
+
+#[cfg(test)]
+mod observations;
+
+fn bounded_tokens(input: impl Iterator<Item = lexer::LexResult>) -> Option<Vec<lexer::LexResult>> {
     let mut tokens = Vec::new();
     let mut remaining = MAX_TOKENS;
     let (mut line, mut operators, mut brackets) = (0, 0, 0usize);
@@ -125,7 +139,7 @@ pub(super) fn parse(text: &str) -> Option<ast::Suite> {
     // Keep the active chain at each indentation and reset on a new statement.
     let mut chains = [0usize; MAX_NESTING + 1];
     let (mut indent, mut branches) = (0usize, 0);
-    for token in lexer::lex(text, Mode::Module) {
+    for token in input {
         let item = token.ok()?;
         let fields = formatted_cost(&item.0);
         remaining = remaining.checked_sub(1 + fields.tokens)?;
@@ -201,7 +215,7 @@ pub(super) fn parse(text: &str) -> Option<ast::Suite> {
         }
         tokens.push(Ok(item));
     }
-    ast::Suite::parse_tokens(tokens, "<sealed test>").ok()
+    Some(tokens)
 }
 
 #[derive(Default)]
@@ -808,10 +822,18 @@ pub(crate) fn analyze(
     file: &str,
     entry: Option<&str>,
 ) -> BTreeMap<(String, String), u8> {
-    let mut output = BTreeMap::new();
     let Some(body) = parse(source) else {
-        return output;
+        return BTreeMap::new();
     };
+    analyze_syntax(body, file, entry)
+}
+
+fn analyze_syntax(
+    body: Vec<Stmt>,
+    file: &str,
+    entry: Option<&str>,
+) -> BTreeMap<(String, String), u8> {
+    let mut output = BTreeMap::new();
     let global = Use::suite(&body);
     let native = entry.is_some()
         && !global.dynamic

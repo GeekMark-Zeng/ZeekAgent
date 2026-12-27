@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 
 mod probes;
 mod shapes;
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Probe {
@@ -111,6 +113,10 @@ fn groups(stem: &str, suite: &[Stmt]) -> Option<TestGroups> {
 /// Never import or execute a module to discover its tests. Group selectors
 /// are restricted to directly named methods inside a known subdirectory.
 pub fn python_advice(path: &str, source: &str) -> FileAdvice {
+    inspect(path, source, || parse(source))
+}
+
+fn inspect(path: &str, source: &str, syntax: impl FnOnce() -> Option<Vec<Stmt>>) -> FileAdvice {
     let Some(stem) = path.rsplit('/').next().and_then(|s| s.strip_suffix(".py")) else {
         return FileAdvice::default();
     };
@@ -123,7 +129,7 @@ pub fn python_advice(path: &str, source: &str) -> FileAdvice {
     if !split && !examples {
         return FileAdvice::default();
     }
-    let Some(suite) = parse(source) else {
+    let Some(suite) = syntax() else {
         return FileAdvice::default();
     };
     let groups = split.then(|| groups(stem, &suite)).flatten();
