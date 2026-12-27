@@ -33,6 +33,16 @@ pub(crate) fn append(base: &Url, suffix: &str) -> Result<Url> {
     Ok(url)
 }
 
+// Anthropic deployments accept an API root or a base that already ends
+// at its version. Keep every gateway segment and append only to that base.
+pub(crate) fn anthropic(base: &Url, path: &str) -> Result<Url> {
+    if base.path().trim_end_matches('/').ends_with("/v1") {
+        append(base, path)
+    } else {
+        append(base, &format!("/v1{path}"))
+    }
+}
+
 pub(super) fn chat(binding: &Binding) -> Result<Url> {
     let def = binding.definition();
     let route = def.route();
@@ -74,7 +84,7 @@ pub(super) fn chat(binding: &Binding) -> Result<Url> {
         } else {
             "/responses"
         }),
-        Protocol::AnthropicMessages => target("/v1/messages"),
+        Protocol::AnthropicMessages => anthropic(base, "/messages"),
         Protocol::CohereChat => target("/v2/chat"),
         Protocol::OllamaChat => target("/api/chat"),
         Protocol::GoogleGenai => {

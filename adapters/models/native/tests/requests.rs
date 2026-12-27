@@ -272,6 +272,24 @@ fn advertised_tool_identity_limits_forced_tool_selection() {
 }
 
 #[test]
+fn anthropic_routes_keep_the_outer_prefix_and_add_one_api_version() {
+    for (base, path) in [
+        ("https://example.invalid/v1", "/v1/messages"),
+        ("https://example.invalid/tenant/v1/", "/tenant/v1/messages"),
+        (
+            "https://example.invalid/tenant-v1",
+            "/tenant-v1/v1/messages",
+        ),
+        ("https://example.invalid/v1/proxy", "/v1/proxy/v1/messages"),
+    ] {
+        let binding = binding(&config(Protocol::AnthropicMessages, None, base));
+        let wire = payload::prepare(&binding, &job()).unwrap();
+        assert_eq!(wire.endpoint().path(), path);
+        assert_eq!(wire.endpoint().host_str(), Some("example.invalid"));
+    }
+}
+
+#[test]
 fn anthropic_uses_an_explicit_output_contract_and_groups_parallel_results() {
     let b = binding(&config(
         Protocol::AnthropicMessages,

@@ -13,7 +13,9 @@ use super::{
     Result, Url, transfer::Operation,
 };
 use crate::{
-    ConfigError, Protocol, ProviderDefinition, catalog::Discovery, payload::target::append,
+    ConfigError, Protocol, ProviderDefinition,
+    catalog::Discovery,
+    payload::target::{anthropic, append},
 };
 
 pub struct Listing {
@@ -39,12 +41,13 @@ fn endpoint(def: &ProviderDefinition, page: u32, cursor: Option<&str>) -> Option
             append(base, "/v1/models")
         }
         Some("chatseekrflow") => append(base, "/flow/pt-models"),
+        _ if route.protocol == Protocol::AnthropicMessages => anthropic(base, "/models"),
         _ => append(
             base,
             match route.protocol {
                 Protocol::GoogleGenai => "/v1beta/models",
                 Protocol::OllamaChat => "/api/tags",
-                Protocol::CohereChat | Protocol::AnthropicMessages => "/v1/models",
+                Protocol::CohereChat => "/v1/models",
                 Protocol::WatsonxChat => "/ml/v1/foundation_model_specs",
                 _ => "/models",
             },
