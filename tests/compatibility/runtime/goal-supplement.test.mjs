@@ -29,14 +29,15 @@ const source = `export function record(state, id, units) {
 }
 export function total(state) { return Object.values(state).reduce((a, b) => a + b, 0); }
 `;
-const suite = `import test from "node:test";
+const identity = `test("entity_identity", () => {
+  const s = {A:2}; assert.equal(record(s,"A",3),false); assert.deepEqual(s,{A:2});
+});
+`;
+const shared = `import test from "node:test";
 import assert from "node:assert/strict";
 import { record, total } from "./ledger.mjs";
 test("input_types", () => { assert.equal(record({}, "A", "1"), false); });
 test("invalid_units", () => { assert.equal(record({}, "A", -1), false); });
-test("entity_identity", () => {
-  const s = {A:2}; assert.equal(record(s,"A",3),false); assert.deepEqual(s,{A:2});
-});
 test("relationship_integrity", () => {
   const s = {A:2}; record(s,"B",3); assert.equal(total(s),5);
 });
@@ -45,10 +46,11 @@ test("accepted_transition", () => {
 });
 test("failure_recovery", () => {
   const s = {}; assert.equal(record(s,"A",0),false); assert.deepEqual(s,{});
-  assert.ok(record(s,"A",2)); assert.deepEqual(JSON.parse(JSON.stringify(s)),{A:2});
+  assert.ok(record(s,"A",2)); assert.equal(record(s,"A",3),false);
+  assert.deepEqual(JSON.parse(JSON.stringify(s)),{A:2});
 });
 `;
-const extra = `test("independent_composition", () => {
+const composition = `test("independent_composition", () => {
   const s = {};
   assert.ok(record(s,"A",2)); assert.equal(record(s,"A",3),false);
   assert.ok(record(s,"B",5)); assert.deepEqual(s,{A:2,B:5}); assert.equal(total(s),7);
@@ -62,14 +64,14 @@ const run = () =>
     input_paths: files,
   });
 
-function submit(plan, proof) {
+function submit(plan, proof, gap) {
   const refs = new Map(
     Object.entries(proof.assertion_refs).map(([key, row]) => [
       row.test_name,
       key,
     ]),
   );
-  const passed = refs.has("independent_composition");
+  const passed = refs.has(gap);
   const status = passed ? "passed" : "blocked";
   const checked = { dependency_paths: files, process_ids: [proof.process_id] };
   const evidence =
@@ -105,13 +107,17 @@ function submit(plan, proof) {
       });
     }
   for (const { id, requirement } of plan.coverage) {
-    if (id === "independent_composition" && !passed) {
+    if (id === gap && !passed) {
       claims.push({
         ...checked,
         coverage_id: id,
         requirement,
         status,
-        evidence: "Missing independent expected state.",
+        ...(id === "entity_identity" && {
+          scenario: claim(requirement, ["failure_recovery"]).scenario,
+        }),
+        evidence:
+          "Reviewer-only note: this check needs its own independent assertion.",
       });
     } else {
       claims.push({ ...claim(requirement, [id]), coverage_id: id });
@@ -127,93 +133,124 @@ function submit(plan, proof) {
   });
 }
 
-test("a Goal supplement appends one independent test then requires a fresh review on the new bytes", async (t) => {
-  const { folder, restart } = await project(t);
-  await writeFile(join(folder, "ledger.mjs"), source);
-  const trace = [];
-  const respond = (name, value) => {
-    trace.push(name);
-    return value;
-  };
-  let developer = 0;
-  const fixture = await chat(t, (data) => {
-    assert.ok(trace.length < 15, "unexpected repeated execution");
-    const constraint = scope(data);
-    if (constraint) return constraint;
-    if (reviewing(data)) {
-      const results = observations(data);
-      if (!results.length) return respond("review run", run());
-      const proof = results.at(-1).verification;
-      assert.ok(proof, JSON.stringify(results.at(-1)).slice(0, 340));
-      return respond(
-        "review " + proof.tests.length,
-        submit(body(data.messages[1]), proof),
-      );
-    }
-    switch (++developer) {
-      case 1:
+for (const [gap, present, extra] of [
+  ["independent_composition", identity, composition],
+  ["entity_identity", composition, identity],
+]) {
+  test(`a Goal supplement for ${gap} runs just the suite and binds a fresh review to the new bytes`, async (t) => {
+    const suite = shared + present;
+    let assigned;
+    const digest = "sha256:" + createHash("sha256").update(suite).digest("hex");
+    const { folder, restart } = await project(t);
+    await writeFile(join(folder, "ledger.mjs"), source);
+    const trace = [];
+    const respond = (name, value) => {
+      trace.push(name);
+      return value;
+    };
+    let developer = 0;
+    const fixture = await chat(t, (data) => {
+      assert.ok(trace.length < 15, "unexpected repeated execution");
+      const constraint = scope(data);
+      if (constraint) return constraint;
+      if (reviewing(data)) {
+        const results = observations(data);
+        if (!results.length) return respond("review run", run());
+        const proof = results.at(-1).verification;
+        assert.ok(proof, JSON.stringify(results.at(-1)).slice(0, 340));
+        const plan = body(data.messages[1]);
+        assigned = plan.coverage.find((row) => row.id === gap).requirement;
         return respond(
-          "write",
-          tool("write_file", { path: "test.mjs", content: suite }),
+          "review " + proof.tests.length,
+          submit(plan, proof, gap),
         );
-      case 2:
-        return respond("suite", run());
-      case 3:
-        return respond("first", answer("The release checks executed."));
-      case 4:
-        assert.equal(names(data).has("write_file"), false);
-        assert.equal(names(data).has("edit_file"), true);
-        return respond(
-          "add",
-          tool("edit_file", {
+      }
+      switch (++developer) {
+        case 1:
+          return respond(
+            "write",
+            tool("write_file", { path: "test.mjs", content: suite }),
+          );
+        case 2:
+          return respond("suite", run());
+        case 3:
+          return respond("first", answer("The release checks executed."));
+        case 4: {
+          const context = data.messages
+            .map((row) =>
+              typeof row.content === "string"
+                ? row.content
+                : row.content?.[0]?.text,
+            )
+            .join("\n");
+          for (const [key, value] of Object.entries({
             path: "test.mjs",
-            expected_digest:
-              "sha256:" + createHash("sha256").update(suite).digest("hex"),
-            edits: [{ old_text: suite, new_text: suite + "\n" + extra }],
-          }),
-        );
-      case 5:
-        return respond("suite", run());
-      default:
-        return respond(
-          "last",
-          answer("The new test now checks a total of seven."),
-        );
-    }
-  });
-  await restart(async (client) => {
-    await configure(client, fixture.endpoint, {
-      model_profiles: [model("fixture", { tool_calling: true })],
+            digest,
+            coverage_id: gap,
+            requirement: assigned,
+          })) {
+            assert.ok(
+              context.includes(
+                JSON.stringify(key) + ":" + JSON.stringify(value),
+              ),
+              key,
+            );
+          }
+          assert.ok(!context.includes("Reviewer-only note"));
+          assert.equal(names(data).has("write_file"), false);
+          assert.equal(names(data).has("edit_file"), true);
+          return respond(
+            "add",
+            tool("edit_file", {
+              path: "test.mjs",
+              expected_digest: digest,
+              edits: [{ old_text: suite, new_text: suite + "\n" + extra }],
+            }),
+          );
+        }
+        case 5:
+          return respond("suite", run());
+        default:
+          return respond(
+            "last",
+            answer("The updated suite now has seven checks."),
+          );
+      }
     });
-    const task = await begin(
-      client,
-      "Write automated tests in test.mjs for the ledger.mjs database import. Run tests for valid and invalid quantities and verify the totals.",
-      {
-        workspace_id: await workspace(client, folder),
-        permission_level: "workspace_full",
-        harness_mode: "standard",
-        verification_strategy: "goal",
-      },
-    );
-    const completed = await result(client, task);
-    fixture.check();
-    assert.deepEqual(trace, [
-      "write",
-      "suite",
-      "first",
-      "review run",
-      "review 6",
-      "add",
-      "suite",
-      "last",
-      "review run",
-      "review 7",
-    ]);
-    assert.equal(completed.status, "succeeded", completed.reason);
-    assert.equal(await readFile(join(folder, "ledger.mjs"), "utf8"), source);
-    assert.equal(
-      await readFile(join(folder, "test.mjs"), "utf8"),
-      suite + "\n" + extra,
-    );
+    await restart(async (client) => {
+      await configure(client, fixture.endpoint, {
+        model_profiles: [model("fixture", { tool_calling: true })],
+      });
+      const task = await begin(
+        client,
+        "Write automated tests in test.mjs for the ledger.mjs database import. Run tests for valid and invalid quantities and verify the totals.",
+        {
+          workspace_id: await workspace(client, folder),
+          permission_level: "workspace_full",
+          harness_mode: "standard",
+          verification_strategy: "goal",
+        },
+      );
+      const completed = await result(client, task);
+      fixture.check();
+      assert.deepEqual(trace, [
+        "write",
+        "suite",
+        "first",
+        "review run",
+        "review 6",
+        "add",
+        "suite",
+        "last",
+        "review run",
+        "review 7",
+      ]);
+      assert.equal(completed.status, "succeeded", completed.reason);
+      assert.equal(await readFile(join(folder, "ledger.mjs"), "utf8"), source);
+      assert.equal(
+        await readFile(join(folder, "test.mjs"), "utf8"),
+        suite + "\n" + extra,
+      );
+    });
   });
-});
+}
