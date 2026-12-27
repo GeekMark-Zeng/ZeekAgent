@@ -14,6 +14,7 @@ mod independent;
 pub mod registration;
 mod single_order;
 pub use cohort::contribution;
+pub use single_order::file_instructions;
 pub mod inquiry;
 pub mod synthesis;
 

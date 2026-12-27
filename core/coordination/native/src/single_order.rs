@@ -22,6 +22,43 @@ static HEADER: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
+/// A verified recipient is already the filesystem root. Return only the verbatim
+/// suffix to the file policy classifier. This never changes the assigned source
+/// or removes file, directory or permission instructions in the body.
+pub fn file_instructions<'a>(text: &'a str, recipient: &str) -> &'a str {
+    static ADDRESSED_HEADER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)^\s*(?:(?:\u8bf7)?(?:\u73b0\u5728)?(?:\u53ea|\u4ec5)?(?:\u7ed9|\u5411)[ \t]*",
+            r"(?:\u5df2\u767b\u8bb0\u7684|\u5df2\u6ce8\u518c\u7684)?[ \t]*\u5de5\u4f5c\u533a",
+            r"[ \t]*(?<zh>\w[\w.-]*)[ \t]*(?:\u6d3e\u53d1|\u4e0b\u53d1|\u5206\u6d3e)",
+            r"[ \t]*(?:\u4e00|1)(?:\u5f20|\u4e2a|\u9879)(?:\u72ec\u7acb)?(?:\u5f00\u53d1)?",
+            r"(?:\u5de5\u5355|\u4efb\u52a1)|",
+            r"(?:please[ \t]+)?(?:send|assign|dispatch|delegate)[ \t]+(?:a|one|a single)[ \t]+",
+            r"(?:independent[ \t]+)?(?:development[ \t]+)?(?:ticket|work order|work item|task)[ \t]+",
+            r"(?:only[ \t]+)?to[ \t]+(?:the[ \t]+)?(?:registered[ \t]+)?workspace[ \t]+(?<en>\w[\w.-]*))",
+            r"[ \t]*(?:[,\uff0c:\uff1a\u3002]|\.(?:\s|$))[ \t]*"
+        ))
+        .unwrap()
+    });
+    let Some(header) = HEADER
+        .captures(text)
+        .or_else(|| ADDRESSED_HEADER.captures(text))
+    else {
+        return text;
+    };
+    let body = &text[header.get(0).unwrap().end()..];
+    if !body.trim().is_empty()
+        && header
+            .name("zh")
+            .or_else(|| header.name("en"))
+            .is_some_and(|m| m.as_str() == recipient)
+    {
+        body
+    } else {
+        text
+    }
+}
+
 static OTHER_ORDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?i)\b(?:assign|dispatch|delegate|workspaces?|tickets?|handoffs?|work orders?|",

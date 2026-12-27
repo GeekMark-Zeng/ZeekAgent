@@ -167,6 +167,36 @@ fn original(db: &Connection, lease: &Lease, source: &core_task::Source) -> Resul
     }
 }
 
+// Use only the admitted user passage, never a planner title or a model's
+// proposed path. Unrelated turns and later steering retain their full text.
+fn addressed_body<'a>(lease: &Lease, source: &core_task::Source, text: &'a str) -> &'a str {
+    let limit = &lease.run["execution_limit"];
+    let mandate = &lease.configuration["mandate"];
+    if source.kind == core_task::SourceKind::UserExcerpt
+        && source.run_id == lease.run_id
+        && limit["source_passages_verified"] == true
+        && limit["mandate_id"] == mandate["id"]
+        && limit["work_item_id"] == mandate["task_id"]
+        && mandate["workspace_id"] == lease.configuration["workspace_id"]
+        && let Some(first) = mandate["source_passages"]
+            .as_array()
+            .and_then(|a| a.first())
+        && first["start"] == 0
+        && first["owner"] == true
+        && first["local"].is_null()
+        && first["text"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty() && text.starts_with(s))
+        && let Some([owner]) = first["participants"].as_array().map(Vec::as_slice)
+        && owner["task_id"] == mandate["task_id"]
+        && owner["workspace_id"] == mandate["workspace_id"]
+        && let Some(name) = owner["workspace_name"].as_str()
+    {
+        return zeekagent_coordination::file_instructions(text, name);
+    }
+    text
+}
+
 pub fn pending_sources(
     db: &Connection,
     lease: &Lease,
@@ -178,7 +208,7 @@ pub fn pending_sources(
     let mut sources = std::collections::BTreeMap::new();
     for entry in prior.inputs.iter().skip(prior.processed as usize) {
         let blocks = original(db, lease, entry)?;
-        let text = blocks
+        let mut text = blocks
             .as_array()
             .ok_or_else(conflict)?
             .iter()
@@ -186,6 +216,8 @@ pub fn pending_sources(
             .filter_map(|b| b["text"].as_str())
             .collect::<Vec<_>>()
             .join("\n");
+        let address = text.len() - addressed_body(lease, entry, &text).len();
+        text.drain(..address);
         if sources.insert(entry.id.clone(), text).is_some() {
             return Err(conflict());
         }

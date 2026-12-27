@@ -1,9 +1,34 @@
 use serde_json::json;
 use zeekagent_coordination::{
-    Plan,
+    Plan, file_instructions,
     inquiry::covers_acceptance,
     synthesis::{allocate, passages},
 };
+
+#[test]
+fn a_verified_addressee_does_not_replace_later_file_instructions() {
+    let body = "Only write to Data/one.txt, never edit two.txt.";
+    for header in [
+        "Dispatch one ticket to the Data workspace, ",
+        "Delegate a task only to the registered workspace Data: ",
+    ] {
+        assert_eq!(file_instructions(&format!("{header}{body}"), "Data"), body);
+    }
+}
+
+#[test]
+fn unrelated_directives_remain_verbatim() {
+    for text in [
+        "Assign one task to workspace Database: implement changes.",
+        "Assign one task to workspace Data/app: implement changes.",
+        "Assign one task to workspace Data: ",
+        "Only change files under workspace Data.",
+        "Quote: assign one task to workspace Data: build.",
+        "Assign one read-only task to workspace Data: read the manifest.",
+    ] {
+        assert_eq!(file_instructions(text, "Data"), text);
+    }
+}
 
 #[test]
 fn repeating_one_duty_does_not_cover_another_approved_check() {
