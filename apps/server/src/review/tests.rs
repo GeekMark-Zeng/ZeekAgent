@@ -253,6 +253,42 @@ pub(crate) async fn workspace_policy_with_files(
     inputs: &[(&str, &str)],
     check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
 ) {
+    workspace_configured(
+        permission,
+        mode,
+        rejected,
+        prompt,
+        (strategy, policy),
+        (inputs, false),
+        check,
+    )
+    .await
+}
+
+pub(crate) async fn visual_workspace(
+    check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
+) {
+    workspace_configured(
+        "workspace_full",
+        "standard",
+        false,
+        PROMPT,
+        ("goal", None),
+        (&[], true),
+        check,
+    )
+    .await
+}
+
+async fn workspace_configured(
+    permission: &str,
+    mode: &str,
+    rejected: bool,
+    prompt: &str,
+    (strategy, policy): (&str, Option<Value>),
+    (inputs, vision): (&[(&str, &str)], bool),
+    check: impl AsyncFnOnce(&Host, Arc<Lease>, &str) -> Result<()>,
+) {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(temp.path().join("profile")).await.unwrap();
     let project = temp.path().join("project");
@@ -268,7 +304,7 @@ pub(crate) async fn workspace_policy_with_files(
     let mut req = call(&store, "createProvider");
     req.body = json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{"name":"fixture",
          "protocol":"openai_chat","base_url":"http://127.0.0.1:9999/v1",
-         "model_profiles":[{"name":"model","vision":false,"tool_calling":true,"structured_output":false,
+         "model_profiles":[{"name":"model","vision":vision,"tool_calling":true,"structured_output":false,
               "context_window_tokens":32000,"max_output_tokens":4096}]}});
     store.write(move |db|{
         providers::handle(db,&req)?;

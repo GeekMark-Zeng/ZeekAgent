@@ -238,6 +238,7 @@ impl Pending {
             attempt_id,
             invocation_id,
             fallback: None,
+            ..
         } = &self.call.scope
         else {
             return Err(conflict());

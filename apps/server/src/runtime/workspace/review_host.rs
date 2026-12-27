@@ -121,6 +121,37 @@ impl Runs {
         activity: Activity,
         cancel: &Cancellation,
     ) -> Result<ModelResponse> {
+        // A scope resolver sees trusted user constraints only. It must never
+        // give a pending workspace write credit for reading a newer rule.
+        let instructions = if matches!(activity, Activity::Intent) {
+            Default::default()
+        } else {
+            self.instructions(
+                owner.clone(),
+                invocation,
+                std::iter::once(request.messages.as_slice()),
+            )
+            .await?
+        };
+        let mut request = std::borrow::Cow::Borrowed(request);
+        if let Some(prompt) = instructions.prompt {
+            if let Some(Message::System(system)) = request.to_mut().messages.first_mut() {
+                system.push('\n');
+                system.push_str(&prompt);
+            } else {
+                request.to_mut().messages.insert(0, Message::System(prompt));
+            }
+        }
+        let (projected, image_grants) = inference::run::project_tool_images(
+            &self.store,
+            &owner,
+            invocation,
+            request.as_ref(),
+            None,
+            None,
+        )
+        .await?;
+        let request = projected.as_ref();
         let _slot = self
             .models
             .acquire()
@@ -139,7 +170,9 @@ impl Runs {
             .collect::<Vec<_>>();
         let actor = invocation.to_string();
         let req = call(&self.store, "admitChildModel");
-        let observed = zeekagent_storage::context::Capture::new(request)?.with_activity(activity);
+        let observed = zeekagent_storage::context::Capture::new(request)?
+            .with_activity(activity)
+            .with_instructions(instructions.sources);
         let record = key.to_owned();
         let (prepared, continuations) = self
             .store
@@ -147,7 +180,8 @@ impl Runs {
                 delegations::verify_model(db, &owner, &actor)?;
                 let prior = context::actor_continuations(db, &req, &owner, &actor, &turns)?;
                 let prepared =
-                    inference::run::prepare_run(db, &req, owner.clone(), &actor, &record)?;
+                    inference::run::prepare_run(db, &req, owner.clone(), &actor, &record)?
+                        .with_tool_images(db, image_grants)?;
                 observed.record(
                     db,
                     &req,

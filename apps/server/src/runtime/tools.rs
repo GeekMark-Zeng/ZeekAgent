@@ -566,6 +566,27 @@ impl Runs {
                 "The offset exceeds the artifact length.",
             ));
         }
+        if meta["media_type"]
+            .as_str()
+            .is_some_and(|media| media.starts_with("image/"))
+        {
+            let paged = offset != 0 || args.get("max_bytes").is_some();
+            let end = if paged {
+                bytes.len().min(
+                    offset.saturating_add(args["max_bytes"].as_u64().unwrap_or(32768) as usize),
+                )
+            } else {
+                bytes.len()
+            };
+            return Ok(Observation::success(
+                "read_artifact",
+                json!({
+                    "artifact_id":artifact,"digest":meta["digest"],"media_type":meta["media_type"],
+                    "offset":offset,"byte_length":bytes.len(),"next_offset":(end<bytes.len()).then_some(end),"encoding":"image_reference",
+                    "notice":"Use the attached picture when present. A reference alone cannot establish visual content."
+                }),
+            ));
+        }
         let mut end = bytes
             .len()
             .min(offset.saturating_add(args["max_bytes"].as_u64().unwrap_or(32768) as usize));

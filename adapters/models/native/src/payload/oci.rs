@@ -85,7 +85,7 @@ fn cohere(request: &ModelRequest) -> Result<Value> {
                 call_id, content, ..
             } => {
                 let call = pending.remove(call_id).ok_or(ConfigError::Definition)?;
-                let item = json!({"call":call,"outputs":[{"result":text(content)?}]});
+                let item = json!({"call":call,"outputs":[{"result":channels::tool_text(content)}]});
                 history.push(json!({"role":"TOOL","toolResults":[item]}));
                 tool_results.push(item);
             }

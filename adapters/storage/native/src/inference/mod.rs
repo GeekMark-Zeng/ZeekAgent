@@ -104,6 +104,7 @@ enum Scope {
         attempt_id: String,
         invocation_id: String,
         fallback: Option<Arc<run::Fallback>>,
+        images: run::ToolImageGrants,
     },
 }
 
@@ -164,6 +165,7 @@ impl Scope {
                 lease,
                 invocation_id,
                 attempt_id,
+                images,
                 ..
             } => {
                 self.owner().validate(db, req, false)?;
@@ -174,6 +176,7 @@ impl Scope {
                        AND a.kind='model' AND a.status='running' AND i.status='running'"
                 )?.exists(params![attempt_id,lease.run_id,invocation_id,lease.generation])?{return Err(conflict());}
                 crate::delegations::verify_model(db, lease, invocation_id)?;
+                images.verify(db, lease, invocation_id)?;
                 crate::memory::verify_recall(db, lease, attempt_id)?;
                 if lease.configuration["workflow"].is_object() {
                     run::actor_binding(db, lease, invocation_id)?;

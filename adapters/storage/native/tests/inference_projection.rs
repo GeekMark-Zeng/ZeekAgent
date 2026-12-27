@@ -11,6 +11,8 @@ use zeekagent_storage::{
 };
 
 const IMAGE: &[u8] = b"\x89PNG\r\n\x1a\nimage";
+#[path = "inference_projection/tool_images.rs"]
+mod tool_images;
 struct Session {
     store: Store,
     lease: Arc<Lease>,

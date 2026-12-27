@@ -1,9 +1,11 @@
 //! A run's model call cannot be re-bound to a different provider, attempt,
 //! turn or credential. User-visible output follows the validated terminal event.
 mod fallback;
+mod images;
 pub(crate) use fallback::freeze as freeze_fallbacks;
 pub(super) use fallback::issuer;
 pub use fallback::{Fallback, RateLimit, RetryPlan};
+pub use images::{ToolImageGrants, project_tool_images};
 
 use super::*;
 use crate::{
@@ -138,6 +140,7 @@ pub fn prepare_bound(
         attempt_id,
         invocation_id: invocation_id.into(),
         fallback: fallback.map(Arc::new),
+        images: ToolImageGrants::default(),
     };
     let invocation = scope.register(db, req, &binding, Purpose::Inference)?;
     Ok(Prepared {

@@ -151,6 +151,17 @@ impl Runs {
                 required.push(format!("Selected skill {}\n{text}", skill["name"]));
             }
         }
+        #[cfg(windows)]
+        let instructions = self
+            .instructions(
+                frame.owner.clone(),
+                &frame.invocation,
+                view.view.tool_exchanges(),
+            )
+            .await?;
+        #[cfg(not(windows))]
+        let instructions = zeekagent_storage::context::instructions::Instructions::default();
+        required.extend(instructions.prompt);
         if access.workspace {
             required.push(format!(
                 "The current workspace permission is {}. Use workspace-relative paths.",
@@ -275,6 +286,15 @@ impl Runs {
             }
             let req = call(&self.store, "prepareGeneration");
             let selected = fallback.take();
+            let (projected, image_grants) = run::project_tool_images(
+                &self.store,
+                &owner,
+                &actor,
+                &input.request,
+                selected.as_ref(),
+                Some(input.estimated_input),
+            )
+            .await?;
             let activity = if frame.cursor.repair.is_some() {
                 Activity::Repair
             } else if frame.cursor.reviewed.is_some() {
@@ -282,15 +302,17 @@ impl Runs {
             } else {
                 Activity::Implementation
             };
-            let observed = zeekagent_storage::context::Capture::new(&input.request)?
+            let observed = zeekagent_storage::context::Capture::new(&projected)?
                 .with_activity(activity)
                 .sources(&view.view, &input.source_ids)?
                 .with_summaries(view)
+                .with_instructions(instructions.sources.clone())
                 .with_memory(recall.references.clone());
             let prepared = self
                 .store
                 .write(move |db| {
-                    let task = run::prepare_bound(db, &req, owner.clone(), &actor, &key, selected)?;
+                    let task = run::prepare_bound(db, &req, owner.clone(), &actor, &key, selected)?
+                        .with_tool_images(db, image_grants)?;
                     observed.record(db, &req, &owner, &actor, task.attempt_id(), task.model())?;
                     Ok(task)
                 })
@@ -303,7 +325,7 @@ impl Runs {
                 let pending = prepared
                     .generate(
                         self.store.clone(),
-                        &input.request,
+                        &projected,
                         &continuations,
                         Some(&tx),
                         stop,
