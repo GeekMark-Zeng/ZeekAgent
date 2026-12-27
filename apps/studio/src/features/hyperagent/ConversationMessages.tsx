@@ -11,7 +11,7 @@ import { ConversationTurn } from "./ConversationTurn";
 import { CoordinationViewport, HyperMessage, UserInstruction } from "./CoordinationTranscript";
 import { type OpenNoticeObjective } from "./coordination-notices";
 import {
-  completedDeliveries, CoordinationUpdate, executionTimeline, hasCoordinationUpdate, interruptedSummaries,
+  completedDeliveries, CoordinationUpdate, executionTimeline, hasCoordinationUpdate, interruptedSummaries, isProgressNotice,
 } from "./CoordinationUpdates";
 import { DeliveryReceipt, UnacceptedDelivery } from "./DeliveryReceipt";
 import { LatestWorkspaceProgress, useLatestWorkspaceProgress } from "./LatestWorkspaceProgress";
@@ -77,12 +77,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   }, [delegated, objective, watchTurn, onDelegated]);
   const lookup = jump ?? quoteJump;
   const progressId = lookup?.message_id.startsWith("progress-") ? lookup.message_id.slice(9) : "";
-  const oldProgress = useQuery("listHyperTaskReports", {
-    path: { task_id: lookup?.source_task_id || "" },
-    query: { objective_id: lookup?.objective_id || objective, report_id: progressId, limit: 1 },
-  }, !!progressId && !!lookup?.source_task_id);
-  const progress = oldProgress.rows.find(row => row.id === progressId && row.kind === "progress");
-  const currentProgress = useLatestWorkspaceProgress(objective, epoch, live).source;
+  const previews = useLatestWorkspaceProgress(objective, epoch, live, updates.rows.some(isProgressNotice));
+  const currentProgress = previews.source;
   const context = { objective, epoch, revision, live, canSelectOriginal };
   const items: Entry[] = [];
   const linked = new Map<string, string>();
@@ -119,7 +115,10 @@ export const ConversationMessages = memo(function ConversationMessages({
   }
   const completion = detail.id === objective ? record(detail.completion) : {};
   const deliveries = new Map(inputs.flatMap(row => records(row.completions)).map(row => [text(row.id), row]));
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
+  const duplicateRevisions = new Map<string, number>();
+  const reports = new Map<string, { id: string; source: RecordValue }>();
+  const events: Entry[] = [];
   const execution = useMemo(() => executionTimeline(updates.rows), [updates.rows]);
   const completed = useMemo(() => completedDeliveries(updates.rows), [updates.rows]);
   const interrupted = useMemo(() => interruptedSummaries(updates.rows), [updates.rows]);
@@ -143,6 +142,8 @@ export const ConversationMessages = memo(function ConversationMessages({
       continue;
     }
     if (!hasCoordinationUpdate(row, goal)) continue;
+    const id = "notice-" + text(row.id);
+    if (isProgressNotice(row) && !previews.visible && lookup?.message_id !== id) continue;
     const failure = interrupted.get(text(row.id));
     if (failure) {
       aliases.set("notice-" + text(row.id), "notice-" + failure);
@@ -155,28 +156,55 @@ export const ConversationMessages = memo(function ConversationMessages({
       deliveryLinks.set(id, records(row.execution_summary));
       continue;
     }
-    if (row.purpose === "workspace_report") {
+    if (row.purpose === "workspace_report" || isProgressNotice(row)) {
       const source = record(row.source);
-      const key = JSON.stringify([goal, source.id || source.label, source.version]);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (source.id) {
+        const key = JSON.stringify([goal, source.task_id, source.run_id, source.generation,
+          row.purpose, source.report_kind, source.id, source.version, source.digest || source.label]);
+        const previous = seen.get(key);
+        if (previous) {
+          aliases.set(id, previous);
+          duplicateRevisions.set(id, number(row.semantic_revision));
+          continue;
+        }
+        seen.set(key, id);
+        const address = JSON.stringify([goal, source.id]);
+        if (!reports.has(address)) reports.set(address, { id, source });
+      }
     }
-    const id = "notice-" + text(row.id);
     const choice = canSelectOriginal && goal === objective && row.purpose === "workspace_choice"
       ? choices.get(text(record(row.source).id)) : undefined;
-    items.push({ id, goal, revision: number(row.semantic_revision), time: text(row.published_at),
+    events.push({ id, goal, revision: number(row.semantic_revision), time: text(row.published_at),
       body: <CoordinationUpdate row={row} epoch={epoch} openObjective={openObjective}
         choice={choice} batch={workspaceChoices.length > 1} {...execution(row, detail)} /> });
   }
+  // Notifications arrive newest first, including ties within one transaction.
+  items.push(...events.reverse());
   for (const [id, receipt] of deliveries) {
     const goal = text(receipt.objective_id) || objective;
     items.push({ id: "delivery-" + id, goal, revision: number(receipt.semantic_revision),
       time: text(receipt.published_at), body: <DeliveryReceipt receipt={receipt} conversational links={deliveryLinks.get(id)}
         current={goal === objective && completion.id === id} completion={completion} lookupEpoch={epoch} /> });
   }
+  const quoted = reports.get(JSON.stringify([lookup?.objective_id || objective, progressId]));
+  if (quoted && (!lookup?.source_task_id || lookup.source_task_id === quoted.source.task_id)) {
+    aliases.set("progress-" + progressId, quoted.id);
+  }
+  // A legacy preview link may already be represented by a loaded notice.
+  // Fetch its report only if there is no durable anchor on this page.
+  const oldProgress = useQuery("listHyperTaskReports", {
+    path: { task_id: lookup?.source_task_id || "" },
+    query: { objective_id: lookup?.objective_id || objective, report_id: progressId, limit: 1 },
+  }, !!progressId && !!lookup?.source_task_id && !updates.loading && !previews.loading &&
+    !aliases.has("progress-" + progressId));
+  const progress = oldProgress.rows.find(row => row.id === progressId && row.kind === "progress");
   for (const row of [progress, currentProgress]) {
     if (!row || row === currentProgress && currentProgress?.id === progress?.id) continue;
     const id = "progress-" + text(row.id);
+    const goal = row === progress ? lookup?.objective_id || objective : objective;
+    const event = reports.get(JSON.stringify([goal, row.id]));
+    if (event && ["task_id", "run_id", "generation", "version", "digest"].every(field =>
+      !row[field] || !event.source[field] || event.source[field] === row[field])) continue;
     items.push({ id, time: text(row.created_at), body: <LatestWorkspaceProgress source={row} /> });
   }
   const rejected = detail.id === objective && !detail.review_required && !!assessmentDigest(detail);
@@ -188,9 +216,12 @@ export const ConversationMessages = memo(function ConversationMessages({
     progress, currentProgress], [turns.rows, standalone.rows, original.rows, focusedInput.rows, updates.rows,
     progress, currentProgress]);
   function findOlder(message: string) {
-    if (message.startsWith("progress-")) return !oldProgress.loaded && !oldProgress.error && !!lookup?.source_task_id;
+    if (message.startsWith("progress-")) return previews.loading || updates.loading ||
+      !oldProgress.loaded && !oldProgress.error && !!lookup?.source_task_id;
     const target = message.replace(/^reply-/, "");
-    const search = /^(notice|delivery)-/.test(target) ? [updates] : turnIds.has(target) || target.startsWith("hturn_")
+    const notification = notificationIds.has(target) || /^(?:notice[-_]|delivery-)/.test(target);
+    if (previews.loading && notification) return true;
+    const search = notification ? [updates] : turnIds.has(target) || target.startsWith("hturn_")
       ? [turns] : [turns, standalone, original];
     const available = search.filter(page => !page.error && !page.olderError);
     const next = available.find(page => page.hasOlder);
@@ -257,8 +288,10 @@ export const ConversationMessages = memo(function ConversationMessages({
       const message = text(row.message_id);
       const anchor = resolveAlias(message);
       const shown = visibleIds.get(anchor);
+      const revision = duplicateRevisions.get(notificationIds.has(message) ? "notice-" + message : message)
+        ?? shown?.revision;
       const matches = !!shown && !shown.pending && (!shown.goal || shown.goal === row.objective_id) &&
-        (shown.revision === undefined || shown.revision === row.revision);
+        (revision === undefined || revision === row.revision);
       return matches && <ReadMessageGroup key={text(row.token)} row={row} conversation={conversation}
         epoch={epoch} anchor={anchor} />;
     })}

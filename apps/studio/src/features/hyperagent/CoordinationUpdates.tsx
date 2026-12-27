@@ -11,6 +11,10 @@ import { WorkspaceReplyContent, workspaceReplyProse } from "./WorkspaceReplyCont
 import { ConfirmWorkspace } from "./ConfirmWorkspace";
 import { openNoticeWorkspace } from "./workspace-navigation";
 
+export function isProgressNotice(row: RecordValue) {
+  return row.purpose === "stage" && record(row.source).kind === "workspace_report";
+}
+
 export function hasCoordinationUpdate(row: RecordValue, goal: string) {
   if (row.objective_id !== goal || !row.id) return false;
   switch (row.purpose) {
@@ -22,9 +26,16 @@ export function hasCoordinationUpdate(row: RecordValue, goal: string) {
     case "execution_summary":
       return row.state === "recorded" && records(row.execution_summary).length > 0;
     case "stage":
+      if (isProgressNotice(row)) {
+        return row.state === "recorded" && !!workspaceReplyProse(record(row.source).label);
+      }
       return row.state === "recorded" && records(row.stage_previews).some(source => source.kind === "message");
-    case "workspace_report":
-      return row.state === "recorded" && !!workspaceReplyProse(record(row.source).label);
+    case "workspace_report": {
+      const source = record(row.source);
+      if (source.kind === "workspace_report" && source.report_kind === "needs_decision" &&
+          (row.state === "pending" || row.state === "resolved")) return !!source.id;
+      return row.state === "recorded" && !!workspaceReplyProse(source.label);
+    }
     case "workspace_choice":
       return row.state === "pending" && !!record(row.source).id;
     case "approval":
@@ -110,7 +121,15 @@ const executionResults = [
 export function executionTimeline(rows: RecordValue[]) {
   const lastFinish = new Map<string, number>();
   const latestSummary = new Map<string, number>();
+  const decisions = new Set<string>();
+  const assignment = (row: RecordValue) => {
+    const source = record(row.source);
+    return JSON.stringify([row.objective_id, source.task_id, source.run_id, source.generation]);
+  };
   for (const row of rows) {
+    if (row.purpose === "workspace_report" && row.state === "pending" &&
+        record(row.source).report_kind === "needs_decision" && record(row.source).task_id)
+      decisions.add(assignment(row));
     if (row.purpose !== "execution_summary" || row.state !== "recorded") continue;
     const when = Date.parse(text(row.published_at));
     const goal = text(row.objective_id);
@@ -127,7 +146,8 @@ export function executionTimeline(rows: RecordValue[]) {
     const goal = text(row.objective_id);
     const key = JSON.stringify([goal, record(row.source).task_id]);
     return {
-      settled: (lastFinish.get(key) ?? -1) >= when,
+      settled: (lastFinish.get(key) ?? -1) >= when || decisions.has(assignment(row)) ||
+        detail.id === goal && detail.closure === "completed",
       open: latestSummary.get(goal) === when && detail.id === goal && detail.closure === "open" &&
         !detail.review_required && detail.input_revision === row.semantic_revision,
     };
@@ -332,11 +352,11 @@ function WorkspaceUpdate({ row, openObjective, epoch, settled }: {
       </div>
     </CoordinatorReply>;
   }
-  if (result) return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
+  if (result || isProgressNotice(row)) return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
     <WorkspaceReplyContent source={source} fallback={label} brief />
     {!!source.id && <div className="hyper-update-meta">
       <WorkspaceSessionLinks sources={[source]} />
-      {!settled && <span className="hyper-muted">{t("Awaiting acceptance")}</span>}
+      {result && !settled && <span className="hyper-muted">{t("Awaiting acceptance")}</span>}
     </div>}
   </CoordinatorReply>;
   return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
