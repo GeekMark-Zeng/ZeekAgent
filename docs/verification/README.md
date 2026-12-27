@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-28
 ---
 
 # Choose a verification path
@@ -115,6 +115,8 @@ Use `npm run eval:room -- --direct` for the [direct comparison](results.md). The
 ### Inspect one recorded run
 
 Run `node evals/runners/metrics.mjs --database <file> --run-id <id>` on an authorized local evaluation database. The [exporter](../../evals/runners/metrics.mjs) opens a read-only transaction for that run and its child attempts. Output covers usage, overlapping waits, tool and process outcomes, the first verdict and the current review. Missing counts remain unknown. The cache fraction requires complete provider input and cache-read counts.
+
+A malformed file revision is rejected before dispatch. Count the rejection once as a failed tool attempt, with no file change or process execution. Current receipts mark invalid arguments explicitly. For older schema refusals, the exporter requires a matching failed attempt with the same invocation, tool name and call ID and no dispatched operation.
 
 For independent observations append `--independent-checks <file.json>`. The file must be at most 64 KiB, use `zeek.independent-checks/1` and match the run, generation and review digest. Use distinct check IDs and record only observed outcomes. These observations do not modify the service verdict.
 

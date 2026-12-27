@@ -243,6 +243,29 @@ test("deduplicated retained argument rejections never count as new tools", (t) =
   assert.deepEqual(result.tool_attempts, { succeeded: 1 });
 });
 
+test("a recorded schema rejection without a dispatched operation counts once, unlike a denied tool", (t) => {
+  const report = success(store(t, {
+    native: true,
+    change({ insert }) {
+      for (const [id, message] of [
+        ["bad", "The arguments do not satisfy this tool's schema."],
+        ["denied", "This tool is unavailable in the current scope."],
+      ]) {
+        const call = { tool_name: "edit_file", tool_call_id: id, operation_id: null };
+        insert("zeek_attempts", id, "tool", "run_1", "i", "failed", instant(2), instant(3), {
+          tool_execution: call, error: { code: "tool_failed", message },
+        });
+        insert("zeek_messages", id, 1, "session", "i", id, "tool");
+        const block = { type: "tool_result", ...call,
+          data: { failed: true, tool: "unavailable", operation_id: null, status: "error" } };
+        insert("zeek_message_versions", id, 1, { content_blocks: [block, block] });
+      }
+    },
+  })());
+  assert.deepEqual(report.tool_argument_rejections, { observed: true, count: 1, by_tool: { edit_file: 1 } });
+  assert.deepEqual(report.tool_attempts, { succeeded: 1, failed: 2 });
+});
+
 for (const native of [true, false]) {
   test(
     (native ? "native" : "historical") + " observations bind to the current review, preserving first verdict",

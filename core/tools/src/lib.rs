@@ -22,7 +22,13 @@ pub enum Invalid {
     Unavailable,
     #[error("The arguments do not satisfy this tool's schema.")]
     Arguments,
-    #[error("Validation needs explicit input_paths. List only the required files or directories. Use [\".\"] only if the entire allowed tree is intended.")]
+    #[error(
+        "Invalid expected_digest. Copy the exact whole-file revision from the latest write or read of this path."
+    )]
+    FileRevision,
+    #[error(
+        "Validation needs explicit input_paths. List only the required files or directories. Use [\".\"] only if the entire allowed tree is intended."
+    )]
     MissingValidationInputs,
     #[error("Choose exactly one selector for this operation.")]
     Selector,
@@ -624,7 +630,16 @@ impl Surface {
             // Never turn a missing declaration into a capture of the whole tree.
             return Err(Invalid::MissingValidationInputs);
         }
-        if !self.entry(name).validator.is_valid(&args) {
+        let validator = &self.entry(name).validator;
+        if !validator.is_valid(&args) {
+            if matches!(name, "write_file" | "edit_file")
+                && args.get("expected_digest").is_some()
+                && validator
+                    .iter_errors(&args)
+                    .any(|e| e.instance_path().as_str() == "/expected_digest")
+            {
+                return Err(Invalid::FileRevision);
+            }
             return Err(Invalid::Arguments);
         }
         if !self.container && matches!(name, "run_shell" | "run_validation") {

@@ -15,6 +15,34 @@ fn allowed(mode: Mode, name: &str, args: Value) -> bool {
 }
 
 #[test]
+fn a_malformed_file_revision_names_the_field_without_guessing_the_latest_digest() {
+    let tools = ["edit_file".to_owned()]
+        .into_iter()
+        .collect::<std::collections::BTreeSet<_>>();
+    let surface = Surface::new(Mode::Standard, tools.clone(), tools);
+    let bad = format!("sha256:{}", "1".repeat(62));
+    let mut call = ToolCall {
+        call_id: "edit".into(),
+        name: "edit_file".into(),
+        arguments: json!({"path":"main.rs","expected_digest":bad,
+            "edits":[{"old_text":"one","new_text":"two"}]})
+        .as_object()
+        .unwrap()
+        .clone(),
+    };
+    let reason = surface.resolve(&call).err().unwrap().to_string();
+    assert!(
+        reason.contains("expected_digest") && !reason.contains(&bad),
+        "{reason}"
+    );
+    call.arguments.insert(
+        "expected_digest".into(),
+        json!(format!("sha256:{}", "a".repeat(64))),
+    );
+    assert!(surface.resolve(&call).is_ok());
+}
+
+#[test]
 fn a_validation_without_inputs_is_actionable_and_never_selects_the_entire_workspace() {
     let tools = ["run_shell".to_owned(), "run_validation".to_owned()]
         .into_iter()

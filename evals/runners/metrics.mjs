@@ -159,9 +159,20 @@ function rejections(db, id) {
     FROM zeek_invocations i JOIN zeek_runs r ON r.id=i.run_id
     JOIN zeek_messages m ON m.invocation_id=i.id AND m.owner_session_id=r.session_id
     JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=m.version
+    LEFT JOIN zeek_attempts a ON a.id=m.attempt_id AND a.run_id=i.run_id AND a.invocation_id=i.id
     JOIN json_each(v.snapshot_json,'$.content_blocks') b
     WHERE i.run_id=? AND m.role='tool' AND json_extract(b.value,'$.type')='tool_result'
-      AND json_type(b.value,'$.data.native_invalid_tool_call')='true'
+      AND (json_type(b.value,'$.data.native_invalid_tool_call')='true' OR (
+        -- Earlier native versions recorded a schema refusal as a failed, undispatched attempt.
+        a.kind='tool' AND a.status='failed'
+        AND json_extract(b.value,'$.data.tool')='unavailable'
+        AND json_type(b.value,'$.data.failed')='true' AND json_type(b.value,'$.data.operation_id')='null'
+        AND json_extract(a.snapshot_json,'$.error.code')='tool_failed'
+        AND json_extract(a.snapshot_json,'$.error.message')='The arguments do not satisfy this tool''s schema.'
+        AND json_type(a.snapshot_json,'$.tool_execution.operation_id')='null'
+        AND json_extract(a.snapshot_json,'$.tool_execution.tool_call_id')=json_extract(b.value,'$.tool_call_id')
+        AND json_extract(a.snapshot_json,'$.tool_execution.tool_name')=json_extract(b.value,'$.tool_name')
+      ))
       AND json_type(b.value,'$.tool_call_id')='text'
     GROUP BY m.invocation_id, m.attempt_id, json_extract(b.value,'$.tool_call_id')`,
     )

@@ -223,7 +223,13 @@ impl Runs {
                     "The MCP arguments do not satisfy the frozen schema.",
                 )
             }
-            Err(e) => Observation::error("unavailable", &e.to_string()),
+            Err(e) => {
+                let mut result = Observation::error("unavailable", &e.to_string());
+                if e != zeekagent_tools::Invalid::Unavailable {
+                    result.value["failure_kind"] = json!("invalid_arguments");
+                }
+                result
+            }
             Ok(Request { name, arguments }) => match name.as_str() {
                 #[cfg(windows)]
                 "run_workflow" => match crate::tasks::workflow_tool(
@@ -777,6 +783,17 @@ fn record_result(
         && result.value["process_id"].is_string()
         && result.value["report_artifact_id"].is_string()
         && result.value["report"].is_object();
+    let mut data = json!({
+        "failed":result.failed, "tool":result.name, "operation_id":result.value["operation_id"],
+        "status":if starting {"starting"}else if result.failed {"error"}else{"success"},
+        "native_tool_result":browser
+    });
+    if result.failed
+        && result.name == "unavailable"
+        && result.value["failure_kind"] == "invalid_arguments"
+    {
+        data["native_invalid_tool_call"] = json!(true);
+    }
     execution::publish_message(
         db,
         req,
@@ -785,8 +802,7 @@ fn record_result(
         "tool",
         vec![json!({
             "type":"tool_result","tool_call_id":proposal.call_id,"tool_name":proposal.name,"text":result.value.to_string(),
-            "data":{"failed":result.failed,"tool":result.name,"operation_id":result.value["operation_id"],
-                    "status":if starting {"starting"}else if result.failed {"error"}else{"success"},"native_tool_result":browser}
+            "data":data
         })],
     )?;
     if frame.cursor.calls_remaining() == 0 {
