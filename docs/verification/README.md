@@ -37,7 +37,18 @@ npm run eval:load -- --screenshots
 
 The screenshot check requires one successful simulated order and five local model requests. It checks the image digest against the archived browser report and rejects mismatched session, run, generation and report identifiers.
 
-For recovery alone run `node --test tests/compatibility/runtime/checkpoints.test.mjs` after preparing the runtime. A completed write and its read must survive a pause, service restart and explicit continuation without repeating either tool. Historical replay creates one new run and preserves the original. A changed file, changed authorization, expired preview or unrelated session must block confirmation.
+### Verify checkpoint recovery
+
+After preparing the runtime, run `node --test --test-concurrency=1 tests/compatibility/runtime/checkpoints.test.mjs tests/compatibility/runtime/terminal-continuation.test.mjs`. The private service uses a loopback model. Each test starts with disposable files and its own database.
+
+| Action | Required result |
+| --- | --- |
+| Pause, restart and continue | Keep the existing run, generation, messages and completed operations. Do not repeat a successful tool. |
+| Cancel at a confirmed pause or receive a definitive provider rejection | Allow explicit continuation only from the latest matching agent checkpoint. Apply eligible pending guidance once. An unknown request outcome must still block resubmission. |
+| Change files, grant, task owner or verification status | Refuse stale recovery, including after refreshing a diff baseline or editing a file while waiting for a worker. Never reopen a stopped objective or renew exhausted review attempts. |
+| Preview and confirm historical replay | Keep the source and create one new run with the original boundary. Reject stale consent, an expired preview, another session or access outside the approved files. |
+
+The [interactive browser driver](../../tests/client/helpers/run-mixed-load.mjs) can also exercise cancellation during desktop use. Prepare the sidecar, run `npm run build`, set `STUDIO_MIXED_RECOVERY=1` and start `node tests/client/helpers/run-mixed-load.mjs`. In the temporary directory printed by the driver, write `{"action":"start"}` to `command.json`. After the second browser cycle the first task reads a missing file three times to trigger a confirmed pause. The driver cancels and continues that task. Wait for all five tasks to finish in `run-state.json`, then write `{"action":"finish"}`. Check the completed operation identities, process count and source hashes. An accepted continuation may wait for a worker before its run version advances. These controls do not change the 24-slot workload.
 
 ## Compare workloads
 

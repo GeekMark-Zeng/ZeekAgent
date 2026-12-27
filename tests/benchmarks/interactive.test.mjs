@@ -1,27 +1,106 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startMixedModel } from "../client/helpers/mixed-load-model.mjs";
+import { mixedPrompt, startMixedModel } from "../client/helpers/mixed-load-model.mjs";
+import { continueBrowserRun } from "../client/helpers/mixed-load-controls.mjs";
 import { distribution } from "./studio.mjs";
 import { keepScope } from "./release-model.mjs";
 
-test("interactive replay keeps the offered tool scope before issuing browser actions", async (t) => {
-  const model = await startMixedModel();
+async function fixture(t, options) {
+  const model = await startMixedModel({ cycles: 12, recovery: false, ...options });
   t.after(() => model.close());
-  const response = await fetch(model.endpoint + "/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages: [], tools: [{ function: { name: "resolve_task_scope" } }] }),
-  });
-  const calls = (await response.text())
-    .split("\n")
-    .filter((line) => line.includes("tool_calls"))
-    .flatMap((line) => JSON.parse(line.slice(6)).choices[0].delta.tool_calls ?? []);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].function.name, "resolve_task_scope");
-  assert.deepEqual(JSON.parse(calls[0].function.arguments), keepScope);
+  return {
+    metrics: model.metrics,
+    async call(messages, names) {
+      const tools = names.map((name) => ({ function: { name } }));
+      const response = await fetch(model.endpoint + "/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages, tools }),
+        signal: AbortSignal.timeout(3000),
+      });
+      assert.equal(response.status, 200);
+      const calls = (await response.text())
+        .split("\n")
+        .filter((line) => line.includes("tool_calls"))
+        .flatMap((line) => JSON.parse(line.slice(6)).choices[0].delta.tool_calls ?? []);
+      assert.equal(calls.length, 1);
+      const { id, function: fn } = calls[0];
+      return { id, name: fn.name, args: JSON.parse(fn.arguments) };
+    },
+  };
+}
+
+test("interactive replay keeps the offered tool scope before issuing browser actions", async (t) => {
+  const model = await fixture(t);
+  const call = await model.call([], ["resolve_task_scope"]);
+  assert.equal(call.name, "resolve_task_scope");
+  assert.deepEqual(call.args, keepScope);
 });
 
 test("the two-window gate measures the upper percentile over all 24 trusted clicks", () => {
   const points = Array.from({ length: 24 }, (_, i) => ({ ms: i + 1 }));
   assert.deepEqual(distribution(points, "ms"), { samples: 24, median: 12.5, p95: 23, max: 24 });
+});
+
+test("interactive replay discovers the browser rather than reporting success before any receipt", async (t) => {
+  const model = await fixture(t);
+  const call = await model.call([{ role: "user", content: mixedPrompt(2, 12) }], ["search_tools"]);
+  assert.equal(call.name, "search_tools");
+  assert.deepEqual(call.args, { query: "run_browser", load: true });
+});
+
+function completed(messages, id, name) {
+  messages.push({ role: "assistant", tool_calls: [{ id, function: { name } }] });
+  const receipt = name === "run_browser" ? { process_id: id, exit_code: 0, artifacts: ["screenshot"] } : {};
+  messages.push({ role: "tool", tool_call_id: id, content: JSON.stringify(receipt) });
+}
+
+test("interactive recovery pauses on three completed local reads before the third browser call", async (t) => {
+  const model = await fixture(t, { recovery: true, cycles: 3 });
+  const messages = [{ role: "user", content: mixedPrompt(0, 3) }];
+  completed(messages, "first", "run_browser");
+  completed(messages, "second", "run_browser");
+  for (const expected of ["read_file", "read_file", "read_file", "run_browser"]) {
+    const { id, name, args } = await model.call(messages, ["read_file", "run_browser"]);
+    assert.equal(name, expected);
+    if (expected === "read_file") assert.deepEqual(args, { path: "missing-for-recovery.txt" });
+    completed(messages, id, expected);
+  }
+  assert.equal(model.metrics.recoveryReads, 3);
+  assert.equal(model.metrics.tools, 1);
+  assert.deepEqual(model.metrics.errors, []);
+});
+
+test("a verifier without current browser receipts reports missing evidence instead of replaying the page", async (t) => {
+  const model = await fixture(t, { cycles: 1 });
+  const assigned = mixedPrompt(0, 1)
+    .split(/(?<=\.) /)
+    .map((requirement, i) => ({ requirement, label: "p" + (i + 1) }));
+  const messages = [
+    { role: "system", content: "You are the independent read-only verifier." },
+    { role: "user", content: JSON.stringify({ assigned, changed_files: [], current_execution: [] }) },
+  ];
+  const call = await model.call(messages, ["run_browser", "submit_verification", "report_missing_evidence"]);
+  assert.equal(call.name, "report_missing_evidence");
+  assert.equal(model.metrics.tools, 0);
+});
+
+test("interactive recovery refuses to send a continuation for a replaced checkpoint", async () => {
+  const original = {
+    id: "run",
+    status: "paused",
+    version: 11,
+    generation: 1,
+    checkpoint_sync: "confirmed",
+    checkpoint_ref: { checkpoint_id: "first" },
+  };
+  const commands = [];
+  const request = async (path, body) => {
+    if (path === "/runs/run/operations?limit=100") return { items: [] };
+    if (body) return commands.push(path);
+    if (!commands.length) return original;
+    return { ...original, status: "cancelled", version: 12, checkpoint_ref: { checkpoint_id: "replaced" } };
+  };
+  await assert.rejects(continueBrowserRun(request, "run"), { code: "ERR_ASSERTION" });
+  assert.deepEqual(commands, ["/runs/run/cancel"]);
 });

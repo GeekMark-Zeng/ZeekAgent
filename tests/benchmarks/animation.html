@@ -16,7 +16,8 @@
   <canvas width="900" height="500"></canvas>
   <script>
     window.clicks = window.keys = window.frames = 0;
-    step.onclick = () => {
+    step.onclick = event => {
+      if (!event.isTrusted) return;
       count.textContent = String(++clicks);
       localStorage.saved = String(clicks);
     };

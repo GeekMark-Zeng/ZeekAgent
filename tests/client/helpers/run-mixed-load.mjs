@@ -13,10 +13,11 @@ import { resolve, join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { startMixedModel } from "./mixed-load-model.mjs";
+import { mixedPrompt, startMixedModel } from "./mixed-load-model.mjs";
+import { continueBrowserRun } from "./mixed-load-controls.mjs";
 import { assertMixedResponsiveness } from "./mixed-load-verdict.mjs";
 import { seed } from "../../benchmarks/studio.mjs";
-import { environment } from "../../benchmarks/native-service.mjs";
+import { environment, modelName } from "../../benchmarks/native-service.mjs";
 
 const studio = resolve(import.meta.dirname, "../../..");
 const base = resolve(studio, ".dev/studio-client/tmp");
@@ -72,18 +73,19 @@ async function request(path, body, version) {
   return value;
 }
 try {
-  await seed(root, model.endpoint);
+  await seed(root, model.endpoint, { interactive: true });
   const db = new DatabaseSync(join(root, "profile/core-dev/native.sqlite3"), { readOnly: true });
   let fixture;
   try {
     const [history, ...tasks] = db.prepare(
-      "SELECT s.id, w.display_name AS title, s.permission_level, r.id AS run " +
+      "SELECT s.id, w.display_name AS title, s.permission_level, r.id AS run, " +
+      "json_extract(r.snapshot_json,'$.development_id') AS development_id " +
       "FROM zeek_sessions s JOIN zeek_workspaces w ON w.id=s.workspace_id " +
       "JOIN zeek_runs r ON r.session_id=s.id ORDER BY w.display_name",
     ).all();
     assert.equal(history.title, "Mixed load - long history");
     assert.equal(tasks.length, 5);
-    assert.ok(tasks.every((task) => task.permission_level === "workspace_readonly"));
+    assert.ok(tasks.every((task) => task.permission_level === "workspace_readonly" && task.development_id));
     fixture = { history, diff_run: history.run, tasks, history_messages: 481, diff_rows: 80000 };
   } finally {
     db.close();
@@ -91,13 +93,14 @@ try {
   const page = await readFile(join(import.meta.dirname, "../../benchmarks/animation.html"));
   for (const [i, session] of fixture.tasks.entries()) {
     assert.equal(session.title, "Mixed load - task " + (i + 1));
-    await writeFile(join(root, "projects", session.title, "index.html"), page, { flag: "wx" });
+    assert.deepEqual(await readFile(join(root, "projects", session.title, "index.html")), page);
   }
   await writeFile(join(root, "fixture.json"), JSON.stringify(fixture), { flag: "wx" });
   record.fixture = fixture;
   record.originalSources = await sources(fixture);
   const env = {
     ...environment(),
+    GIT_CEILING_DIRECTORIES: root,
     STUDIO_MIXED_ROOT: root,
     STUDIO_PROFILE_DIR: join(root, "profile"),
     ZEEK_USER_HOME: join(root, "home"),
@@ -155,20 +158,14 @@ try {
         runs = await Promise.all(
           fixture.tasks.map((session, index) =>
             request("/sessions/" + session.id + "/turns", {
+              model_ref: modelName,
+              development_action: "continue",
+              development_id: session.development_id,
               input: {
                 content_blocks: [
                   {
                     type: "text",
-                    text:
-                      "MIXED_LOAD_" +
-                      index +
-                      ": Read-only: perform " +
-                      cycles +
-                      " browser observation cycles on index.html. " +
-                      "Verify trusted keyboard/click input, local storage, continuous animation, " +
-                      "clean context isolation " +
-                      "and denied external network access. Save screenshots and report the observed receipts. " +
-                      "Do not modify source files.",
+                    text: mixedPrompt(index, cycles),
                   },
                 ],
               },
@@ -207,47 +204,8 @@ try {
       if (command.action === "finish") break;
     }
     if (runs.length) {
-      if (model.metrics.holding && !record.recovery) {
-        const current = await request("/runs/" + runs[0].run_id);
-        const before = await request(
-          "/runs/" + current.id + "/operations?limit=100",
-        );
-        const started = performance.now();
-        await request(
-          "/runs/" + current.id + "/cancel",
-          {
-            expected_version: current.version,
-            expected_generation: current.generation,
-          },
-          current.version,
-        );
-        record.recovery = {
-          before: before.items,
-          cancelRequestMs: performance.now() - started,
-        };
-        const deadline = Date.now() + 30000;
-        let paused;
-        do {
-          await sleep(200);
-          paused = await request("/runs/" + current.id);
-        } while (
-          ["running", "cancelling"].includes(paused.status) &&
-          Date.now() < deadline
-        );
-        model.release();
-        assert.equal(paused.status, "cancelled", JSON.stringify(paused));
-        assert.equal(paused.checkpoint_sync, "confirmed");
-        await request(
-          "/runs/" + paused.id + "/resume",
-          {
-            expected_version: paused.version,
-            expected_generation: paused.generation,
-            checkpoint_ref: paused.checkpoint_ref,
-            action: "continue",
-          },
-          paused.version,
-        );
-        record.recovery.resumed = true;
+      if (model.metrics.recoveryReads === 3 && !record.recovery) {
+        record.recovery = await continueBrowserRun(request, runs[0].run_id);
       }
       record.tasks = await Promise.all(
         runs.map(async (value) => {
@@ -317,6 +275,8 @@ try {
       }
       assert.deepEqual(record.finalSources, record.originalSources);
       assert.deepEqual(model.metrics.errors, []);
+      if (process.env.STUDIO_MIXED_RECOVERY === "1")
+        assert.equal(record.recovery?.resumed, true);
       if (record.recovery)
         assert.equal(record.recovery.completedOperationsPreserved, true);
     }
@@ -325,7 +285,6 @@ try {
   errors.push(String(error));
   console.error(error);
 } finally {
-  model.release();
   if (electron?.connected) {
     electron.send({ action: "finish" });
     await once(electron, "exit", { signal: AbortSignal.timeout(45000) }).catch(

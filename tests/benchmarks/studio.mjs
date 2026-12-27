@@ -35,7 +35,7 @@ async function snapshot() {
   return { release, ...data };
 }
 
-export async function seed(root, endpoint) {
+export async function seed(root, endpoint, { interactive = false } = {}) {
   assert.match(endpoint, /^http:\/\/127\.0\.0\.1:\d+\/v1$/);
   execFileSync(
     "cargo",
@@ -47,8 +47,10 @@ export async function seed(root, endpoint) {
       timeout: 300_000,
       env: {
         ...process.env,
+        ...(interactive ? { GIT_CEILING_DIRECTORIES: root, ZEEK_USER_HOME: join(root, "home") } : {}),
         ZEEK_STUDIO_WORKLOAD_ROOT: root,
         ZEEK_STUDIO_WORKLOAD_PORT: new URL(endpoint).port,
+        ZEEK_STUDIO_WORKLOAD_SCENARIO: interactive ? "browser" : "release",
       },
     },
   );

@@ -304,6 +304,16 @@ async fn fresh_mixed_load_profile() -> Result<()> {
     let id = history.session_id.clone();
     world.cancel(history).await?;
     world.write(move |db, req| prefix(db, req, &id)).await?;
+    // Bind the page to the first immutable snapshot. A later fixture write
+    // would be indistinguishable from an unrelated external workspace edit.
+    let (file, body) = match env::var("ZEEK_STUDIO_WORKLOAD_SCENARIO").ok().as_deref() {
+        Some("browser") => (
+            "index.html",
+            include_str!("../../../../tests/benchmarks/animation.html"),
+        ),
+        Some("release") | None => ("release.txt", "Release note verified.\n"),
+        _ => panic!("Unknown Studio workload fixture"),
+    };
     for name in [
         "Mixed load - task 1",
         "Mixed load - task 2",
@@ -311,9 +321,7 @@ async fn fresh_mixed_load_profile() -> Result<()> {
         "Mixed load - task 4",
         "Mixed load - task 5",
     ] {
-        let task = world
-            .session(name, "release.txt", "Release note verified.\n")
-            .await?;
+        let task = world.session(name, file, body).await?;
         world.cancel(task).await?;
     }
     world.store.shutdown().await?;
