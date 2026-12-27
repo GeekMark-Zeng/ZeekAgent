@@ -16,11 +16,12 @@ function fixture(t) {
     "apps/supervisor/src/main.rs",
     "apps/server/src/main.rs",
     "tooling/migration/native/src/main.rs",
+    "tooling/migration/native/src/export/layouts.json",
     "contracts/api/openapi/openapi.json",
     "contracts/events/stored-event.schema.json",
     "contracts/schemas/verification-report.schema.json",
     "adapters/storage/native/src/layout.sql",
-    "apps/server/main.py",
+    "resources/project-runners/retired.txt",
     "apps/cli/src/main.rs",
     "core/runtime/src/lib.rs",
     "adapters/sandbox/native/src/windows/bundled-node.mjs",
@@ -52,6 +53,7 @@ test("native build input changes invalidate the release cache", (t) => {
     "Cargo.lock",
     "apps/supervisor/src/main.rs",
     "adapters/storage/native/src/layout.sql",
+    "tooling/migration/native/src/export/layouts.json",
     "adapters/sandbox/native/src/windows/bundled-node.mjs",
     "resources/browser_sdk/node-runtime.json",
     "contracts/api/openapi/openapi.json",
@@ -64,10 +66,10 @@ test("native build input changes invalidate the release cache", (t) => {
   }
 });
 
-test("legacy services are not release inputs", (t) => {
+test("retired project runners are not release inputs", (t) => {
   const { root, digest } = fixture(t);
   const before = digest();
-  writeFileSync(join(root, "apps/server/main.py"), "legacy");
+  writeFileSync(join(root, "resources/project-runners/retired.txt"), "ignored");
   assert.equal(digest(), before);
 });
 

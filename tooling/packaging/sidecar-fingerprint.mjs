@@ -8,19 +8,10 @@ function* sources(directory, assets) {
   for (const entry of entries.sort((a, b) =>
     a.name.localeCompare(b.name, "en"),
   )) {
-    if (
-      [
-        "target",
-        "node_modules",
-        "tests",
-        "__pycache__",
-        ".pytest_cache",
-      ].includes(entry.name)
-    )
-      continue;
+    if (["target", "node_modules", "tests"].includes(entry.name)) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) yield* sources(path, assets);
-    else if (assets || /\.(?:rs|sql|toml|mjs)$/.test(entry.name)) {
+    else if (assets || /\.(?:rs|sql|toml|mjs|json)$/.test(entry.name)) {
       if (entry.isSymbolicLink())
         throw new Error("A native build input is a symbolic link.");
       if (/^node(?:\.exe|-.*LICENSE\.txt)$/i.test(entry.name)) continue;
@@ -66,7 +57,6 @@ export function sidecarFingerprint(
     "contracts/schemas",
     "resources/vendor/mxc",
     "resources/browser_sdk",
-    "resources/project-runners",
     "resources/agents",
     "resources/prompts",
     "resources/providers",
