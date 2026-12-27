@@ -191,7 +191,7 @@ pub(crate) use history::{import_history, relocate_profile};
 mod dependencies;
 mod inline;
 pub use inline::{begin_tool, finish_tool};
-pub(crate) use inline::{catalog_for_turn, only_suspended_root, waiting_tool};
+pub(crate) use inline::{catalog_for_turn, only_suspended_root, owns_control_step, waiting_tool};
 mod replay;
 mod transfer;
 pub(crate) use transfer::{export_workspace, import_workspace, preview_import};

@@ -33,6 +33,8 @@ HyperAgent coordinates across workspaces. A new dependency or multi-participant 
 
 ### Execution boundaries
 
+Sim can use an [inline workflow](../../adapters/storage/native/src/workflows/inline.rs) that was enabled for the task and contains no agent node, even in a nested graph. Its approval and tool steps use journal records without a model identity. A restart resumes the same owner and the same pending question. Changing the graph, permissions or pending step invalidates that route. A second developer is still forbidden.
+
 The [Rust cursor](../../core/runtime/src/state.rs) records model turns, pending actions and the reply boundary. The [host](../../apps/server/src/runtime/) binds the completion policy from the frozen task on every open. A checkpoint cannot grant a policy change. Version 1 and 2 tasks retain their previous review rules.
 
 Both paths use the [native journal](../../apps/server/src/runtime/journal.rs). A write-scope decision may require a separate restricted model request by the same agent. It has no action tools. Approvals, isolation, cancellation, current ownership and unknown effects remain host decisions. A final reply waits for background work and reconciliation. Sim records `not_required` and the actual answer, with no verification report or pass. Standard uses the [review decision](../../core/verification/native/src/decision.rs). Imported checkpoints require [offline conversion](../guides/recovery.md).

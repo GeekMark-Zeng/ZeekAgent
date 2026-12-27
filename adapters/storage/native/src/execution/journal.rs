@@ -145,20 +145,35 @@ pub fn begin_invocation(
     {
         return Err(Error::invalid("Invalid agent execution binding."));
     }
-    if crate::verification::self_directed(&run.config)
-        && (spec.kind != "main_agent"
-            || spec.parent_id.is_some()
-            || spec.task_id.is_some()
-            || spec.agent_ref.is_some()
-            || db.prepare_cached(
-                "SELECT 1 FROM zeek_invocations WHERE run_id=? AND generation=? AND execution_key<>?"
-            )?.exists(params![run.id,run.generation,spec.execution_key])?)
-    {
-        return Err(Error::new(
-            403,
-            "permission_denied",
-            "Minimal execution permits only the owning workspace agent.",
-        ));
+    let current: Option<String> = db
+        .query_row(
+            "SELECT id FROM zeek_invocations WHERE run_id=? AND execution_key=?",
+            [&run.id, &spec.execution_key],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if crate::verification::self_directed(&run.config) {
+        let permitted =
+            match spec.kind.as_str() {
+                "main_agent" => spec.parent_id.is_none()
+                    && spec.task_id.is_none()
+                    && spec.agent_ref.is_none()
+                    && (current.is_some()
+                        || !db
+                            .prepare_cached(
+                                "SELECT 1 FROM zeek_invocations WHERE run_id=? AND generation=?",
+                            )?
+                            .exists(params![run.id, run.generation])?),
+                "workflow" => crate::workflows::owns_control_step(db, lease, spec)?,
+                _ => false,
+            };
+        if !permitted {
+            return Err(Error::new(
+                403,
+                "permission_denied",
+                "Minimal execution permits only the owning workspace agent.",
+            ));
+        }
     }
     if run.config["harness"]["mode"] == "sim" && spec.kind == "subagent" {
         return Err(Error::new(
@@ -167,13 +182,6 @@ pub fn begin_invocation(
             "Sim cannot delegate a development task.",
         ));
     }
-    let current: Option<String> = db
-        .query_row(
-            "SELECT id FROM zeek_invocations WHERE run_id=? AND execution_key=?",
-            [&run.id, &spec.execution_key],
-            |r| r.get(0),
-        )
-        .optional()?;
     if let Some(id) = current {
         let snapshot = invocation(db, &run, &id)?;
         if snapshot["agent_ref"].as_str() != spec.agent_ref.as_deref()

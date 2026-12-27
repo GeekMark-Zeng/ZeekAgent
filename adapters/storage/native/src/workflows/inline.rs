@@ -148,6 +148,36 @@ pub(super) fn checked(db: &Connection, lease: &Lease) -> Result<Value> {
     Ok(state)
 }
 
+/// A model-free inline graph needs journal identities for the root and
+/// tool nodes. Only the exact step in the signed control state can use one.
+pub(crate) fn owns_control_step(
+    db: &Connection,
+    lease: &Lease,
+    spec: &execution::InvocationSpec,
+) -> Result<bool> {
+    if spec.kind != "workflow"
+        || spec.model_ref.is_some()
+        || spec.agent_ref.is_some()
+        || spec.task_id.is_some()
+    {
+        return Ok(false);
+    }
+    // Rechecks the frozen workflow catalog, parent, permission revision and
+    // the ban on agent nodes throughout the dependency graph.
+    let state = checked(db, lease)?;
+    let source = &state["inline"];
+    if state["root"].is_null() {
+        return Ok(source["root_key"] == spec.execution_key
+            && spec.parent_id.as_deref() == Some(field(source, "parent")?)
+            && spec.title.as_deref() == Some(field(source, "name")?));
+    }
+    let pending = &state["pending"];
+    Ok(spec.parent_id.is_none()
+        && pending["key"] == spec.execution_key
+        && spec.title.as_deref() == Some(field(pending, "node_id")?)
+        && super::expected_model(db, lease, &spec.execution_key)?.is_none())
+}
+
 pub(crate) fn waiting_tool(db: &Connection, run: &str, generation: i64) -> Result<bool> {
     let row: Option<(i64, String, String)> = db
         .prepare_cached(

@@ -33,6 +33,8 @@ HyperAgent 负责跨工作区协调。依赖上游交付或需要多方共同举
 
 ### 执行边界
 
+极简模式可以使用任务开始时已获准的[内联工作流](../../adapters/storage/native/src/workflows/inline.rs)。整个工作流及其嵌套子图都不能包含智能体节点。审批和工具步骤只登记不带模型身份的操作记录。服务重启后，仍由原 Agent 接续同一条待答问题。工作流、权限或待执行步骤发生不匹配时会拒绝继续，始终不能启动第二个开发 Agent。
+
 [Rust 执行游标](../../core/runtime/src/state.rs)记录模型回合、待执行操作和交付位置。[运行宿主](../../apps/server/src/runtime/)每次打开任务都依据已锁定的配置重新绑定收尾策略。检查点无权更改策略。版本 1 和 2 的任务保留原复核规则。
 
 两条路径共用[原生执行日志](../../apps/server/src/runtime/journal.rs)。核对写入范围时，同一 Agent 可能另发一次受限模型请求，它没有操作工具。审批、隔离、取消、当前归属和未知效果仍由宿主管控。后台工作结束并核清操作结果后才能交付。极简任务保存原答复和 `not_required`，不生成验收报告或通过结论。标准模式继续使用[复核决策](../../core/verification/native/src/decision.rs)。历史检查点须先通过[离线转换](../guides/recovery.zh-CN.md)。
