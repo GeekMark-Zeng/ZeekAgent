@@ -89,6 +89,53 @@ fn script_inputs(source: &str, stdout: &str, inputs: &[&str]) -> (Plan, Facts, V
 
 const METRICS: &str = "{\"count\":800,\"latency\":22.99,\"machine\":\"test\"}\n";
 
+const WITH_BREAKDOWN: &str = r#"import { performance } from 'node:perf_hooks';
+import { save } from './order.mjs';
+const byType = { create: 0, change: 0 };
+try {
+    const start = performance.now();
+    for (let i = 0; i < 800; i++) {
+        save(i);
+        byType[i % 2 ? 'create' : 'change']++;
+    }
+    const seconds = (performance.now() - start) / 1000;
+    console.log(JSON.stringify({count: 800, seconds: Number(seconds.toFixed(3)), byType}));
+} finally {}
+"#;
+
+#[test]
+fn a_timed_script_with_per_operation_counts_can_reference_its_original_process() {
+    let output = r#"{"count":800,"seconds":0.75,"byType":{"create":400,"change":400}}"#;
+    let (mut plan, facts, request) = script_sample(WITH_BREAKDOWN, output);
+    plan.observer = plan.developer.clone();
+    let reference = select(&plan, &facts, &request, None).expect("one timed sample with counters");
+    assert_eq!(reference.process_id, "p1");
+    assert!(reference.reused_measurement && !reference.new_process_started);
+}
+
+#[test]
+fn a_breakdown_cannot_carry_arbitrary_nested_data_or_replace_top_level_metrics() {
+    for data in [
+        json!({}),
+        json!({"a": -1}),
+        json!({"a": 0.5}),
+        json!({"a": "1"}),
+        json!({"a": true}),
+        json!({"a": null}),
+        json!({"a": {"b": 1}}),
+        json!({" ": 1}),
+        json!([1, 2]),
+    ] {
+        let output = json!({"count":800,"seconds":0.75,"byType":data}).to_string();
+        let (plan, facts, request) = script_sample(WITH_BREAKDOWN, &output);
+        assert!(select(&plan, &facts, &request, None).is_none(), "{output}");
+    }
+    let source = WITH_BREAKDOWN.replace("count: 800, ", "");
+    let output = r#"{"seconds":0.75,"byType":{"create":400,"change":400}}"#;
+    let (plan, facts, request) = script_sample(&source, output);
+    assert!(select(&plan, &facts, &request, None).is_none());
+}
+
 fn unbound_measurement() -> (Plan, Facts) {
     let (mut plan, facts, _) = script_sample(SCRIPT, METRICS);
     let requirement = "Measure throughput with a reproducible benchmark and check the totals.";
@@ -243,6 +290,58 @@ fn repeatable_deliverables_do_not_request_another_measurement() {
         plan.validate().unwrap();
         let measurement = select(&plan, &facts, &request, None).expect("existing result");
         assert!(measurement.reused_measurement && !measurement.new_process_started);
+    }
+}
+
+#[test]
+fn identifier_uniqueness_does_not_request_a_fresh_benchmark() {
+    for (text, reusable) in [
+        (
+            "\u{5ba2}\u{6237}\u{7f16}\u{53f7}\u{4e00}\u{7ecf}\u{6210}\u{529f}\u{4f7f}\u{7528}\u{4e0d}\u{53ef}\u{590d}\u{7528}\u{3002}\u{5b9e}\u{6d4b}\u{541e}\u{5410}\u{7387}\u{3002}",
+            true,
+        ),
+        (
+            "\u{6bcf}\u{4e2a}\u{6807}\u{8bc6}\u{7b26}\u{5206}\u{914d}\u{540e}\u{4e0d}\u{5f97}\u{590d}\u{7528}\u{ff0c}\u{8fd0}\u{884c}\u{57fa}\u{51c6}\u{3002}",
+            true,
+        ),
+        (
+            "\u{8bb0}\u{5f55} ID \u{4e0d}\u{80fd}\u{590d}\u{7528}\u{3002}",
+            true,
+        ),
+        (
+            "\u{5ba2}\u{6237}\u{7f16}\u{53f7}\u{4e0d}\u{53ef}\u{590d}\u{7528}\u{3002}\u{8bf7}\u{91cd}\u{65b0}\u{6d4b}\u{91cf}\u{6027}\u{80fd}\u{3002}",
+            false,
+        ),
+        (
+            "\u{6807}\u{8bc6}\u{7b26}\u{4e0d}\u{53ef}\u{590d}\u{7528}\u{ff0c}\u{57fa}\u{51c6}\u{7ed3}\u{679c}\u{4e5f}\u{4e0d}\u{80fd}\u{590d}\u{7528}\u{3002}",
+            false,
+        ),
+        (
+            "\u{672c}\u{6b21}\u{6d4b}\u{91cf}\u{4e0d}\u{53ef}\u{590d}\u{7528}\u{3002}",
+            false,
+        ),
+        ("\u{4e0d}\u{5f97}\u{590d}\u{7528}\u{3002}", false),
+        (
+            "\u{5206}\u{914d} ID \u{4e0d}\u{53ef}\u{590d}\u{7528}\u{4e4b}\u{524d}\u{7684}\u{6d4b}\u{8bd5}\u{7ed3}\u{679c}\u{3002}",
+            false,
+        ),
+        (
+            "\u{57fa}\u{51c6}\u{8fdb}\u{7a0b}\u{53f7}\u{4e0d}\u{53ef}\u{590d}\u{7528}\u{3002}",
+            false,
+        ),
+    ] {
+        let (mut plan, facts, request) = script_sample(SCRIPT, METRICS);
+        plan.original.insert("message".into(), text.into());
+        plan.passages[0].text = text.into();
+        plan.passages[0].end = text.chars().count();
+        plan.criteria[0].requirement = text.into();
+        plan.criteria[0].id = plan.passages[0].criterion_id();
+        plan.validate().unwrap();
+        assert_eq!(
+            select(&plan, &facts, &request, None).is_some(),
+            reusable,
+            "{text}"
+        );
     }
 }
 

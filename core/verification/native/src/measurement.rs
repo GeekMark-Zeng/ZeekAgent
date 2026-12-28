@@ -302,7 +302,8 @@ pub(super) fn recorded_script(
         return None;
     }
     let report = zeekagent_domain::strict_json(stdout).ok()?;
-    if javascript::script(path) {
+    let node = javascript::script(path);
+    if node {
         javascript::recorded(source, &report)?;
     } else {
         let mut script = Script::default();
@@ -328,6 +329,15 @@ pub(super) fn recorded_script(
         match value {
             Value::Number(n) if n.as_f64()?.is_finite() => numbers += 1,
             Value::String(_) | Value::Bool(_) => (),
+            // A timed Node script can also report counts by operation.
+            // These are descriptive only. They cannot establish a timing,
+            // satisfy the top-level metrics minimum or supply an assertion.
+            Value::Object(counts)
+                if node
+                    && !counts.is_empty()
+                    && counts
+                        .iter()
+                        .all(|(label, count)| !label.trim().is_empty() && count.is_u64()) => {}
             _ => return None,
         }
     }
@@ -367,6 +377,40 @@ fn same_command(issued: &Value, requested: &Value) -> bool {
     replay == *requested
 }
 
+// A bare prohibition can qualify a business identifier in the preceding
+// clause. Only exclude that predicate. Requests about measured results and
+// separate instructions to execute again must still win.
+fn identifier_constraint(before: &str, matched: &str) -> bool {
+    static PROHIBITION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"^(?:\u4e0d(?:\u53ef|\u5f97|\u8bb8|\u80fd|\u51c6|\u8981)|\u7981\u6b62)\u590d\u7528$",
+        )
+        .unwrap()
+    });
+    static SUBJECT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)(?:\p{Han}+\u53f7|\u6807\u8bc6\u7b26?|\u4e3b\u952e|(?:^|[^a-z0-9_])(?:id|uuid))\s*",
+            r"(?:(?:\u4e00\u7ecf|\u4e00\u65e6|\u5df2)?(?:\u6210\u529f)?",
+            r"(?:\u4f7f\u7528|\u5206\u914d|\u53d1\u653e|\u6ce8\u518c|\u521b\u5efa|\u7ed1\u5b9a)",
+            r"(?:\u540e|\u8fc7)?)?\s*$"
+        ))
+        .unwrap()
+    });
+    static MEASUREMENT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)\u6d4b\u91cf|\u6027\u80fd|\u57fa\u51c6|\u7ed3\u679c|\u811a\u672c|\u6d4b\u8bd5|",
+            r"\u8dd1\u5206|\u8fdb\u7a0b|\u8ba1\u65f6|benchmark|timing|measurement|result"
+        ))
+        .unwrap()
+    });
+    let ends = ['\u{3002}', '\u{ff0c}', '\u{ff1b}', '\n'];
+    if !PROHIBITION.is_match(matched.trim_end_matches(ends)) {
+        return false;
+    }
+    let clause = before.rsplit(ends).next().unwrap_or_default();
+    SUBJECT.is_match(clause) && !MEASUREMENT.is_match(clause)
+}
+
 // The structured remeasurement parameter is authoritative. Also decline
 // reuse if the source assignment itself calls for another actual execution.
 fn fresh_execution(plan: &Plan) -> bool {
@@ -402,9 +446,12 @@ fn fresh_execution(plan: &Plan) -> bool {
     static REPEATABLE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\u53ef\u91cd\u590d(?:\u6267\u884c|\u8fd0\u884c)?\u7684").unwrap()
     });
-    plan.original
-        .values()
-        .any(|source| FRESH.is_match(&REPEATABLE.replace_all(source, " ")))
+    plan.original.values().any(|source| {
+        let text = REPEATABLE.replace_all(source, " ");
+        FRESH
+            .find_iter(&text)
+            .any(|m| !identifier_constraint(&text[..m.start()], m.as_str()))
+    })
 }
 
 pub fn reuse_measurement(
