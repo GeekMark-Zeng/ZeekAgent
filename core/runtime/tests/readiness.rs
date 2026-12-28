@@ -210,6 +210,40 @@ fn a_short_suite_gets_one_recoverable_check_before_admitting_an_independent_revi
 }
 
 #[test]
+fn unbound_measurements_and_cli_checks_share_one_resumable_developer_turn() {
+    let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+    cursor.accepted(&response(vec![]), "draft").unwrap();
+    let gap = ReadinessGap::ExecutionChecks {
+        transition: false,
+        cli_retries: true,
+        distinct: false,
+        measurement: true,
+        boundaries: true,
+    };
+    let note = cursor.note_readiness_gap(gap, None).unwrap();
+    assert!(note.contains("timing receipt"));
+    assert!(note.contains("verified CLI launches"));
+    assert!(note.contains("business refusal"));
+    assert!(!note.contains("next valid operation"));
+    let mut saved = cursor.checkpoint().unwrap();
+    let mut resumed = restore(&cursor);
+    assert_eq!(
+        projection(&resumed)
+            .request
+            .messages
+            .iter()
+            .filter(|m| matches!(m, Message::RuntimeContext(text) if text == note))
+            .count(),
+        1
+    );
+    resumed.accepted(&response(vec![]), "checked").unwrap();
+    assert!(restore(&resumed).note_readiness_gap(gap, None).is_err());
+    saved["readiness"]["pending_execution"]["measurement"] = json!(false);
+    saved["readiness"]["pending_execution"]["boundaries"] = json!(false);
+    assert!(Cursor::resume(saved, "run", 1, "developer").is_err());
+}
+
+#[test]
 fn retry_gaps_survive_resume_and_share_the_existing_turn_with_any_recovery_gap() {
     for gap in [ReadinessGap::CliRetries, ReadinessGap::Both] {
         let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();

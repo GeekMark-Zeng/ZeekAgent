@@ -2,7 +2,7 @@
 //! A syntactic match can only suppress a reminder. It can never supply a
 //! witness, determine correctness or remove any independent obligation.
 use crate::{
-    ExecutionOutput, Facts, Plan, cli, command,
+    ExecutionOutput, Facts, Kind, Plan, Strategy, cli, command, javascript, measurement,
     receipts::{Index, Proof},
 };
 use regex::Regex;
@@ -17,7 +17,17 @@ pub enum ReadinessGap {
     Transition,
     CliRetries,
     Both,
-    DistinctChecks { transition: bool, cli_retries: bool },
+    DistinctChecks {
+        transition: bool,
+        cli_retries: bool,
+    },
+    ExecutionChecks {
+        transition: bool,
+        cli_retries: bool,
+        distinct: bool,
+        measurement: bool,
+        boundaries: bool,
+    },
 }
 
 /// A readiness round can change test files. Carry the original required
@@ -94,10 +104,21 @@ pub struct MissingEvidence {
     pub transition: BTreeSet<String>,
     pub cli_retries: BTreeSet<String>,
     pub distinct_checks: BTreeSet<String>,
+    pub measurements: BTreeSet<String>,
+    pub cli_boundaries: BTreeSet<String>,
 }
 
 impl MissingEvidence {
     pub fn gap(&self) -> Option<ReadinessGap> {
+        if !self.measurements.is_empty() || !self.cli_boundaries.is_empty() {
+            return Some(ReadinessGap::ExecutionChecks {
+                transition: !self.transition.is_empty(),
+                cli_retries: !self.cli_retries.is_empty(),
+                distinct: !self.distinct_checks.is_empty(),
+                measurement: !self.measurements.is_empty(),
+                boundaries: !self.cli_boundaries.is_empty(),
+            });
+        }
         if !self.distinct_checks.is_empty() {
             return Some(ReadinessGap::DistinctChecks {
                 transition: !self.transition.is_empty(),
@@ -340,7 +361,7 @@ fn required_names(plan: &Plan, facts: &Facts) -> usize {
 }
 
 /// Inspect the same authenticated, current command proofs used by assessment.
-/// Only changed test files can be proposed for further work.
+/// Only changed suites and measurement scripts can be proposed for further work.
 pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     let mut missing = MissingEvidence::default();
     if !plan.automatic
@@ -360,7 +381,17 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     let retries = plan.requires_independent
         && !plan.keyed_retries().is_empty()
         && plan.cli_check_readable(|_| true);
-    if !transition && !retries && required < 2 {
+    let goal = plan.strategy == Strategy::Goal && plan.requires_independent;
+    let measured = goal
+        && plan
+            .passages
+            .iter()
+            .any(|p| p.requires_execution && crate::Requirements::requests_measurement(&p.text));
+    let boundaries = goal
+        && plan.cli_entry.as_deref().is_some_and(javascript::script)
+        && plan.criteria.iter().any(|c| c.kind == Kind::DataSemantics)
+        && plan.cli_check_readable(|_| true);
+    if !transition && !retries && required < 2 && !measured && !boundaries {
         return missing;
     }
     let mut ids = Vec::new();
@@ -378,7 +409,10 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         if !process.successful()
             || (command::python_arguments(process).is_none()
                 && command::NodeRunner::parse(process).is_none()
-                && (required < 2 || command::NodeRunner::explicit_suite(process).is_none()))
+                && (required < 2 || command::NodeRunner::explicit_suite(process).is_none())
+                && !(measured
+                    && process.arguments["program"] == "node"
+                    && measurement::script_path(&process.arguments).is_some()))
         {
             continue;
         }
@@ -407,6 +441,8 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     let mut followed = false;
     let mut distinct = BTreeSet::new();
     let mut relaunched = BTreeSet::new();
+    let mut cli_checks = BTreeSet::new();
+    let mut covered_measurements = BTreeSet::new();
     for process in &facts.processes {
         let Ok(record) = index.get(&process.process_id) else {
             continue;
@@ -414,6 +450,18 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         let Proof::Command(tests) = &record.proof else {
             continue;
         };
+        // A measured script is evidence of timing, never a named test by
+        // itself. Only a current authenticated observation can trigger advice.
+        if measured
+            && process.actor == plan.developer
+            && let Some(path) = measurement::script_path(&process.arguments)
+            && javascript::script(&path)
+            && plan.changed_paths.contains(&path)
+            && plan.cli_entry.as_ref() != Some(&path)
+            && measurement::recorded_script(&record.inputs, facts, process, &path).is_some()
+        {
+            missing.measurements.insert(path);
+        }
         // With zero recognized tests there is no source in TestIndex to
         // select. Use only the developer's explicit, verified suite input to
         // offer the existing one-shot reminder. Never grant a witness for it.
@@ -432,6 +480,21 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
             missing.distinct_checks.insert(path);
         }
         for (path, canonical) in tests.sources() {
+            if measured {
+                covered_measurements.insert(path);
+            }
+            if boundaries
+                && process.actor == plan.developer
+                && javascript::script(path)
+                && plan.changed_paths.contains(path)
+                && plan.cli_entry.as_deref() != Some(path)
+                && let Some(test) = tests.get(path, canonical)
+            {
+                missing.cli_boundaries.insert(path.to_owned());
+                if test.launches > 0 {
+                    cli_checks.insert((path, tests.witness_name(test)));
+                }
+            }
             // A different discovery root or a repeated run never creates
             // a second method. Two separate single launches do not add up.
             if (retries && relaunched.len() < 2 || distinct.len() < required)
@@ -469,6 +532,12 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
                 methods.entry(path).or_default().insert((class, method));
             }
         }
+    }
+    missing
+        .measurements
+        .retain(|path| !covered_measurements.contains(path.as_str()));
+    if cli_checks.len() >= 2 {
+        missing.cli_boundaries.clear();
     }
     if distinct.len() >= required {
         missing.distinct_checks.clear();

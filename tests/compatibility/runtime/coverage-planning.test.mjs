@@ -51,6 +51,18 @@ test("a Node database assignment exposes the actual test runner before the first
   assert.match(current, /node --test/);
 });
 
+test("a Goal measurement identifies the need for a named assertion before timing starts", async (t) => {
+  const task = "Use Node.js. Command: node sync.mjs <db>. " + work + " Measure throughput with a fixed seed.";
+  const current = await opening(t, "standard", "goal", task);
+  assert.match(current, /node_measurement/);
+  assert.match(current, /node_cli_boundaries/);
+});
+
+test("a plain Node task does not acquire benchmark instructions", async (t) => {
+  const current = await opening(t, "standard", "goal", "Use Node.js. " + work + " No benchmark is needed.");
+  assert.doesNotMatch(current, /node_measurement/);
+});
+
 test("a language-neutral assignment is not directed to a specific runner", async (t) => {
   assert.doesNotMatch(await opening(t, "standard", "goal"), /node_tests/);
 });

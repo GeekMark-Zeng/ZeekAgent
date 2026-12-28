@@ -108,7 +108,7 @@ fn selectors(request: &Value) -> Option<Vec<&str>> {
 
 /// A standalone script has one literal entry inside a declared input scope.
 /// No module dispatch, directory launches, flags or user arguments.
-fn script_path(request: &Value) -> Option<String> {
+pub(super) fn script_path(request: &Value) -> Option<String> {
     let node = request["program"] == "node";
     if !node && !matches!(request["program"].as_str(), Some("python" | "python3"))
         || request.as_object()?.keys().any(|key| {
@@ -259,7 +259,7 @@ impl Visitor for Script {
     }
 }
 
-fn recorded_script(
+pub(super) fn recorded_script(
     closed: &Manifest,
     facts: &Facts,
     record: &ProcessReceipt,

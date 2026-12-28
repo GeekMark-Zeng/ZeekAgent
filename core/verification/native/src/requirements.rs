@@ -277,6 +277,24 @@ impl Requirements {
         outline.coverage
     }
 
+    /// The early outline cannot select from the workspace. Use only a
+    /// declared entry, then resolve it again against the frozen changes.
+    pub fn names_node_entry(text: &str) -> bool {
+        let input = BTreeMap::from([("request".into(), text.to_owned())]);
+        matches!(entry(&input, &BTreeSet::new()), Entry::Assigned(path) if crate::javascript::script(path))
+    }
+
+    pub fn requests_measurement(text: &str) -> bool {
+        static MEASURE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(concat!(
+                r"(?i)\b(?:benchmarks?|throughput|load test|requests per second)\b|",
+                r"\u57fa\u51c6|\u541e\u5410(?:\u91cf|\u7387)|\u538b\u6d4b"
+            ))
+            .unwrap()
+        });
+        requested(&instruction_text(text), &MEASURE)
+    }
+
     /// Only dimensions owned by the built-in test policy can authorize a
     /// supplement. Derive the wording from the policy, never a review note.
     pub(crate) fn test_rule(id: &str) -> Option<&'static Coverage> {
@@ -735,6 +753,18 @@ fn requested(source: &str, pattern: &Regex) -> bool {
 
 // A malformed named entry must not fall back to the only edited script.
 fn named_entries(text: &str) -> impl Iterator<Item = Option<&str>> {
+    // A declared invocation can disambiguate the shipped CLI from other
+    // scripts in the same instruction. Incidental commands and flags cannot.
+    static NODE_COMMAND: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?im)(?:^|[.!?;\u3002\uff01\uff1f\uff1b])[ \t]*",
+            r"(?:(?:the[ \t]+)?(?:cli|command(?:[ -]line)?|usage)[ \t]*(?:is\b|:)|",
+            r"(?:\u547d\u4ee4(?:\u884c)?|\u7528\u6cd5)[ \t]*(?:\u4e3a|[:\uff1a]))",
+            r#"[ \t]*[\x60'"]?node(?:\.exe)?[ \t]+[\x60'"]?(?:\./)?"#,
+            r"((?:[\p{Han}a-z0-9_][\p{Han}a-z0-9_.-]*/)*[\p{Han}a-z0-9_][\p{Han}a-z0-9_.-]*\.[cm]?js)"
+        ))
+        .unwrap()
+    });
     static NAMED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?i)(?:(?:^|[^a-z0-9_])(?:cli|command[- ]line (?:tool|program|utility))",
@@ -758,6 +788,11 @@ fn named_entries(text: &str) -> impl Iterator<Item = Option<&str>> {
                     .next_back()
                     .is_some_and(|word| word.eq_ignore_ascii_case("in")))
         })
+        .chain(NODE_COMMAND.captures_iter(text).filter(|found| {
+            found
+                .get(1)
+                .is_some_and(|path| implicit_source(path.as_str()))
+        }))
         .map(|found| {
             let name = found.get(1)?;
             let rest = &text[name.end()..];

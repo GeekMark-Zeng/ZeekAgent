@@ -8,6 +8,50 @@ fn entry(text: &str, changed: &[&str]) -> Option<String> {
 }
 
 #[test]
+fn an_explicit_node_command_selects_the_product_among_test_and_measurement_scripts() {
+    let stock: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../evals/scenarios/stock.json")).unwrap();
+    assert_eq!(
+        entry(
+            stock["prompt"].as_str().unwrap(),
+            &["bench.mjs", "test.mjs", "stock.mjs", "README.md"]
+        )
+        .as_deref(),
+        Some("stock.mjs")
+    );
+    for task in [
+        "Build the app. Command: node export.cjs <file>.",
+        "The command is `node export.cjs <input>`. Run node --test test.mjs.",
+        "CLI: node ./export.cjs <record>.",
+    ] {
+        assert_eq!(
+            entry(task, &["export.cjs", "lib.mjs", "test.mjs"]).as_deref(),
+            Some("export.cjs")
+        );
+    }
+}
+
+#[test]
+fn an_incidental_or_conflicting_node_command_cannot_nominate_a_product() {
+    for task in [
+        "Check node helpers.mjs during development.",
+        "Command: node --test helpers.mjs.",
+        "Command: node helpers.mjs.bak.",
+        "Command: node ../helpers.mjs.",
+        "Test command: node test.mjs.",
+        "Benchmark command: node bench.mjs.",
+        "Command: node helpers.mjs. Command: node worker.mjs.",
+        "Command: node helpers.mjs. Build a browser UI too.",
+    ] {
+        assert_eq!(
+            entry(task, &["helpers.mjs", "test.mjs", "bench.mjs"]),
+            None,
+            "{task}"
+        );
+    }
+}
+
+#[test]
 fn a_runtime_label_is_not_an_entry_and_a_test_prefix_cannot_select_a_product() {
     for task in [
         "Build a CLI in Node.js.",

@@ -57,6 +57,66 @@ fn suite(names: &[&str]) -> (Plan, Facts) {
 }
 
 #[test]
+fn a_goal_cli_needs_real_launches_for_named_semantic_boundary_checks() {
+    let (mut plan, facts, _) = execution();
+    plan.strategy = Strategy::Goal;
+    plan.requires_independent = true;
+    plan.changed_paths.insert(TEST.to_owned());
+    plan.criteria[0].kind = Kind::DataSemantics;
+    plan.validate().unwrap();
+    assert!(missing_evidence(&plan, &facts).gap().is_some());
+}
+
+#[test]
+fn two_cli_test_names_suppress_the_reminder_only_with_bound_child_launches() {
+    let (mut plan, mut facts, _) = execution();
+    plan.strategy = Strategy::Goal;
+    plan.requires_independent = true;
+    plan.changed_paths.insert(TEST.into());
+    plan.criteria[0].kind = Kind::DataSemantics;
+    let suite = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {resolve} from 'node:path';
+const cli = resolve('order.mjs');
+test('accept', () => assert.equal(spawnSync(process.execPath,[cli,'1']).status,0));
+test('reject', () => assert.equal(spawnSync(process.execPath,[cli,'0']).status,1));
+"#;
+    plan.snapshot
+        .manifest
+        .files
+        .insert(TEST.into(), FileVersion::new(suite.as_bytes(), false));
+    facts.sources.insert(TEST.into(), suite.into());
+    let stdout = "ok 1 - accept\nok 2 - reject\n";
+    for count in [0, 1, 2] {
+        let process = &mut facts.processes[0];
+        process.input_digest = plan
+            .snapshot
+            .manifest
+            .project(&process.input_paths)
+            .unwrap()
+            .digest();
+        process.output = ExecutionOutput::Command {
+            launch_refs: super::command::node_refs(process, stdout, TEST, ENTRY, count),
+            stdout_digest: bytes_digest(stdout.as_bytes()),
+            stdout: stdout.into(),
+            stderr: String::new(),
+            stderr_digest: bytes_digest(b""),
+            complete: true,
+        };
+        facts
+            .action_digests
+            .insert(process.operation_id.clone(), process.action_digest());
+        let missing = missing_evidence(&plan, &facts);
+        assert_eq!(
+            missing.cli_boundaries.contains(TEST),
+            count < 2,
+            "{count} launch references"
+        );
+    }
+}
+
+#[test]
 fn rerunning_one_named_check_cannot_supply_three_distinct_witnesses() {
     let (plan, mut facts) = suite(&["several behaviors in one test"]);
     for id in ["p2", "p3"] {

@@ -91,10 +91,8 @@ pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Optio
         return Ok(None);
     }
     let policy = super::live_policy(db, lease)?;
-    let rows = super::Requirements::test_outline(
-        input,
-        serde_json::from_value(policy["strategy"].clone())?,
-    );
+    let strategy = serde_json::from_value(policy["strategy"].clone())?;
+    let rows = super::Requirements::test_outline(input, strategy);
     let browser = super::Requirements::browser_outline(input);
     if rows.is_empty() && browser.is_empty() || !automatic(&settings::read(db)?) {
         return Ok(None);
@@ -131,6 +129,19 @@ pub fn test_outline(db: &Connection, lease: &Lease, input: &str) -> Result<Optio
             "For Node, use separate top-level node:test cases with unique literal names and assertions. ",
             "Use node --test <file> with all inputs. A direct script or printed PASS label is supporting output only."
         ));
+        if strategy == zeekagent_verification::Strategy::Goal {
+            if super::Requirements::requests_measurement(input) {
+                outline["node_measurement"] = serde_json::json!(concat!(
+                    "Check the requested workload and results in a named test on the first timed run. ",
+                    "Retain the measurement output. A later run of the same plain script adds no assertion."
+                ));
+            }
+            if super::Requirements::names_node_entry(input) {
+                outline["node_cli_boundaries"] = serde_json::json!(
+                    "Use two named tests that launch the actual CLI for accepted and rejected boundary values."
+                );
+            }
+        }
     }
     if rows.iter().any(|row| row.id == "failure_recovery") {
         outline["failure_recovery"] = serde_json::json!(
@@ -186,10 +197,13 @@ impl Materialized {
         };
         paths.transition.retain(permitted);
         paths.distinct_checks.retain(permitted);
+        paths.measurements.retain(permitted);
         if self.plan().cli_check_readable(|path| read.readable(path)) {
             paths.cli_retries.retain(permitted);
+            paths.cli_boundaries.retain(permitted);
         } else {
             paths.cli_retries.clear();
+            paths.cli_boundaries.clear();
         }
         Ok(paths.gap())
     }

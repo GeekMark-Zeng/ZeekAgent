@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # What counts as verified?
@@ -62,6 +62,10 @@ For writable Standard and Goal tasks with automatic validation, an explicit requ
 The [readiness pass](../../adapters/storage/native/src/verification/readiness.rs) applies only to eligible automatic plans and current writable test paths. It builds a single bounded index of authenticated commands. It can give the developer one combined reminder about a missing failure transition, relaunches and too few distinct checks. It excludes dimensions that may instead be inspected when estimating the minimum number of executable checks. The reviewer still decides whether inspection is valid. A reminder does not pass an item or consume a review.
 
 An explicit Node test script can exit successfully with zero recognized assertions. For a task needing multiple named checks, the [command selector](../../core/verification/native/src/command.rs) can point the developer to the changed test file even in this case. The receipt, scope, file version and write access must still match. Register the tests with `node:test` and run `node --test <file>`. Printed labels and process success alone never become assertions.
+
+For Goal tasks, the service recognizes a declared command such as `Command: node orders.mjs <file>`. Ambiguous paths, test runners and measurement helpers cannot substitute for the entry. If the task has data constraints, the readiness pass checks for two distinct named cases with observed CLI launches. Their presence alone says nothing about which boundaries they tested. The reviewer must check the actual cases.
+
+A requested standalone Node benchmark with a verified timing record can also reveal a missing named assertion. The service checks the authorized process, current inputs, source and captured output. When possible, put a named test around the measurement from the start and assert the workload totals and resulting state. The service combines these gaps with any existing readiness reminder. Resuming a checkpoint does not create another opportunity.
 
 When a built-in Goal review requires independent composition, the [reviewer](../../apps/server/src/review/composition.rs) makes one preliminary model request per eligible review. It sees only the assigned text and the composition requirement. It records the initial state, interacting operations and expected outcome before it sees any test, receipt or earlier gap. The [journal](../../adapters/storage/native/src/verification/steps.rs) binds that prediction to the inspection and preserves the step order of existing reviews. No inspection is granted for a malformed prediction. A valid prediction earns no credit until the reviewer compares observed behavior and cites a distinct executed assertion. This adds no review slot.
 

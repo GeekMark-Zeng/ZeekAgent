@@ -89,6 +89,71 @@ fn script_inputs(source: &str, stdout: &str, inputs: &[&str]) -> (Plan, Facts, V
 
 const METRICS: &str = "{\"count\":800,\"latency\":22.99,\"machine\":\"test\"}\n";
 
+fn unbound_measurement() -> (Plan, Facts) {
+    let (mut plan, facts, _) = script_sample(SCRIPT, METRICS);
+    let requirement = "Measure throughput with a reproducible benchmark and check the totals.";
+    plan.observer = plan.developer.clone();
+    plan.strategy = Strategy::Goal;
+    plan.requires_independent = true;
+    plan.changed_paths.insert("bench/throughput.mjs".into());
+    plan.original.insert("message".into(), requirement.into());
+    plan.passages[0].text = requirement.into();
+    plan.passages[0].end = requirement.chars().count();
+    plan.criteria[0].requirement = requirement.into();
+    plan.criteria[0].id = plan.passages[0].criterion_id();
+    plan.validate().unwrap();
+    (plan, facts)
+}
+
+#[test]
+fn a_plain_measurement_needs_a_named_check_before_the_first_goal_review() {
+    let (plan, facts) = unbound_measurement();
+    let missing = missing_evidence(&plan, &facts);
+    assert_eq!(
+        missing.measurements,
+        ["bench/throughput.mjs".to_owned()].into()
+    );
+    assert!(matches!(
+        missing.gap(),
+        Some(ReadinessGap::ExecutionChecks {
+            measurement: true,
+            boundaries: false,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn an_unbound_measurement_cannot_select_a_file_without_current_authority() {
+    for case in [
+        "read-only",
+        "standard",
+        "stale",
+        "permission",
+        "actor",
+        "unchanged",
+        "digest",
+        "capture",
+    ] {
+        let (mut plan, mut facts) = unbound_measurement();
+        match case {
+            "read-only" => plan.developer.read_only = true,
+            "standard" => plan.strategy = Strategy::Standard,
+            "stale" => facts.processes[0].input_digest = bytes_digest(b"stale"),
+            "permission" => facts.authorized.clear(),
+            "actor" => review(&mut plan, &mut facts, Role::Reviewer),
+            "unchanged" => plan.changed_paths.clear(),
+            "digest" => facts
+                .sources
+                .get_mut("bench/throughput.mjs")
+                .unwrap()
+                .push(' '),
+            _ => facts.current_views.clear(),
+        }
+        assert!(missing_evidence(&plan, &facts).gap().is_none(), "{case}");
+    }
+}
+
 #[test]
 fn a_scoped_directory_can_identify_the_same_closed_measurement() {
     let (plan, facts, request) = script_inputs(SCRIPT, METRICS, &["bench"]);

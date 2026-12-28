@@ -32,7 +32,17 @@ enum Readiness {
     Pending,
     PendingCliRetries,
     PendingBoth,
-    PendingDistinct { transition: bool, cli_retries: bool },
+    PendingDistinct {
+        transition: bool,
+        cli_retries: bool,
+    },
+    PendingExecution {
+        transition: bool,
+        cli_retries: bool,
+        distinct: bool,
+        measurement: bool,
+        boundaries: bool,
+    },
     Sent,
 }
 
@@ -48,7 +58,7 @@ const CLI_RETRY_HINT: &str = concat!(
     "Check same-key retries after success and after a completed business refusal, using matching and conflicting inputs. ",
     "Use the current executable with an absolute path to the entry and named test output. ",
     "Verify the decision and absence of new effects. Reuse current evidence. Within scope, run only missing checks. ",
-    "Do not rerun benchmarks or passing tests."
+    "Do not rerun unchanged benchmarks or passing tests."
 );
 
 const DISTINCT_HINT: &str = concat!(
@@ -59,30 +69,66 @@ const DISTINCT_HINT: &str = concat!(
     "Add separate named tests for unproven behaviors through the real interface. Cover input types, ",
     "valid and invalid boundaries, identity and relationships where applicable, a dependent operation, ",
     "and a rejection followed by a successful change and reopen. ",
-    "Run only affected tests. Do not repeat benchmarks."
+    "Run only affected tests. Do not repeat unchanged benchmarks."
+);
+
+const MEASUREMENT_HINT: &str = concat!(
+    "The standalone Node measurement has a timing receipt but no named check in that script. ",
+    "If required for delivery, bind the actual measured workload to a literal node:test case with assertions ",
+    "for counts and result integrity. Preserve the requested entry point. Run the new case with node --test <file>. ",
+    "Do not rerun an unchanged benchmark. For CLI data requirements also confirm that two named tests ",
+    "exercise accepted and rejected values through the real command."
+);
+
+const BOUNDARY_HINT: &str = concat!(
+    "The data checks lack two distinct named tests with verified CLI launches. ",
+    "Use the current executable and an absolute entry path. Assert a valid boundary and an invalid value ",
+    "of the correct type, checking the resulting state. Run only missing tests."
 );
 
 impl Readiness {
     fn hint(self) -> Option<&'static str> {
-        static BOTH: std::sync::LazyLock<String> =
-            std::sync::LazyLock::new(|| format!("{TRANSITION_HINT} {CLI_RETRY_HINT}"));
-        match self {
-            Self::Pending => Some(TRANSITION_HINT),
-            Self::PendingCliRetries => Some(CLI_RETRY_HINT),
-            Self::PendingBoth => Some(BOTH.as_str()),
+        let flags = match self {
+            Self::Pending => return Some(TRANSITION_HINT),
+            Self::PendingCliRetries => return Some(CLI_RETRY_HINT),
+            Self::PendingBoth => [false, true, true, false, false],
             Self::PendingDistinct {
                 transition,
                 cli_retries,
-            } => {
-                static COMBINED: std::sync::LazyLock<[String; 4]> =
-                    std::sync::LazyLock::new(|| {
-                        ["", TRANSITION_HINT, CLI_RETRY_HINT, BOTH.as_str()]
-                            .map(|other| format!("{DISTINCT_HINT} {other}").trim_end().to_owned())
-                    });
-                Some(&COMBINED[usize::from(transition) + 2 * usize::from(cli_retries)])
-            }
-            Self::Sent => None,
+            } => [true, transition, cli_retries, false, false],
+            Self::PendingExecution {
+                transition,
+                cli_retries,
+                distinct,
+                measurement,
+                boundaries,
+            } => [distinct, transition, cli_retries, measurement, boundaries],
+            Self::Sent => return None,
+        };
+        // Cache only the combinations actually used. No user text enters the checkpoint or cache.
+        const HINTS: [&str; 5] = [
+            DISTINCT_HINT,
+            TRANSITION_HINT,
+            CLI_RETRY_HINT,
+            MEASUREMENT_HINT,
+            BOUNDARY_HINT,
+        ];
+        static CACHE: [std::sync::OnceLock<String>; 1 << HINTS.len()] =
+            [const { std::sync::OnceLock::new() }; 1 << HINTS.len()];
+        let key = flags
+            .iter()
+            .fold(0usize, |k, on| (k << 1) | usize::from(*on));
+        if key == 0 {
+            return None;
         }
+        Some(CACHE[key].get_or_init(|| {
+            HINTS
+                .into_iter()
+                .zip(flags)
+                .filter_map(|(text, on)| on.then_some(text))
+                .collect::<Vec<_>>()
+                .join(" ")
+        }))
     }
 }
 
@@ -195,6 +241,14 @@ impl Cursor {
                 .readiness_entry
                 .as_ref()
                 .is_some_and(|entry| !entry.valid() || !data.formal || data.readiness.is_none())
+            || matches!(
+                data.readiness,
+                Some(Readiness::PendingExecution {
+                    measurement: false,
+                    boundaries: false,
+                    ..
+                })
+            )
             || data.transition_hint().is_some() && (data.step != Step::Model || !data.formal)
             || data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
             || (matches!(data.step, Step::Complete | Step::Review) != data.delivery.is_some())
@@ -354,6 +408,24 @@ impl Cursor {
                 transition,
                 cli_retries,
             },
+            ReadinessGap::ExecutionChecks {
+                transition,
+                cli_retries,
+                distinct,
+                measurement,
+                boundaries,
+            } => {
+                if !measurement && !boundaries {
+                    return Err(Error::Invalid);
+                }
+                Readiness::PendingExecution {
+                    transition,
+                    cli_retries,
+                    distinct,
+                    measurement,
+                    boundaries,
+                }
+            }
         };
         if let Some(tool) = proposal {
             self.verify(tool)?;
