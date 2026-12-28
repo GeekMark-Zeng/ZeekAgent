@@ -105,7 +105,7 @@ impl<'a> Imports<'a> {
                     self.shadow(s, scope, item);
                 }
             }
-            "assignment_pattern" | "pair_pattern" => {
+            "assignment_pattern" | "object_assignment_pattern" | "pair_pattern" => {
                 if let Some(binding) = field(pattern, "left").or_else(|| field(pattern, "value")) {
                     self.shadow(s, scope, binding);
                 }
@@ -114,23 +114,21 @@ impl<'a> Imports<'a> {
         }
     }
 
-    fn hidden(&self, name: &str, mut scope: Node<'a>) -> bool {
-        if self.blocked.contains(name) {
-            return true;
-        }
+    fn local_scope(&self, name: &str, mut scope: Node<'a>) -> Option<usize> {
         loop {
             if self
                 .scopes
                 .get(&scope.id())
                 .is_some_and(|locals| locals.contains(name))
             {
-                return true;
+                return Some(scope.id());
             }
-            let Some(outer) = scope.parent() else {
-                return false;
-            };
-            scope = outer;
+            scope = scope.parent()?;
         }
+    }
+
+    fn hidden(&self, name: &str, scope: Node<'a>) -> bool {
+        self.blocked.contains(name) || self.local_scope(name, scope).is_some()
     }
 
     fn resolve<'b>(&self, name: &'b str, site: Node<'a>) -> Option<(&'a str, &'b str)>
@@ -199,6 +197,16 @@ fn suite(s: &Source<'_>, file: &str, cwd: &str, entry: Option<&str>) -> Suite {
                     imports.shadow(s, node, name);
                 }
             }
+            "function_expression" | "class" => {
+                if let Some(name) = field(node, "name") {
+                    imports.shadow(s, node, name);
+                }
+            }
+            "for_in_statement" => {
+                if let Some(binding) = field(node, "left") {
+                    imports.shadow(s, node, binding);
+                }
+            }
             "variable_declarator" if node.parent().and_then(|p| p.parent()) != Some(root) => {
                 if let (Some(name), Some(mut scope)) =
                     (field(node, "name"), node.parent().and_then(|p| p.parent()))
@@ -223,7 +231,7 @@ fn suite(s: &Source<'_>, file: &str, cwd: &str, entry: Option<&str>) -> Suite {
                     imports.shadow(s, scope, name);
                 }
             }
-            "function_declaration" if node.parent() != Some(root) => {
+            "function_declaration" | "class_declaration" if node.parent() != Some(root) => {
                 if let (Some(name), Some(scope)) = (field(node, "name"), node.parent()) {
                     imports.shadow(s, scope, name);
                 }

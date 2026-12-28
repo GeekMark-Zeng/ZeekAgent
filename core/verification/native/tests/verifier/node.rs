@@ -186,6 +186,104 @@ fn two_source_invocations_still_require_two_os_observations() {
     assert_eq!(launches(BOUND, 2), 2);
 }
 
+const FACTORY: &str = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const entry = fileURLToPath(new URL('./jobs.mjs', import.meta.url));
+function fixture(t) {
+  const file = 'scratch.db';
+  t.after(() => {});
+  const raw = (...args) => {
+    const p = spawnSync(process.execPath, [entry, ...args], {encoding:'utf8'});
+    assert.equal(p.status, 0);
+    return JSON.parse(p.stdout);
+  };
+  return {file, raw, send: data => raw(file, JSON.stringify(data))};
+}
+test('restart', t => {
+  const {send: run} = fixture(t);
+  const first = run('save');
+  assert.deepEqual(run('save'), first);
+});
+"#;
+
+#[test]
+fn immutable_helpers_destructured_from_a_fixture_require_matching_completed_launches() {
+    for suite in [
+        FACTORY.to_owned(),
+        FACTORY
+            .replace("send: run", "send")
+            .replace("run('save')", "send('save')"),
+        FACTORY
+            .replace("send: run", "raw")
+            .replace("run('save')", "raw('save')"),
+    ] {
+        for n in 0..=2 {
+            assert_eq!(launches(&suite, n), n as u8, "{suite}");
+        }
+    }
+}
+
+#[test]
+fn fixture_creation_and_unused_members_are_not_launches() {
+    let unused = FACTORY.replace("run('save')", "true");
+    assert_eq!(launches(&unused, 2), 0);
+    assert_eq!(
+        launches(
+            &FACTORY.replace("const first = run('save');", "const first = true;"),
+            2
+        ),
+        1
+    );
+}
+
+#[test]
+fn a_closer_pattern_or_iteration_binding_hides_a_fixture_member() {
+    for block in [
+        "{ const {run = () => true} = {};",
+        "for (const run of [() => true]) {",
+    ] {
+        let suite = FACTORY
+            .replace("const first =", &format!("{block} const first ="))
+            .replace("first);", "first); }");
+        assert_eq!(launches(&suite, 2), 0, "{suite}");
+    }
+}
+
+#[test]
+fn untrusted_or_ambiguous_factory_members_cannot_claim_a_restart() {
+    for source in [
+        FACTORY.replace("const raw", "let raw"),
+        FACTORY.replace("const {send", "let {send"),
+        FACTORY.replace("fixture(t) {", "fixture(t, spawnSync) {"),
+        FACTORY.replace("send: data =>", "send: (data, raw) =>"),
+        FACTORY.replace(
+            "function fixture(t) {",
+            "function fixture(t) { if (t) return {};",
+        ),
+        FACTORY.replace("return {file, raw,", "return {file, raw, ...other,"),
+        FACTORY.replace("return {file, raw,", "return {file, raw, send: fake,"),
+        FACTORY.replace("send: data", "[key]: data"),
+        FACTORY.replace("data))};", "data)), ...other};"),
+        FACTORY.replace(
+            "const {send: run}",
+            "const fixture = () => ({}); const {send: run}",
+        ),
+        FACTORY
+            .replace(
+                "const {send: run} = fixture(t);",
+                "const {send: run} = fixture(t); { const run = () => true;",
+            )
+            .replace("first);", "first); }"),
+        FACTORY.replace("./jobs.mjs", "./unrelated.mjs"),
+        FACTORY.replace("encoding:'utf8'", "shell:true"),
+        FACTORY.replace("spawnSync}", "other as spawnSync}"),
+    ] {
+        assert_eq!(launches(&source, 2), 0, "{source}");
+    }
+}
+
 const ASYNC_CLI: &str = r#"import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';

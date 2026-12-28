@@ -4,6 +4,7 @@ use super::{Imports, Method, Source, children, field, only, unwrap};
 use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 mod control;
+mod helpers;
 use control::Edge;
 
 pub(super) struct Context<'a, 'b> {
@@ -14,6 +15,7 @@ pub(super) struct Context<'a, 'b> {
     entry: Option<&'b str>,
     values: BTreeMap<&'a str, Node<'a>>,
     helpers: BTreeMap<&'a str, Node<'a>>,
+    locals: BTreeMap<(usize, &'a str), Node<'a>>,
     uses: BTreeMap<&'a str, u8>,
     fuel: usize,
 }
@@ -80,6 +82,7 @@ impl<'a, 'b> Context<'a, 'b> {
             entry,
             values: BTreeMap::new(),
             helpers: BTreeMap::new(),
+            locals: BTreeMap::new(),
             uses: BTreeMap::new(),
             fuel: 32768,
         };
@@ -114,6 +117,7 @@ impl<'a, 'b> Context<'a, 'b> {
                 }
             }
         }
+        checks.bind_helpers();
         checks
     }
 
@@ -406,9 +410,8 @@ impl<'a, 'b> Context<'a, 'b> {
                     self.assertion(method, args, flow);
                 } else if self.launch(node, name, args) {
                     flow.launches = (flow.launches + 1).min(2);
-                } else if !self.imports.hidden(name, node)
-                    && let Some(function) = self.helpers.get(name)
-                    && let Some(body) = field(*function, "body")
+                } else if let Some(function) = self.helper(name, node)
+                    && let Some(body) = field(function, "body")
                 {
                     self.scan(body, flow, depth + 1);
                     if flow.edge == Edge::Return {
