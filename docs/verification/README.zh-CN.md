@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # 如何选择验证范围
@@ -120,4 +120,4 @@ npm run eval:load -- --screenshots
 
 若要对照独立检查结果，可附加 `--independent-checks <文件.json>`。文件最多 64 KiB，格式为 `zeek.independent-checks/1`，必须与运行标识、代次和复核快照摘要匹配。每项检查使用独立标识，仅记录实际观察到的结果。导入这些观察值不会修改服务端验收结论。
 
-[Windows 稳定性验证](stability.zh-CN.md) · [会议室实测](results.zh-CN.md)
+[Windows 稳定性验证](stability.zh-CN.md) · [会议室实测](results.zh-CN.md) · [多仓批次库存系统实测](stock.zh-CN.md)
