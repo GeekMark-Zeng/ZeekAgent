@@ -2,7 +2,8 @@ use super::Entry;
 use serde_json::json;
 
 pub(super) const VALIDATION: &str = concat!(
-    "Use a registered program and argv for offline validation. List files or directories in input_paths for its read-only snapshot. ",
+    "Use a registered program and argv for offline validation. List read-only inputs in input_paths. ",
+    "Use [] for runtime probes with no project files. ",
     "Write only to its system temp directory (ZEEK_VALIDATION_SCRATCH)."
 );
 
@@ -153,6 +154,8 @@ pub(super) fn catalog() -> Vec<Entry> {
             VALIDATION,
             {
                 let mut validation = command;
+                validation["input_paths"]["minItems"] = json!(0);
+                validation["input_paths"]["maxItems"] = json!(256);
                 validation["remeasure_process_id"] = path.clone();
                 validation
             },

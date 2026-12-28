@@ -27,6 +27,8 @@ In Sim, a local argument error before dispatch leaves a visible `revision_ref` u
 
 A validation needs a closed set of `input_paths`. Declare only the source files, fixtures and tests the command needs. A literal `["."]` explicitly selects the available tree. Omitting the field cannot silently widen access. Workspace commands keep their own permission and write checks.
 
+Use `input_paths: []` to inspect the runtime without exposing project files. With no project subdirectory, a bare `--version` or Node `-v` also binds to an empty list. The service runs the program in an empty read-only directory and retains program, authorization, isolation and timeout checks. The process cannot establish product evidence. Browser validation and explicit remeasurement still require real inputs.
+
 | Execution path | Program selection | Files and network |
 | --- | --- | --- |
 | Local validation | A registered program and an argument array. No literal shell. | Frozen inputs and private scratch space. |

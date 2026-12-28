@@ -25,7 +25,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-27 | bf5accf2219a |
 | [Execution and context](architecture/execution.md) | current | 2026-12-29 | 0e1c25eb48bb |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-27 | 3265dd3257ee |
-| [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | c75bbfd71459 |
+| [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | d2b798c62da9 |
 | [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | a0bc28dc1749 |
 
 ## guides

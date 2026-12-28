@@ -703,6 +703,26 @@ fn snapshot(
 }
 
 #[test]
+fn an_explicit_empty_validation_view_does_not_traverse_any_project_input() {
+    let base = tempfile::tempdir().unwrap();
+    fs::create_dir(base.path().join("subdir")).unwrap();
+    fs::write(base.path().join("subdir/large.txt"), b"outside this probe").unwrap();
+    let tree = files(base.path());
+    let inputs = tree.input_targets(&[]).unwrap();
+    assert!(inputs.as_ref().is_some_and(Vec::is_empty));
+    let settings = zeekagent_sandbox::CaptureSettings {
+        inputs,
+        max_file_bytes: 1,
+        ..Default::default()
+    };
+    assert!(tree.prepare_browser_snapshot(settings.clone()).is_err());
+    let frozen = snapshot(&tree, settings).unwrap();
+    assert!(frozen.manifest().files.is_empty());
+    assert!(frozen.manifest().directories.is_empty());
+    assert!(tree.input_targets(&[".".to_owned()]).unwrap().is_none());
+}
+
+#[test]
 fn the_manifest_matches_the_current_26_canonical_byte_digest() {
     let base = tempfile::tempdir().unwrap();
     let root = base.path();

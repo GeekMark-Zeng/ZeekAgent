@@ -51,7 +51,7 @@ fn a_validation_without_inputs_is_actionable_and_never_selects_the_entire_worksp
     let mut call = ToolCall {
         call_id: "check".into(),
         name: "run".into(),
-        arguments: json!({"program":"node", "argv":["--version"], "target":"validation"})
+        arguments: json!({"program":"node", "argv":["verify.mjs"], "target":"validation"})
             .as_object()
             .unwrap()
             .clone(),
@@ -63,6 +63,52 @@ fn a_validation_without_inputs_is_actionable_and_never_selects_the_entire_worksp
     let resolved = surface.resolve(&call).unwrap();
     assert_eq!(resolved.name, "run_validation");
     assert_eq!(resolved.arguments["input_paths"], json!(["."]));
+}
+
+#[test]
+fn an_explicit_empty_snapshot_is_supported_without_inheriting_file_or_host_access() {
+    for (mode, name) in [(Mode::Single, "run"), (Mode::Standard, "run_validation")] {
+        let probe = json!({"program":"node","argv":["-p","process.version"],"input_paths":[]});
+        let surface = local(mode, false);
+        let schema = surface
+            .offered()
+            .into_iter()
+            .find(|t| t.name == name)
+            .unwrap();
+        let validator = jsonschema::validator_for(&Value::Object(schema.parameters)).unwrap();
+        assert!(validator.is_valid(&probe));
+        let request = surface.resolve(&proposal(name, probe.clone())).unwrap();
+        assert_eq!(request.name, "run_validation");
+        assert_eq!(request.arguments["input_paths"], json!([]));
+        for field in ["cwd", "remeasure_process_id", "sandbox_permissions"] {
+            let mut invalid = probe.clone();
+            invalid[field] = json!("subdir");
+            assert!(!allowed(mode, name, invalid), "{field}");
+        }
+    }
+}
+
+#[test]
+fn a_bare_version_query_can_only_infer_no_workspace_inputs() {
+    let surface = local(Mode::Single, false);
+    for arg in ["--version", "-v"] {
+        let args = json!({"program":"node","argv":[arg]});
+        let request = surface.resolve(&proposal("run", args)).unwrap();
+        assert_eq!(request.name, "run_validation");
+        assert_eq!(request.arguments["input_paths"], json!([]));
+    }
+    for args in [
+        json!({"program":"node","argv":["-v","project.mjs"]}),
+        json!({"program":"node","argv":["--version"],"cwd":"module"}),
+        json!({"program":"node","argv":["--version"],"input_paths":null}),
+        json!({"program":"node","argv":["-p","process.version"]}),
+    ] {
+        assert!(surface.resolve(&proposal("run", args)).is_err());
+    }
+    let workspace = json!({"program":"node","argv":["-v"],"target":"workspace"});
+    let command = surface.resolve(&proposal("run", workspace)).unwrap();
+    assert_eq!(command.name, "run_shell");
+    assert!(command.arguments.get("input_paths").is_none());
 }
 
 #[test]

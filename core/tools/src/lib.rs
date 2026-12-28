@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
 pub use tasks::COORDINATION;
-pub use validation::inferred_unittest_root;
+pub use validation::{environment_only_validation, inferred_unittest_root};
 use zeekagent_model_api::{Parameter, ToolCall, ToolDefinition};
 
 #[derive(thiserror::Error, Debug, Eq, PartialEq)]
@@ -31,7 +31,7 @@ pub enum Invalid {
     )]
     EditFields,
     #[error(
-        "Validation needs explicit input_paths. List only the required files or directories. Use [\".\"] only if the entire allowed tree is intended."
+        "Validation needs explicit input_paths. List required files or directories. Use [] for a runtime probe without workspace files."
     )]
     MissingValidationInputs,
     #[error("Choose exactly one selector for this operation.")]
@@ -533,8 +533,8 @@ impl Surface {
                     _ => json!(["program", "argv"]),
                 };
                 tool.parameters.insert("required".into(), required);
-                // Omitting target means validation. Do not advertise an input-free
-                // validation merely because the same alias also offers commands.
+                // Omitting target means validation. Keep the input declaration
+                // explicit even when the alias also offers workspace commands.
                 if modes.contains(&"validation") && (self.python || modes.len() > 1) {
                     let mut inputs = vec![json!({"required":["input_paths"]})];
                     if modes.contains(&"workspace") {
@@ -641,10 +641,8 @@ impl Surface {
             && args["program"].is_string()
             && args["argv"].is_array()
             && args.get("test_set").is_none()
-            && args["input_paths"].as_array().is_none_or(Vec::is_empty)
         {
-            // Never turn a missing declaration into a capture of the whole tree.
-            return Err(Invalid::MissingValidationInputs);
+            validation::bind_inputs(&mut args)?;
         }
         let validator = &self.entry(name).validator;
         if !validator.is_valid(&args) {

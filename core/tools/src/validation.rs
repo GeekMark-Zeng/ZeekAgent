@@ -1,6 +1,35 @@
-//! Infer a single declared input tree only for an unambiguous, verbose
-//! unittest invocation with an explicit, local subdirectory.
+//! Resolve declarations before validation. Never infer access to a workspace
+//! from a missing or empty argument.
 use serde_json::{Map, Value, json};
+
+/// Only an explicit, already normalized file-free validation can use the
+/// empty snapshot. Admission rechecks the same condition before dispatch.
+pub fn environment_only_validation(args: &Value) -> bool {
+    args["input_paths"].as_array().is_some_and(Vec::is_empty)
+        && args["program"].is_string()
+        && args["argv"].is_array()
+        && args.get("cwd").is_none_or(|cwd| cwd == ".")
+        && args.get("remeasure_process_id").is_none()
+        && args.get("test_set").is_none()
+}
+
+pub(super) fn bind_inputs(args: &mut Value) -> Result<(), super::Invalid> {
+    let root = args.get("cwd").is_none_or(|cwd| cwd == ".");
+    if args.get("input_paths").is_none()
+        && root
+        && let Some([flag]) = args["argv"].as_array().map(Vec::as_slice)
+        && (flag == "--version" || (args["program"] == "node" && flag == "-v"))
+    {
+        args["input_paths"] = json!([]);
+    }
+    let Some(inputs) = args["input_paths"].as_array() else {
+        return Err(super::Invalid::MissingValidationInputs);
+    };
+    if inputs.is_empty() && !environment_only_validation(args) {
+        return Err(super::Invalid::MissingValidationInputs);
+    }
+    Ok(())
+}
 
 /// The execution catalog and the model's view must agree on the exact input tree.
 /// This is a syntactic selection only. It never grants access to a directory.

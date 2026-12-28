@@ -65,7 +65,8 @@ pub struct CaptureSettings {
     /// Trusted configuration only. A request to inspect a file cannot add an inclusion.
     pub include: Vec<String>,
     pub exclude: Vec<String>,
-    /// None means the complete authorized view. Empty or missing explicit targets fail closed.
+    /// None means the complete authorized view. Some([]) is an empty
+    /// validation directory. Missing named targets always fail closed.
     pub inputs: Option<Vec<PathTarget>>,
 }
 
@@ -193,7 +194,7 @@ impl Files {
     /// pinned, authorized metadata. A partial subtree grant never becomes
     /// a full directory grant. Root denotes the caller's existing scope.
     pub fn input_targets(&self, paths: &[String]) -> Result<Option<Vec<PathTarget>>> {
-        if paths.is_empty() || paths.len() > 256 {
+        if paths.len() > 256 {
             return Err(Error::FileScope);
         }
         if paths.iter().any(|s| s == ".") {
@@ -246,7 +247,7 @@ impl Files {
         }
         let mut source = self.clone();
         if let Some(targets) = &settings.inputs {
-            if targets.is_empty()
+            if (targets.is_empty() && tool != "run_validation")
                 || targets
                     .iter()
                     .any(|target| !source.scope.allows_input(target))
@@ -291,6 +292,16 @@ fn project(
     destination: Option<&Path>,
     mut check: impl FnMut() -> Result<()>,
 ) -> Result<SnapshotManifest> {
+    // An environment check needs the registered executable but no project
+    // entries. The private copy must still be scanned during verification.
+    if matches!(filter, tree::Walk::Inputs(_)) && plan.inputs.as_ref().is_some_and(Vec::is_empty) {
+        check()?;
+        return Ok(SnapshotManifest {
+            directories: Vec::new(),
+            files: Vec::new(),
+            schema_version: 1,
+        });
+    }
     let mut inventory = tree::scan(files, ".", filter, &mut check)?;
     if inventory.files.len() > plan.max_files {
         return Err(Error::FileLimit);

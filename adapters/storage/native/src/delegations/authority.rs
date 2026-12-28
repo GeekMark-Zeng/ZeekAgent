@@ -886,7 +886,11 @@ pub(crate) fn check_action(
             }
             let paths = args["input_paths"]
                 .as_array()
-                .filter(|v| !v.is_empty())
+                .filter(|v| {
+                    !v.is_empty()
+                        || tool == "run_validation"
+                            && zeekagent_tools::environment_only_validation(args)
+                })
                 .ok_or_else(forbidden)?;
             for path in paths {
                 let path = path.as_str().ok_or_else(forbidden)?;
