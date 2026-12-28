@@ -196,7 +196,39 @@ impl<'a, 'b> Context<'a, 'b> {
         }
     }
 
-    fn launch(&self, name: &str, args: Node<'a>) -> bool {
+    // Recognize the Node adapter, not arbitrary functions that happen to return
+    // promises. Resolve both imports where the wrapper was created and check
+    // the binding at the call site before following a module-level constant.
+    fn async_exec_file(&self, call: Node<'a>) -> bool {
+        let Some(mut wrapper) = field(call, "function").and_then(unwrap) else {
+            return false;
+        };
+        if wrapper.kind() == "identifier" {
+            let name = self.s.value(wrapper);
+            if self.imports.hidden(name, call) {
+                return false;
+            }
+            let Some(value) = self.values.get(name).copied().and_then(unwrap) else {
+                return false;
+            };
+            wrapper = value;
+        }
+        let Some(adapter) = self.s.callee(wrapper) else {
+            return false;
+        };
+        let Some(program) = field(wrapper, "arguments").and_then(only).and_then(unwrap) else {
+            return false;
+        };
+        matches!(
+            self.imports.resolve(adapter, wrapper),
+            Some(("node:util" | "util", "promisify"))
+        ) && matches!(
+            self.imports.resolve(self.s.value(program), program),
+            Some(("node:child_process" | "child_process", "execFile"))
+        )
+    }
+
+    fn launch(&self, call: Node<'a>, name: &str, args: Node<'a>) -> bool {
         let Some(entry) = self.entry else {
             return false;
         };
@@ -206,7 +238,8 @@ impl<'a, 'b> Context<'a, 'b> {
                 "child_process" | "node:child_process",
                 "spawn" | "spawnSync" | "execFile" | "execFileSync"
             ))
-        ) {
+        ) && !self.async_exec_file(call)
+        {
             return false;
         }
         let mut iter = children(args);
@@ -371,7 +404,7 @@ impl<'a, 'b> Context<'a, 'b> {
                 )) = self.imports.resolve(name, node)
                 {
                     self.assertion(method, args, flow);
-                } else if self.launch(name, args) {
+                } else if self.launch(node, name, args) {
                     flow.launches = (flow.launches + 1).min(2);
                 } else if !self.imports.hidden(name, node)
                     && let Some(function) = self.helpers.get(name)

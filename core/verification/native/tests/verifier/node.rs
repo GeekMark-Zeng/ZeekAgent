@@ -185,3 +185,53 @@ fn two_source_invocations_still_require_two_os_observations() {
     assert_eq!(launches(BOUND, 1), 1);
     assert_eq!(launches(BOUND, 2), 2);
 }
+
+const ASYNC_CLI: &str = r#"import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
+async function send(op) {
+    const {stdout} = await promisify(execFile)(process.execPath,
+        [fileURLToPath(new URL('./jobs.mjs',import.meta.url)), op]);
+    assert.match(stdout, /done/);
+    return stdout;
+}
+test('restart', async () => {
+    const first = await send('save');
+    const second = await send('reopen');
+    assert.equal(second, first);
+});
+"#;
+
+#[test]
+fn a_promisified_exec_file_can_prove_a_restart_only_up_to_the_observed_count() {
+    for count in 0..=2 {
+        assert_eq!(launches(ASYNC_CLI, count), count as u8);
+    }
+}
+
+#[test]
+fn a_module_constant_can_bind_the_imported_async_process_launcher() {
+    let suite = ASYNC_CLI.replace("promisify(execFile)(", "run(").replace(
+        "async function send",
+        "const run=promisify(execFile);\nasync function send",
+    );
+    assert_eq!(launches(&suite, 2), 2);
+    assert_eq!(launches(&suite.replace("send(op)", "send(op, run)"), 2), 0);
+}
+
+#[test]
+fn an_untrusted_promise_wrapper_or_another_target_cannot_claim_launch_receipts() {
+    for source in [
+        ASYNC_CLI.replace("'node:util'", "'./other.mjs'"),
+        ASYNC_CLI.replace("'node:child_process'", "'./runner.mjs'"),
+        ASYNC_CLI.replace("send(op)", "send(op, promisify)"),
+        ASYNC_CLI.replace("send(op)", "send(op, execFile)"),
+        ASYNC_CLI.replace("execFile", "exec"),
+        ASYNC_CLI.replace("./jobs.mjs", "./other.mjs"),
+        ASYNC_CLI.replace(", op]);", ", op], {shell:true});"),
+    ] {
+        assert_eq!(launches(&source, 2), 0, "{source}");
+    }
+}
