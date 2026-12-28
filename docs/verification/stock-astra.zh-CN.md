@@ -5,7 +5,7 @@ reviewed: 2026-12-29
 
 # 多仓库存复验 · Astra 两种模式与 Sol 派工
 
-[English](stock-astra.md) · [验证手册](README.zh-CN.md) · [首轮实测](stock.zh-CN.md)
+[English](stock-astra.md) · [验证手册](README.zh-CN.md) · [首轮实测](stock.zh-CN.md) · [Goal 与 Sol 后续复验](stock-closure.zh-CN.md)
 
 **三组中两组交齐四个文件，只有极简模式自主收尾。** Astra Goal 实测为 **27/28**，差一项跨进程幂等证据。Sol 用了 13.87 秒派出一张工单，首次写入被拦截，未交付。修复后，Goal 的原件和原证据方案在隔离回放中通过 28/28。Sol 的写入与完整派工流程分别通过受控检查。原会话的结果没有改动。
 

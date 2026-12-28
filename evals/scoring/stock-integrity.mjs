@@ -25,8 +25,13 @@ try {
   const state = await cli({ op: "stock" });
   const move = { op: "transfer", rid: "Move", qty: 5, from: "A", to: "B" };
   inspect(db => {
-    assert.throws(() => db.exec("UPDATE events SET seq=seq"), /immutable/i);
-    assert.throws(() => db.exec("DELETE FROM events"), /immutable/i);
+    const events = db.prepare("SELECT * FROM events ORDER BY seq");
+    const original = events.all();
+    assert.ok(original.length);
+    for (const statement of ["UPDATE events SET seq=seq", "DELETE FROM events"]) {
+      assert.throws(() => db.exec(statement), /immutable|append[- ]only/i);
+      assert.deepEqual(events.all(), original);
+    }
     db.exec("CREATE TRIGGER audit BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT,'forced interruption'); END;");
   });
   const rejected = await cli(move);

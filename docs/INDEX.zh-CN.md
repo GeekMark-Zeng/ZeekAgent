@@ -90,9 +90,10 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-29 | fac279e743ca |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-29 | 0cbf0655902d |
 | [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-28 | 32cd4715aaca |
 | [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-28 | 542e49e07ace |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-28 | a30d6649a05a |
-| [多仓库存复验 · Astra 两种模式与 Sol 派工](verification/stock-astra.zh-CN.md) | 现行 | 2026-12-29 | 00efe8ebcd6e |
+| [多仓库存复验 · Astra 两种模式与 Sol 派工](verification/stock-astra.zh-CN.md) | 现行 | 2026-12-29 | 5bea220e97f7 |
+| [多仓库存复验 · Goal 验收与 Sol 派工](verification/stock-closure.zh-CN.md) | 现行 | 2026-12-29 | 9eb24ccb5314 |
 | [多仓批次库存系统实测](verification/stock.zh-CN.md) | 现行 | 2026-12-29 | e583ab9d16d2 |

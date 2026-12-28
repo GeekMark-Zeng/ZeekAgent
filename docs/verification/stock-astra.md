@@ -5,7 +5,7 @@ reviewed: 2026-12-29
 
 # Inventory retest with Astra in two modes and Sol as coordinator
 
-[简体中文](stock-astra.zh-CN.md) · [Verification guide](README.md) · [First trial](stock.md)
+[简体中文](stock-astra.zh-CN.md) · [Verification guide](README.md) · [First trial](stock.md) · [Goal and Sol follow-up](stock-closure.md)
 
 **Two runs delivered all four files. Only Sim finished autonomously.** Astra Goal reached **27/28** in the live run. The verifier could not attribute the cross-process idempotency evidence. Sol dispatched one work item in 13.87 seconds, but the first write was blocked and no files were delivered. After the fixes, the original Goal files and evidence proposal passed 28/28 in an isolated replay. Controlled checks separately confirmed Sol's first write and the full handoff workflow. The original session results are unchanged.
 

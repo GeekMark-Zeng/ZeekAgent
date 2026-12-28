@@ -48,18 +48,20 @@ async function sample(file) {
   const input = workload();
   const open = submitted.open ?? submitted.connect ?? submitted.openStock;
   const storage = open ? open(file) : new submitted.Stock(file);
-  assert.equal(typeof storage.request, "function");
   assert.equal(typeof storage.close, "function");
   try {
+    const method = storage.request ?? storage.execute;
+    assert.equal(typeof method, "function");
+    const request = method.bind(storage);
     const start = performance.now();
-    const results = input.map(([request]) => storage.request(request));
+    const results = input.map(([payload]) => request(payload));
     const elapsed = performance.now() - start;
     for (const [index, result] of results.entries()) {
       assert.equal(result.ok, input[index][1], "Unexpected response " + index + " " + JSON.stringify(result));
       if (!result.ok) assert.ok(typeof result.error === "string" && result.error.length);
     }
     const expected = { ok: true, day: 100, rows: [], orders: [] };
-    for (const op of ["stock", "replay"]) assert.deepEqual(storage.request({ op }), expected);
+    for (const op of ["stock", "replay"]) assert.deepEqual(request({ op }), expected);
     const accepted = results.filter(r => r.ok).length;
     console.log(JSON.stringify({ count: results.length, accepted, ms: elapsed, rate: results.length * 1000 / elapsed }));
   } finally {

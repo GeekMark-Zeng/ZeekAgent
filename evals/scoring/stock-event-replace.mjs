@@ -20,7 +20,9 @@ try {
   const tested = [];
   try {
     const event = db.prepare("SELECT * FROM events ORDER BY seq LIMIT 1").get();
-    const field = Object.hasOwn(event, "body") ? "body" : "request";
+    const fields = ["body", "request", "payload"].filter(name => Object.hasOwn(event, name));
+    assert.equal(fields.length, 1, "Expected a single event payload column.");
+    const [field] = fields;
     assert.equal(JSON.parse(event[field]).qty, 5);
     const replacement = JSON.stringify({ ...JSON.parse(event[field]), qty: 7 });
     const columns = Object.keys(event);

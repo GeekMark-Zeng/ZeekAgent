@@ -90,9 +90,10 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-29 | 7d66a765260f |
+| [Choose a verification path](verification/README.md) | current | 2026-12-29 | 8261bb883f5f |
 | [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-28 | 25a2f5a82a62 |
 | [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-28 | b936f11834ba |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-28 | ee2950b733f4 |
-| [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | 39685e112070 |
+| [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | e5113411012e |
+| [Inventory retest with Astra Goal and Sol dispatch](verification/stock-closure.md) | current | 2026-12-29 | bfd12bfb4616 |
 | [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | a682d3857a8e |
