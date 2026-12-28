@@ -37,6 +37,10 @@ pub fn requires_read_only(source: &str) -> bool {
 pub enum Invalid {
     #[error("invalid_planning_response")]
     Plan,
+    #[error("unavailable_conversation_target")]
+    Destination,
+    #[error("unconfirmed_conversation_authorization")]
+    Authorization,
     #[error("dependency_target_missing")]
     Endpoint,
     #[error("dependency_result_missing")]

@@ -221,6 +221,54 @@ fn explicit_followup_overrides_a_model_proposing_a_new_goal() {
     ));
 }
 #[test]
+fn a_missing_target_cannot_redirect_ambiguous_or_unrelated_work() {
+    let header = "Assign one ticket to the Bay workspace:";
+    for (text, quote, recipient) in [
+        ("Continue the current task.", "Continue", "Bay"),
+        (
+            "Assign one ticket to the Bay workspace: build it.",
+            "build",
+            "Bay",
+        ),
+        (
+            "Assign one ticket to the Bay workspace: build it.",
+            header,
+            "Other",
+        ),
+        (
+            "Assign one ticket to the Bay workspace: do not dispatch.",
+            header,
+            "Bay",
+        ),
+        (
+            "Assign one ticket to the Bay workspace: continue the current task.",
+            header,
+            "Bay",
+        ),
+        (
+            "Assign one ticket to the Bay workspace: continue the current task or open a new task.",
+            header,
+            "Bay",
+        ),
+        (
+            "Assign one ticket to the Bay workspace: inspect files?",
+            header,
+            "Bay",
+        ),
+        (
+            "Explain \"Assign one ticket to the Bay workspace: build it.\"",
+            header,
+            "Bay",
+        ),
+    ] {
+        let proposal = json!({"decision":{"kind":"delegate","destination":"current","authorization":quote,
+            "plan":{"summary":"Build","proposals":[{"workspace_reference":recipient,"outcome":"Build"}],
+            "dependencies":[]}}});
+        assert!(route(text, false, proposal, 1).is_err(), "{text}");
+    }
+}
+
+#[test]
 fn a_quoted_action_is_not_permission() {
     assert!(
         route(

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # Execution and context
@@ -30,6 +30,8 @@ flowchart LR
 | Goal | A new task starts in Standard, tracks requirements across rounds and retains independent review. |
 
 HyperAgent coordinates across workspaces. A new dependency or multi-participant handoff requiring shared evidence starts in Standard. Existing tasks keep their frozen mode on follow-up, adoption and recovery. Start a new task to add Goal to a Sim assignment.
+
+With no selected task, the coordinator can propose a new task, answer or clarify. If a provider still proposes a missing current task, the [router](../../core/coordination/native/src/conversation.rs) can resolve a direct order for one named workspace when the authorization quotes its full dispatch instruction, the single proposal names that workspace and there are no dependencies or conflicting targets. The service still checks registration, ownership, permissions and automatic dispatch. A rejected route records a reason on the turn without saving the provider response.
 
 ### Execution boundaries
 

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import inventory from "../../../evals/scenarios/stock.json" with { type: "json" };
 import {
   answer,
   barrier,
@@ -87,6 +88,50 @@ test("missing a substantive original requirement prevents any dispatch", async (
       assert.equal(goal.work_item_count, 0);
       assert.deepEqual((await client.get("/sessions")).items, []);
       assert.equal(calls.length, 1);
+    },
+  );
+});
+
+test("one addressed work order in a new conversation cannot bind to a nonexistent current task", async () => {
+  const recipient = "Warehouse-Blue";
+  const header = inventory.dispatch.replace("<workspace>", recipient);
+  const text = header + inventory.prompt;
+  const decision = {
+    kind: "delegate",
+    authorization: header.trim(),
+    destination: "current",
+    plan: plan(text, recipient, "Implement and test local inventory"),
+  };
+  await local(
+    () => answer({ decision }),
+    async (client, { folder, endpoint, calls }) => {
+      const epoch = await install(client, endpoint);
+      const registered = await register(client, folder, recipient);
+      const turn = await say(client, epoch, text);
+      assert.equal(turn.status, "delegated");
+      const goal = await planned(client, objectives + "/" + turn.objective_id);
+      assert.equal(goal.work_item_count, 1);
+      assert.equal(goal.unassigned_required, 0);
+      const task = await detail(client, turn.objective_id);
+      assert.equal(task.workspace_id, registered.id);
+      assert.ok(!task.run_id);
+      assert.equal(calls.length, 1);
+      assert.equal((await client.get("/sessions")).items.length, 0);
+    },
+  );
+});
+
+test("an invalid planning document is distinguished from a user intent clarification", async () => {
+  const text = "Please implement local reporting.";
+  await local(
+    () => answer({ decision: { kind: "delegate", authorization: text, destination: "new", plan: {} } }),
+    async (client, { endpoint }) => {
+      const epoch = await install(client, endpoint, true);
+      const turn = await say(client, epoch, text);
+      assert.equal(turn.status, "clarify");
+      assert.equal(turn.reason, "invalid_planning_response");
+      assert.doesNotMatch(turn.reply, /keep discussing/);
+      assert.deepEqual((await client.get(objectives)).items, []);
     },
   );
 });

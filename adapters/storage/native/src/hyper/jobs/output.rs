@@ -5,7 +5,7 @@ use crate::inference::direct::document;
 use zeekagent_models::{Completion, ModelResponse, ToolChoice};
 
 pub(super) enum Contract {
-    Conversation,
+    Conversation { selected: bool },
     Current,
     History,
     Advice,
@@ -21,7 +21,7 @@ impl Contract {
         let (name, schema) = match self {
             Self::Current => ("CurrentPlan", plan(false)?),
             Self::History => ("HistoryPlan", plan(true)?),
-            Self::Conversation => (CONVERSATION, decision()?),
+            Self::Conversation { selected } => (CONVERSATION, decision(selected)?),
             Self::Advice => ("HyperReviewAdvice", component("HyperReviewAdvice")?),
             Self::Decision {
                 owners,
@@ -103,7 +103,12 @@ fn plan(history: bool) -> Result<Value> {
     }))
 }
 
-fn decision() -> Result<Value> {
+fn decision(selected: bool) -> Result<Value> {
+    let destinations: &[&str] = if selected {
+        &["new", "current"]
+    } else {
+        &["new"]
+    };
     Ok(json!({
         "type":"object","additionalProperties":false,"required":["decision"],
         "properties":{"decision":{"anyOf":[
@@ -112,7 +117,7 @@ fn decision() -> Result<Value> {
             }},
             {"type":"object","additionalProperties":false,"required":["kind","authorization","plan"],"properties":{
                 "kind":{"type":"string","enum":["delegate"]},"authorization":{"type":"string","minLength":1},
-                "destination":{"anyOf":[{"type":"string","enum":["current","new"]},{"type":"null"}]},
+                "destination":{"anyOf":[{"type":"string","enum":destinations},{"type":"null"}]},
                 "plan":plan(false)?
             }}
         ]}}

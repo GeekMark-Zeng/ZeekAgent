@@ -148,8 +148,7 @@ const CHAT: &str = concat!(
     "Return JSON only. For a normal chat or an ambiguous request reply concisely or ask one concrete question using ",
     r#"{"decision":{"kind":"reply","text":"..."}} or {"decision":{"kind":"clarify","text":"..."}}. "#,
     "Only when the current message authorizes work return ",
-    r#"{"decision":{"kind":"delegate","destination":"current","authorization":"exact user words","plan":{...}}}. "#,
-    "Destination is current for explicit follow-up, including a finished task, or new for a separate task. ",
+    r#"{"decision":{"kind":"delegate","destination":"new","authorization":"exact user words","plan":{...}}}. "#,
     "A reply to a previous message does not itself authorize execution. The nested plan follows this contract. "
 );
 
@@ -274,7 +273,16 @@ fn request(
         context["recent_chat"] = json!(conversations::recent_turns(db, job, first_turn)?);
     }
     let (contract, instruction) = if chat {
-        (Contract::Conversation, format!("{CHAT}{PLANNING}"))
+        let selected = p["objective_id"].is_string();
+        let target = if selected {
+            "Use current for explicit follow-up on the selected task, even when finished. Use new for a separate task. "
+        } else {
+            "No task is selected. Use new for an authorized task. Ask which task for a follow-up. "
+        };
+        (
+            Contract::Conversation { selected },
+            format!("{CHAT}{target}{PLANNING}"),
+        )
     } else if context["recent_instructions"]
         .as_array()
         .is_some_and(|items| !items.is_empty())
@@ -321,8 +329,9 @@ fn complete_chat(
             receipt["reply"] = json!(prompt);
             ("clarify", goal.map(str::to_owned))
         }
-        Err(_) => {
-            receipt["reply"] = json!(clarification(&text));
+        Err(problem) => {
+            receipt["reason"] = json!(problem.to_string());
+            receipt["reply"] = json!(clarification(&text, problem, goal.is_some()));
             ("clarify", goal.map(str::to_owned))
         }
         Ok(Action::Delegate(destination, plan)) => {
@@ -374,8 +383,35 @@ fn complete_chat(
     }
     Ok(())
 }
-fn clarification(input: &str) -> &'static str {
-    if input.chars().any(|c| matches!(c, '\u{4e00}'..='\u{9fff}')) {
+fn clarification(
+    input: &str,
+    problem: zeekagent_coordination::Invalid,
+    selected: bool,
+) -> &'static str {
+    use zeekagent_coordination::Invalid;
+    let chinese = input.chars().any(|c| matches!(c, '\u{4e00}'..='\u{9fff}'));
+    if problem == Invalid::Plan {
+        return if chinese {
+            "\u{6211}\u{6ca1}\u{80fd}\u{6838}\u{5bf9}\u{5206}\u{5de5}\u{65b9}\u{6848}\u{ff0c}\u{4efb}\u{52a1}\u{5c1a}\u{672a}\u{6d3e}\u{53d1}\u{3002}"
+        } else {
+            "I could not validate the proposed plan. No work has been dispatched."
+        };
+    }
+    if problem == Invalid::Destination && selected {
+        return if chinese {
+            "\u{8981}\u{8ddf}\u{8fdb}\u{5f53}\u{524d}\u{4efb}\u{52a1}\u{ff0c}\u{8fd8}\u{662f}\u{53e6}\u{5f00}\u{4e00}\u{4e2a}\u{4efb}\u{52a1}\u{ff1f}"
+        } else {
+            "Should I follow up on the current task or start a new one?"
+        };
+    }
+    if problem == Invalid::Destination {
+        return if chinese {
+            "\u{5f53}\u{524d}\u{6ca1}\u{6709}\u{53ef}\u{8ddf}\u{8fdb}\u{7684}\u{4efb}\u{52a1}\u{3002}\u{8981}\u{628a}\u{8fd9}\u{6761}\u{8bf7}\u{6c42}\u{4f5c}\u{4e3a}\u{65b0}\u{4efb}\u{52a1}\u{5417}\u{ff1f}"
+        } else {
+            "There is no selected task to follow up on. Should I start a new task?"
+        };
+    }
+    if chinese {
         "\u{4f60}\u{60f3}\u{7ee7}\u{7eed}\u{8ba8}\u{8bba}\u{ff0c}\u{8fd8}\u{662f}\u{8ba9}\u{6211}\u{5f00}\u{59cb}\u{5904}\u{7406}\u{4efb}\u{52a1}\u{ff1f}"
     } else {
         "Should I keep discussing this with you or start a task?"

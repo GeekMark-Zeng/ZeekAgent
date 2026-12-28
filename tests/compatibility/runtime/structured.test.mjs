@@ -26,7 +26,10 @@ test("a conversation can return a short answer without inventing a destination o
     assert.equal(body.max_output_tokens, 128000);
     assert.equal(body.text.format.name, "ConversationDecision");
     assert.equal(body.text.format.strict, false);
-    assert.ok(body.text.format.schema.properties.decision);
+    const options = body.text.format.schema.properties.decision.anyOf;
+    const action = options.find((item) => item.properties.kind.enum.includes("delegate"));
+    const targets = action.properties.destination.anyOf.find((field) => field.type === "string");
+    assert.deepEqual(targets.enum, ["new"]);
     return responses(index, { text: JSON.stringify({ decision: { kind: "reply", text: "Hello!" } }) });
   });
   assert.equal(turn.status, "reply");
