@@ -324,6 +324,97 @@ fn immutable_application_data_does_not_make_the_workspace_read_only() {
 }
 
 #[test]
+fn product_constraints_are_not_selectors_for_workspace_files() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::UserExcerpt,
+            id: "m".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let quote = "\u{4ec5}\u{5728}\u{8fd9}\u{4e2a}\u{5de5}\u{4f5c}\u{533a}\u{6267}\u{884c}";
+    let decision: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":quote,
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["create","write"]}],"deny":[]},
+        "release_ids":[],"question":""
+    })).unwrap();
+    let text = format!(
+        "{quote}{}",
+        concat!(
+            "\u{ff0c}\u{4ec5}\u{7528}\u{6807}\u{51c6}\u{5e93}\u{3002}",
+            "\u{8f93}\u{51fa}\u{4ec5}\u{4e00}\u{884c}\u{6587}\u{672c}\u{3002}",
+            "\u{8ba1}\u{7b97}\u{53ea}\u{80fd}\u{7528}\u{6709}\u{6548}\u{8bb0}\u{5f55}\u{ff0c}",
+            "\u{89c6}\u{56fe}\u{4ec5}\u{4ece}\u{6709}\u{6548}\u{8bb0}\u{5f55}\u{751f}\u{6210}\u{3002}",
+            "\u{8986}\u{76d6}\u{5e76}\u{53d1}\u{65f6}\u{53ea}\u{80fd}\u{4e00}\u{4e2a}\u{6210}\u{529f}\u{ff0c}",
+            "\u{5931}\u{8d25}\u{4e0d}\u{80fd}\u{90e8}\u{5206}\u{751f}\u{6548}\u{3002}",
+        )
+    );
+    let accepted = pending
+        .apply(pending.revision, &[("m".into(), text)].into(), decision)
+        .unwrap();
+    let scope = accepted.restrict(FileScope::default()).unwrap();
+    assert!(scope.writable("index.ts", FileEffect::Create, false));
+    assert!(!scope.writable("index.ts", FileEffect::Delete, false));
+}
+
+#[test]
+fn product_modifiers_cannot_hide_a_file_instruction() {
+    let mut pending = Constraints::new("dev").unwrap();
+    pending
+        .append(Source {
+            kind: SourceKind::UserExcerpt,
+            id: "m".into(),
+            run_id: "run".into(),
+        })
+        .unwrap();
+    let quote = "\u{4ec5}\u{5728}\u{8fd9}\u{4e2a}\u{5de5}\u{4f5c}\u{533a}\u{6267}\u{884c}";
+    let decision: ScopeDecision = serde_json::from_value(json!({
+        "action":"restrict","evidence":quote,
+        "write_scope":{"allow":[{"kind":"subtree","path":".","operations":["write"]}],"deny":[]},
+        "release_ids":[],"question":""
+    }))
+    .unwrap();
+    for later in [
+        "\u{53ea}\u{80fd}\u{7528} src",
+        "\u{5de5}\u{4f5c}\u{533a}\u{53ea}\u{80fd}\u{4f7f}\u{7528} src",
+        "\u{4ec5}\u{8f93}\u{51fa} README",
+        "\u{4ec5}\u{4ece} config \u{91cd}\u{5efa}",
+        "\u{53ea}\u{80fd}\u{7528}\u{914d}\u{7f6e}",
+        "\u{4ec5}\u{7528}\u{6807}\u{51c6}\u{5e93}\u{4e14}\u{4ec5}\u{8f93}\u{51fa} LICENSE",
+        "\u{4e0d}\u{80fd}\u{4f7f}\u{7528} logs",
+        "\u{53ea}\u{80fd}\u{628a}\u{7ed3}\u{679c}\u{5199}\u{5230} docs",
+        "\u{53ea}\u{4fee}\u{6539} README",
+        "\u{4e0d}\u{51c6}\u{7f16}\u{8f91} main",
+        "\u{4ec5}\u{7528} docs/report.md",
+        "\u{53ea}\u{80fd}\u{4f7f}\u{7528}\u{6307}\u{5b9a}\u{7684}\u{6587}\u{4ef6}",
+        "\u{53ea}\u{80fd}\u{6539}\u{52a8}\u{4e00}\u{4e2a}\u{6587}\u{4ef6}",
+        "\u{4ec5}\u{4ece} src \u{76ee}\u{5f55}\u{8bfb}\u{53d6}",
+        "\u{8f93}\u{51fa}\u{4ec5}\u{4e00}\u{884c} JSON\u{ff0c}\u{4e0d}\u{80fd}\u{8986}\u{76d6}\u{65e7}\u{6587}\u{4ef6}",
+        "\u{4e0d}\u{80fd}\u{66f4}\u{6539}\u{72b6}\u{6001}",
+        "\u{4ec5}\u{7528} a.txt",
+        "\u{4ec5}\u{7528} app.js\u{ff0c}\u{5176}\u{4ed6}\u{8def}\u{5f84}\u{53ea}\u{8bfb}",
+        "\u{53ea}\u{80fd}\u{5728}\u{672c}\u{5de5}\u{4f5c}\u{533a}\u{7684}\u{6587}\u{6863}\u{5b50}\u{6811}\u{4e0b}\u{521b}\u{5efa}",
+        "\u{4ec5}\u{7528}\u{6807}\u{51c6}\u{5e93}\u{3002}\u{4e0d}\u{8981}\u{4fee}\u{6539} build",
+        "\u{4ec5}\u{7528}\u{6807}\u{51c6}\u{5e93}\u{3002}Only change notes.",
+        "\u{4ec5}\u{4e00}\u{4efd}\u{6587}\u{6863}\u{53ef}\u{4ee5}\u{5220}\u{9664}",
+        "\u{4ec5}\u{4ece} app \u{8bfb}\u{5199}",
+        "\u{4ec5}\u{7528}\u{4e00}\u{4e2a}\u{6587}\u{4ef6}\u{5939}",
+        "\u{53ea}\u{80fd}\u{5148}\u{5199}\u{5165}\u{518d}\u{6539}\u{540d}",
+    ] {
+        let text = format!(
+            "{quote}\u{ff0c}\u{8f93}\u{51fa}\u{4ec5}\u{4e00}\u{884c}\u{6587}\u{672c}\u{3002}{later}\u{3002}"
+        );
+        let sources = [("m".to_owned(), text)].into();
+        assert_eq!(
+            pending.apply(pending.revision, &sources, decision.clone()),
+            Err(Error::Contract),
+            "{later}"
+        );
+    }
+}
+
+#[test]
 fn an_unverified_workspace_selector_is_not_an_executable_checkpoint() {
     let mut snapshot = json!({
         "scope_id":"dev","revision":2,"sequence":1,"processed":1,

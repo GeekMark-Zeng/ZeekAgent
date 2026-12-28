@@ -179,6 +179,21 @@ pub fn record(db: &Connection, req: &Call, lease: &Lease, review: &Evaluated) ->
     let mut decision = decide_review(plan, result, &histories);
     repairs.constrain(&mut decision);
     frozen.project.constrain(&mut decision, plan, result);
+    // A reviewer cannot resolve the user's pending write boundary. Keep the
+    // blocked assessment and leave existing work and real evidence reviewable.
+    if result.status == Status::Blocked
+        && plan.observer.role == Role::Developer
+        && lease.run["execution_limit"].is_object()
+        && plan.requires_process
+        && result.items.is_empty()
+        && plan.changed_paths.is_empty()
+        && plan.snapshot.manifest.files.is_empty()
+    {
+        let scope = crate::delegations::constraints(db, lease)?;
+        if !scope.question.is_empty() && scope.question_sequence == scope.sequence {
+            decision.preserve();
+        }
+    }
     if let Some(target) = &decision.test_only
         && (!compatible
             || !super::readiness::can_supplement(

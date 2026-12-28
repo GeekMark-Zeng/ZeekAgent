@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -18,6 +18,7 @@ import {
   planned,
   planning,
   register,
+  reviewing,
   row,
   scope,
   tool,
@@ -48,7 +49,7 @@ const header =
 const context =
   "\u4ec5\u5728\u8fd9\u4e2a\u5de5\u4f5c\u533a\u6267\u884c\uff0c\u5e76\u5411\u6211\u6c47\u62a5\u8fdb\u5ea6\u3002";
 
-async function scopeCase(request, verify, classify) {
+async function scopeCase(request, verify, classify, filename = "note.md") {
   const seen = [];
   await local(
     (data) => {
@@ -67,17 +68,15 @@ async function scopeCase(request, verify, classify) {
       }
       const results = observations(data);
       if (!results.length)
-        return tool("write_file", { path: "note.md", content: note });
-      if (
-        results.length === 1 &&
-        JSON.stringify(results[0]).includes("Which workspace files")
-      ) {
+        return tool("write_file", { path: filename, content: note });
+      if (classify && results.length === 1 && results[0].error) {
+        assert.match(results[0].error, /\u6587\u4ef6\u64cd\u4f5c\u8303\u56f4/);
         return tool("ask_user", {
           prompt: "Which file do you intend to edit?",
         });
       }
-      if (results.length === 1) return tool("read_file", { path: "note.md" });
-      if (results.length === 2) return assurance([request], "note.md", true);
+      if (results.length === 1) return tool("read_file", { path: filename });
+      if (results.length === 2) return assurance([request], filename, true);
       return answer("Finished checking the file.");
     },
     async (client, { folder, endpoint }) => {
@@ -96,7 +95,7 @@ async function scopeCase(request, verify, classify) {
       const task = await detail(client, goal.id);
       const run = await finished(client, task.run_id);
       assert.equal(row(await client.get(path + "/requirements")).text, request);
-      await verify(join(folder, "note.md"), seen, run);
+      await verify(join(folder, filename), seen, run);
     },
   );
 }
@@ -134,6 +133,21 @@ test("a workspace-only instruction permits the original ticket to create its del
       assert.deepEqual(seen, [work]);
     },
     () => admission(".", context.split("\uff0c")[0]),
+  );
+});
+
+test("a bound workspace accepts root delivery with separate technical and business constraints", async () => {
+  const fixture = new URL("../../../evals/scenarios/stock.json", import.meta.url);
+  const { dispatch, prompt } = JSON.parse(await readFile(fixture, "utf8"));
+  const request = dispatch.replace("<workspace>", name) + prompt;
+  await scopeCase(
+    request,
+    async (file, seen) => {
+      assert.deepEqual(seen, [request.slice(header.length)]);
+      assert.equal(await readFile(file, "utf8"), note);
+    },
+    () => admission(".", context.split("\uff0c")[0]),
+    "stock.mjs",
   );
 });
 
@@ -201,3 +215,49 @@ test("a nonexistent restriction ID needs clarification without closing the run",
       }),
   );
 });
+
+for (const hasFiles of [false, true]) {
+  test(hasFiles
+    ? "pending file scope leaves existing work available for independent review"
+    : "an unresolved scope in an empty work item stops without spending reviews", async () => {
+    const request = header + context + "Implement the CLI only under src/. Test the result.";
+    let reviewers = 0;
+    let denied = false;
+    await local(
+      (data) => {
+        if (planning(data)) return answer(plan(request, name, "Implement the CLI and test it."));
+        if (scope(data)) return admission(".", context.split("\uff0c")[0]);
+        if (reviewing(data)) {
+          reviewers++;
+          return tool("report_missing_evidence", { reason: "No product change to verify." });
+        }
+        const last = observations(data).at(-1);
+        if (!last) return tool("write_file", { path: "app.mjs", content: "export const done = true;" });
+        denied = Boolean(last.error);
+        return answer("I could not write the requested program. The write scope needs clarification.");
+      },
+      async (client, { folder, endpoint, check }) => {
+        if (hasFiles) await writeFile(join(folder, "existing.mjs"), "export const existing = true;");
+        const epoch = await install(client, endpoint, true);
+        await register(client, folder);
+        const path = await objective(client, epoch, request, {
+          execution_settings: {
+            permission_level: "workspace_full",
+            model_ref: modelName,
+            harness_mode: "standard",
+            verification_strategy: "standard",
+          },
+        });
+        const goal = await planned(client, path);
+        const task = await detail(client, goal.id);
+        const run = await finished(client, task.run_id);
+        check();
+        assert.ok(denied);
+        assert.equal(run.status, "failed");
+        await assert.rejects(readFile(join(folder, "app.mjs")), { code: "ENOENT" });
+        if (hasFiles) assert.ok(reviewers > 0);
+        else assert.equal(reviewers, 0);
+      },
+    );
+  });
+}

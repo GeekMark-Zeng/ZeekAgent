@@ -114,6 +114,50 @@ fn decision(response: &ModelResponse) -> std::result::Result<ScopeDecision, &'st
     Ok(decision)
 }
 
+// Only the category is durable. It cannot grant permission or change the
+// policy decision, and neither excerpts nor proposed paths enter diagnostics.
+fn restriction_category(inputs: &Value, proposal: &ScopeDecision) -> &'static str {
+    let quote = proposal.evidence.trim();
+    if matches!(
+        proposal.action,
+        ScopeAction::Restrict | ScopeAction::Release
+    ) && (quote.is_empty()
+        || !inputs["pending"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|text| text.contains(quote)))
+    {
+        return "unmatched_evidence";
+    }
+    if proposal.action == ScopeAction::Release {
+        return "release_rejected";
+    }
+    if proposal
+        .write_scope
+        .as_ref()
+        .is_some_and(|s| s.allow.iter().any(|a| a.path == "."))
+    {
+        return "workspace_selector_rejected";
+    }
+    "invalid_scope"
+}
+
+fn scope_question(inputs: &Value) -> &'static str {
+    let chinese = inputs["pending"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|text| text.chars().any(|c| matches!(c, '\u{4e00}'..='\u{9fff}')));
+    if chinese {
+        "\u{9700}\u{8981}\u{786e}\u{8ba4}\u{6587}\u{4ef6}\u{64cd}\u{4f5c}\u{8303}\u{56f4}\u{3002}\u{5141}\u{8bb8}\u{6211}\u{5728}\u{5de5}\u{4f5c}\u{533a}\u{4e2d}\u{521b}\u{5efa}\u{3001}\u{4fee}\u{6539}\u{6216}\u{5220}\u{9664}\u{54ea}\u{4e9b}\u{6587}\u{4ef6}\u{ff1f}"
+    } else {
+        "Which workspace files may I create, change or remove?"
+    }
+}
+
 pub(crate) async fn resolve_scope(
     host: &impl TaskHost,
     store: &Store,
@@ -203,7 +247,7 @@ pub(crate) async fn resolve_scope(
         .write(move |db| {
             let fallback = || ScopeDecision {
                 action: ScopeAction::Clarify,
-                question: "Which workspace files may I create, change or remove?".into(),
+                question: scope_question(&inputs).into(),
                 evidence: String::new(),
                 write_scope: None,
                 release_ids: vec![],
@@ -214,6 +258,7 @@ pub(crate) async fn resolve_scope(
                 failure = Some(kind);
                 fallback()
             });
+            let category = restriction_category(&inputs, &proposed);
             let current = match delegations::decide_constraint(db, &req, &lease, revision, proposed)
             {
                 Ok(updated) => updated,
@@ -233,6 +278,9 @@ pub(crate) async fn resolve_scope(
                 });
                 if let Some(kind) = failure {
                     summary["failure_kind"] = json!(kind);
+                    if kind == "unverified_restriction" {
+                        summary["scope_diagnostic"] = json!(category);
+                    }
                 }
                 execution::finish_invocation(
                     db,

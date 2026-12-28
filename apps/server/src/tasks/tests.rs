@@ -505,6 +505,7 @@ async fn fabricated_scope_quotes_require_a_question_instead_of_write_permission(
                 })
                 .await?;
             assert_eq!(detail["failure_kind"], "unverified_restriction");
+            assert_eq!(detail["scope_diagnostic"], "unmatched_evidence");
             assert!(!detail.to_string().contains("No such trusted message."));
             Ok(())
         },

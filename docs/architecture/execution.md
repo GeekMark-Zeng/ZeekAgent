@@ -53,6 +53,10 @@ Both paths use the [native journal](../../apps/server/src/runtime/journal.rs). A
 
 A workspace selector is a restriction on operations, never a filesystem address. It needs a single current input with a verifiable opening directive. An omitted narrower folder, a conflicting prohibition or an uncertain proposal keeps writes on hold. Workflow definitions and historical imports still require ordinary path rules. See the [scope cases](../../tests/compatibility/coordination/routing.test.mjs).
 
+For Chinese instructions, the service checks each clause for the subject of a restriction. A dependency constraint or a limit on successful operations can describe the product. An explicit file, directory, operation or path restriction still takes precedence over a workspace marker. A rejected proposal carries a diagnostic category such as an unmatched quotation or an unverified workspace selector, without the underlying text.
+
+A managed task can be blocked on a current scope question with no files, changes or submitted acceptance items. If execution evidence is required, the service preserves that blocked decision without starting reviewers on an empty workspace. Existing files, submitted evidence and interactive questions follow the normal review and recovery paths.
+
 Answer a scope question with a specific limit or an explicit release such as “Lift the file restriction.” Only evidence from a new user message after the question can resolve it. “Continue” leaves the limit in place. Invalid layer numbers require clarification. An actual revision conflict invalidates the decision.
 
 The [task policy](../../core/delegation/native/src/scope.rs) and the [file guard](../../core/security/native/src/scope.rs) enforce these restrictions together. A selector cannot turn read-only access into write access.

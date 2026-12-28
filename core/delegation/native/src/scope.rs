@@ -114,7 +114,7 @@ fn workspace_directive(text: &str, quote: &str, rule: &Allow, deny: &[Target]) -
             r"(?i)[/\\]|\b(?:only|avoid|except|skip|never|not|no|don['\u2019]t|without|read[ -]?only|",
             r"restrict\w*|limit(?:ed)? to|directories|directory|folders?|subtrees?|exclude\w*)\b|",
             r"\u4ec5|\u53ea(?:\u5728|\u80fd|\u8bb8|\u5141\u8bb8|\u8bfb|\u6539|\u4fee|\u5199|\u5220|\u9650)|",
-            r"\u76ee\u5f55|\u6587\u4ef6\u5939|\u9650\u4e8e|\u4e0d(?:\u5f97|\u8981|\u5141\u8bb8|\u80fd)|",
+            r"\u76ee\u5f55|\u6587\u4ef6\u5939|\u9650\u4e8e|\u4e0d(?:\u5f97|\u8981|\u5141\u8bb8|\u8bb8|\u51c6|\u80fd)|",
             r"\u4e0d(?:\u53ef)?(?:\u4fee|\u66f4|\u5199|\u5220|\u521b|\u79fb|\u64cd\u4f5c)|",
             r"\u7981\u6b62|\u6392\u9664|\u4e25\u7981"
         )).unwrap()
@@ -152,7 +152,59 @@ fn workspace_directive(text: &str, quote: &str, rule: &Allow, deny: &[Target]) -
             .iter()
             .any(|t| t.kind == TargetKind::Subtree && t.path == exclusion[1]);
     }
-    !CONFLICT.is_match(rest)
+    // Inspect each clause once. Multiple limits in one clause or an
+    // unfamiliar construction need an explicit, narrower interpretation.
+    rest.split(['\n', '\r', '\u{ff0c}', '\u{3002}', ';', '\u{ff1b}'])
+        .all(|clause| {
+            let mut limits = CONFLICT.find_iter(clause);
+            let Some(token) = limits.next() else {
+                return true;
+            };
+            limits.next().is_none() && product_modifier(clause, token.start())
+        })
+}
+
+fn product_modifier(clause: &str, at: usize) -> bool {
+    static RESOURCE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)[/\\*\x60]|\u6587\u4ef6|\u76ee\u5f55|\u5de5\u4f5c\u533a|\u8def\u5f84|\u6743\u9650|\u5b50\u6811|\u4ed3\u5e93|\u9879\u76ee\u6839|\u53ea\u8bfb|",
+            r"\u521b\u5efa|\u65b0\u5efa|\u4fee\u6539|\u66f4\u6539|\u6539\u52a8|\u7f16\u8f91|\u66f4\u65b0|\u53d8\u66f4|\u79fb\u9664|\u5220\u9664|\u79fb\u52a8|",
+            r"\u91cd\u547d\u540d|\u6539\u540d|\u5199\u5165|\u8bfb\u5199|\u8bfb\u53d6|\u8ffd\u52a0|\u6392\u9664|\u4fdd\u7559\u539f|",
+            r"\b(?:files?|paths?|workspace|read|write|edit|modify|create|move|delete|rename|remove)\b"
+        )).unwrap()
+    });
+    // Scope markers like "only" also qualify dependencies, cardinalities
+    // and outcome predicates. Require a complete predicate, not a prefix.
+    static PROPERTY: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^(?:\u4ec5\u4ece\p{Han}{1,48}(?:\u8ba1\u7b97|\u6784\u9020|\u751f\u6210|\u91cd\u5efa|\u63a8\u5bfc)\p{Han}{0,24}|",
+            r"(?:\u53ea\u80fd|\u4e0d\u80fd)(?:\u540c\u65f6|\u90e8\u5206|\u5168\u90e8|\u91cd\u590d|\u5171\u540c|",
+            r"[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u53410-9]{1,8}(?:\u65b9|\u4e2a|\u6b21|\u79cd))?",
+            r"(?:\u6210\u529f|\u5931\u8d25|\u751f\u6548|\u6210\u7acb))$"
+        )).unwrap()
+    });
+    static QUALIFIED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^(?:\u53ea\u80fd(?:\u7528|\u4f7f\u7528)\p{Han}{2,24}|",
+            r"\u4ec5[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u53410-9]{1,8}(?:\u884c|\u5217|\u6761|\u6b21)(?:[ \t]*\w{1,20})?)$"
+        )).unwrap()
+    });
+    static LIBRARIES: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^(?:\u4ec5\u7528|\u4ec5\u4f7f\u7528|\u53ea\u80fd\u7528|\u53ea\u80fd\u4f7f\u7528)[ \t]*(?:[A-Za-z0-9.+_-]+[ \t]*)?",
+            r"(?:\u6807\u51c6\u5e93|\u5185\u7f6e\u5e93|\u5185\u7f6e\u6a21\u5757|\u6807\u51c6\u63a5\u53e3)",
+            r"(?:(?:\u548c|\u53ca)\u5185\u7f6e(?:\u6a21\u5757|\u5e93)?[ \t]+[A-Za-z0-9_:-]+)?$"
+        )).unwrap()
+    });
+    let predicate = clause[at..].trim_end();
+    if predicate.len() > 512 || RESOURCE.is_match(clause) || predicate.contains("\u{8986}\u{76d6}")
+    {
+        return false;
+    }
+    LIBRARIES.is_match(predicate)
+        || !clause.contains('.')
+            && (PROPERTY.is_match(predicate)
+                || !clause[..at].trim().is_empty() && QUALIFIED.is_match(predicate))
 }
 
 // Releasing a layer can expand effective writes. Require an affirmative
