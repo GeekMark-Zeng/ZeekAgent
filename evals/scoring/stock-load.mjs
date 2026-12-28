@@ -1,4 +1,4 @@
-// Stage alongside the two inventory implementations and run via zeekagent-grade --check.
+// Stage alongside an inventory implementation and run via zeekagent-grade --check.
 // Every repetition opens a new disk database. The measured interval contains only requests.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -46,7 +46,10 @@ function workload() {
 async function sample(file) {
   const submitted = await import("./stock.mjs");
   const input = workload();
-  const storage = submitted.open ? submitted.open(file) : new submitted.Stock(file);
+  const open = submitted.open ?? submitted.connect ?? submitted.openStock;
+  const storage = open ? open(file) : new submitted.Stock(file);
+  assert.equal(typeof storage.request, "function");
+  assert.equal(typeof storage.close, "function");
   try {
     const start = performance.now();
     const results = input.map(([request]) => storage.request(request));

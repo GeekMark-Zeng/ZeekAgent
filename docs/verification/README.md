@@ -120,4 +120,4 @@ A malformed file revision is rejected before dispatch. Count the rejection once 
 
 For independent observations append `--independent-checks <file.json>`. The file must be at most 64 KiB, use `zeek.independent-checks/1` and match the run, generation and review digest. Use distinct check IDs and record only observed outcomes. These observations do not modify the service verdict.
 
-[Windows stability](stability.md) · [Meeting-room results](results.md) · [Multi-warehouse inventory trial](stock.md)
+[Windows stability](stability.md) · [Meeting-room results](results.md) · [Multi-warehouse inventory trial](stock.md) · [Astra paired retest](stock-astra.md)

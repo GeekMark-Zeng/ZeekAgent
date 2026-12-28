@@ -5,7 +5,7 @@ reviewed: 2026-12-29
 
 # 多仓批次库存系统实测
 
-[English](stock.md) · [验证手册](README.zh-CN.md) · [会议室任务](results.zh-CN.md)
+[English](stock.md) · [验证手册](README.zh-CN.md) · [会议室任务](results.zh-CN.md) · [Astra 同模型复验](stock-astra.zh-CN.md)
 
 三组中有两组交齐四个文件，交付率为 **2/3**。两份作品都通过 35 项独立检查。Terra 的正式验收停在 26/28。Sol 没有派出工单。Astra 在极简模式下自主收尾。
 

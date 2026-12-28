@@ -5,7 +5,7 @@ reviewed: 2026-12-29
 
 # Multi-warehouse inventory trial
 
-[简体中文](stock.zh-CN.md) · [Verification guide](README.md) · [Room booking trial](results.md)
+[简体中文](stock.zh-CN.md) · [Verification guide](README.md) · [Room booking trial](results.md) · [Astra paired retest](stock-astra.md)
 
 **Two of three runs** delivered all four files. Both submissions passed all 35 external checks. Terra stopped at 26/28 in formal review. Sol issued no work item. Astra finished autonomously in Sim.
 

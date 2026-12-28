@@ -1,4 +1,4 @@
-// These two projects both use a table named events. Probe scratch databases only.
+// Each submitted project uses a table named events. Probe scratch databases only.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -36,7 +36,7 @@ try {
   assert.deepEqual(await cli({ op: "replay" }), state);
   inspect(db => db.exec("DROP TRIGGER audit"));
   assert.deepEqual((await cli(move)).allocations, [{ lot: "constructor", qty: 5 }]);
-  const competing = Array.from({length: 12}, (_, i) =>
+  const competing = Array.from({ length: 12 }, (_, i) =>
     ({ op: "reserve", wh: "B", rid: "race-" + i, order: "o-" + i, qty: 1 }));
   const responses = await Promise.all(competing.map(cli));
   assert.equal(responses.filter(row => row.ok).length, 5);
@@ -48,12 +48,25 @@ try {
   assert.equal(final.rows[0].reserved, 5);
   assert.deepEqual(await cli({ op: "replay" }), final);
   inspect(db => {
-    const projection = db.prepare("SELECT name FROM sqlite_schema WHERE name='state' AND type='table'").get();
-    if (projection) db.exec("DELETE FROM state");
-    else db.exec("DELETE FROM parts; DELETE FROM orders; DELETE FROM bins; DELETE FROM lots; UPDATE clock SET day=777;");
+    // Remove every non-log row, including cached receipts. Let foreign keys
+    // settle at commit so the ordering of the projection tables is irrelevant.
+    const tables = db.prepare(
+      "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name <> 'events'"
+    ).all();
+    assert.ok(tables.length > 0);
+    const events = () => db.prepare("SELECT * FROM events ORDER BY seq").all();
+    const log = events();
+    assert.ok(log.length > 0);
+    db.exec("BEGIN; PRAGMA defer_foreign_keys=ON");
+    for (const { name } of tables) {
+      assert.match(name, /^[a-zA-Z_][a-zA-Z0-9_]*$/);
+      db.exec(`DELETE FROM "${name}"`);
+    }
+    db.exec("COMMIT");
+    assert.deepEqual(events(), log);
   });
   assert.deepEqual(await cli({ op: "replay" }), final);
   console.log("Immutable events, atomic rollback, 5/12 winners, 12/12 stable retries and independent replay passed.");
 } finally {
-  rmSync(root, { recursive:true, force:true });
+  rmSync(root, { recursive: true, force: true });
 }
