@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # Tool access and isolation
@@ -16,6 +16,12 @@ A visible tool is a possible action. Each call still passes authorization and li
 | Workspace command | Declared effects and applicable approvals | Operation receipt and resulting files |
 | Browser | Assigned host, isolated profile, allowed navigation and inputs | Viewport, actions, assertions and captured result |
 | Delegate | Task scope, workspace and authorized input | Assignment and the recipient's own receipts |
+
+### Editing a file again
+
+The agent receives the path and revision after a workspace edit. Studio retains the before and after images for changes and recovery. The tool response omits their private handles. To inspect the current file, read its authorized path.
+
+In Sim, a local argument error before dispatch leaves a visible `revision_ref` usable for that same file. A failed edit after dispatch invalidates it. Every write still checks the full digest against the current file.
 
 ### Choosing command inputs
 

@@ -66,6 +66,49 @@ fn a_validation_without_inputs_is_actionable_and_never_selects_the_entire_worksp
 }
 
 #[test]
+fn compact_run_schema_requires_files_for_node_even_when_workspace_commands_are_available() {
+    for installed in [false, true] {
+        let tools = std::collections::BTreeSet::from([
+            "run_validation".into(),
+            "run_shell".into(),
+            "edit_file".into(),
+        ]);
+        let surface = Surface::new(Mode::Single, tools.clone(), tools).with_python(installed);
+        let run = surface
+            .offered()
+            .into_iter()
+            .find(|tool| tool.name == "run")
+            .unwrap();
+        let schema = Value::Object(run.parameters);
+        let check = jsonschema::validator_for(&schema).unwrap();
+        let mut node = json!({"program":"node","argv":["--version"]});
+        assert!(!check.is_valid(&node));
+        node["target"] = json!("workspace");
+        assert!(check.is_valid(&node));
+        node["target"] = json!("validation");
+        assert!(!check.is_valid(&node));
+        node["input_paths"] = json!(["src"]);
+        assert!(check.is_valid(&node));
+    }
+}
+
+#[test]
+fn invalid_edit_feedback_names_the_allowed_fields_without_echoing_the_contents() {
+    let tools = std::collections::BTreeSet::from(["edit_file".into()]);
+    let surface = Surface::new(Mode::Single, tools.clone(), tools);
+    let call = proposal(
+        "edit",
+        json!({"path":"file","expected_digest":format!("sha256:{}", "f".repeat(64)),
+        "edits":[{"old_text":"confidential","new_text":"new","extra":true}]}),
+    );
+    let reason = surface.resolve(&call).err().unwrap().to_string();
+    for name in ["old_text", "new_text", "replace_all"] {
+        assert!(reason.contains(name), "{reason}");
+    }
+    assert!(!reason.contains("confidential"));
+}
+
+#[test]
 fn compressed_run_does_not_accept_a_hidden_script_form() {
     let script = json!({"target":"workspace","command":"echo data"});
     assert!(!allowed(Mode::Single, "run", script));

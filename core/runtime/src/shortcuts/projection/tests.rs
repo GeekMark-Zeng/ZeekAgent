@@ -127,7 +127,8 @@ fn project(cursor: &Cursor, entries: Vec<(ToolCall, Value)>, cache: &mut AdviceC
         let tool = Message::Tool {
             call_id: c.call_id.clone(),
             content: vec![Content::Text(output.to_string())],
-            failed: output["exit_code"].as_i64().is_some_and(|code| code != 0),
+            failed: output.get("error").is_some()
+                || output["exit_code"].as_i64().is_some_and(|code| code != 0),
         };
         view.add(
             vec![
@@ -243,6 +244,55 @@ fn a_short_revision_cannot_address_a_different_path() {
         json!({"path":"other.py","expected_digest":token,"content":"replacement"}),
     );
     let current = selected(&input, fresh(), &request);
+    assert!(
+        current
+            .resolve_tool(&caller().tools(&current), &request)
+            .is_err()
+    );
+}
+
+#[test]
+fn a_rejected_argument_does_not_expire_the_visible_revision_before_dispatch() {
+    let mut cache = analyzed();
+    let source = receipt("example.mjs", "before");
+    let input = project(&fresh(), vec![source.clone()], &mut cache);
+    let request = call(
+        "edit",
+        json!({"path":"example.mjs","expected_digest":result(&input,0)["revision_ref"],
+            "edits":[{"old_text":"before","new_text":"after"}]}),
+    );
+    let mut invalid = request.clone();
+    invalid.arguments["edits"][0]["unexpected"] = json!(true);
+    let refusal = json!({"error":"Schema mismatch","failure_kind":"invalid_arguments"});
+    let next = project(&fresh(), vec![source, (invalid, refusal)], &mut cache);
+    let current = selected(&next, fresh(), &request);
+    let resolved = current
+        .resolve_tool(&caller().tools(&current), &request)
+        .unwrap();
+    assert_eq!(
+        resolved.arguments["expected_digest"],
+        bytes_digest(b"before")
+    );
+}
+
+#[test]
+fn a_dispatched_edit_failure_still_invalidates_the_previous_revision() {
+    let mut cache = analyzed();
+    let source = receipt("example.mjs", "before");
+    let input = project(&fresh(), vec![source.clone()], &mut cache);
+    let request = call(
+        "edit",
+        json!({"path":"example.mjs","expected_digest":result(&input,0)["revision_ref"],
+            "edits":[{"old_text":"before","new_text":"after"}]}),
+    );
+    let refusal =
+        json!({"error":"Changed","operation_id":"dispatched","failure_kind":"invalid_arguments"});
+    let next = project(
+        &fresh(),
+        vec![source, (request.clone(), refusal)],
+        &mut cache,
+    );
+    let current = selected(&next, fresh(), &request);
     assert!(
         current
             .resolve_tool(&caller().tools(&current), &request)

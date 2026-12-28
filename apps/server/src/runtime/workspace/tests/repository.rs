@@ -90,6 +90,51 @@ async fn finish(host: &Runs, owner: Arc<Lease>, out: Progress) -> Result<Observa
 }
 
 #[tokio::test]
+async fn overwrite_keeps_private_recovery_images_out_of_the_tool_response() {
+    let project = tempfile::tempdir().unwrap();
+    fs::write(project.path().join("source.txt"), "old").unwrap();
+    fixture::run(
+        Some(project.path()),
+        "workspace_full",
+        async |host, owner, actor| {
+            let before = zeekagent_verification::bytes_digest(b"old");
+            let after = zeekagent_verification::bytes_digest(b"new");
+            let args = json!({"path":"source.txt","content":"new","expected_digest":before});
+            let progress =
+                issue(host, owner.clone(), actor, "overwrite", "write_file", args).await?;
+            let response = finish(host, owner.clone(), progress).await?;
+            let result = response.value;
+            assert!(!response.failed, "{result}");
+            assert_eq!(result["before_digest"], before);
+            assert_eq!(result["digest"], after);
+            let operation = result["operation_id"].as_str().unwrap().to_owned();
+            let invocation = actor.to_owned();
+            host.store
+                .read(move |db| {
+                    let saved = effects::get(db, &operation)?;
+                    assert_eq!(saved["result"], effects::file_result(db, &operation)?);
+                    for key in ["before_artifact_id", "after_artifact_id"] {
+                        let private = saved["result"][key].as_str().unwrap();
+                        assert!(!zeekagent_storage::delegations::artifact_allowed(
+                            db,
+                            &owner,
+                            &invocation,
+                            private
+                        )?);
+                        assert!(
+                            result.get(key).is_none(),
+                            "Published recovery handle: {key}"
+                        );
+                    }
+                    Ok(())
+                })
+                .await
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn source_copy_is_one_atomic_workspace_change_with_no_model_supplied_bytes() {
     let project = tempfile::tempdir().unwrap();
     fixture::run(Some(project.path()),"workspace_full",async |host,owner,actor|{

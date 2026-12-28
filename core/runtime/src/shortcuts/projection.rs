@@ -85,6 +85,18 @@ impl AdviceCache {
                     let Some(call) = next.next().filter(|c| &c.call_id == call_id) else {
                         return Offers::default();
                     };
+                    // An argument rejection ran no tool. Retain the previous offer only
+                    // for that local refusal. A real edit failure can signal a stale file.
+                    if *failed
+                        && matches!(call.name.as_str(), "edit" | "write")
+                        && let [Content::Text(text)] = content.as_slice()
+                        && let Ok(error) = serde_json::from_str::<Value>(text)
+                        && error["failure_kind"] == "invalid_arguments"
+                        && error["error"].is_string()
+                        && error.get("operation_id").is_none()
+                    {
+                        continue;
+                    }
                     match (call.name.as_str(), content.as_mut_slice()) {
                         ("read" | "write" | "edit", [Content::Text(result)]) if !*failed => {
                             visible.file(self, scope, call, result, validation, spare);

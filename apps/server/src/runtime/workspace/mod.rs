@@ -760,6 +760,16 @@ impl Receipt {
         {
             verification::bind_read(db, req, owner, &record)?;
         }
+        // Recovery images are private to the change ledger. The caller can
+        // address the file by path and revision, never by these handles.
+        if matches!(
+            self.name.as_str(),
+            "write_file" | "edit_file" | "delete_file"
+        ) && let Some(receipt) = result.as_object_mut()
+        {
+            receipt.remove("before_artifact_id");
+            receipt.remove("after_artifact_id");
+        }
         Ok(Some(Observation {
             name: self.name,
             value: result,

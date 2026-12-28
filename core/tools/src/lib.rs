@@ -27,6 +27,10 @@ pub enum Invalid {
     )]
     FileRevision,
     #[error(
+        "Invalid edits. Supply a nonempty array of objects with only old_text, new_text and optional boolean replace_all."
+    )]
+    EditFields,
+    #[error(
         "Validation needs explicit input_paths. List only the required files or directories. Use [\".\"] only if the entire allowed tree is intended."
     )]
     MissingValidationInputs,
@@ -529,14 +533,26 @@ impl Surface {
                     _ => json!(["program", "argv"]),
                 };
                 tool.parameters.insert("required".into(), required);
+                // Omitting target means validation. Do not advertise an input-free
+                // validation merely because the same alias also offers commands.
+                if modes.contains(&"validation") && (self.python || modes.len() > 1) {
+                    let mut inputs = vec![json!({"required":["input_paths"]})];
+                    if modes.contains(&"workspace") {
+                        inputs.push(json!({"required":["target"],"properties":{"target":{"const":"workspace"}}}));
+                    }
+                    if self.python {
+                        inputs.push(json!({"required":["cwd"],"properties":{"program":{"enum":["python","python3"]}}}));
+                    }
+                    tool.parameters.insert("anyOf".into(), json!(inputs));
+                }
                 if self.python && self.selected.contains("run_validation") {
                     tool.description.push_str(" Verbose Python unittest can use an explicit relative cwd as its only input tree when input_paths is omitted.");
                 }
                 if self.test_selections() {
-                    let required = tool.parameters["required"].take();
-                    tool.parameters.remove("required");
+                    let required = tool.parameters.remove("required").unwrap();
+                    let inputs = tool.parameters.remove("anyOf").unwrap();
                     tool.parameters.insert("anyOf".into(),json!([
-                        {"required":required,"not":{"required":["test_set"]}},
+                        {"required":required,"anyOf":inputs,"not":{"required":["test_set"]}},
                         {"required":["test_set"],"properties":{"target":{"const":"validation"},"program":{"const":"python"}},
                          "not":{"anyOf":[{"required":["argv"]},{"required":["write_paths"]}]}}
                     ]));
@@ -639,6 +655,15 @@ impl Surface {
                     .any(|e| e.instance_path().as_str() == "/expected_digest")
             {
                 return Err(Invalid::FileRevision);
+            }
+            if name == "edit_file"
+                && (args.get("edits").is_none()
+                    || validator.iter_errors(&args).any(|error| {
+                        let path = error.instance_path();
+                        path.as_str() == "/edits" || path.as_str().starts_with("/edits/")
+                    }))
+            {
+                return Err(Invalid::EditFields);
             }
             return Err(Invalid::Arguments);
         }
