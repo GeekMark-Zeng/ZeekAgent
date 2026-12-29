@@ -1,11 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # Dependencies and distribution
 
 [简体中文](third-party.zh-CN.md) · [Handbook](../README.md)
+
+**Check both dependency selection and distribution.** The lockfiles describe build inputs. The package inventory and bundled notices show what users actually receive. Start with the relevant component below.
 
 | Component | Authoritative files |
 | --- | --- |
@@ -18,8 +20,19 @@ Use the root npm and Cargo lockfiles for [Studio builds](../guides/studio-develo
 
 The Windows [Node lock](../../resources/browser_sdk/node-runtime.json) records the version and SHA-256 digests of the executable and license. Workspace tools prefer the registered system Node. If it is absent, the assembled service grants the isolated process access only to the verified `browser_sdk/node.exe`. The SDK directory stays private. Other project tools, including npm, require a trusted installation.
 
-### Update and release checks
+## Update and release checks
 
 1. Upgrade one dependency family at a time. Inspect the lockfile changes and rebuild the affected artifacts. Test startup and shutdown, browser isolation, model adapters, old data and recovery.
 2. Inspect the assembled `core-runtime` directory. Check the release executables, the pinned `wxc-exec.exe` isolation broker, `browser_sdk/` and the installation receipt. Keep `RUST-NOTICES.txt`, `MXC-LICENSE.md` and third-party notices shipped with the desktop and browser dependencies.
 3. Check the precise files, notices and signing status of the package you intend to distribute. Keep the bound programs unchanged during a profile switch.
+
+## Match checks to the change
+
+| Change | Minimum observations |
+| --- | --- |
+| Client or desktop runtime | [Startup and reconnect](studio-ipc.md), build, package checks and interaction under an isolated profile |
+| Model protocol or capability data | Tool arguments, streaming, explicit unsupported values and editing of existing settings |
+| Native dependencies or browser SDK | [Isolation](../architecture/tools.md), command receipts, browser pairing, older profiles and recovery |
+| Installer or runtime inventory | [Clean environment and release checks](../guides/studio-development.md#before-distributing-a-build). Record integrity and publisher signing separately |
+
+[Test selection](../verification/README.md) · [Offline capability data](../../resources/providers/model-profiles/README.md)

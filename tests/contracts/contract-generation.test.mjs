@@ -116,6 +116,99 @@ test("both reference languages link to their counterpart and contain the same co
   assert.notEqual(run("--check").status, 0);
 });
 
+test("each operation links to its request and all successful response schemas in the reader's language", async (t) => {
+  const { run, docs } = await fixture(t);
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
+  const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
+  const spec = JSON.parse(await readFile(source, "utf8"));
+  spec.components.schemas = { Draft: {}, Session: {}, Queued: {} };
+  spec.paths["/api/v1/sessions"] = {
+    post: {
+      tags: ["Sessions"],
+      operationId: "openSession",
+      requestBody: { content: { "application/json": { schema: ref("Draft") } } },
+      responses: {
+        202: { content: { "application/json": {
+          schema: { anyOf: [ref("Session"), ref("Queued"), { type: "null" }] },
+        } } },
+        204: {},
+        403: { content: { "application/json": { schema: ref("Draft") } } },
+      },
+    },
+  };
+  await writeFile(source, JSON.stringify(spec));
+  const generated = run();
+  assert.equal(generated.status, 0, generated.stderr);
+  for (const suffix of [".md", ".zh-CN.md"]) {
+    const catalog = await readFile(join(docs, "operations" + suffix), "utf8");
+    const row = catalog.split("\n").find((line) => line.includes('id="opensession"'));
+    assert.ok(row);
+    for (const name of ["Draft", "Session", "Queued"]) {
+      const link = `[${name}](api-models${suffix}#${name.toLowerCase()})`;
+      assert.ok(row.includes(link), link);
+    }
+    assert.match(row, /202.*`null`.*204/);
+    assert.doesNotMatch(row, /403/);
+  }
+});
+
+test("the schema reference has a sorted letter index with reachable groups", async (t) => {
+  const { run, docs } = await fixture(t);
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
+  const spec = JSON.parse(await readFile(source, "utf8"));
+  spec.components.schemas = { Task: {}, Answer: {}, Action: {} };
+  await writeFile(source, JSON.stringify(spec));
+  const generated = run();
+  assert.equal(generated.status, 0, generated.stderr);
+  for (const suffix of [".md", ".zh-CN.md"]) {
+    const catalog = await readFile(join(docs, "api-models" + suffix), "utf8");
+    assert.match(catalog, /\[A\]\(#group-a\).*\[T\]\(#group-t\)/);
+    assert.match(catalog, /id="group-a"[\s\S]+## Action\b[\s\S]+## Answer\b[\s\S]+id="group-t"/);
+  }
+});
+
+test("field lookup links direct and array references without erasing their cardinality", async (t) => {
+  const { run, docs } = await fixture(t);
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
+  const spec = JSON.parse(await readFile(source, "utf8"));
+  const child = { $ref: "#/components/schemas/Child" };
+  spec.components.schemas = {
+    Parent: { type: "object", properties: {
+      current: child, children: { type: "array", items: child }, selected: { anyOf: [child, { type: "null" }] },
+      byId: { type: "object", additionalProperties: child },
+    } },
+    Child: { type: "string" },
+  };
+  await writeFile(source, JSON.stringify(spec));
+  const generated = run();
+  assert.equal(generated.status, 0, generated.stderr);
+  const fields = await readFile(join(docs, "api-models.md"), "utf8");
+  assert.match(fields, /\| current \| no \| \[Child\]\(#child\) \|/);
+  assert.match(fields, /\| children \| no \| \[Child\]\(#child\) array \|/);
+  assert.match(fields, /\| selected \| no \| \[Child\]\(#child\) or `null` \|/);
+  assert.match(fields, /\| byId \| no \| Map to \[Child\]\(#child\) \|/);
+});
+
+test("the reference keeps integer fields distinct from numbers and separates prose from constraints", async (t) => {
+  const { run, docs } = await fixture(t);
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
+  const spec = JSON.parse(await readFile(source, "utf8"));
+  spec.components.schemas.Counts = { type: "object", properties: {
+    count: { type: "integer", description: "State | outcome", minimum: 1 },
+    optional: { type: ["integer", "null"] },
+    ratio: { type: "number" },
+  } };
+  await writeFile(source, JSON.stringify(spec));
+  const generated = run();
+  assert.equal(generated.status, 0, generated.stderr);
+  for (const suffix of [".md", ".zh-CN.md"]) {
+    const fields = await readFile(join(docs, "api-models" + suffix), "utf8");
+    assert.match(fields, /\| count \| .* \| \x60integer\x60 \| .+<br>minimum.*1/);
+    assert.match(fields, /\| optional \| .* \| \x60integer\x60 .*\x60null\x60 \|/);
+    assert.match(fields, /\| ratio \| .* \| \x60number\x60 \|/);
+  }
+});
+
 test("contract generation still detects changes in the authoritative API contract", async (t) => {
   const { run, docs } = await fixture(t);
   const source = join(docs, "../../../contracts/api/openapi/openapi.json");

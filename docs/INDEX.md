@@ -58,7 +58,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Register a tool safely](implementation/core-service/tool-contracts.md) | current | 2026-12-27 | fe4a473802e7 |
+| [Register a tool safely](implementation/core-service/tool-contracts.md) | current | 2026-12-29 | f8156b747f57 |
 
 ## overview
 
@@ -70,23 +70,23 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-22 | 418e35becb3f |
-| [Dependencies and distribution](reference/third-party.md) | current | 2026-12-27 | 9015a2ceddaa |
+| [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-29 | 633ae45cd507 |
+| [Dependencies and distribution](reference/third-party.md) | current | 2026-12-29 | e2db8464692c |
 
 ## reference/api
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Subscribe to events](reference/api/api-events.md) | current | 2026-12-19 | 25f036c65e39 |
-| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-19 | a265b9d3392d |
-| [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-22 | 9968bcebcf06 |
-| [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-19 | 7558e0971936 |
+| [Subscribe to events](reference/api/api-events.md) | current | 2026-12-29 | fb40680be1db |
+| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-29 | bb03a504e5c0 |
+| [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-29 | e676adb8764e |
+| [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-29 | 0573c741941a |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Maintain OpenAPI](reference/api/openapi/README.md) | current | 2026-12-27 | 3da1ccd02035 |
+| [Maintain OpenAPI](reference/api/openapi/README.md) | current | 2026-12-29 | c1087be3a0eb |
 
 ## roadmap
 

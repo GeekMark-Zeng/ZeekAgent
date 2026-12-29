@@ -58,7 +58,7 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [安全地注册工具](implementation/core-service/tool-contracts.zh-CN.md) | 现行 | 2026-12-27 | 972da8789155 |
+| [安全地注册工具](implementation/core-service/tool-contracts.zh-CN.md) | 现行 | 2026-12-29 | f8c6877fcc85 |
 
 ## overview
 
@@ -70,23 +70,23 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [桌面桥接](reference/studio-ipc.zh-CN.md) | 现行 | 2026-12-22 | 03046925a6f6 |
-| [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-27 | 52cea13bb423 |
+| [桌面桥接](reference/studio-ipc.zh-CN.md) | 现行 | 2026-12-29 | cee2dc2efce4 |
+| [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-29 | 5a5b404cfca6 |
 
 ## reference/api
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-19 | a1594dad0df5 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | b4e8c5201f92 |
-| [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-22 | 5fa10f5dc98f |
-| [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 94886f8225d1 |
+| [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-29 | aef053802666 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-29 | bd3bef5f4875 |
+| [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-29 | f7eeffcf28a2 |
+| [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-29 | e148cee17e1b |
 
 ## reference/api/openapi
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-27 | d66ac46339ff |
+| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-29 | b03501a7473b |
 
 ## roadmap
 
