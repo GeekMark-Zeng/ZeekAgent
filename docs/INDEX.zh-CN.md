@@ -100,12 +100,13 @@ reviewed: 2026-12-30
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
+| [同一道库存题，标准、Goal 和极简各自做到了什么](verification/harness-runtime.zh-CN.md) | 现行 | 2026-12-30 | f15ee74b2110 |
 | [怎样比较两次开发任务](verification/metrics.zh-CN.md) | 现行 | 2026-12-29 | 849fc40ac236 |
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-29 | e3953b5a3c01 |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-30 | ad1919ecfb0d |
 | [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-29 | 7ec89291a64c |
 | [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-29 | 25a27fe88f37 |
-| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-29 | 49b35b113632 |
+| [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-30 | ea4da51463dc |
 | [多仓库存复验 · Astra 两种模式与 Sol 派工](verification/stock-astra.zh-CN.md) | 现行 | 2026-12-29 | 175a5a46c82b |
-| [多仓库存复验 · Goal 验收与 Sol 派工](verification/stock-closure.zh-CN.md) | 现行 | 2026-12-29 | 6b7bce6b66c6 |
+| [多仓库存复验 · Goal 验收与 Sol 派工](verification/stock-closure.zh-CN.md) | 现行 | 2026-12-30 | 510bc260158c |
 | [多仓批次库存系统实测](verification/stock.zh-CN.md) | 现行 | 2026-12-29 | 3e4a22a28b1b |
 | [复现 Windows 负载与桌面延迟](verification/workloads.zh-CN.md) | 现行 | 2026-12-29 | 92ada1220b59 |

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Choose a verification path
@@ -101,6 +101,7 @@ These Windows checks use a local model simulator, an isolated data directory and
 
 | Question | Evidence and scope |
 | --- | --- |
+| Where did context savings and review gaps show up? | [Astra in Standard, Goal and Sim](harness-runtime.md) compares request size, results and independent checks |
 | Are the API, checkpoints and existing data compatible? | [Compatibility matrix](rust-port.md) separates contracts, isolated service tests and historical previews |
 | How did saturation, restarts and two windows perform? | [Windows stability](stability.md) includes short runs, 400 work orders and missed interaction targets |
 | Why can correct behavior still lead to a block? | [Five meeting-room rounds](results.md) compare project tests, 30 external checks and formal outcomes |

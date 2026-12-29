@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 如何选择验证范围
@@ -101,6 +101,7 @@ node --experimental-sqlite --test --test-concurrency=1 @cases
 
 | 关心的问题 | 证据与范围 |
 | --- | --- |
+| 上下文省了多少，复核还会漏掉什么？ | [Astra 标准、Goal、极简同题对照](harness-runtime.zh-CN.md)比较请求体积、实模结果和独立检查 |
 | 接口、检查点与历史数据兼容吗？ | [兼容性矩阵](rust-port.zh-CN.md)区分契约、隔离服务实测与真实记录预览 |
 | 满载、重启和双窗口表现如何？ | [Windows 稳定性](stability.zh-CN.md)保留短测、400 张工单和超出目标的交互延迟 |
 | 为什么行为正确仍可能受阻？ | [会议室五轮对照](results.zh-CN.md)展示自测、外部 30 项检查与正式结论的差异 |

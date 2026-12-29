@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 多仓库存复验 · Goal 验收与 Sol 派工
 
 [English](stock-closure.md) · [验证手册](README.zh-CN.md) · [指标口径](metrics.zh-CN.md)
 
-[首轮 · 三种路径](stock.zh-CN.md) → [第二轮 · 同模型对照](stock-astra.zh-CN.md) → **第三轮 · 验收与派工**
+[首轮 · 三种路径](stock.zh-CN.md) → [第二轮 · 同模型对照](stock-astra.zh-CN.md) → **第三轮 · 验收与派工** → [第四轮 · 三组直接会话](harness-runtime.zh-CN.md)
 
 **Astra Goal 自动完成了 28/28。Sol 正确派出一张工单并交齐四个文件，原会话停在 27/28。** 两个模型都在首轮复核后自主修复了真实的数值精度缺陷。Sol 最后一项缺的是跨进程证据。服务修复后，在隔离环境用原交付和原提案通过了 28/28，原会话保留当时的结论。
 

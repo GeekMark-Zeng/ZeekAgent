@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Windows stability checks
@@ -9,13 +9,35 @@ reviewed: 2026-12-29
 
 Read the [reproduction guide](workloads.md) before comparing a build. Use the same hardware, workload, concurrency, timeouts and model simulator. These checks do not spend a provider quota.
 
-[Saturation](#native-windows-package-27-december) · [Earlier pairs](#earlier-paired-runs) · [Restart and memory](#durability-and-memory) · [Desktop](#desktop-responsiveness) · [Six runs](#28-december--six-runs-on-the-final-archive)
+[Runtime comparison](#harness-comparison-on-29-december) · [Saturation](#native-windows-package-27-december) · [Earlier pairs](#earlier-paired-runs) · [Restart and memory](#durability-and-memory) · [Desktop](#desktop-responsiveness) · [Six runs](#28-december--six-runs-on-the-final-archive)
 
 | Question | Observed on this Windows host |
 | --- | --- |
+| How did the [runtime changes](harness-runtime.md) affect load? | Both valid pairs finished 28/28. Elapsed time fell by 22.0% and 20.3%. A third complete pair is missing |
 | Does a saturated run finish? | All three runs on 27 December finished 28/28 work orders. Median duration was 5.45 s |
 | Does a restart prevent repeated execution? | 400/400 orders completed. Resubmitting the last request added no model calls. Short runs cannot exclude day-long memory growth |
 | Did both windows meet their targets? | On 28 December the medians of six P95 measurements were **61.75 ms** to expand and **61.8 ms** to show details. Expansion exceeded 60 ms. Detail was within 100 ms |
+
+## Harness comparison on 29 December
+
+These two alternating pairs are **preliminary**. The [workload guide](workloads.md) requires at least three complete pairs for a version comparison. Each usable run reached 24 active work orders and 10 simultaneous model requests, verified 28/28 results and both browser receipts, and made 142 loopback model calls. HTTP, job and driver timeouts remained 8, 120 and 200 seconds. The baseline was `71dd316` (runtime `157270a73538`). The candidate used the `1def0c7` runtime (`25073c92eb48`) before the subsequent restart-evidence fix.
+
+| Run | Elapsed | Claim P95 | Writer queue P95 | Service peak | Group peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline A | 5.46 s | 58.43 ms | 118.93 ms | 116.55 MiB | 1,710.91 MiB |
+| Candidate A | 4.26 s | 44.08 ms | 104.98 ms | 112.67 MiB | 1,670.19 MiB |
+| Baseline B | 5.17 s | 50.04 ms | 107.05 ms | 119.11 MiB | 1,705.55 MiB |
+| Candidate B | 4.12 s | 39.93 ms | 89.50 ms | 116.82 MiB | 1,676.08 MiB |
+
+Elapsed time fell by 22.0% and 20.3%. Each run recorded 1,031 transactions. Aggregate business transaction durations fell from 4.84 to 3.74 s and from 4.42 to 3.61 s. That sum covers overlapping operations and cannot be subtracted from elapsed time. These observations do not isolate one change or rule out a long-run leak.
+
+The first baseline attempt and a diagnostic reproduction stopped during Chromium preparation. An isolated source copy lacked the developer-only SDK installation. Restoring its pinned dependencies allowed the unchanged baseline to run. The [browser worker](../../tests/client/helpers/browser-host-entry.ts) now resolves the packaged SDK. A separate screenshot check passed without that local installation. One unmatched candidate run completed in 4.32 s. It is excluded from the pairs.
+
+### Windows interaction after the runtime changes
+
+Both the first candidate and the subsequent service fix reached a two-frame expansion P95 of **62.3 ms**, above the 60 ms target. Detail P95 was 62.4 ms against 100 ms. Each run verified 24/24 clicks and 20/20 work orders with 481 messages and an 80,000-row diff. With the service fix, shell and detail DOM commits took 9.0 and 10.9 ms at P95. Service wait was 3.41 ms. The 32 Hz display had a median idle frame of 31.3 ms. The [driver](../../tests/client/helpers/hyperagent-mixed-views.cjs) still waits for the following frame to confirm visibility. These are separate clocks. The desktop archive for both measurements was `ca565bd8aa27`, before the workspace Goal picker changed.
+
+The later `cbcd095` archive (`b43fda5ef92c`) kept the timing rule. Expansion P95 was **62.2 ms**, detail P95 63.0 ms. All 24 clicks and 20 work orders matched. At P95 the shell was committed in 8.4 ms and detail in 10.2 ms. Service wait was 2.83 ms. At idle, frames were 31.1 ms apart at the median. A separate restart smoke verified 20/20 work orders in two rounds with 83 local calls, including one injected rate limit. Neither short test adds a 24-slot pair. The later checkpoint wording change was verified in the foreground.
 
 ## Saturated execution
 

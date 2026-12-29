@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Inventory retest with Astra Goal and Sol dispatch
 
 [简体中文](stock-closure.zh-CN.md) · [Verification guide](README.md) · [Metrics](metrics.md)
 
-[First · three paths](stock.md) → [Second · one model in two modes](stock-astra.md) → **Third · review and dispatch**
+[First · three paths](stock.md) → [Second · one model in two modes](stock-astra.md) → **Third · review and dispatch** → [Fourth · three direct sessions](harness-runtime.md)
 
 **Astra Goal completed 28/28 autonomously. Sol dispatched one work item and delivered all four files. Its live session stopped at 27/28.** Both models fixed a real precision defect after the first review. Sol lacked evidence for one cross-process check. Following the service fixes, an isolated replay of the original files and proposal passed 28/28. The historical verdict stands.
 
