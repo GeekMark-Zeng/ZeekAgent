@@ -2,11 +2,11 @@
 
 [简体中文](README.zh-CN.md) · [First task](docs/guides/studio-client.md) · [Handbook](docs/README.md) · [Architecture](docs/architecture/system.md) · [API](docs/reference/api/api-reference.md)
 
-**A desktop coding assistant for work that spans repositories.**
+**ZeekAgent is a desktop coding assistant for local projects.** Ask it to trace code, fix a defect or run tests. Inspect the resulting changes and execution records alongside the answer.
 
-Ask a question in one project or give HyperAgent a release check that spans several. Each workspace keeps its own conversation, permissions and changes. Follow the short updates in chat, then open the exact workspace to inspect the diff or test result.
+Work directly with a workspace agent in one repository. For a release spanning a frontend, an API and documentation, ask HyperAgent to assign work by project. Follow progress and blockers in the main conversation, then open a linked workspace to see its instructions, tests and changes.
 
-**Start at the repository root.** Use `npm run setup` on a fresh checkout, then `npm start`. If you have a pre-migration profile, follow the isolation step below first.
+[Start Studio](#start-on-windows-x64) · [Compare modes](docs/architecture/execution.md) · [Context management](docs/architecture/context.md) · [Recorded results](docs/verification/README.md#read-the-results)
 
 ![Studio showing a cache strategy comparison and the workspace file tree](docs/assets/workbench.png)
 
@@ -14,45 +14,46 @@ Ask a question in one project or give HyperAgent a release check that spans seve
 
 ## Start on Windows x64
 
-Build from the repository root with Node.js 22.12+, npm, Rust for the MSVC x64 host, C++ Build Tools and a Windows SDK. Setup installs the locked client dependencies. The first service build also fetches the locked Rust crates.
+Use PowerShell at the repository root. Prepare Node.js 22.12+, npm, Rust for MSVC x64, C++ Build Tools and a Windows SDK. Initial setup and build download locked dependencies.
 
-**Already using Studio?** Studio ships the Rust service and keeps migration offline. In a separate PowerShell window, set the following variable **before** starting Studio to try it in an empty profile. Close that shell to discard the override. Keep your usual profile and its matching runtime together until [offline migration and recovery checks](docs/guides/studio-development.md) are complete.
+**Have a profile awaiting migration?** Set this variable in a separate terminal first to try Studio with an empty profile. Closing the shell drops the override and leaves the test directory in place. Keep the original profile and matching runtime through [offline review](docs/guides/profile-migration.md) and [cutover checks](docs/guides/profile-cutover.md). New users can skip this step.
 
 ~~~powershell
 $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
 ~~~
 
-Studio manages the built-in service. Skip setup once client dependencies are installed.
+Install dependencies on a fresh checkout and start the desktop app. For subsequent launches run `npm start`, an alias for `npm run desktop:dev`. Studio starts the bundled Rust service.
 
 ~~~powershell
 npm run setup
 npm run desktop:dev
 ~~~
 
-1. In **Settings → Providers & Models**, save a connection, test a model and select it for your session.
-2. Open a project folder. Choose read-only access for a first review.
-3. Ask *“Find the code that writes the cache. Show me one change that could leave a stale value, with file and line references.”*
+1. Save a connection under [Providers & Models](docs/guides/providers-and-models.md) and select a tool-capable session model.
+2. Open a familiar project, create a session and select **Workspace read-only**. Remote models may receive your question, file excerpts and tool results. Check the provider and the scope first.
+3. Try the following question with a feature from your project. Expand the execution trace to check which files the agent actually read.
 
-Workspace data lives on this machine. A remote model can receive your prompt and project context. Check the provider and scope before working with private code.
+> Find the import entry point and explain what happens on a duplicate submission. Cite files and line numbers. Keep the project unchanged.
 
 ## From a question to a change
 
-| When you want to… | Use |
-| --- | --- |
-| Fix a bug in one repository | A [workspace session](docs/guides/studio-client.md) with tools, terminal results and a browser |
-| Check that the API and the UI agree | [HyperAgent](docs/guides/hyperagent.md) to delegate, track blockers and return to each source |
-| Compare revisions | [Changes and checkpoints](docs/guides/review.md) to inspect one step or a whole task |
-| Let one agent build and check the result | [Sim mode](docs/architecture/execution.md) for autonomous testing, repair and delivery |
-| Ask for stronger evidence | [Goal verification](docs/architecture/verification.md) and its independent checks |
-| Reuse a procedure | [Workflows, agents and skills](docs/guides/automation.md) |
+To fix duplicate imports next, confirm the allowed files, choose an appropriate workspace permission and select how the task should run.
+
+| Path | Good fit | How it finishes |
+| --- | --- | --- |
+| [Standard](docs/architecture/standard.md) | Routine development with scoped delegation when useful | Review follows changes, risks and explicit requirements |
+| [Standard + Goal](docs/architecture/verification.md) | Confirm duplicate rejection, preservation and retry after restart | An independent reviewer checks each requirement against actual evidence |
+| [Sim](docs/architecture/minimal.md) | One agent investigating, implementing and testing | The agent decides when to repair and deliver. Execution receipts remain available |
+
+Open [changes](docs/guides/review.md) from the corresponding answer and inspect the whole task or one checkpoint. See the [same-model comparison](docs/verification/stock-astra.md) for an example of scoring delivered behavior separately from formal review.
 
 ![Reviewing changes to keyboard shortcuts and saved data side by side](docs/assets/diff.png)
 
 ## How it works
 
-The Electron host owns the connection to a Rust service. Each task has a durable execution record. Tools check permissions and isolated inputs before acting. A checkpoint can resume eligible work or preview a separate replay. HyperAgent links a coordination request to the workspace sessions that carry it out.
-
-[Explore the architecture](docs/architecture/core-service-rust.md) · [Compare the task modes](docs/verification/results.md) · [Inspect recovery behavior](docs/guides/review.md)
+- **What reaches the model?** [Prompts and tools](docs/architecture/model-input.md), [selected message groups](docs/architecture/context.md) and [long-term memory](docs/architecture/memory.md) shape the next request. Studio retains the conversation for review.
+- **Who executes an action?** The Electron host connects to the [Rust service](docs/architecture/core-service-rust.md). The model proposes an action. The service checks [permissions and input revisions](docs/architecture/tools.md) and records the outcome. After interruption, check the [recovery point](docs/guides/recovery.md).
+- **How do projects work together?** [HyperAgent](docs/guides/hyperagent.md) links an objective to workspace orders. Each workspace retains its permissions, sessions and changes. [Workflows and skills](docs/guides/automation.md) let you reuse procedures.
 
 ## Develop from the root
 

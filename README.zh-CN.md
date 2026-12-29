@@ -2,11 +2,11 @@
 
 [English](README.md) · [第一次使用](docs/guides/studio-client.zh-CN.md) · [使用手册](docs/README.zh-CN.md) · [系统架构](docs/architecture/system.zh-CN.md) · [API](docs/reference/api/api-reference.zh-CN.md)
 
-**在一个桌面工作台里，让 AI 协助你读代码、改项目、核对交付。**
+**ZeekAgent 是一款面向本地项目的桌面编程助手。** 你可以让它读懂一段代码、修复缺陷、运行测试，再从同一条答复查看文件改动和执行依据。
 
-只改一个项目时，直接和工作区 Agent 对话。一次发布涉及前端、接口和文档时，把目标交给 HyperAgent。各工作区独立执行，权限和改动各自保留。你可以在主对话里看进展，也可以沿消息链接进入具体工作区，检查代码和测试结果。
+一个仓库里的工作可以直接交给工作区 Agent。一次发布同时涉及前端、接口和文档时，可以交给 HyperAgent 按项目派工。主会话汇报进展和阻塞，打开对应工作区就能查看原指令、测试和变更。
 
-**从仓库根目录启动。** 首次使用先运行 `npm run setup`，以后使用 `npm start`。已有旧版数据时，请先按下方步骤隔离试用。
+[启动应用](#在-windows-x64-上启动) · [模式对照](docs/architecture/execution.zh-CN.md) · [上下文管理](docs/architecture/context.zh-CN.md) · [实测结果](docs/verification/README.zh-CN.md#查阅历次结果)
 
 ![工作区中对比缓存方案，右侧查看项目文件](docs/assets/workbench.png)
 
@@ -14,45 +14,46 @@
 
 ## 在 Windows x64 上启动
 
-在仓库根目录构建。请先准备 Node.js 22.12+、npm、MSVC x64 版 Rust、C++ 生成工具和 Windows SDK。初始化会安装锁定版本的客户端依赖，首次构建服务时还会下载锁定版本的 Rust 依赖。
+在仓库根目录使用 PowerShell。准备 Node.js 22.12+、npm、Rust 的 MSVC x64 工具链、C++ 生成工具和 Windows SDK。首次安装和构建会下载锁定的依赖。
 
-**已有旧版数据时**，请另开 PowerShell，在启动 Studio **之前**设置以下变量，使用独立目录启动随包的 Rust 服务。关闭该终端后变量即失效。完成[离线迁移与恢复核对](docs/guides/studio-development.zh-CN.md)前，请同时保留日常数据和与其匹配的原运行时。
+**已有待迁移的资料？** 先在单独的终端设置以下变量，以空白资料试用 Studio。关闭终端后变量失效，测试目录仍保留。完成[离线核对](docs/guides/profile-migration.zh-CN.md)和[切换检查](docs/guides/profile-cutover.zh-CN.md)前，请保留原资料及配套程序。首次使用可跳过此步。
 
 ~~~powershell
 $env:STUDIO_PROFILE_DIR = Join-Path $PWD ('.dev\studio-client\tmp\check-' + [guid]::NewGuid())
 ~~~
 
-桌面端会启动内置服务。已安装客户端依赖时可跳过初始化。
+首次检出先安装依赖，再启动桌面端。以后在根目录执行 `npm start` 即可，它等同于 `npm run desktop:dev`。Studio 会启动内置 Rust 服务。
 
 ~~~powershell
 npm run setup
 npm run desktop:dev
 ~~~
 
-1. 进入 **设置 → 服务商与模型**，保存连接、测试模型，并为会话选好模型。
-2. 打开项目目录，第一次审查可以先选工作区只读。
-3. 试着问一句「找到写入缓存的位置，举一个可能读到旧数据的场景，标出文件和行号。」
+1. 在[服务商与模型](docs/guides/providers-and-models.zh-CN.md)中保存连接，为会话选择支持工具调用的模型。
+2. 打开熟悉的项目目录，新建会话并选择「工作区只读」。远程模型可能接收问题、文件片段和工具结果，先核对连接与允许读取的范围。
+3. 试试下面的问题。把“导入”换成项目里已有的功能，再展开「执行过程」核对它实际读了哪些文件。
 
-工作区记录保存在本机。使用远程模型时，提示词和必要的项目上下文可能发送给服务商。处理私有代码前，请核对连接和读取范围。
+> 找到导入功能的入口，说明重复提交会发生什么。标出文件和行号，不要改动项目。
 
 ## 从问题到交付
 
-| 想做什么 | 从哪里开始 |
-| --- | --- |
-| 在一个仓库里修复问题 | 打开[工作区会话](docs/guides/studio-client.zh-CN.md)，查看工具执行结果，使用内置浏览器 |
-| 核对前端和接口是否一致 | 让 [HyperAgent](docs/guides/hyperagent.zh-CN.md) 分工，遇到阻塞时回到来源会话 |
-| 看清一次修改影响了哪些文件 | 在[变更和检查点](docs/guides/review.zh-CN.md)之间切换，比较单个步骤或整项任务 |
-| 让一个智能体自主完成任务 | [极简模式](docs/architecture/execution.zh-CN.md)由同一个智能体开发、测试、修复并答复 |
-| 对交付结果进行独立复核 | 使用 [Goal 验收](docs/architecture/verification.zh-CN.md)，检查每项要求的证据 |
-| 复用固定的研发步骤 | 配置[工作流、智能体和技能](docs/guides/automation.zh-CN.md) |
+如果接下来要修复重复导入，先确认允许改动哪些文件，切换到合适的工作区权限，再选择任务的执行方式。
+
+| 执行方式 | 适合怎样的任务 | 怎样收尾 |
+| --- | --- | --- |
+| [标准](docs/architecture/standard.zh-CN.md) | 日常开发，必要时按范围分工 | 结合改动、风险与明确要求核验 |
+| [标准 + Goal](docs/architecture/verification.zh-CN.md) | 希望逐项确认拒绝重复、保护原数据、重启后结果一致 | 独立复核者对照真实执行证据判断 |
+| [极简](docs/architecture/minimal.zh-CN.md) | 让一个 Agent 连续调查、修改并测试 | Agent 自主决定补修与交付，保留执行回执 |
+
+每轮任务的改动都能从对应的答复进入[变更页](docs/guides/review.zh-CN.md)，按完整任务或检查点查看。正式验收与交付物行为分开记录，见[同一模型下的两种模式实测](docs/verification/stock-astra.zh-CN.md)。
 
 ![左右对照快捷键与存档处理的代码变更](docs/assets/diff.png)
 
 ## 一条消息怎样执行
 
-Electron 宿主连接本机的 Rust 服务。每项任务都保留执行记录，工具运行前核对权限和隔离输入。可以从检查点继续符合条件的任务，也可以先预览再重放。跨工作区时，HyperAgent 把用户的委托与各工作区会话关联起来。
-
-[查看详细架构](docs/architecture/core-service-rust.zh-CN.md) · [对比任务模式](docs/verification/results.zh-CN.md) · [了解恢复行为](docs/guides/review.zh-CN.md)
+- **模型看见什么**　[提示与工具定义](docs/architecture/model-input.zh-CN.md)、[当前消息组](docs/architecture/context.zh-CN.md)和[长期记忆](docs/architecture/memory.zh-CN.md)共同影响下一次请求。完整对话仍可在 Studio 回看。
+- **操作怎样生效**　Electron 宿主连接 [Rust 核心服务](docs/architecture/core-service-rust.zh-CN.md)。模型提出操作，服务复查[权限与输入版本](docs/architecture/tools.zh-CN.md)，保存结果。断线后先核对[恢复位置](docs/guides/recovery.zh-CN.md)。
+- **多个项目怎样协作**　[HyperAgent](docs/guides/hyperagent.zh-CN.md) 关联目标和工作区工单。每个工作区保留各自的权限、会话和改动。[工作流和技能](docs/guides/automation.zh-CN.md)可复用固定步骤。
 
 ## 在根目录开发
 

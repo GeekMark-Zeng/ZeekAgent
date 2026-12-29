@@ -15,8 +15,8 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-27 | 81e181a0739d |
-| [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-27 | 2601124a0d7d |
+| [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-29 | 2de36655e26e |
+| [怎样维护双语手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-29 | 3b01a137e60a |
 
 ## architecture
 
@@ -65,7 +65,7 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-27 | c7614896ceef |
+| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-29 | 2d480b26e41c |
 
 ## reference
 

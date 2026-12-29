@@ -15,8 +15,8 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent handbook](README.md) | current | 2026-12-27 | 8f5ab5fc5234 |
-| [Maintain the handbook](STRUCTURE.md) | current | 2026-12-27 | e1ddc3a79aab |
+| [ZeekAgent handbook](README.md) | current | 2026-12-29 | c31d8e2e98d2 |
+| [Maintain the bilingual handbook](STRUCTURE.md) | current | 2026-12-29 | 715b7977b3c9 |
 
 ## architecture
 
@@ -65,7 +65,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Repository map](overview/project-structure.md) | current | 2026-12-27 | 33256b919850 |
+| [Repository map](overview/project-structure.md) | current | 2026-12-29 | ca8befa0f8a2 |
 
 ## reference
 
