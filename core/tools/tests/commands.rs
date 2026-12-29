@@ -89,6 +89,28 @@ fn an_explicit_empty_snapshot_is_supported_without_inheriting_file_or_host_acces
 }
 
 #[test]
+fn a_named_test_can_use_its_directory_but_never_an_empty_input_list() {
+    for workspace in [false, true] {
+        let mut names =
+            std::collections::BTreeSet::from(["run_validation".into(), "write_file".into()]);
+        if workspace {
+            names.insert("run_shell".into());
+        }
+        let surface = Surface::new(Mode::Single, names.clone(), names).with_python(true);
+        let run = surface
+            .offered()
+            .into_iter()
+            .find(|t| t.name == "run")
+            .unwrap();
+        let validator = jsonschema::validator_for(&Value::Object(run.parameters)).unwrap();
+        let key = "quick:0123456789abcdef";
+        assert!(validator.is_valid(&json!({"test_set":key})));
+        assert!(validator.is_valid(&json!({"test_set":key,"input_paths":["src"]})));
+        assert!(!validator.is_valid(&json!({"test_set":key,"input_paths":[]})));
+    }
+}
+
+#[test]
 fn compact_command_contract_keeps_workspace_only_fields_out_of_validation() {
     let surface = local(Mode::Single, false);
     let run = surface

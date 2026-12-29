@@ -2,22 +2,23 @@ use super::Entry;
 use serde_json::json;
 
 pub(super) const VALIDATION: &str = concat!(
-    "Use a registered program and argv for offline validation. List read-only inputs in input_paths. ",
-    "Use [] for runtime probes with no project files. ",
-    "Write only to its system temp directory (ZEEK_VALIDATION_SCRATCH)."
+    "Offline validation. List read-only input_paths ([] for fileless probes). ",
+    "Write only to ZEEK_VALIDATION_SCRATCH."
 );
 
 pub(super) fn writer(copy: bool) -> Entry {
     let path = json!({"type":"string","minLength":1,"maxLength":4096});
     let digest = json!({"type":"string","pattern":"^sha256:[a-f0-9]{64}$"});
-    let mut description="For a new file omit expected_digest. To replace a file supply its latest whole-file digest.".to_owned();
+    let mut description = "Omit expected_digest on create. Supply it on replace.".to_owned();
     let mut schema = json!({
         "type":"object","additionalProperties":false,"required":["path","content"],
         "properties":{"path":path,"content":{"type":"string"},"encoding":{"type":"string","enum":["utf-8","base64"]},
         "expected_digest":digest}
     });
     if copy {
-        description.push_str(" To copy exact workspace bytes, omit content and encoding and supply source_path plus its source_digest.");
+        description.push_str(
+            " For byte copies use source_path and source_digest instead of content and encoding.",
+        );
         schema["properties"]["source_path"] = path;
         schema["properties"]["source_digest"] = digest;
         schema["required"] = json!(["path"]);
@@ -139,7 +140,7 @@ pub(super) fn catalog() -> Vec<Entry> {
         writer(true),
         Entry::new(
             "edit_file",
-            "Apply ordered exact edits against the whole-file digest. Each old_text must match once unless replace_all.",
+            "Edit in order. Match old_text once unless replace_all.",
             json!({"path":path,"edits":{"type":"array","items":edit,"minItems":1},"expected_digest":digest}),
             &["path", "edits", "expected_digest"],
         ),

@@ -493,86 +493,20 @@ impl Surface {
             if self.local_selections() && matches!(public, "edit" | "write") {
                 tool.parameters["properties"]["expected_digest"] = json!({
                     "type":"string", "pattern":"^(?:sha256:[a-f0-9]{64}|rev:[a-f0-9]{16})$",
-                    "description":"Only for existing files. Use the latest revision_ref or full SHA-256 for this path."
+                    "description":"Latest revision_ref or SHA-256 for this file."
                 });
             }
-            if public == "read" {
-                if name == "list_directory" {
-                    let field = tool.parameters["properties"]
-                        .as_object_mut()
-                        .unwrap()
-                        .remove("path")
-                        .unwrap();
-                    tool.parameters["properties"]["directory"] = field;
-                }
-                tool.parameters["required"] = json!([]);
+            if public == "read" && name == "list_directory" {
+                let props = tool.parameters["properties"].as_object_mut().unwrap();
+                let path = props.remove("path").unwrap();
+                props.insert("directory".into(), path);
             }
-            if public == "run" {
-                let modes: Vec<_> = [("run_validation", "validation"), ("run_shell", "workspace")]
-                    .into_iter()
-                    .filter_map(|(k, v)| self.selected.contains(k).then_some(v))
-                    .collect();
-                tool.description = if self.selected.contains("run_validation")
-                    && !self.selected.contains("run_shell")
-                {
-                    definitions::VALIDATION.into()
-                } else if self.selected.contains("run_validation") {
-                    format!(
-                        "{} Workspace commands require explicit target workspace.",
-                        definitions::VALIDATION
-                    )
-                } else {
-                    self.description("run_shell").into()
-                };
-                // The compact alias uses direct argv throughout. Literal shell
-                // syntax belongs to the standard tool, not to validation.
-                if name == "run_shell" {
-                    tool.parameters.remove("oneOf");
-                    if self.selected.contains("run_validation") {
-                        tool.parameters.remove("if");
-                        tool.parameters.remove("then");
-                    }
-                    let props = tool.parameters["properties"].as_object_mut().unwrap();
-                    props.remove("command");
-                    props.remove("shell");
-                }
-                tool.parameters["properties"]["target"] = json!({"type":"string","enum":modes});
-                let required = match modes.as_slice() {
-                    ["workspace"] => json!(["program", "argv", "target"]),
-                    ["validation"] if !self.python => json!(["program", "argv", "input_paths"]),
-                    _ => json!(["program", "argv"]),
-                };
-                tool.parameters.insert("required".into(), required);
-                // Omitting target means validation. Keep the input declaration
-                // explicit even when the alias also offers workspace commands.
-                if modes.contains(&"validation") && (self.python || modes.len() > 1) {
-                    let mut inputs = vec![json!({"required":["input_paths"]})];
-                    if modes.contains(&"workspace") {
-                        inputs.push(json!({"required":["target"],"properties":{"target":{"const":"workspace"}}}));
-                    }
-                    if self.python {
-                        inputs.push(json!({"required":["cwd"],"properties":{"program":{"enum":["python","python3"]}}}));
-                    }
-                    tool.parameters.insert("anyOf".into(), json!(inputs));
-                }
-                if self.python && self.selected.contains("run_validation") {
-                    tool.description.push_str(" Verbose Python unittest can use an explicit relative cwd as its only input tree when input_paths is omitted.");
-                }
-                if self.test_selections() {
-                    let required = tool.parameters.remove("required").unwrap();
-                    let inputs = tool.parameters.remove("anyOf").unwrap();
-                    tool.parameters.insert("anyOf".into(),json!([
-                        {"required":required,"anyOf":inputs,"not":{"required":["test_set"]}},
-                        {"required":["test_set"],"properties":{"target":{"const":"validation"},"program":{"const":"python"}},
-                         "not":{"anyOf":[{"required":["argv"]},{"required":["write_paths"]}]}}
-                    ]));
-                    tool.parameters["properties"]["test_set"] = json!({
-                        "type":"string","pattern":"^(quick|benchmark):[a-f0-9]{16}$",
-                        "description":concat!("Use an offered test_sets key instead of program and argv. ",
-                            "Quick omits measurements. Benchmark runs only those named cases. ",
-                            "Validation defaults to the test directory. Declare all other inputs.")
-                    });
-                }
+            if public == "run" && name == "run_shell" {
+                // Direct argv only. Retain host approval conditions inside the workspace branch.
+                tool.parameters.remove("oneOf");
+                let props = tool.parameters["properties"].as_object_mut().unwrap();
+                props.remove("command");
+                props.remove("shell");
             }
             if let Some(prior) = tools.get_mut(public) {
                 prior.parameters["properties"]
