@@ -176,6 +176,7 @@ impl Access {
         .with_local_programs(self.local_programs.as_ref())
         .with_python(self.python)
         .with_tool_timeout(self.tool_timeout_seconds)
+        .with_inspection_reports(!self.can_write)
         .with_automatic_binding(!self.disabled.contains("automatic_evidence_binding"))
         .with_extensions(&self.extension_tools, &cursor.loaded);
         let surface = if static_tools {

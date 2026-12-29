@@ -37,22 +37,21 @@ function inspectionCall(input: RecordValue, { path, quote }: Inspection) {
         message.role === "tool" && message.tool_call_id === "call_" + name,
     );
   if (receipt("submit_verification")) return;
-  if (!offered.includes("submit_verification")) {
-    if (offered.includes("search_tools") && !receipt("search_tools"))
-      return action("search_tools", {
-        query: "submit_verification",
-        load: true,
-      });
-    return;
-  }
   const source = receipt("read_file");
   if (!source && offered.includes("read_file")) {
     return action("read_file", { path, start_line: 1, max_lines: 1 });
   }
-  const criterion = JSON.stringify(messages).match(
-    /criterion:[a-f0-9]{64}/,
-  )?.[0];
-  if (criterion && source && JSON.stringify(source.content).includes(quote)) {
+  if (!offered.includes("submit_verification") || !source) return;
+  // The reviewer's identifiers belong to this assignment. Never infer one
+  // from an earlier message, a tool description or a developer's report.
+  const payload = (value: unknown) => {
+    const raw = typeof value === "string" ? value : text(records(value)[0]?.text);
+    return raw.startsWith("{") ? record(JSON.parse(raw)) : {};
+  };
+  const assigned = records(payload(messages[1]?.content).assigned);
+  const criterion = assigned.length === 1 && text(assigned[0].criterion_id);
+  const read = payload(source.content);
+  if (criterion && read.path === path && text(read.text).includes(quote)) {
     return action("submit_verification", {
       observations: [
         {

@@ -883,6 +883,35 @@ fn a_verified_handoff_resumes_only_the_pending_frozen_question() {
 }
 
 #[test]
+fn inspection_only_reports_are_restricted_to_a_read_only_actor() {
+    let document = json!({"observations":[{
+        "criterion_id":format!("criterion:{}", "a".repeat(64)),
+        "finding":"The line exists.", "citations":[{"path":"note.txt","quote":"before"}]
+    }]});
+    for can_write in [true, false] {
+        let access = Access {
+            review: true,
+            can_write,
+            single: false,
+            ..reader()
+        };
+        let mut state = cursor();
+        let discovery = access
+            .tools(&state)
+            .search(&json!({"query":"submit_verification","include_schema":true}))
+            .unwrap()
+            .0;
+        let schema = &discovery["items"][0]["parameters"];
+        assert_eq!(schema["properties"]["observations"].is_object(), !can_write);
+        state.loaded.insert("submit_verification".into());
+        let submitted = access
+            .tools(&state)
+            .resolve(&call("submit_verification", document.clone()));
+        assert_eq!(submitted.is_ok(), !can_write);
+    }
+}
+
+#[test]
 fn disabled_receipt_binding_does_not_advertise_shorthand_during_discovery() {
     let mut access = editable();
     access.review = true;
@@ -896,7 +925,7 @@ fn disabled_receipt_binding_does_not_advertise_shorthand_during_discovery() {
         .0;
     let offered = &result["items"][0]["parameters"];
     assert!(
-        offered["oneOf"][0]["required"]
+        offered["required"]
             .as_array()
             .unwrap()
             .contains(&json!("process_ids"))

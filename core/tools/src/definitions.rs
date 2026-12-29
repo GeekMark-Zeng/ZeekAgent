@@ -243,12 +243,20 @@ pub(super) fn catalog() -> Vec<Entry> {
     entries.extend(super::tasks::catalog());
     entries.extend(super::repository::catalog());
     entries.extend(super::pipeline::catalog());
-    entries.push(verification(true));
+    entries.push(verification(true, true));
     entries
 }
 
-pub(super) fn verification(abbreviate: bool) -> Entry {
+pub(super) fn verification(abbreviate: bool, inspections: bool) -> Entry {
     let mut submission = zeekagent_verification::submission_schema(false, abbreviate);
+    if !inspections {
+        return Entry::from_schema(
+            "submit_verification",
+            "Submit this report alone. Cite observed assertions and original passages. \
+             For a file-only review, return your findings for independent inspection.",
+            submission,
+        );
+    }
     let inspection = zeekagent_verification::submission_schema(true, false);
     let required = submission["required"].take();
     submission.as_object_mut().unwrap().remove("required");

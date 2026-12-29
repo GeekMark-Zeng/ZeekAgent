@@ -140,7 +140,11 @@ pub enum Mode {
     Standard,
 }
 
-static EXPLICIT_VERIFICATION: LazyLock<Entry> = LazyLock::new(|| definitions::verification(false));
+static EXPLICIT_VERIFICATION: LazyLock<Entry> =
+    LazyLock::new(|| definitions::verification(false, true));
+static EXECUTION_REPORT: LazyLock<Entry> = LazyLock::new(|| definitions::verification(true, false));
+static EXPLICIT_EXECUTION_REPORT: LazyLock<Entry> =
+    LazyLock::new(|| definitions::verification(false, false));
 static CONTENT_WRITE: LazyLock<Entry> = LazyLock::new(|| definitions::writer(false));
 
 static ISOLATED_COMMAND: LazyLock<Entry> = LazyLock::new(|| {
@@ -185,6 +189,7 @@ pub struct LocalPrograms {
 pub struct Surface {
     mode: Mode,
     external_reads_only: bool,
+    inspections: bool,
     abbreviate: bool,
     python: bool,
     container: bool,
@@ -323,6 +328,13 @@ impl Surface {
         self.extensions = extensions.clone();
         self
     }
+    /// An observation-only proposal needs a read-only grant. The verifier
+    /// still checks the actual grant, assignment and receipts at submission.
+    pub fn with_inspection_reports(mut self, enabled: bool) -> Self {
+        self.inspections = enabled;
+        self
+    }
+
     pub fn with_automatic_binding(mut self, enabled: bool) -> Self {
         self.abbreviate = enabled;
         self
@@ -380,8 +392,13 @@ impl Surface {
         if name == "run_shell" && self.container {
             return &ISOLATED_COMMAND;
         }
-        if name == "submit_verification" && !self.abbreviate {
-            return &EXPLICIT_VERIFICATION;
+        if name == "submit_verification" {
+            return match (self.inspections, self.abbreviate) {
+                (true, true) => &CATALOG[name],
+                (true, false) => &EXPLICIT_VERIFICATION,
+                (false, true) => &EXECUTION_REPORT,
+                (false, false) => &EXPLICIT_EXECUTION_REPORT,
+            };
         }
         CATALOG
             .get(name)
@@ -405,6 +422,7 @@ impl Surface {
         Self {
             mode,
             external_reads_only: false,
+            inspections: true,
             abbreviate: true,
             python: false,
             container: false,
