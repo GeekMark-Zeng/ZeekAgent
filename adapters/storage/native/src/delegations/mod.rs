@@ -203,7 +203,8 @@ mod candidates;
 mod controls;
 pub use candidates::{PrivateInstructions, PrivateTree, candidate_task_id, private_tree};
 pub use controls::{
-    Command, command, dispatchable, events, prior, record_accept, unsettled, workflow_tasks_pending,
+    Command, Dispatch, command, dispatchable, events, prior, record_accept, unsettled,
+    workflow_tasks_pending,
 };
 mod mailbox;
 pub mod pipeline;

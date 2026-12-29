@@ -153,9 +153,13 @@ pub(crate) async fn coordinate(
             Some("accept" | "takeover")
         )
     {
-        return store
+        let result = store
             .write(move |db| delegations::command(db, &request, &lease, &action.command()))
-            .await;
+            .await?;
+        if matches!(name, "start_agent_task" | "reply_agent_task") {
+            children::wake_parent();
+        }
+        return Ok(result);
     }
     let edge = action.clone();
     let owner = lease.clone();

@@ -289,14 +289,31 @@ pub fn command(db: &Connection, req: &Call, lease: &Lease, command: &Command<'_>
     record(db, lease, command, task)
 }
 
-pub fn dispatchable(db: &Connection, req: &Call, lease: &Lease, parent: &str) -> Result<bool> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dispatch {
+    Idle,
+    Waiting,
+    Ready,
+}
+
+pub fn dispatchable(db: &Connection, req: &Call, lease: &Lease, parent: &str) -> Result<Dispatch> {
     execution::validate_lease(db, req, lease)?;
     let development = authority::identity(lease);
-    if !db.prepare_cached(
-        "SELECT 1 FROM zeek_delegations WHERE development_id=? AND run_id=? AND generation=? AND status='queued'"
-    )?.exists(params![development,lease.run_id,lease.generation])?{return Ok(false)}
+    if !db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_delegations WHERE development_id=? AND run_id=? AND generation=?
+         AND status='queued' AND parent_id=?",
+        )?
+        .exists(params![development, lease.run_id, lease.generation, parent])?
+    {
+        return Ok(Dispatch::Idle);
+    }
     authority::live_parent(db, lease, parent)?;
-    Ok(!queue::available(db, lease, parent, &queue::rows(db, &development)?)?.is_empty())
+    if queue::available(db, lease, parent, &queue::rows(db, &development)?)?.is_empty() {
+        Ok(Dispatch::Waiting)
+    } else {
+        Ok(Dispatch::Ready)
+    }
 }
 
 pub fn unsettled(db: &Connection, run: &str, generation: i64) -> Result<bool> {

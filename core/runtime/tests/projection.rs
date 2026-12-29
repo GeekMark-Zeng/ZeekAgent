@@ -969,3 +969,92 @@ fn dynamic_references_stay_out_of_system_instructions() {
         if rule=="Stay read only." && data.contains("quoted request") && data.contains("\"grants\":false"))
     );
 }
+
+#[test]
+fn child_management_tools_wait_for_work_but_the_start_tool_stays_visible() {
+    let access = Access {
+        delegate: true,
+        single: false,
+        ..editable()
+    };
+    let initial = tools(&access, &cursor());
+    assert!(initial.iter().any(|n| n == "start_agent_task"));
+    assert!(!initial.iter().any(|n| n == "wait_agent_tasks"));
+}
+
+#[test]
+fn an_idle_optional_tool_expires_at_a_model_boundary_without_losing_process_controls() {
+    let access = Access {
+        browser: true,
+        command: true,
+        ..editable()
+    };
+    let mut state = cursor();
+    state
+        .loaded
+        .extend(["run_browser", "get_process", "stop_process"].map(String::from));
+    let file = call("read", json!({"path":"guide"}));
+    for n in 0..3 {
+        state
+            .accepted(&response(vec![file.clone()]), "message")
+            .unwrap();
+        state.settled(&file, "read_file", false, "receipt").unwrap();
+        state = Cursor::resume(state.checkpoint().unwrap(), "run", 1, "actor").unwrap();
+        assert_eq!(
+            tools(&access, &state).contains(&"run_browser".to_owned()),
+            n < 2
+        );
+    }
+    assert!(tools(&access, &state).contains(&"stop_process".to_owned()));
+}
+
+#[test]
+fn loading_a_new_variant_cannot_reinterpret_a_later_action_in_the_same_response() {
+    let access = Access {
+        command: true,
+        ..editable()
+    };
+    let search = call("search_tools", json!({"query":"run_shell","load":true}));
+    let mut second = call(
+        "run",
+        json!({"target":"workspace","program":"node","argv":["-v"]}),
+    );
+    second.call_id = "other".into();
+    let mut state = cursor();
+    state
+        .accepted(&response(vec![search.clone(), second.clone()]), "message")
+        .unwrap();
+    let (_, load) = access
+        .tools(&state)
+        .search(&json!(search.arguments))
+        .unwrap();
+    state.load_next(load.unwrap());
+    state
+        .settled(&search, "search_tools", false, "receipt")
+        .unwrap();
+    let mut state = Cursor::resume(state.checkpoint().unwrap(), "run", 1, "actor").unwrap();
+    assert!(state.resolve_tool(&access.tools(&state), &second).is_err());
+    state
+        .settled(&second, "unavailable", true, "invalid")
+        .unwrap();
+    assert!(access.tools(&state).resolve(&second).is_ok());
+    assert!(reader().tools(&state).resolve(&second).is_err());
+}
+
+#[test]
+fn live_child_controls_return_with_restored_work_and_never_override_the_allowlist() {
+    let mut access = Access {
+        child_work: true,
+        delegate: true,
+        single: false,
+        ..editable()
+    };
+    let state = Cursor::resume(cursor().checkpoint().unwrap(), "run", 1, "actor").unwrap();
+    for name in zeekagent_tools::COORDINATION {
+        assert!(tools(&access, &state).iter().any(|v| v == name));
+    }
+    access.allowed_tools = Some(["search_tools".into(), "wait_agent_tasks".into()].into());
+    assert_eq!(tools(&access, &state), ["search_tools", "wait_agent_tasks"]);
+    access.single = true;
+    assert_eq!(tools(&access, &state), ["search_tools"]);
+}

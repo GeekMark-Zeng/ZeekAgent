@@ -147,6 +147,10 @@ pub struct Cursor {
     tool_index: u32,
     pub context: State,
     pub loaded: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    queued_tools: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    idle_tools: BTreeMap<String, u8>,
     // Only the execution host can enable this from the frozen configuration.
     // A checkpoint or a model reply can never waive verification.
     #[serde(skip)]
@@ -211,6 +215,8 @@ impl Cursor {
             tool_index: 0,
             context: State::default(),
             loaded: Default::default(),
+            queued_tools: Default::default(),
+            idle_tools: Default::default(),
             self_checks: false,
             formal,
             delivery: None,
@@ -499,6 +505,36 @@ impl Cursor {
             self.generation, self.actor, self.cycle, self.tool_index
         )
     }
+    /// Resolve a discovery only after its entire proposal batch has settled.
+    /// The next offer is always intersected with live permissions.
+    pub fn load_next(&mut self, name: String) {
+        self.queued_tools.insert(name);
+    }
+
+    fn finish_selection(&mut self, canonical: &str) {
+        if self.loaded.contains(canonical) {
+            self.queued_tools.insert(canonical.into());
+        }
+        if !self.expected.is_empty() {
+            return;
+        }
+        // Short bursts of related operations share a stable schema. Process
+        // controls remain accessible for as long as their owner can act.
+        self.loaded.retain(|name| {
+            if self.queued_tools.contains(name)
+                || matches!(name.as_str(), "get_process" | "stop_process")
+            {
+                self.idle_tools.remove(name);
+                return true;
+            }
+            let count = self.idle_tools.entry(name.clone()).or_default();
+            *count = count.saturating_add(1);
+            *count < 3
+        });
+        self.idle_tools.retain(|k, _| self.loaded.contains(k));
+        self.loaded.append(&mut self.queued_tools);
+    }
+
     pub fn calls_remaining(&self) -> usize {
         self.expected.len()
     }
@@ -578,6 +614,7 @@ impl Cursor {
             "run_validation" | "run_browser" | "submit_verification"
         );
         self.expected.remove(0);
+        self.finish_selection(canonical);
         if !self.selections.is_empty() {
             self.selections.remove(&signature(call)?);
         }

@@ -43,6 +43,7 @@ impl Runs {
         let pending = (frame.cursor.step() == Step::Tools)
             .then(|| (frame.invocation.clone(), frame.cursor.tool_key()));
         let local = owner.configuration["execution_mode"] == "trusted_local";
+        let parent = frame.invocation.clone();
         let browser =
             local && zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
         #[cfg(windows)]
@@ -79,44 +80,77 @@ impl Runs {
                 let workspace = cfg!(windows)
                     && owner.workspace_id.is_some()
                     && owner.working_copy_id.is_some();
-                let allowed=zeekagent_storage::configuration::allowed_tools(db,&owner.configuration)?;
-                let (git,worktree)=effects::repository::access(db,&owner)?;
-                let mut extension_tools=zeekagent_storage::configuration::mcp_extensions(db,&owner)?;
-                if cfg!(windows)&&allowed.contains("run_workflow")
-                    && permission>=zeekagent_security::PermissionLevel::WorkspaceFull
-                    && let Some(catalog)=owner.configuration["workflow_tools"].as_array(){
-                    extension_tools.add_workflows(catalog).map_err(|_|invalid())?;
+                let allowed =
+                    zeekagent_storage::configuration::allowed_tools(db, &owner.configuration)?;
+                let (git, worktree) = effects::repository::access(db, &owner)?;
+                let mut extension_tools =
+                    zeekagent_storage::configuration::mcp_extensions(db, &owner)?;
+                if cfg!(windows)
+                    && allowed.contains("run_workflow")
+                    && permission >= zeekagent_security::PermissionLevel::WorkspaceFull
+                    && let Some(catalog) = owner.configuration["workflow_tools"].as_array()
+                {
+                    extension_tools
+                        .add_workflows(catalog)
+                        .map_err(|_| invalid())?;
                 }
-                let disabled=owner.configuration["harness"].get("disabled").cloned()
-                    .map(serde_json::from_value).transpose().map_err(|_|invalid())?.unwrap_or_default();
-                Ok((Access {
-                    disabled,git,worktree,
-                    web:cfg!(windows),
-                    search:cfg!(windows)&&effects::web::search_enabled(db,&owner)?,
-                    extension_tools,
-                    allowed_tools: Some(allowed),
-                    browser,
-                    coordinator:workspace && owner.run["execution_limit"].is_object(),
-                    handoffs:workspace && zeekagent_storage::hyper::handoffs::available(db,&owner)?,
-                    skills:owner.configuration["available_skills"].as_array().is_some_and(|s|!s.is_empty()),
-                    memory:permission>=zeekagent_security::PermissionLevel::WorkspaceFull,
-                    review: workspace && !zeekagent_storage::verification::self_directed(&owner.configuration),
-                    delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
-                    validation: local && command,
-                    local_programs,
-                    tool_timeout_seconds: owner.configuration["limits"]["tool_timeout_seconds"].as_u64(),
-                    command: if local {command} else {cfg!(windows) && workspace && owner.run["execution_limit"].is_null()},
-                    container:owner.configuration["execution_mode"]=="isolated",
-                    python:local && python,
-                    single: owner.configuration["harness"]["mode"] == "sim",
-                    workspace,
-                    external_reads: effects::external::eligible(&owner)
-                        && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
-                    can_write: workspace
-                        && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
-                    artifact: true,
-
-                }, steered))
+                let disabled = owner.configuration["harness"]
+                    .get("disabled")
+                    .cloned()
+                    .map(serde_json::from_value)
+                    .transpose()
+                    .map_err(|_| invalid())?
+                    .unwrap_or_default();
+                let delegate = cfg!(windows)
+                    && owner.configuration["harness"]["mode"] == "standard"
+                    && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]
+                        == true;
+                let child_work = delegate
+                    && zeekagent_storage::delegations::workflow_tasks_pending(db, &owner, &parent)?;
+                Ok((
+                    Access {
+                        disabled,
+                        git,
+                        worktree,
+                        web: cfg!(windows),
+                        search: cfg!(windows) && effects::web::search_enabled(db, &owner)?,
+                        extension_tools,
+                        allowed_tools: Some(allowed),
+                        browser,
+                        coordinator: workspace && owner.run["execution_limit"].is_object(),
+                        handoffs: workspace
+                            && zeekagent_storage::hyper::handoffs::available(db, &owner)?,
+                        skills: owner.configuration["available_skills"]
+                            .as_array()
+                            .is_some_and(|s| !s.is_empty()),
+                        memory: permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
+                        review: workspace
+                            && !zeekagent_storage::verification::self_directed(
+                                &owner.configuration,
+                            ),
+                        delegate,
+                        child_work,
+                        validation: local && command,
+                        local_programs,
+                        tool_timeout_seconds: owner.configuration["limits"]["tool_timeout_seconds"]
+                            .as_u64(),
+                        command: if local {
+                            command
+                        } else {
+                            cfg!(windows) && workspace && owner.run["execution_limit"].is_null()
+                        },
+                        container: owner.configuration["execution_mode"] == "isolated",
+                        python: local && python,
+                        single: owner.configuration["harness"]["mode"] == "sim",
+                        workspace,
+                        external_reads: effects::external::eligible(&owner)
+                            && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
+                        can_write: workspace
+                            && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
+                        artifact: true,
+                    },
+                    steered,
+                ))
             })
             .await
     }
@@ -310,7 +344,7 @@ impl Runs {
                 "search_tools" => match surface.search(&arguments) {
                     Ok((result, load)) => {
                         if let Some(key) = load {
-                            frame.cursor.loaded.insert(key);
+                            frame.cursor.load_next(key);
                         }
                         Observation::success(&name, result)
                     }

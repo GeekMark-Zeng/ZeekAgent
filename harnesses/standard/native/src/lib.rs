@@ -37,11 +37,6 @@ pub fn surface(available: BTreeSet<String>, loaded: &BTreeSet<String>) -> Surfac
         .into_iter()
         .map(String::from),
     );
-    selected.extend(
-        zeekagent_tools::COORDINATION
-            .iter()
-            .copied()
-            .map(String::from),
-    );
+    selected.insert("start_agent_task".into());
     Surface::new(Mode::Standard, available, selected)
 }

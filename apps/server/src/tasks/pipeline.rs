@@ -183,7 +183,11 @@ pub(crate) async fn module_tool(
         receipt
     } else {
         let profile = observe(host, store, &lease, parent).await?;
-        issue(store, lease.clone(), profile, action).await?
+        let issued = issue(store, lease.clone(), profile, action).await?;
+        if command.name == "repair_module_deliveries" {
+            super::children::wake_parent();
+        }
+        issued
     };
     if matches!(
         command.name,

@@ -6,6 +6,16 @@ use zeekagent_tools::{Mode, Surface};
 
 type Job<'a, T = ()> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
+// Each drive scopes its own notifier to the parent future. Persisted work
+// always gets an initial scan. No signal is a lease or a substitute for claim.
+tokio::task_local! {
+    static ASSIGNMENTS: Arc<tokio::sync::Notify>;
+}
+
+pub(super) fn wake_parent() {
+    let _ = ASSIGNMENTS.try_with(|wake| wake.notify_one());
+}
+
 /// Child futures share the parent's scheduler slot, but never share an active
 /// inference permit. No detached worker can outlive the run or its ownership.
 pub(crate) async fn drive<T: Send>(
@@ -15,13 +25,16 @@ pub(crate) async fn drive<T: Send>(
     parent: &str,
     cancel: &Cancellation,
     // Pin before constructing the driver, including on the no-delegation path.
-    mut main: Job<'_, T>,
+    main: Job<'_, T>,
 ) -> Result<T> {
     if lease.configuration["harness"]["mode"] != "standard"
         || lease.configuration["agent_binding"]["definition"]["delegation"]["enabled"] != true
     {
         return main.await;
     }
+    let changes = Arc::new(tokio::sync::Notify::new());
+    let mut main = Box::pin(ASSIGNMENTS.scope(changes.clone(), main));
+    let mut waiting = false;
     let mut signals = store.subscribe();
     let stopped = Cancellation::new();
     let mut active: Vec<Job<'_>> = Vec::new();
@@ -38,7 +51,10 @@ pub(crate) async fn drive<T: Send>(
         if pending && result.is_none() && failure.is_none() {
             pending = false;
             match next_child(host, store, &lease, parent).await {
-                Ok(Some(child)) => {
+                Ok((Some(child), _)) => {
+                    // Drain all currently eligible children even if several
+                    // admissions coalesced into one wake.
+                    changes.notify_one();
                     active.push(Box::pin(execute(
                         host,
                         store,
@@ -47,7 +63,7 @@ pub(crate) async fn drive<T: Send>(
                         &stopped,
                     )));
                 }
-                Ok(None) => {}
+                Ok((None, blocked)) => waiting = blocked,
                 Err(e) => {
                     failure = Some(e);
                     stopped.cancel();
@@ -67,7 +83,8 @@ pub(crate) async fn drive<T: Send>(
                 stopped.cancel();
                 failure.get_or_insert_with(invalid);
             }
-            signal=signals.changed(),if !stopped.cancelled()=>{
+            _=changes.notified(),if !stopped.cancelled()=>{pending=true}
+            signal=signals.changed(),if waiting && !stopped.cancelled()=>{
                 if signal.is_err(){
                     failure=Some(Error::unavailable());
                     stopped.cancel();
@@ -98,7 +115,7 @@ async fn next_child(
     store: &Store,
     lease: &Arc<Lease>,
     parent: &str,
-) -> Result<Option<Child>> {
+) -> Result<(Option<Child>, bool)> {
     let fresh = lease.clone();
     let actor = parent.to_owned();
     let req = call(store, "readyChild");
@@ -106,9 +123,10 @@ async fn next_child(
         .read(move |db| delegations::dispatchable(db, &req, &fresh, &actor))
         .await
     {
-        Ok(true) => {}
-        Ok(false) => return Ok(None),
-        Err(e) if e.code == "dependency_conflict" || e.status == 404 => return Ok(None),
+        Ok(delegations::Dispatch::Ready) => {}
+        Ok(delegations::Dispatch::Idle) => return Ok((None, false)),
+        Ok(delegations::Dispatch::Waiting) => return Ok((None, true)),
+        Err(e) if e.code == "dependency_conflict" || e.status == 404 => return Ok((None, false)),
         Err(e) => return Err(e),
     }
     let snapshot = if lease.workspace_id.is_some() {
@@ -122,6 +140,7 @@ async fn next_child(
     store
         .write(move |db| delegations::claim(db, &req, &fresh, &actor, snapshot.as_deref()))
         .await
+        .map(|child| (child, true))
 }
 
 async fn interrupted(store: &Store, owner: &Arc<Lease>, child: &Arc<Child>) {

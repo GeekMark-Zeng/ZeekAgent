@@ -32,6 +32,7 @@ pub struct Access {
     pub skills: bool,
     pub review: bool,
     pub delegate: bool,
+    pub child_work: bool,
     pub extension_tools: zeekagent_tools::Extensions,
     pub allowed_tools: Option<BTreeSet<String>>,
 }
@@ -142,12 +143,23 @@ impl Access {
                 .all_authorized();
         }
         let selected;
-        let selected = if self.coordinator && self.handoffs {
+        let selected = if self.coordinator && self.handoffs || self.child_work && !self.single {
             selected = cursor
                 .loaded
                 .iter()
                 .cloned()
-                .chain(["list_handoffs", "read_handoff"].map(String::from))
+                .chain(
+                    ["list_handoffs", "read_handoff"]
+                        .map(String::from)
+                        .into_iter()
+                        .filter(|_| self.coordinator && self.handoffs),
+                )
+                .chain(
+                    zeekagent_tools::COORDINATION
+                        .iter()
+                        .filter(|_| self.child_work && !self.single)
+                        .map(|k| k.to_string()),
+                )
                 .collect();
             &selected
         } else {
