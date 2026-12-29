@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Reuse a procedure
@@ -16,7 +16,7 @@ For a repeatable review procedure across projects, start with a skill. Use a wor
 | MCP server | External tools | Transport, command or destination, secrets and trust boundary |
 | Workflow | An explicit sequence with branches | Typed inputs, transitions, approvals and version |
 
-![Workflow editor with an agent, an output and a properties panel](../assets/workflow.png)
+![Workflow branching to manual review or release notes, with approval settings open](../assets/workflow.png)
 
 ## Build a small review workflow
 

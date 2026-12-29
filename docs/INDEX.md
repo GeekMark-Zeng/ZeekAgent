@@ -39,7 +39,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Reuse a procedure](guides/automation.md) | current | 2026-12-29 | 6ff3e7bb5852 |
+| [Reuse a procedure](guides/automation.md) | current | 2026-12-30 | eadc69d5e7e7 |
 | [Inspect, compress or clear session context](guides/context.md) | current | 2026-12-29 | 71b8775aad51 |
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-29 | f6b77ebd7ff6 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-29 | c50bcb94be11 |
@@ -50,8 +50,8 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Export an older profile and review a candidate offline](guides/profile-migration.md) | current | 2026-12-29 | acfb8923ed49 |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-29 | d64a0f72fa13 |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-29 | 6a236ad51029 |
-| [Review a change](guides/review.md) | current | 2026-12-30 | 39e1f92679a2 |
-| [Your first workspace session](guides/studio-client.md) | current | 2026-12-29 | d472e92173cf |
+| [Review a change](guides/review.md) | current | 2026-12-30 | 8de62c0e0743 |
+| [Your first workspace session](guides/studio-client.md) | current | 2026-12-30 | f7918e6e7404 |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-29 | 18b0c8deb6c8 |
 | [Troubleshoot startup and task execution](guides/troubleshooting.md) | current | 2026-12-29 | 92540732b9ec |
 

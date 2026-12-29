@@ -39,7 +39,7 @@ reviewed: 2026-12-30
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-29 | 25a88710c500 |
+| [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-30 | dcc2e7f2214c |
 | [查看、压缩或清空会话上下文](guides/context.zh-CN.md) | 现行 | 2026-12-29 | 9fed7949a0dc |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-29 | 7df81ddbb5ff |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-29 | de980d7e46bf |
@@ -50,8 +50,8 @@ reviewed: 2026-12-30
 | [从旧库导出并只读核对候选库](guides/profile-migration.zh-CN.md) | 现行 | 2026-12-29 | bfcee79a15ae |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-29 | 74dc1757780b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-29 | 956623c305dd |
-| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-30 | 0cebedf437c0 |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-29 | 55add35dd685 |
+| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-30 | 94f3639a7da5 |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-30 | 3ab9ef32c42e |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-29 | 3e0eb0a68cde |
 | [按现象排查启动和任务问题](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-29 | 641be78836ce |
 

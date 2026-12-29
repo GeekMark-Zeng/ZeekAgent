@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 第一次工作区会话
@@ -9,7 +9,7 @@ reviewed: 2026-12-29
 
 从[启动 Studio](studio-development.zh-CN.md)和[连接模型](providers-and-models.zh-CN.md)开始。首次建议选择一个熟悉的项目，用只读任务核对模型能否找到正确的代码。远程模型可能接收消息、文件片段和工具结果，发送前先确认项目允许这样使用。
 
-![工作区列表、会话和文件预览](../assets/workbench.png)
+![工作区会话中的回归测试结果和代码变更](../assets/workbench.zh-CN.png)
 
 ## 用一次只读任务认识工作台
 

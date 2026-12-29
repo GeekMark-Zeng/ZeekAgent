@@ -16,7 +16,7 @@ Choose the two points in time first. Git workspace reflects the current checkout
 | What did one checkpoint record? | Changes → Recent task → By checkpoint |
 | Which check blocked delivery? | Checkpoints → expand the recorded results |
 
-![Side-by-side code review](../assets/diff.png)
+![Side-by-side diff of the CSV import logic in import.mjs](../assets/diff.png)
 
 ## Trace an edit from the final answer
 

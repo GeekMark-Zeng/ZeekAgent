@@ -6,11 +6,11 @@
 
 一个仓库里的工作可以直接交给工作区 Agent。一次发布同时涉及前端、接口和文档时，可以交给 HyperAgent 按项目派工。主会话汇报进展和阻塞，打开对应工作区就能查看原指令、测试和变更。
 
-[启动应用](#在-windows-x64-上启动) · [模式对照](docs/architecture/execution.zh-CN.md) · [上下文管理](docs/architecture/context.zh-CN.md) · [实测结果](docs/verification/README.zh-CN.md#查阅历次结果)
+[启动应用](#在-windows-x64-上启动) · [界面导览](#界面导览) · [模式对照](docs/architecture/execution.zh-CN.md) · [上下文管理](docs/architecture/context.zh-CN.md) · [实测结果](docs/verification/README.zh-CN.md#查阅历次结果)
 
-![工作区中对比缓存方案，右侧查看项目文件](docs/assets/workbench.png)
+![Studio 工作台同时展示 CSV 导入结果、五项通过的测试和 import.mjs 的代码变更](docs/assets/workbench.zh-CN.png)
 
-*工作台示例。表格展示示例项目中两种缓存方案的对比。*
+*同一份 CSV 导入两次，余额仍为 20.50 美元。所有截图均来自实际运行的 Studio，使用本地演示模型和示例工作区。*
 
 ## 在 Windows x64 上启动
 
@@ -47,7 +47,34 @@ npm run desktop:dev
 
 每轮任务的改动都能从对应的答复进入[变更页](docs/guides/review.zh-CN.md)，按完整任务或检查点查看。正式验收与交付物行为分开记录，见[同一模型下的两种模式实测](docs/verification/stock-astra.zh-CN.md)。
 
-![左右对照快捷键与存档处理的代码变更](docs/assets/diff.png)
+## 界面导览
+
+### 左右对照代码改动
+
+从答复中打开 `import.mjs`。右侧的新代码先收集账本里已有的交易 ID，再逐行记录新 ID。这样既能跳过已经入账的交易，也能识别同一份 CSV 里的重复记录。
+
+![左右对照 importRows 函数，高亮显示新增的 ID 检查和跳过行数统计](docs/assets/diff.zh-CN.png)
+
+### 在一条对话里跟进三个项目
+
+[HyperAgent](docs/guides/hyperagent.zh-CN.md) 汇总了接口如何响应、网页如何预览，以及升级指南还缺哪个示例。打开任务详情，就能对照派工指令和工作区 Agent 的回复。
+
+![HyperAgent 汇总三个工作区的核对结果，右侧展开接口任务的时间线](docs/assets/hyperagent.zh-CN.png)
+
+### 重放前核对会话状态
+
+在[上下文窗口](docs/architecture/context.zh-CN.md)查看对话、系统指令和工具定义各占多少空间。打开[检查点预览](docs/guides/recovery.zh-CN.md)，核对哪些文件与保存的基线不同。重放使用的是当前文件。
+
+<p align="center">
+  <a href="docs/assets/context.zh-CN.png"><img src="docs/assets/context.zh-CN.png" width="393" alt="会话上下文的占用估算和剩余输入空间"></a>
+  <a href="docs/assets/checkpoints.zh-CN.png"><img src="docs/assets/checkpoints.zh-CN.png" width="400" alt="检查点时间线列出两个已变更文件和重放确认入口"></a>
+</p>
+
+### 让高风险改动先过人工审批
+
+这份[工作流](docs/guides/automation.zh-CN.md)会判断改动是否可能覆盖已保存的交易。有风险时交给人工复核，否则直接起草更新说明。
+
+![工作流根据风险分支到人工复核或起草更新说明，右侧展示审批配置](docs/assets/workflow.zh-CN.png)
 
 ## 一条消息怎样执行
 

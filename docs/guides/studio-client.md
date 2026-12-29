@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Your first workspace session
@@ -9,7 +9,7 @@ reviewed: 2026-12-29
 
 Start [Studio](studio-development.md) and [connect a model](providers-and-models.md). For a first session, choose a familiar project and check that a read-only task finds the right code. Remote models may receive messages, file excerpts and tool results. Check the project's data policy before sending.
 
-![Workspaces, conversation and file preview](../assets/workbench.png)
+![Workspace conversation with regression test results and a code diff](../assets/workbench.png)
 
 ## Learn the workbench with a read-only task
 

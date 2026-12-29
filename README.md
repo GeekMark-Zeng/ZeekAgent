@@ -6,11 +6,11 @@
 
 Work directly with a workspace agent in one repository. For a release spanning a frontend, an API and documentation, ask HyperAgent to assign work by project. Follow progress and blockers in the main conversation, then open a linked workspace to see its instructions, tests and changes.
 
-[Start Studio](#start-on-windows-x64) · [Compare modes](docs/architecture/execution.md) · [Context management](docs/architecture/context.md) · [Recorded results](docs/verification/README.md#read-the-results)
+[Start Studio](#start-on-windows-x64) · [Studio tour](#studio-tour) · [Compare modes](docs/architecture/execution.md) · [Context management](docs/architecture/context.md) · [Recorded results](docs/verification/README.md#read-the-results)
 
-![Studio showing a cache strategy comparison and the workspace file tree](docs/assets/workbench.png)
+![Studio showing the CSV import results, five passing tests and the changes to import.mjs](docs/assets/workbench.png)
 
-*Studio with example project data. The table compares two cache strategies in the demo.*
+*Importing the same CSV twice leaves the balance at $20.50. All screenshots show Studio running with a local demo model and sample workspaces.*
 
 ## Start on Windows x64
 
@@ -47,7 +47,34 @@ To fix duplicate imports next, confirm the allowed files, choose an appropriate 
 
 Open [changes](docs/guides/review.md) from the corresponding answer and inspect the whole task or one checkpoint. See the [same-model comparison](docs/verification/stock-astra.md) for an example of scoring delivered behavior separately from formal review.
 
-![Reviewing changes to keyboard shortcuts and saved data side by side](docs/assets/diff.png)
+## Studio tour
+
+### Compare edits side by side
+
+Open `import.mjs` from the reply. The new code starts with the IDs already in the ledger and adds each new ID as it reads the file. That catches duplicates both across imports and within a single CSV.
+
+![Side-by-side diff of importRows highlighting the new ID check and skipped row count](docs/assets/diff.png)
+
+### Follow a change across three projects
+
+[HyperAgent](docs/guides/hyperagent.md) reports what the API returns, what the web preview shows and which example the upgrade guide still needs. Open a task to see the instruction and the workspace agent’s reply together.
+
+![HyperAgent summarizing three workspace checks with the API task timeline open](docs/assets/hyperagent.png)
+
+### Inspect a session before replay
+
+The [context window](docs/architecture/context.md) shows how much space the conversation, instructions and tools take up. Use the [checkpoint preview](docs/guides/recovery.md) to see which files have changed since the baseline. Replay uses the current files.
+
+<p align="center">
+  <a href="docs/assets/context.png"><img src="docs/assets/context.png" width="400" alt="Estimated context usage and available input space"></a>
+  <a href="docs/assets/checkpoints.png"><img src="docs/assets/checkpoints.png" width="400" alt="Checkpoint timeline showing two changed files and the replay confirmation"></a>
+</p>
+
+### Route risky changes for approval
+
+This [workflow](docs/guides/automation.md) asks for human review if a change could overwrite saved transactions. Otherwise, it drafts release notes.
+
+![Workflow branching to manual review or release notes, with the approval prompt open](docs/assets/workflow.png)
 
 ## How it works
 
