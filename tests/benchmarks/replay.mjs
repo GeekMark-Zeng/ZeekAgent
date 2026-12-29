@@ -55,6 +55,20 @@ export function processSnapshot(frame, service, browser, detailed) {
   return point;
 }
 
+export async function readProcessSnapshot(host, service, detailed = false, clock = hostClock) {
+  const deadline = clock.now() + 3000;
+  while (true) {
+    const remaining = Math.floor(deadline - clock.now());
+    assert.ok(remaining > 0, "The paired browser membership did not stabilize");
+    host.send([service, process.pid, Number(detailed)].join(" "));
+    const point = processSnapshot(await host.receive(remaining), service, host.browserPid, detailed);
+    // Either membership query can race renderer exit. Never extend the deadline
+    // or supply a partial tree for a required reading, even without handle counts.
+    if (point) return point;
+    await clock.wait(Math.min(15, Math.max(0, deadline - clock.now())));
+  }
+}
+
 export class Replay {
   constructor(profile, write, clock = hostClock) {
     assert.ok(["smoke", "burst", "24h"].includes(profile));

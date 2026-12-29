@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { assess } from "../../evals/scoring/replay.mjs";
-import { Replay, processSnapshot, recorded } from "./replay.mjs";
+import { Replay, processSnapshot, readProcessSnapshot, recorded } from "./replay.mjs";
 
 const frame = "sample 400 300 500 400 12 15 770 520 5 80 4000 22 250 130 240 4";
 const memory = {
@@ -25,6 +25,27 @@ test("ownership and handle count mismatches do not supply resource evidence", ()
   assert.throws(() => processSnapshot(frame.replace("240 4", "120 4"), 12, 22, true));
   assert.throws(() => processSnapshot(frame.replace("250 130", "530 130"), 12, 22, true));
   assert.equal(processSnapshot("unstable", 12, 22, true), null);
+});
+
+test("the ordinary end-of-run memory reading waits for a complete tree within its original deadline", async () => {
+  const remaining = [];
+  const host = {
+    browserPid: 22,
+    send: (line) => assert.equal(line, `12 ${process.pid} 0`),
+    receive: (ms) => remaining.push(ms) === 1 ? "unstable" : frame,
+  };
+  let now = 0;
+  const point = await readProcessSnapshot(host, 12, false, { now: () => now, wait: (ms) => { now += ms; } });
+  assert.deepEqual(point, processSnapshot(frame, 12, 22, false));
+  assert.deepEqual(remaining, [3000, 2985]);
+});
+
+test("an incomplete tree never becomes an idle reading by extending the deadline", async () => {
+  let now = 0;
+  const host = { browserPid: 22, send() {}, receive: () => "unstable" };
+  const clock = { now: () => now, wait: (ms) => { now += ms; } };
+  await assert.rejects(readProcessSnapshot(host, 12, false, clock), /did not stabilize/);
+  assert.equal(now, 3000);
 });
 
 function simulated(profile, durationMs = 8_000) {

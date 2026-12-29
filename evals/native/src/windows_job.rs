@@ -85,7 +85,7 @@ fn new_job() -> io::Result<Owned> {
     }
 }
 
-fn members(job: &Owned, proxy: u32) -> io::Result<BTreeSet<u32>> {
+fn members(job: &Owned, proxy: u32) -> io::Result<Option<BTreeSet<u32>>> {
     let mut data = Members {
         pids: [0; 256],
         assigned: 0,
@@ -101,12 +101,33 @@ fn members(job: &Owned, proxy: u32) -> io::Result<BTreeSet<u32>> {
             std::ptr::null_mut(),
         ))?;
     }
-    assert_eq!(data.assigned, data.present);
-    Ok(data.pids[..data.present as usize]
-        .iter()
-        .map(|v| *v as u32)
-        .filter(|p| *p != proxy)
-        .collect())
+    member_ids(&data, proxy)
+}
+
+fn member_ids(data: &Members, proxy: u32) -> io::Result<Option<BTreeSet<u32>>> {
+    if data.assigned as usize > data.pids.len() || data.present > data.assigned {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Invalid job process count",
+        ));
+    }
+    // Windows can return fewer IDs than assigned even on a successful query.
+    // An incomplete list is neither a memory sample nor proof of an empty job.
+    if data.assigned != data.present {
+        return Ok(None);
+    }
+    let mut ids = BTreeSet::new();
+    for &raw in &data.pids[..data.present as usize] {
+        let pid = u32::try_from(raw).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        if pid == 0 || !ids.insert(pid) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Invalid job process ID",
+            ));
+        }
+    }
+    ids.remove(&proxy);
+    Ok(Some(ids))
 }
 
 fn process_memory(pid: u32, detailed: bool) -> io::Result<(Memory, u32)> {
@@ -164,7 +185,10 @@ fn sample(
     driver: u32,
     detailed: bool,
 ) -> io::Result<()> {
-    let pids = members(job, proxy)?;
+    let Some(pids) = members(job, proxy)? else {
+        println!("unstable");
+        return Ok(());
+    };
     assert!(!pids.contains(&driver) && !pids.contains(&service) && service != driver);
     let (data, handles) = process_memory(service, detailed)?;
     let (own, _) = process_memory(driver, false)?;
@@ -172,7 +196,7 @@ fn sample(
         .iter()
         .map(|&pid| process_memory(pid, detailed))
         .collect::<io::Result<Vec<_>>>();
-    if !pids.contains(&browser) || pids != members(job, proxy)? || pages.is_err() {
+    if !pids.contains(&browser) || members(job, proxy)?.as_ref() != Some(&pids) || pages.is_err() {
         println!("unstable");
         return Ok(());
     }
@@ -284,7 +308,7 @@ pub fn run() -> io::Result<()> {
         }
     };
     let deadline = Instant::now() + Duration::from_secs(3);
-    while !members(&job, proxy.id())?.is_empty() {
+    while !members(&job, proxy.id())?.is_some_and(|ids| ids.is_empty()) {
         if Instant::now() >= deadline {
             return Err(io::Error::other("Leaked browser descendants"));
         }
@@ -292,4 +316,61 @@ pub fn run() -> io::Result<()> {
     }
     drop(job);
     process::exit(status.code().unwrap_or(125));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list(assigned: u32, present: u32) -> Members {
+        let mut pids = [0; 256];
+        for (index, value) in pids.iter_mut().enumerate() {
+            *value = 1000 + index;
+        }
+        Members {
+            assigned,
+            present,
+            pids,
+        }
+    }
+
+    #[test]
+    fn partial_job_list_cannot_be_counted_as_a_complete_sample() {
+        assert_eq!(member_ids(&list(22, 21), 1000).unwrap(), None);
+    }
+
+    #[test]
+    fn missing_last_process_cannot_prove_that_shutdown_completed() {
+        assert_eq!(member_ids(&list(1, 0), 1000).unwrap(), None);
+    }
+
+    #[test]
+    fn complete_snapshot_excludes_only_the_supervisor_proxy() {
+        let observed = member_ids(&list(3, 3), 1000).unwrap();
+        assert_eq!(observed, Some(BTreeSet::from([1001, 1002])));
+    }
+
+    #[test]
+    fn an_empty_complete_snapshot_confirms_no_descendants() {
+        assert_eq!(
+            member_ids(&list(0, 0), 1000).unwrap(),
+            Some(BTreeSet::new())
+        );
+    }
+
+    #[test]
+    fn duplicate_ids_do_not_silently_undercount_the_tree() {
+        let mut snapshot = list(2, 2);
+        snapshot.pids[1] = snapshot.pids[0];
+        assert_eq!(
+            member_ids(&snapshot, 1000).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+    }
+
+    #[test]
+    fn impossible_returned_count_is_an_error_instead_of_a_slice_panic() {
+        let error = member_ids(&list(257, 257), 1000).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    }
 }

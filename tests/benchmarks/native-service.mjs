@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { build } from "esbuild";
 import { runtime } from "../../evals/runners/runtime.mjs";
 import { complete, serviceCounters } from "./measurements.mjs";
-import { processSnapshot } from "./replay.mjs";
+import { readProcessSnapshot } from "./replay.mjs";
 
 export const repo = resolve(import.meta.dirname, "../..");
 export const electron = join(repo, "node_modules/electron/dist/electron.exe");
@@ -258,19 +258,6 @@ export async function startJob(observer, args, env, input = "") {
   }
 }
 
-async function snapshot(host, service, detailed = false) {
-  const deadline = performance.now() + 3000;
-  while (true) {
-    const remaining = Math.floor(deadline - performance.now());
-    assert.ok(remaining > 0, "The paired browser membership did not stabilize");
-    host.send([service.pid, process.pid, Number(detailed)].join(" "));
-    const point = processSnapshot(await host.receive(remaining), service.pid, host.browserPid, detailed);
-    if (point || !detailed) return point;
-    // A renderer may finish between two membership samples. Keep the same three-second deadline.
-    await sleep(15);
-  }
-}
-
 export async function paired(profile, root, observer, run, { observe = false } = {}) {
   await mkdir(root);
   const helper = join(root, "browser.cjs");
@@ -306,7 +293,7 @@ export async function paired(profile, root, observer, run, { observe = false } =
           assert.ok(!host.exited && performance.now() - started < 15_000, "Browser unavailable");
           await sleep(40);
         }
-        result = await run(client, service, (detailed) => snapshot(host, service, detailed));
+        result = await run(client, service, (detailed) => readProcessSnapshot(host, service.pid, detailed));
       } finally {
         await complete(host, () => writeFileSync(join(root, "result.json"), "[]"), 12_000);
       }
