@@ -57,6 +57,22 @@ These roles have separate invocation identities and inputs even when they share 
 
 [Task arguments](../../core/tools/src/tasks.rs) · [Delegation rules](../../core/delegation/native/src/contract.rs) · [Child input](../../apps/server/src/tasks/children.rs) · [Candidates and publication](../../adapters/storage/native/src/delegations/)
 
+## How context changes during the task
+
+In the import example, the main agent, a child and a reviewer each receive input for their role. To read a trace, identify the caller, then check which revision each observation describes.
+
+| Point in the task | What changes in the input |
+| --- | --- |
+| The main agent reads the interface and store | The user request remains. Two reads issued in one batch enter the next exchange together. If either fails, the agent cannot release that group |
+| Keep the interface contract in view | The main agent can inspect editable groups with `manage_context` and pin the contract’s group. This also retains the other output in that batch |
+| Delegate test work | The tester receives its assignment and authorized materials. Pinning a parent observation grants no child access |
+| Validate again after editing | Earlier reads explain an earlier decision. Inspect the changed revision using current reads and test results |
+| Begin independent review | The host assembles separate frozen inputs and evidence. A search summary, an old test or a statement of success cannot replace the required assertion |
+
+For a local question the main agent can work alone. Delegation adds requests and coordination overhead when used. Separate main, child and review usage when comparing runs.
+
+[Working view](context.md) · [Input sources](model-input.md) · [Time and usage](../verification/metrics.md)
+
 ## What triggers review
 
 - **Direct answer**. Without a formal obligation or an action requiring checks, the model can answer a question such as how an existing function works.

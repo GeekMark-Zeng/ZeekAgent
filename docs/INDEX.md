@@ -22,15 +22,16 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | 640786b5e1c4 |
-| [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 29391e5b291d |
+| [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | 121854e351b7 |
+| [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 35c6ea917d9b |
 | [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-29 | d1fe5ef75864 |
 | [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | 426e5db729eb |
 | [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | 647b6b6d13e7 |
-| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | 1ca69d50fe1a |
-| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | 081466b3aa78 |
-| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | 53c292cf8bab |
-| [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 8148c8801243 |
+| [How long-term memory reaches a turn](architecture/memory.md) | current | 2026-12-29 | 32c22dd4b17c |
+| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | c0d6a097b70a |
+| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | 62eca0c7eeaf |
+| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | 1ecdc1ddeaab |
+| [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 7c557b402c12 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | d241eda0c0b4 |
 | [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 9434e764f1cd |
 
@@ -39,7 +40,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Reuse a procedure](guides/automation.md) | current | 2026-12-29 | 6ff3e7bb5852 |
-| [Inspect, compress or clear session context](guides/context.md) | current | 2026-12-29 | 07b79c930f3a |
+| [Inspect, compress or clear session context](guides/context.md) | current | 2026-12-29 | 71b8775aad51 |
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-29 | f6b77ebd7ff6 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-29 | c50bcb94be11 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-29 | 324a9b90198f |

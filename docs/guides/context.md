@@ -42,7 +42,7 @@ Open **Context** in a workspace session. Check the session and model before read
 
 A fresh service enables memory retrieval with `top_k` set to 5 and automatic extraction off. Extraction governs learning from sessions. Retrieval governs whether existing notes appear in new work. Review the extraction model and which project contents may be sent before enabling it. Explicitly saved preferences can also affect later sessions.
 
-The [memory selector](../../adapters/storage/native/src/memory/input.rs) checks frozen and current settings. Workspace memories must match the workspace. User-level memory also depends on model binding scope. Recalled notes are references and cannot grant access.
+The [memory selector](../../adapters/storage/native/src/memory/input.rs) checks frozen and current settings. Workspace memories must match the workspace. User-level memory also depends on model binding scope. Recalled notes are references and cannot grant access. See [retrieval and extraction](../architecture/memory.md) for which operations send material to a model.
 
 ## Trace an unexpected instruction
 

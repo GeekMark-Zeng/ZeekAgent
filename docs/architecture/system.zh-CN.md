@@ -3,7 +3,6 @@ status: current
 reviewed: 2026-12-29
 ---
 
-
 # 系统架构与阅读路线
 
 [English](system.md) · [使用手册](../README.zh-CN.md) · [仓库地图](../overview/project-structure.zh-CN.md)
@@ -15,7 +14,7 @@ reviewed: 2026-12-29
 | 想回答的问题 | 推荐顺序 |
 | --- | --- |
 | 哪种模式适合我的任务？ | [对照表与共用循环](execution.zh-CN.md) → [标准与 Goal](standard.zh-CN.md)或[极简](minimal.zh-CN.md) |
-| 每轮到底发给模型什么？ | [提示词与工具](model-input.zh-CN.md) → [上下文、摘要和记忆](context.zh-CN.md) |
+| 每轮到底发给模型什么？ | [提示词与工具](model-input.zh-CN.md) → [上下文与摘要](context.zh-CN.md) → [长期记忆](memory.zh-CN.md) |
 | 从接单到验收，什么可以当作证据？ | [工具与授权](tools.zh-CN.md) → [验收判定](verification.zh-CN.md) → [执行证据](evidence.zh-CN.md) |
 | 多个仓库如何协作？ | [协调与交接](coordination.zh-CN.md) → [工作区里的开发子任务](standard.zh-CN.md#委派的具体过程) |
 | 断线或崩溃后如何继续？ | [进程与持久化](core-service-rust.zh-CN.md) → [事件续读](../reference/api/api-events.zh-CN.md) → [检查点](../guides/review.zh-CN.md) |

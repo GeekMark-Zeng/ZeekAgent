@@ -48,7 +48,7 @@ The coordinator and the workspace main agent build separate [working inputs](con
 | Recent chat | Completed replies or clarifications for the same conversation and objective selection | Up to 12 turns, compacted to 2,000 characters for user input and 3,000 for the answer |
 | Eligible preferences | Reference material for decisions | Cannot authorize work |
 
-[Chat history](../../adapters/storage/native/src/hyper/conversations.rs) and [objective instructions](../../adapters/storage/native/src/hyper/context.rs) must also match database and context epochs, model and binding fingerprint. Sharing a workspace does not merge conversation histories. Authorized preferences or shared project files can appear in several conversations. [Request assembly](../../adapters/storage/native/src/hyper/jobs.rs) builds separate inputs for handoff decisions, synthesis and review.
+[Chat history](../../adapters/storage/native/src/hyper/conversations.rs) and [objective instructions](../../adapters/storage/native/src/hyper/context.rs) must also match database and context epochs, model and binding fingerprint. Sharing a workspace does not merge conversation histories. Authorized [coordination preferences](memory.md) or shared project files can appear in several conversations. [Request assembly](../../adapters/storage/native/src/hyper/jobs.rs) builds separate inputs for handoff decisions, synthesis and review.
 
 ## From plan to execution
 

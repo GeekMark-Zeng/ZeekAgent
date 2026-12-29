@@ -76,4 +76,4 @@ flowchart TD
 
 [当前适配器](../../adapters/models/native/src/payload/channels.rs)有一条特定优化。使用官方 OpenAI Responses 地址、匹配其 GPT-5.6 至 5.9 或 GPT-6 系列名称、没有指定缓存保留参数且末条为临时运行时上下文时，会尝试在完整工具结果组的末尾文本加显式断点。只更改发送副本。其他协议和兼容地址不套用这条规则。它不改变历史、权限、检查点或缓存保留设置，是否命中看实际回执。
 
-[工具参数定义](../../core/tools/src/definitions.rs) · [角色可用工具](../../adapters/storage/native/src/configuration/resources/selection.rs) · [工具注册指南](../implementation/core-service/tool-contracts.zh-CN.md) · [模型设置](../guides/providers-and-models.zh-CN.md)
+[记忆选择](memory.zh-CN.md) · [工具参数定义](../../core/tools/src/definitions.rs) · [角色可用工具](../../adapters/storage/native/src/configuration/resources/selection.rs) · [工具注册指南](../implementation/core-service/tool-contracts.zh-CN.md) · [模型设置](../guides/providers-and-models.zh-CN.md)

@@ -11,6 +11,8 @@ reviewed: 2026-12-29
 
 [标准](standard.zh-CN.md)与[极简](minimal.zh-CN.md)共用这套逻辑。差别主要是初始提示、工具定义占用的空间、如何发现管理工具及是否有单独的复核输入。以下描述工作区主 Agent。开发子任务、复核者与 [HyperAgent](coordination.zh-CN.md) 分别构造自己的输入。
 
+[消息分组](#一次请求经过四步) · [主动取舍](#哪些组可以主动管理) · [窗口放不下时](#输入放不下时) · [用量](#三类数字为何会不同) · [长期记忆](memory.zh-CN.md)
+
 ## 一次请求经过四步
 
 ~~~mermaid
@@ -97,4 +99,4 @@ flowchart TD
 
 启用资源反馈时，答复末尾是工具结果且剩余空间超过 512 个估算 Token，运行时每 8 个周期有一次提示机会。估算使用率达到 72% 后，每 3 个周期也有机会。提示仍须放得下，仅随该次请求发送。它不会自动触发压缩、终止任务或生成用户可见的汇报。
 
-[主动管理的测试](../../core/context/native/tests/views.rs) · [操作指南](../guides/context.zh-CN.md) · [提示词和前缀缓存](model-input.zh-CN.md) · [验收与证据](verification.zh-CN.md)
+[运行用量与缓存](../verification/metrics.zh-CN.md) · [主动管理的测试](../../core/context/native/tests/views.rs) · [操作指南](../guides/context.zh-CN.md) · [提示词和前缀缓存](model-input.zh-CN.md) · [验收与证据](verification.zh-CN.md)

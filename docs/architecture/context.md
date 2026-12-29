@@ -11,6 +11,8 @@ Studio can show a full conversation while the main agent receives a newly assemb
 
 [Standard](standard.md) and [Sim](minimal.md) share this mechanism. They differ in initial instructions, space occupied by tool definitions, discovery of context controls and whether review gets its own input. This page covers the main workspace agent. Children, reviewers and [HyperAgent](coordination.md) build separate inputs.
 
+[Grouping](#four-steps-per-request) · [Agent control](#which-groups-the-agent-can-manage) · [Capacity](#when-input-exceeds-capacity) · [Usage](#why-three-numbers-can-differ) · [Long-term memory](memory.md)
+
 ## Four steps per request
 
 ~~~mermaid
@@ -97,4 +99,4 @@ When [automatic selection](../../core/context/native/src/project.rs) is enabled,
 
 With resource feedback enabled, the runtime can attach a usage note every eighth cycle when the last message is a tool result and more than 512 estimated tokens remain. At 72% utilization or higher, every third cycle is also eligible. The note still has to fit and lasts for one request. It does not itself compact context, stop work or send a user-facing progress message.
 
-[View tests](../../core/context/native/tests/views.rs) · [User controls](../guides/context.md) · [Prompts and prefix caching](model-input.md) · [Review and evidence](verification.md)
+[Run usage and caching](../verification/metrics.md) · [View tests](../../core/context/native/tests/views.rs) · [User controls](../guides/context.md) · [Prompts and prefix caching](model-input.md) · [Review and evidence](verification.md)

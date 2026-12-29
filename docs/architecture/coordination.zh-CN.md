@@ -48,7 +48,7 @@ flowchart TD
 | 近期聊天 | 同一会话、同一目标选择下已完成的回答或澄清 | 最多 12 轮，用户和答复分别缩短到最多 2,000 与 3,000 字符 |
 | 允许使用的偏好 | 供决策参考的内容 | 不能代替用户授权 |
 
-[对话记录](../../adapters/storage/native/src/hyper/conversations.rs)与[目标指令](../../adapters/storage/native/src/hyper/context.rs)还要匹配数据库和上下文代次、模型及绑定指纹。不同会话不会仅因工作区相同就自动拼接聊天历史。授权的偏好或共用项目文件仍可能出现在多个会话里。[请求装配](../../adapters/storage/native/src/hyper/jobs.rs)另为交接判断、综合结论和复核构造输入。
+[对话记录](../../adapters/storage/native/src/hyper/conversations.rs)与[目标指令](../../adapters/storage/native/src/hyper/context.rs)还要匹配数据库和上下文代次、模型及绑定指纹。不同会话不会仅因工作区相同就自动拼接聊天历史。获准使用的[协调偏好](memory.zh-CN.md)或共用项目文件仍可能出现在多个会话里。[请求装配](../../adapters/storage/native/src/hyper/jobs.rs)另为交接判断、综合结论和复核构造输入。
 
 ## 从计划到执行
 

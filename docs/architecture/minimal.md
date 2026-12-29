@@ -59,6 +59,14 @@ The [base prompt](../../harnesses/minimal/native/src/lib.rs) asks for the user's
 
 A model may finish without any context calls. The host still applies the same [window selection rules](context.md). Short file references resolve against the path and full digest in the current view. If an observation is no longer visible, the model can read the file again for a new revision.
 
+### Following the same import issue in Sim
+
+1. **Read.** The agent uses `read` to inspect the interface and persistence code. With many irrelevant search results it can load `manage_context` through `search_tools`, then inspect groups, pin the contract or shorten older output in later exchanges.
+2. **Distinguish revisions.** Suppose the first version deduplicates in memory and fails after a restart. The failed receipt remains protected. The agent can update persistence and use `run` on the new declared inputs to verify that the same record survives a restart.
+3. **Finish.** If the agent only checked the current process, the host does not assign another reviewer to supply the missing restart test. Read the answer for checks actually performed and remaining gaps. Normal completion establishes that execution settled.
+
+Sim usually starts with shorter tool definitions. Later discovery still takes exchanges. Total input depends on the actual calls, tool output and retained context. In a [paired sample](../verification/stock-astra.md), also check whether the agent explored failure paths.
+
 ### Local feedback for finding defects
 
 | Feedback | How it helps | Limits |

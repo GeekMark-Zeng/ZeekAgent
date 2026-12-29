@@ -3,7 +3,6 @@ status: current
 reviewed: 2026-12-29
 ---
 
-
 # System architecture and reading paths
 
 [简体中文](system.zh-CN.md) · [Handbook](../README.md) · [Repository map](../overview/project-structure.md)
@@ -15,7 +14,7 @@ reviewed: 2026-12-29
 | Question | Suggested sequence |
 | --- | --- |
 | Which mode fits my task? | [Comparison and shared loop](execution.md) → [Standard and Goal](standard.md) or [Sim](minimal.md) |
-| What reaches the model on each call? | [Prompts and tools](model-input.md) → [Context, summaries and memory](context.md) |
+| What reaches the model on each call? | [Prompts and tools](model-input.md) → [Context and summaries](context.md) → [Long-term memory](memory.md) |
 | What counts as evidence? | [Tool authority](tools.md) → [Review decisions](verification.md) → [Execution evidence](evidence.md) |
 | How do projects work together? | [Coordination and handoff](coordination.md) → [Workspace subtasks](standard.md#delegation-in-practice) |
 | How does work survive a disconnect or crash? | [Processes and persistence](core-service-rust.md) → [Event replay](../reference/api/api-events.md) → [Checkpoints](../guides/review.md) |
