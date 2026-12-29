@@ -92,8 +92,8 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [发布核对与回退](roadmap/core-service-rust-migration.zh-CN.md) | 现行 | 2026-12-27 | 9e9b8fb10f00 |
-| [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-27 | 6b6a0f226a0d |
+| [发布核对与回退](roadmap/core-service-rust-migration.zh-CN.md) | 现行 | 2026-12-29 | 38ee4f9a136f |
+| [路线决策](roadmap/decisions.zh-CN.md) | 现行 | 2026-12-29 | 487cf33ab6a7 |
 
 ## verification
 

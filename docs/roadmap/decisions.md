@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # Scope decisions
@@ -8,6 +8,10 @@ reviewed: 2026-12-27
 [简体中文](decisions.zh-CN.md) · [Handbook](../README.md)
 
 The 67 identifiers below preserve the decisions of 2026-12-16. Reopening a deferred or discarded item requires a new decision.
+
+[5 implemented or evaluated](#implemented-or-evaluated) · [36 deferred](#deferred) · [26 discarded](#discarded)
+
+This record preserves the agreed scope at that time. Check [execution modes](../architecture/execution.md), [coordination](../architecture/coordination.md) and the [verification guide](../verification/README.md) for current behavior.
 
 ## Implemented or evaluated
 
@@ -19,9 +23,16 @@ The 67 identifiers below preserve the decisions of 2026-12-16. Reopening a defer
 | V03 | Ordinary and Goal repairs P3 and P4 |
 | V04 | Held-out business regression |
 
-A06 and A07 covered provider isolation and Windows packaging. These are historical samples. V01 completed both seven-workspace runs. Its two booking runs remained open. V03 fixed six seeded defects per sample. External checks passed in 2/2 ordinary and 1/2 Goal samples, with no autonomous formal delivery in the four original runs. Subsequent P4 touch and recovery replay passed 8/8. V04 covered inventory and browser regressions. See [current verification](../verification/README.md).
+- **A06 and A07** covered provider isolation and Windows packaging. See [provider setup](../guides/providers-and-models.md) and [dependencies](../reference/third-party.md) for the current implementation.
+- **V01** closed both seven-workspace runs. Its two booking runs remained open.
+- **V03** fixed six seeded defects per sample. External checks passed in 2/2 ordinary and 1/2 Goal samples. None of the original four runs delivered autonomously with a formal pass. Subsequent P4 touch and recovery replay passed 8/8.
+- **V04** covered inventory and browser regressions. The later [inventory trials](../verification/stock.md) use separate samples.
 
 ## Deferred
+
+[Execution and isolation](#execution-and-isolation) · [Coordination and channels](#coordination-and-channels) · [Extensions and interaction](#extensions-and-interaction) · [Architecture and dependencies](#architecture-and-dependencies) · [Verification and release](#verification-and-release)
+
+### Execution and isolation
 
 | ID | Decision |
 | --- | --- |
@@ -30,6 +41,11 @@ A06 and A07 covered provider isolation and Windows packaging. These are historic
 | E06 | Explicit external browser pairing |
 | E07 | Precise process dependency tracking |
 | E08 | Copy-on-write working copies |
+
+### Coordination and channels
+
+| ID | Decision |
+| --- | --- |
 | H01 | Read GitHub issues and changes |
 | H02 | Subscribe to GitHub feedback |
 | H03 | Messaging integrations |
@@ -38,6 +54,11 @@ A06 and A07 covered provider isolation and Windows packaging. These are historic
 | H06 | Cross-device agents |
 | H07 | Always-on system service |
 | H08 | End-to-end sync |
+
+### Extensions and interaction
+
+| ID | Decision |
+| --- | --- |
 | P04 | Plugin discovery |
 | P05 | Plugin update and rollback |
 | P06 | Plugin dependency locks |
@@ -48,11 +69,21 @@ A06 and A07 covered provider isolation and Windows packaging. These are historic
 | P12 | Standalone web or terminal UI |
 | P14 | Automatic SDK updates |
 | P15 | Public scripting SDK and platform-specific binary packages |
+
+### Architecture and dependencies
+
+| ID | Decision |
+| --- | --- |
 | A03 | Dedicated transport process |
 | A04 | React Flow 13 assessment |
 | A05 | Assessment of the former database library upgrade to 2.1, superseded by native storage |
 | A08 | Additional working-copy backend |
 | A09 | Interactive pending-change preview |
+
+### Verification and release
+
+| ID | Decision |
+| --- | --- |
 | V02 | Blind cross-model evaluation |
 | V05 | 24-hour replay |
 | V06 | Windows signing and distribution |
@@ -61,6 +92,8 @@ A06 and A07 covered provider isolation and Windows packaging. These are historic
 | V09 | Live provider and cloud identity matrix |
 | V10 | Search, MCP and external sharing tests |
 | V11 | Independent release sign-off |
+
+## Discarded
 
 <details>
 <summary>Discarded proposals · 26</summary>

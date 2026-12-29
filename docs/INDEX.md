@@ -92,8 +92,8 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Release checks and rollback](roadmap/core-service-rust-migration.md) | current | 2026-12-27 | c13d940e38c7 |
-| [Scope decisions](roadmap/decisions.md) | current | 2026-12-27 | 86f221d099c7 |
+| [Release checks and rollback](roadmap/core-service-rust-migration.md) | current | 2026-12-29 | 12f9abf5f3b7 |
+| [Scope decisions](roadmap/decisions.md) | current | 2026-12-29 | f76884062fa0 |
 
 ## verification
 
