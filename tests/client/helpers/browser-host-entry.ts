@@ -4,7 +4,9 @@ import { join, resolve } from "node:path";
 import { browserWorkerSwitch, startBrowserWorker } from "../../../apps/desktop/browser/worker";
 
 if (process.argv.includes(browserWorkerSwitch)) {
-  const sdk = resolve("resources/browser_sdk");
+  // The job starts at the repository root. Load the same verified SDK as
+  // the parent host, even in a clean source copy without a development install.
+  const sdk = resolve("desktop-resources/core-runtime/browser_sdk");
   void startBrowserWorker(sdk).then(() => {
     const root = resolve(app.getPath("userData"), "../../..");
     if (!existsSync(join(root, "exercise-stalled-worker"))) return;
