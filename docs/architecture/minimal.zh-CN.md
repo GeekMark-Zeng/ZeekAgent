@@ -55,7 +55,7 @@ sequenceDiagram
 
 ## 主动管理上下文
 
-[基础提示词](../../harnesses/minimal/native/src/lib.rs)要求按用户语言回答、自主选择检查、遵守范围并说明未解决问题。它允许通过 `search_tools` 发现 `manage_context`。例如，Agent 可以固定一个仍需对照的读取结果，将较早的搜索结果整理成短摘要，需要时再恢复原组。
+[基础提示词](../../harnesses/minimal/native/src/lib.rs)要求使用用户的语言，在授权范围内自主选择实施、测试和纠错方式，并说明实际成果和未解决的问题。具体工具取决于本次提供的目录。需要整理上下文时，模型可以通过 `search_tools` 发现 `manage_context`，固定仍需对照的结果，合并相邻的旧搜索或恢复原文。
 
 模型也可以全程不调用上下文工具。宿主仍按同一套[窗口选择规则](context.zh-CN.md)装配下一轮输入。只在当前视图中有效的文件短引用会按路径和完整摘要还原。旧结果被移出后，可以重新读取文件获得新版本。
 
@@ -74,9 +74,11 @@ sequenceDiagram
 | `revision_ref` | 在下一次编辑中引用版本 | 仅对可见、已核实的版本有效 |
 | `test_sets` | 将可识别的快速测试和耗时基准分开 | 须使用返回的选择键，方法或文件改变后重新核对 |
 | `input_probes` | 尝试只改变一个输入，并比较拒绝前后的状态 | 依赖源码分析器能识别的结构 |
-| `execution_feedback`、`check_changed_inputs` | 定位失败线索，提醒旧检查可能已被后续修改影响 | 依赖当前可见的验证结果和输入范围 |
+| `execution_feedback` | 识别测试运行器报告的零用例、失败线索等 | 取决于执行程序、调用参数及预览是否完整 |
+| `check_changed_inputs` | 先前具名测试的输入树出现修改 | 只有可识别的具名结果才使用这项标记 |
+| `command_inputs_changed` | 先前成功执行的验证命令所声明的输入出现修改 | 普通命令也可收到提醒，不能据此认定测试通过 |
 
-这些提示在本机根据可见结果生成，仅在窗口有余量时加入发送副本。它们不额外请求模型或启动命令，也不能充当测试证据。目前源码探针与测试分组针对受支持的 `.py` 文件和 `unittest` 场景。Node.js 项目仍可读写、运行测试并自主修复，不应期待相同的分组和提示。[生成逻辑](../../core/runtime/src/shortcuts/projection.rs) · [执行反馈](../../core/runtime/src/shortcuts/feedback.rs)
+这些提示只改发给模型的副本，不额外请求模型、启动进程或生成验收证据。源码探针和测试分组适用于可识别的脚本与测试结构。以 `node --test test.mjs` 为例，若完整输出中可辨识的统计行列出零个用例，模型可以检查测试发现规则。只有输出文字相似的普通脚本不会获得这条提示。进程退出码为零也不代表用户的每项要求都已验证。[生成逻辑](../../core/runtime/src/shortcuts/projection.rs) · [执行反馈](../../core/runtime/src/shortcuts/feedback.rs)
 
 ## 什么情况下完成
 

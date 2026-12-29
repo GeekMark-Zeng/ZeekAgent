@@ -49,6 +49,18 @@ The agent receives the path and revision after a workspace edit. Studio retains 
 
 In Sim, a local argument error before dispatch leaves a visible `revision_ref` usable for that same file. A failed edit after dispatch invalidates it. Every write still checks the full digest against the current file.
 
+## Reading a command preview
+
+The [preview formatter](../../core/context/native/src/receipt.rs) omits internal snapshots and process launch references from repeated model input. The [acceptance resolver](../../adapters/storage/native/src/verification/resolve.rs) reads the original execution record, streams and digests.
+
+| Situation | Model action |
+| --- | --- |
+| A failure appears at the end of a large log | Check the head and tail. Standard output and error each use `tool_preview_chars`, defaulting to 2,000 characters |
+| The middle is missing | Check the preview flag and page through the permitted artifact using byte offsets |
+| The actor cannot retrieve the stream | Keep the existing visible preview. An ID grants no additional access. Stream termination and preview clipping have separate flags |
+
+Sim's `read` takes exactly one selector. Use `directory` with optional `limit`, or `path` with line or byte parameters. Load `read_artifact` before reading an artifact. The [alias definition](../../core/tools/src/compact.rs) follows the available branches. Execution validates the selected operation again.
+
 ## Choosing command inputs
 
 A validation needs a closed set of `input_paths`. Declare only the source files, fixtures and tests the command needs. A literal `["."]` explicitly selects the available tree. Omitting the field cannot silently widen access. Workspace commands keep their own permission and write checks.

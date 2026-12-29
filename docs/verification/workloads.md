@@ -22,7 +22,7 @@ Confirm the [runtime fingerprint](../../evals/runners/runtime.mjs) matches the c
 
 ## Choose one scenario
 
-[Saturation](#read-the-24-slot-run) · [400 orders](#reproduce-the-400-work-order-replay) · [Day run](#interpret-a-day-long-replay) · [Two windows](#check-two-studio-windows)
+[Context](#compare-model-inputs) · [Saturation](#read-the-24-slot-run) · [400 orders](#reproduce-the-400-work-order-replay) · [Day run](#interpret-a-day-long-replay) · [Two windows](#check-two-studio-windows)
 
 | Command | Required observations |
 | --- | --- |
@@ -31,6 +31,13 @@ Confirm the [runtime fingerprint](../../evals/runners/runtime.mjs) matches the c
 | `npm run eval:load -- --endurance` | Exercise the full 400-order restart scenario below. |
 | `npm run eval:load -- --day` | Opt into a full day of paced rounds and assess the final six hours. |
 | `npm run eval:load -- --studio` | Exercise two installed Studio bundles in separate windows. Run `npm run desktop:pack` first. |
+| `node evals/runners/context.mjs` | Inspect the initial standard catalog. Read 48 files in 12 batches in minimal mode and summarize those batches. Verify all 48 original results are still accessible. |
+
+## Compare model inputs
+
+Run the same [loopback driver](../../evals/runners/context.mjs) against each prepared runtime. It exercises the service through its public session API with generated notes, the same workspace grant and fixed model limits. Standard mode answers a greeting. In minimal mode the fixture calls four reads per response, discovers context management, inspects the groups and submits a single summary. The driver checks both order and retention. This measures service behavior when asked to summarize. It cannot tell us whether a real model will choose to do so.
+
+Compare `tool_bytes` and `message_bytes` in the first and last requests, then their totals. The numbers are UTF-8 JSON byte counts for those two fields. System messages are already included in messages. The counters exclude title and scope requests. `summary_records` counts projected summaries. `projections_with_reuse` counts projections with a validated history prefix. Use [recorded provider usage](metrics.md) for tokens and cache reads.
 
 ## Read the 24-slot run
 

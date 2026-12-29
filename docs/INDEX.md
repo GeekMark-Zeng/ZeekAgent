@@ -22,18 +22,18 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | 121854e351b7 |
+| [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | b111ca229dbf |
 | [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 35c6ea917d9b |
 | [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-29 | d1fe5ef75864 |
 | [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | 7ef47948585a |
-| [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | 647b6b6d13e7 |
-| [How long-term memory reaches a turn](architecture/memory.md) | current | 2026-12-29 | 32c22dd4b17c |
-| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | c0d6a097b70a |
-| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | 62f5be8ab174 |
-| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | 1ecdc1ddeaab |
+| [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | d474133fc5f3 |
+| [How long-term memory reaches a turn](architecture/memory.md) | current | 2026-12-29 | ccfcde2e2653 |
+| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | dcff1db5b1ba |
+| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | a494df2a7bd8 |
+| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | f67fde35838d |
 | [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 7c557b402c12 |
-| [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | d241eda0c0b4 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 224b54eae840 |
+| [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | f7cc9cb35d58 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 592d6b9c7d89 |
 
 ## guides
 
@@ -108,4 +108,4 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | 95fe72773a0e |
 | [Inventory retest with Astra Goal and Sol dispatch](verification/stock-closure.md) | current | 2026-12-29 | e9fd64b81a9d |
 | [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | 1c15fb8d72a8 |
-| [Reproduce Windows load and desktop latency](verification/workloads.md) | current | 2026-12-29 | 04139e72c7f4 |
+| [Reproduce Windows load and desktop latency](verification/workloads.md) | current | 2026-12-29 | 089cafa8960a |

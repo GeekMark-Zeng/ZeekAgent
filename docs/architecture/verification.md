@@ -40,6 +40,8 @@ flowchart TD
 
 A read-only assignment with explicit requirements remains subject to its review policy. A verifier must use the files it actually read. The [quote resolver](../../core/verification/native/src/inspection.rs) locates contiguous text and checks an explicit line number where supplied. Conflicting references, stale bytes and manually written line ranges cannot establish provenance.
 
+**Who can submit just citations?** The `submit_verification` contract reflects the actor's grant. A developer with write access cannot substitute an `observations` report for execution evidence. A read-only actor inspecting files supplies the assigned `criterion_id`, a finding and exact quotes. A verifier's short identifiers are local to its assignment. Requirements involving execution still need observed assertions.
+
 ### Work assigned through HyperAgent
 
 The [dispatch receipt](../../adapters/storage/native/src/hyper/review.rs) belongs to the registered workspace and active session even when every file is at the workspace root. A single delivery row only proves that one item was sent. The service also checks the original input, the full target list and the other assignments before identifying a sole work item. The reviewer receives no sibling workspace names or report text.

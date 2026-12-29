@@ -22,18 +22,18 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [上下文如何进入下一次模型请求](architecture/context.zh-CN.md) | 现行 | 2026-12-29 | e418af51e863 |
+| [上下文如何进入下一次模型请求](architecture/context.zh-CN.md) | 现行 | 2026-12-29 | 17709ed4c2d4 |
 | [HyperAgent 如何派工和接收结果](architecture/coordination.zh-CN.md) | 现行 | 2026-12-29 | 81a0325f9726 |
 | [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-29 | 3969d34892a6 |
 | [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | a4211052f91d |
-| [标准、Goal 与极简模式怎样执行](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | 8120c4478082 |
-| [长期记忆怎样跨回合生效](architecture/memory.zh-CN.md) | 现行 | 2026-12-29 | 206c9f7e39e0 |
-| [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-29 | 7e0f6ac6d721 |
-| [模型每轮收到的提示词与工具](architecture/model-input.zh-CN.md) | 现行 | 2026-12-29 | eddb37d38b90 |
-| [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-29 | 5f87de31761e |
+| [标准、Goal 与极简模式怎样执行](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | 262e845361e7 |
+| [长期记忆怎样跨回合生效](architecture/memory.zh-CN.md) | 现行 | 2026-12-29 | 19f62e7f3faa |
+| [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-29 | ba87fc451de9 |
+| [模型每轮收到的提示词与工具](architecture/model-input.zh-CN.md) | 现行 | 2026-12-29 | d5f5eb654546 |
+| [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-29 | 6cb67ba9aa87 |
 | [系统架构与阅读路线](architecture/system.zh-CN.md) | 现行 | 2026-12-29 | b3cebb6a3970 |
-| [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 0e83e06c3508 |
-| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 191909334034 |
+| [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 7d53539819bb |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 5bb0842d5d71 |
 
 ## guides
 
@@ -108,4 +108,4 @@ reviewed: 2026-12-29
 | [多仓库存复验 · Astra 两种模式与 Sol 派工](verification/stock-astra.zh-CN.md) | 现行 | 2026-12-29 | 175a5a46c82b |
 | [多仓库存复验 · Goal 验收与 Sol 派工](verification/stock-closure.zh-CN.md) | 现行 | 2026-12-29 | 6b7bce6b66c6 |
 | [多仓批次库存系统实测](verification/stock.zh-CN.md) | 现行 | 2026-12-29 | 5880f82e9a7f |
-| [复现 Windows 负载与桌面延迟](verification/workloads.zh-CN.md) | 现行 | 2026-12-29 | aa83b762a0a4 |
+| [复现 Windows 负载与桌面延迟](verification/workloads.zh-CN.md) | 现行 | 2026-12-29 | 92ada1220b59 |

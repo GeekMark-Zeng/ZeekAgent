@@ -27,7 +27,7 @@ flowchart TD
 
 1. [请求装配](../../apps/server/src/runtime/exchange.rs)用当前回合里可见的用户文字构造查询。没有查询文字时不注入记忆。默认 `retrieval_enabled` 开启，`top_k` 为 5。
 2. [选择器](../../adapters/storage/native/src/memory/input.rs)核对接单时保存的策略和当前用户、工作区设置。任一有效限制都能收紧检索，取数上限按较小值执行。例如任务保存了 5 条，工作区后来改为 2 条，最多取 2 条。
-3. [本地全文检索](../../adapters/storage/native/src/memory/recall.rs)用 SQLite 的 BM25 排序，只选活动记录，核对原记录并按内容去重。工作区记录只属于对应项目。用户级记录还要求本次模型使用用户级绑定。过滤后可能少于上限。
+3. [本地全文检索](../../adapters/storage/native/src/memory/recall.rs)先选本次模型能看到的范围，再以 SQLite BM25 排序、复查活动状态、按内容去重并取前 K 条。只有用户级模型绑定才能使用用户记忆，工作区记忆必须属于当前项目。假设 K 为 1，用户笔记排名更高，但项目使用自己的模型绑定，第一条符合条件的项目笔记仍可入选。
 4. 请求中加入类别和内容，并明确标为参考。记录保留来源标识、版本和摘要。[发出请求前](../../adapters/storage/native/src/inference/mod.rs)和[接收结果时](../../adapters/storage/native/src/inference/run.rs)都会复查。若记忆已撤销或版本失效，旧输入产生的结果不能直接用于后续行动。
 
 即使记忆写着“可以删除导入目录”，仍然要检查[当前操作权限](tools.zh-CN.md)。需要证明“原有记录完好”时，也必须读取当前文件或运行检查。偏好本身不能作为证据。

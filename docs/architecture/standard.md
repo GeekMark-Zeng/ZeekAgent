@@ -51,6 +51,8 @@ These roles have separate invocation identities and inputs even when they share 
 ### Delegation in practice
 
 1. The parent calls `start_agent_task` with purpose, assignment, acceptance criteria and paths. An explicit empty `read_paths` excludes project files. An explicit read list must cover writable files. Parent authority and file ownership still apply.
+
+   With dynamic discovery, ordinary tasks initially offer only the creation tool for delegation. If this parent has unsettled work, the next request includes the authorized query, wait, reply, messaging and cancellation tools. Resumption selects them from live task state.
 2. The service checks dependencies and authorization and schedules available capacity. A child works in an isolated candidate directory. It can call `report_agent_blocked` to flag a missing fact.
 3. The parent polls with `get_agent_tasks` or waits from a known cursor with `wait_agent_tasks`. Answers, additional messages and cancellation have separate operations. Text alone cannot change file authority.
 4. The receiver checks ownership and inputs. For module deliveries, publishing, acceptance and repair have separate records. A child's summary describes its work. The overall verdict still depends on the original requirements.
@@ -70,6 +72,8 @@ In the import example, the main agent, a child and a reviewer each receive input
 | Begin independent review | The host assembles separate frozen inputs and evidence. A search summary, an old test or a statement of success cannot replace the required assertion |
 
 For a local question the main agent can work alone. Delegation adds requests and coordination overhead when used. Separate main, child and review usage when comparing runs.
+
+The [driver](../../apps/server/src/tasks/children.rs) checks the durable queue on entry. Creating or resuming a child wakes the corresponding idle parent. Queued work blocked by dependencies or capacity continues to listen for commits. Each claim checks the lease, permission revision and candidate inputs again.
 
 [Working view](context.md) · [Input sources](model-input.md) · [Time and usage](../verification/metrics.md)
 

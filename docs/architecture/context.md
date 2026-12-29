@@ -30,8 +30,30 @@ flowchart TD
 
 1. **Select sources.** The [storage adapter](../../adapters/storage/native/src/inference/context.rs) selects visible versions by session, context epoch and active actor. Forks inherit allowed frozen versions. Earlier ordinary assistant replies retain text without executing historical calls. User additions wait for related tool calls to settle before entering the correct position.
 2. **Form groups.** A user message, an earlier reply or one tool exchange with all its results is a group. Two reads from one answer need both matching results. Missing, duplicate or misattributed calls cannot form a complete input.
-3. **Choose the view.** The service reconstructs the groups, applies this actor's choices and fits them into the physical window. Identity, permissions and sources are checked again. Removing a result from the view preserves durable history and acceptance evidence.
+3. **Choose the view.** The service rechecks actor, permission, context epoch and message order, reuses a valid prefix and groups new messages. It applies this actor's choices and fits them into the model window. Archiving affects only the outbound view.
 4. **Build the request.** The [builder](../../core/runtime/src/input.rs) combines role, authorized tools, task notes and retained groups. A [pre-send record](../../adapters/storage/native/src/context/capture.rs) binds sources, instructions, memories and model. A quoted observation cannot authorize new work.
+
+### Five tool calls in one answer
+
+~~~mermaid
+sequenceDiagram
+  participant M as Model
+  participant R as Runtime
+  participant J as Journal
+  M->>R: Request five reads in one answer
+  R->>J: Record the answer, version and call order
+  loop Each read
+    R->>J: Check current access, proposal identity and signature
+    J-->>R: Confirm eligibility
+    R->>J: Execute and persist this result
+  end
+  R->>J: Recheck visible sources and the saved prefix
+  R->>M: Append one group with all five results
+~~~
+
+Ordinary calls consume the committed batch without parsing the conversation for every action. Context edits, steering and recovery reconstruct the necessary state from durable records. Before the next request, the [reuse check](../../adapters/storage/native/src/inference/context/reuse.rs) reads eligible rows in order, compares content fingerprints and checks artifact access and provider continuations again. Changed source versions, permission revisions, ownership, model bindings or working edits trigger a rebuild. Images, attachments, applied history summaries and replay use the full validation path. The cache stays local to the invocation.
+
+[Child and independent review windows](../../core/context/native/src/actors.rs) share the whole-group selection algorithm. Each retains its own history. Older reads can leave the window while failures, writes, validation commands and browser receipts stay protected. Removing earlier calls preserves the original indices used to select continuations.
 
 ## Which groups the agent can manage
 
@@ -41,7 +63,7 @@ flowchart TD
 | Settled, re-readable file, directory, search, Git query and artifact results | Writes, workspace commands, unfinished exchanges and the control tool's own receipts |
 | Eligible validation, browser, process query or discovery results | A failed result or an ineligible call protects the entire batch |
 
-See [`View::manage`](../../core/context/native/src/lib.rs) and the [storage eligibility list](../../adapters/storage/native/src/inference/context.rs). Standard normally offers `manage_context` immediately. Sim normally loads it via `search_tools`. Disabling `working_context` or withholding tool access removes this option.
+See [`View::manage`](../../core/context/native/src/lib.rs) and the [list of repeatable observations](../../core/context/native/src/actors.rs). Standard normally offers `manage_context` immediately. Sim normally loads it via `search_tools`. Disabling `working_context` or withholding tool access removes this option.
 
 ### Example — keep an interface description and shorten search results
 
@@ -51,14 +73,14 @@ The following tool arguments use illustrative IDs. Each `manage_context` call mu
 {"action":"inspect"}
 ~~~
 
-`inspect` returns up to 24 editable groups, newest first, with categories, tool names, estimated sizes, states, IDs and the current revision. It omits the private content. Page via `next_offset`. Suppose group A describes the interface and group B pairs a search and file read.
+`inspect` lists up to 24 editable groups, newest first. Each has a short identifier, category, tool names, current estimated size and state. Single file and directory reads may include a short relative path. The list omits contents, host paths and command arguments. Page with `next_offset`. In this example A describes the interface and B and C are adjacent searches.
 
 ~~~json
 {"action":"pin","revision":"ctx_rev1","groups":["g_A"]}
 ~~~
 
 ~~~json
-{"action":"summarize","revision":"ctx_rev2","groups":["g_B"],"summary":"The importer calls saveBatch. Check for duplicate IDs before persisting."}
+{"action":"summarize","revision":"ctx_rev2","groups":["g_B","g_C"],"summary":"The importer calls saveBatch. Check for duplicate IDs before persisting."}
 ~~~
 
 ~~~json
@@ -66,9 +88,9 @@ The following tool arguments use illustrative IDs. Each `manage_context` call mu
 ~~~
 
 - `pin` protects the original. Use `unpin` before summarizing or releasing it.
-- `summarize` takes up to 1,200 characters from the caller and records `evidence: false`. `archive` or `release` omits the whole group.
-- `restore` or `recall` reopens the original without rerunning the command. Automatic selection also protects restored groups. The contents still reflect the earlier observation. Read again for current state.
-- An edit checks 1–16 distinct groups before applying any change. Supply the latest returned revision. Inspect again if a new observation, a permission change or an edit invalidates it. Group IDs cannot be borrowed across sessions.
+- `summarize` stores one caller-written note of up to 1,200 characters for adjacent editable groups. It carries `evidence: false` and cannot span a user instruction or another protected group. A changed source invalidates the segment. `archive` or `release` temporarily omits the selected groups.
+- `restore` or `recall` on any member reopens the entire segment. Restoring B here also restores C. No command runs again. Restored groups are protected against automatic removal. Read again to check current state.
+- An edit checks 1–16 distinct groups before applying any change. Supply the latest returned revision. Inspect again if a new observation, a permission change or an edit invalidates it. Group IDs cannot be borrowed across sessions. The receipt returns only the action, number of affected groups, new revision and estimated net savings. Negative savings indicate a larger view.
 
 ## When input exceeds capacity
 
@@ -97,6 +119,8 @@ When [automatic selection](../../core/context/native/src/project.rs) is enabled,
 | One outgoing request | Selected groups, current rules, tools, attachments and feedback. Estimates guide selection. The provider adapter performs final encoding |
 | Total task usage | Sum over many calls, potentially including the same prefix several times. Cached reads are usually included in input and should not be added again |
 
-With resource feedback enabled, the runtime can attach a usage note every eighth cycle when the last message is a tool result and more than 512 estimated tokens remain. At 72% utilization or higher, every third cycle is also eligible. The note still has to fit and lasts for one request. It does not itself compact context, stop work or send a user-facing progress message.
+The `working_context` diagnostic counts groups, manual archives, automatic omissions, summary segments and reused groups for each request. The main agent's `history_build_us` measures elapsed history lookup, validation and construction time before model inference. Counters exclude message bodies. `saved_tokens_estimate` compares against this request's history after preview formatting. Use provider usage for billing comparisons.
+
+With resource feedback enabled, a tool result can trigger a note only when context management is available or discoverable, more than 512 estimated tokens remain and at least 512 tokens in older groups can be released. The runtime checks every eighth cycle and also every third cycle above or at 72% utilization. The model decides whether to act. The hint itself makes no additional request.
 
 [Run usage and caching](../verification/metrics.md) · [View tests](../../core/context/native/tests/views.rs) · [User controls](../guides/context.md) · [Prompts and prefix caching](model-input.md) · [Review and evidence](verification.md)

@@ -50,7 +50,7 @@ The [runtime cursor](../../core/runtime/src/state.rs) records the next step. The
 | `Review` | Check evidence and arrange independent review if needed | Supplement, repair or record a verdict. Entering this step alone proves nothing |
 | `Complete` | Attempt delivery | The host rechecks actual changes, pending actions and new input. It can still return to execution or review |
 
-For example, a nonzero test exit normally gives the agent a failure it can act on. After at least three consecutive failures with the same tool, arguments and result digest, the service pauses at the end of a batch and preserves state. A background command has to exit and finish capturing changes. After a disconnect, [check the recorded position](../guides/review.md) before repeating a write.
+A nonzero exit normally gives the agent a failure it can investigate. Three or more consecutive failures with the same tool, arguments and failure signature pause execution at a settled batch boundary. For validation commands with an input manifest, [failure detection](../../apps/server/src/runtime/tools.rs) ignores per-attempt process and operation IDs and elapsed time. It still distinguishes manifest, output, exit status, permission revision and generation. The original receipts remain intact. A background command must exit and finish recording changes. After a disconnect, [check the recorded position](../guides/review.md) before repeating a write.
 
 ## Which selection takes effect
 

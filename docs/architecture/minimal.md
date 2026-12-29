@@ -55,7 +55,7 @@ Write tools disappear under read-only access. Loaded workflows and eligible exte
 
 ## Managing context
 
-The [base prompt](../../harnesses/minimal/native/src/lib.rs) asks for the user's language, self-directed checks, respect for scope and disclosure of open issues. It allows discovery of `manage_context` via `search_tools`. For example, the agent can pin a useful read, summarize an old search and restore the original group later.
+The [base prompt](../../harnesses/minimal/native/src/lib.rs) asks for the user's language, autonomous implementation, testing and repair within scope, actual results and unresolved issues. The current catalog determines which tools are available. When useful, the agent can discover `manage_context` via `search_tools`, pin a reference, condense adjacent searches or recall originals.
 
 A model may finish without any context calls. The host still applies the same [window selection rules](context.md). Short file references resolve against the path and full digest in the current view. If an observation is no longer visible, the model can read the file again for a new revision.
 
@@ -74,9 +74,11 @@ Sim usually starts with shorter tool definitions. Later discovery still takes ex
 | `revision_ref` | Reference a version in a later edit | Requires a verified visible version |
 | `test_sets` | Separate recognized quick tests from expensive benchmarks | Use the offered selection key. Changes to files or methods require a new check |
 | `input_probes` | Vary one input and compare state before and after rejection | Depends on structures the source analyzer recognizes |
-| `execution_feedback`, `check_changed_inputs` | Locate failure clues and notice checks affected by later edits | Depends on visible validation receipts and their input scope |
+| `execution_feedback` | Recognize a runner reporting zero cases or clues to a failure | Depends on the executable, arguments and complete preview |
+| `check_changed_inputs` | A later edit affects an earlier named test's inputs | Requires a recognized named result |
+| `command_inputs_changed` | An earlier successful validation command's declared inputs changed | Also applies to ordinary commands and makes no claim about test success |
 
-These hints are computed locally from visible results and added to the outbound copy when space permits. Generating them starts no model request or command and contributes no test evidence. Source probes and test grouping currently target supported `.py` files and `unittest` scenarios. A Node.js project can still be edited, tested and repaired autonomously. Expect different hints and grouping. [Projection](../../core/runtime/src/shortcuts/projection.rs) · [Execution feedback](../../core/runtime/src/shortcuts/feedback.rs)
+These local hints change only the outgoing copy. They trigger no extra model call, process or acceptance evidence. Source probes and test grouping require recognized script and test structures. For example, if a complete `node --test test.mjs` summary reports zero cases, the model can check test discovery. A regular script printing similar text receives no such hint. Exit code zero alone does not establish coverage of the user's requirements. [Projection](../../core/runtime/src/shortcuts/projection.rs) · [Execution feedback](../../core/runtime/src/shortcuts/feedback.rs)
 
 ## When delivery can finish
 
