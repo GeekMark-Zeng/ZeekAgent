@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 标准模式与 Goal 的工作方式
@@ -76,6 +76,8 @@ flowchart TD
 [调度器](../../apps/server/src/tasks/children.rs)在首次进入时检查持久队列。队列为空时，创建或恢复子任务会唤醒对应父任务。已排队但仍受依赖或并发限制的工作继续监听提交事件。每次领取都重新检查租约、权限修订及候选输入。
 
 [工作视图的取舍](context.zh-CN.md) · [各类输入的来源](model-input.zh-CN.md) · [区分用量与耗时](../verification/metrics.zh-CN.md)
+
+实现发生变化时，[源码探针](evidence.zh-CN.md#可选的源码探针)可以在工具结果中提供具体反例。独立复核者只能从自己读取的文件得到建议。正式结论仍须把用户原文、实际运行和对应的证据绑定在一起。
 
 ## 怎样决定是否复核
 

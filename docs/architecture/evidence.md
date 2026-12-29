@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Execution evidence, supplements and benchmark reuse
@@ -16,6 +16,17 @@ reviewed: 2026-12-29
 | A 10,000-write result is trustworthy | Use fixed inputs, measure elapsed time and verify totals and replay | Timing without outcome assertions |
 | Mobile storage recovery works | Corrupt, restore, reopen and check state at the requested viewport | Resizing a desktop screenshot |
 
+## Optional source probes
+
+The [JavaScript analyzer](../../core/verification/native/src/javascript/advice.rs) reads a verified, visible source of at most 128 KiB. It parses syntax without running code. The projected tool result can carry `input_probes` when the current request allows Node validation.
+
+| Structure | What a new check could reveal |
+| --- | --- |
+| Direct JSON parsing from command-line arguments, plus integer validation | Send `1` and `1.0000000000000001` as original numeric tokens. A round trip through a JavaScript number first would erase the difference. Check the response and stored state. |
+| Static SQL with before-update and before-delete triggers on the same SQLite table and no visible before-insert trigger | In a disposable database, check replacement on a separate connection for each unique key. |
+
+A developer sees suggestions on a changed version. An independent reviewer must read the file in its own scope. Only complete, matching bytes can produce a hint. The projection omits a hint when the model window is full. Dynamic SQL, wrappers and custom parsers may escape detection. No source pattern alone establishes a defect, grants execution, starts a test or satisfies an acceptance item.
+
 ## From a test name to an observed process
 
 An explicit Node test script can exit successfully with zero recognized assertions. For a task needing multiple named checks, the [command selector](../../core/verification/native/src/command.rs) can point the developer to the changed test file even in this case. The receipt, scope, file version and write access must still match. Register the tests with `node:test` and run `node --test <file>`. Printed labels and process success alone never become assertions.
@@ -24,7 +35,7 @@ For Goal tasks, the service recognizes a declared command such as `Command: node
 
 The [Node analyzer](../../core/verification/native/src/javascript/suite/checks.rs) recognizes an inline `promisify(execFile)` and a module-level constant bound to the same wrapper. It checks both built-in imports, the current executable and the resolved entry point. A passing assertion and the child launches observed in that execution are still required. Shadowed bindings, other targets or source alone cannot establish a restart.
 
-A test may obtain its launcher through `const {send} = fixture(t)`. The [helper resolver](../../core/verification/native/src/javascript/suite/checks/helpers.rs) follows immutable bindings and directly returned object literals in their lexical scope. Only reachable calls count. Creating a fixture, dynamic keys, spread overrides and ambiguous return paths cannot prove a launch.
+A test may destructure a launcher with `const {send} = fixture(t)` or bind a directly returned function with `const send = fixture(t)`. The [helper resolver](../../core/verification/native/src/javascript/suite/checks/helpers.rs) follows immutable bindings and directly returned object literals in their lexical scope. Only reachable calls count. Creating a fixture, dynamic keys, spread overrides and ambiguous return paths cannot prove a launch.
 
 The [Windows observer](../../adapters/sandbox/native/src/windows/launch/node.rs) links each test worker to its direct children within the current job. A process ID can be used again only after an exit and a strictly later OS creation time. Duplicate exits, unfinished children and uncertain ownership invalidate the launch observations. The job's process count alone cannot establish which entry ran.
 

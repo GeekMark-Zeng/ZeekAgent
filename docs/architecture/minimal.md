@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # The single-agent architecture of Sim
@@ -79,6 +79,8 @@ Sim usually starts with shorter tool definitions. Later discovery still takes ex
 | `command_inputs_changed` | An earlier successful validation command's declared inputs changed | Also applies to ordinary commands and makes no claim about test success |
 
 These local hints change only the outgoing copy. They trigger no extra model call, process or acceptance evidence. Source probes and test grouping require recognized script and test structures. For example, if a complete `node --test test.mjs` summary reports zero cases, the model can check test discovery. A regular script printing similar text receives no such hint. Exit code zero alone does not establish coverage of the user's requirements. [Projection](../../core/runtime/src/shortcuts/projection.rs) · [Execution feedback](../../core/runtime/src/shortcuts/feedback.rs)
+
+The [source probe](evidence.md#optional-source-probes) can show two raw JSON numbers that round to the same value. The agent decides whether to compare them. This adds no mandatory step or independent reviewer.
 
 ## When delivery can finish
 

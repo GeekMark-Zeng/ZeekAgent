@@ -24,6 +24,10 @@ CheckpointCriterion:
     check: {type: string}
     requirement: {anyOf: [{type: string}, {type: 'null'}]}
     evidence: {anyOf: [{type: string}, {type: 'null'}]}
+    reasons:
+      type: array
+      description: Optional descriptions of recorded verification issues. Never inferred from the author's evidence.
+      items: {type: string}
 Checkpoint:
   type: object
   properties:

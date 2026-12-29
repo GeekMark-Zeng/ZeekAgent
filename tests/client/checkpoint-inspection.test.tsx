@@ -39,7 +39,7 @@ const row = {
   changed_path_count: 7,
   outcome_counts: { passed: 4, blocked: 1 },
 };
-function setup(language = "en", requirement = "Restore saved orders") {
+function setup(language = "en", requirement = "Restore saved orders", reasons?: string[]) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language }),
@@ -66,6 +66,7 @@ function setup(language = "en", requirement = "Restore saved orders") {
               {
                 check: "acceptance",
                 requirement,
+                ...(reasons && options.query.include_reasons && { reasons }),
                 evidence: "Offline reload was not exercised.",
               },
             ]
@@ -120,6 +121,17 @@ afterEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
 });
+it("distinguishes the localized service blocker from the original observation", async () => {
+  const launch = "The actual command entry could not be verified.";
+  setup("zh-CN", "Restart the CLI", [launch]);
+  fireEvent.click(screen.getByRole("button", { name: "1 \u9879\u53d7\u963b" }));
+  expect(await screen.findByText("Restart the CLI")).toBeTruthy();
+  expect(screen.getByText("\u65e0\u6cd5\u6838\u5b9e\u5b9e\u9645\u542f\u52a8\u7684\u547d\u4ee4\u884c\u5165\u53e3\u3002")).toBeTruthy();
+  const original = screen.getByText("Offline reload was not exercised.");
+  expect(original.closest("[data-no-i18n]")).toBeTruthy();
+  expect(screen.queryByText(launch)).toBeNull();
+});
+
 it("localizes the built-in identity check and preserves the recorded evidence verbatim", async () => {
   const original = "Distinguish entity collisions from repeated references. Verify that IDs remain unambiguous during creation, import and update. If inapplicable, inspect the original source.";
   setup("zh-CN", original);

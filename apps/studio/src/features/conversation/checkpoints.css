@@ -249,10 +249,12 @@
 .checkpoint-verdict.passed {
   color: var(--green);
 }
-.checkpoint-verdict.blocked {
+.checkpoint-verdict.blocked,
+.criterion-reasons.blocked {
   color: var(--amber);
 }
-.checkpoint-verdict.failed {
+.checkpoint-verdict.failed,
+.criterion-reasons.failed {
   color: var(--red);
 }
 .checkpoint-paths ul {

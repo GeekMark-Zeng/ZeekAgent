@@ -9,6 +9,7 @@ import {
   names,
   observations,
   reviewing,
+  schema,
   scope,
   tool,
 } from "../coordination/scenario.mjs";
@@ -19,6 +20,7 @@ import {
   model,
   project,
   result,
+  sessionPath,
   workspace,
 } from "../providers/service.mjs";
 
@@ -329,6 +331,17 @@ for (const [gap, present, extra, selection] of [
       if (selection === "not_offered") {
         assert.deepEqual(trace, ["write", "suite", "first", "derive", "review run", "review 6", "identify"]);
         assert.equal(completed.status, "failed");
+        const history = sessionPath(task) + "/checkpoints";
+        const saved = (await client.get(history)).items.find(row => row.outcome_counts?.blocked);
+        assert.ok(saved);
+        const path = history + "/" + saved.checkpoint_ref.checkpoint_id + "?run_id=" + completed.id + "&section=blocked";
+        const legacy = schema("CheckpointDetails", await client.get(path));
+        assert.ok(legacy.items.every(item => !Object.hasOwn(item, "reasons")));
+        const details = schema("CheckpointDetails", await client.get(path + "&include_reasons=true"));
+        const row = details.items.find(item => item.requirement === assigned);
+        assert.ok(row?.reasons?.length, "expected a recorded service reason, separate from the original evidence");
+        assert.equal(row.evidence, legacy.items.find(item => item.requirement === assigned).evidence);
+        assert.ok(row.reasons.every(reason => !reason.includes("Reviewer-only note")));
         assert.equal(await readFile(join(folder, "test.mjs"), "utf8"), suite);
         return;
       }

@@ -119,13 +119,20 @@ export function CheckpointVerification({
                 {details.data.items.map((item, index) => (
                   <li key={index}>
                     <RecordedRequirement value={item.requirement} />
-                    <div className="criterion-evidence">
-                      <span>{t(kind.explanation)}</span>
-                      <p data-no-i18n>
-                        {item.evidence ||
-                          t("No explanation was recorded for this item.")}
-                      </p>
-                    </div>
+                    {selected !== "passed" && !!item.reasons?.length && (
+                      <div className={`criterion-evidence criterion-reasons ${selected}`}>
+                        <span>{t(kind.explanation)}</span>
+                        {item.reasons.map(reason => <p key={reason}>{t(reason)}</p>)}
+                      </div>
+                    )}
+                    {(item.evidence || !item.reasons?.length) && (
+                      <div className="criterion-evidence">
+                        <span>{t(selected === "passed" ? kind.explanation : "Recorded observation")}</span>
+                        <p data-no-i18n>
+                          {item.evidence || t("No explanation was recorded for this item.")}
+                        </p>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>

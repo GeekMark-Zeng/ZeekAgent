@@ -1,4 +1,5 @@
 {
+  "Optional descriptions of recorded verification issues. Never inferred from the author's evidence.": "可选的验收问题说明。只描述已记录的问题，不从作者的佐证中推断原因。",
   "Receiver preferences, independently of authorization and the coordinator model.": "接收方的偏好，与授权和协调模型分别管理。",
   "Optional quote for a conversation message. The server validates its source in the same conversation.": "可选的消息引用，服务端核对来源是否属于当前会话。",
   "Settings for a new objective delegated from a conversation message. Requires conversation interpretation and is mutually exclusive with execution_settings.": "通过对话委派新目标时采用的设置。要求启用对话意图识别，与 execution_settings 互斥。",

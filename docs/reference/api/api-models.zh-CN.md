@@ -907,6 +907,7 @@ reviewed: 2026-12-29
 | check | 是 | `string` |  |
 | requirement | 是 | `(string \| null)` |  |
 | evidence | 是 | `(string \| null)` |  |
+| reasons | 否 | `Array<string>` | 可选的验收问题说明。只描述已记录的问题，不从作者的佐证中推断原因。 |
 
 ## `CheckpointDetails`
 

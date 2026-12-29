@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Review a change
@@ -31,6 +31,10 @@ When switching from edited files or all changes to a checkpoint, Studio keeps th
 ## Locate an incomplete check
 
 Expand the checkpoint's recorded results. Start with a blocked or failed item and follow the associated file and test. Expand any remaining paths if needed. For example, after a passing API test and a later serializer edit, check whether the final version still has a matching run. See [evidence and revisions](../architecture/evidence.md).
+
+**Reason blocked** and **Reason failed** come from issues saved by the verifier. **Recorded observation** preserves the author's own evidence. For example, a test can describe restarting a program while the service could not confirm which executable was launched. Open the test file at that checkpoint and compare its entry path with the command. Older records without a known issue show only the available observation.
+
+API clients may set `include_reasons=true` when requesting blocked or failed items with `getCheckpointDetails`. The usual response omits `reasons`. A missing reason never implies the check passed.
 
 ## Continue, replay or fork?
 

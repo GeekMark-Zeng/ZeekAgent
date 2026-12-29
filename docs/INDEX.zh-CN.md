@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 文档索引
@@ -25,12 +25,12 @@ reviewed: 2026-12-29
 | [上下文如何进入下一次模型请求](architecture/context.zh-CN.md) | 现行 | 2026-12-29 | 17709ed4c2d4 |
 | [HyperAgent 如何派工和接收结果](architecture/coordination.zh-CN.md) | 现行 | 2026-12-29 | 81a0325f9726 |
 | [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-29 | 3969d34892a6 |
-| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | 376cd76b687f |
+| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-30 | 786d91afdeec |
 | [标准、Goal 与极简模式怎样执行](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | 262e845361e7 |
 | [长期记忆怎样跨回合生效](architecture/memory.zh-CN.md) | 现行 | 2026-12-29 | 19f62e7f3faa |
-| [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-29 | ba87fc451de9 |
+| [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-30 | d2c9e333e703 |
 | [模型每轮收到的提示词与工具](architecture/model-input.zh-CN.md) | 现行 | 2026-12-29 | d5f5eb654546 |
-| [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-29 | 6cb67ba9aa87 |
+| [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-30 | 6b0c5fb3560d |
 | [系统架构与阅读路线](architecture/system.zh-CN.md) | 现行 | 2026-12-29 | b3cebb6a3970 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 7d53539819bb |
 | [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 3cf8b7479511 |
@@ -50,7 +50,7 @@ reviewed: 2026-12-29
 | [从旧库导出并只读核对候选库](guides/profile-migration.zh-CN.md) | 现行 | 2026-12-29 | bfcee79a15ae |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-29 | 74dc1757780b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-29 | 956623c305dd |
-| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-29 | fed543d31e7a |
+| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-30 | 0cebedf437c0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-29 | 55add35dd685 |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-29 | 3e0eb0a68cde |
 | [按现象排查启动和任务问题](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-29 | 641be78836ce |
@@ -79,7 +79,7 @@ reviewed: 2026-12-29
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-29 | aef053802666 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-29 | 43debee54ae5 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-29 | 011792a54d30 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-29 | f7eeffcf28a2 |
 | [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-29 | e148cee17e1b |
 

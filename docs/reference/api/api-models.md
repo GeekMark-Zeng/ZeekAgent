@@ -907,6 +907,7 @@ Additional properties `false` · Conditions none
 | check | yes | `string` |  |
 | requirement | yes | `(string \| null)` |  |
 | evidence | yes | `(string \| null)` |  |
+| reasons | no | `Array<string>` | Optional descriptions of recorded verification issues. Never inferred from the author's evidence. |
 
 ## `CheckpointDetails`
 

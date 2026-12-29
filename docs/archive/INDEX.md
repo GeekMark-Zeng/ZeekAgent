@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Verification records
@@ -15,4 +15,4 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Studio integration checks](history/studio-client/implementation.md) | historical | 2026-12-29 | 1a8273531283 |
+| [Studio integration checks](history/studio-client/implementation.md) | historical | 2026-12-30 | 168dbe3bc99a |

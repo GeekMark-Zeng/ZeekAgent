@@ -24,11 +24,32 @@ function canonical(value) {
 
 const digest = value => createHash("sha256").update(canonical(value)).digest("hex");
 
+// Only this optional expansion is newer than the frozen client. Check its exact
+// contract before comparing all original fields against their historical digest.
+function checkpointWithoutReasons(operation) {
+  const suffix = " Request include_reasons to read recognized issues for blocked or failed items separately from the observation.";
+  const parameters = [...operation.parameters];
+  assert.deepEqual(parameters.splice(4, 1), [{
+    in: "query", name: "include_reasons", required: false, schema: { type: "boolean", default: false },
+  }]);
+  assert.ok(operation.description.endsWith(suffix));
+  return { ...operation, description: operation.description.slice(0, -suffix.length), parameters };
+}
+
 function reviewedHash(key, value, expected) {
   if (key === "packages/client-sdk/generated/operations.json") {
+    value = value.map(entry => entry.id === "getCheckpointDetails" ? checkpointWithoutReasons(entry) : entry);
     // Same reviewed stepWorkflow description as in the source operation.
     assert.equal(expected, "855683217f837ae30132bc7179c654756da6d96b8807c5f55f23ed5eabd18c71");
     expected = "5945f5ae83e1c73fe171b37eb7a45d9040c4a821c159b09e7514921a92b681c5";
+  }
+  if (key === "CheckpointCriterion") {
+    const { reasons, ...original } = value.properties;
+    assert.deepEqual(reasons, {
+      type: "array", items: { type: "string" },
+      description: "Optional descriptions of recorded verification issues. Never inferred from the author's evidence.",
+    });
+    value = { ...value, properties: original };
   }
   if (key === "ProviderDefinition") {
     const old = json("evals/scenarios/core-service-v1-provider.json");
@@ -93,7 +114,8 @@ export function verifyService(binary) {
         assert.equal(digest([item.parameters ?? [], operation]),
           "599ff9dd7bebf078d5715858ac0d4de9dbf9f7e6e33280ce1b7c5e50c2c0595f", key);
       } else {
-        assert.equal(digest([item.parameters ?? [], operation]), original, key);
+        const reviewed = operation.operationId === "getCheckpointDetails" ? checkpointWithoutReasons(operation) : operation;
+        assert.equal(digest([item.parameters ?? [], reviewed]), original, key);
       }
     }
   }

@@ -13,6 +13,7 @@ mod inspection;
 mod javascript;
 pub use javascript::javascript_probes;
 mod markdown;
+pub use markdown::issue_description;
 mod measurement;
 mod readiness;
 mod receipts;

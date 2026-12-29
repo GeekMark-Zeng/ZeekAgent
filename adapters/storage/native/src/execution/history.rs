@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use rusqlite::{Connection, params};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{change_record, checkpoints, comparison, field, runs::Run};
@@ -225,6 +226,10 @@ pub(super) fn details(db: &Connection, req: &Call) -> Result<Reply> {
         return Err(Error::missing());
     }
     let saved = checkpoints::by_id(db, &run, id)?;
+    let include_reasons = req
+        .query
+        .get("include_reasons")
+        .is_some_and(|s| s == "true");
     let mut paths = vec![];
     let mut items = vec![];
     let mut total = 0;
@@ -242,10 +247,25 @@ pub(super) fn details(db: &Connection, req: &Call) -> Result<Reply> {
                     continue;
                 }
                 if total >= offset && items.len() < limit {
-                    items.push(
-                        json!({"check":check,"requirement":recorded_text(&item["requirement"]),
-                        "evidence":recorded_text(&item["evidence"])}),
-                    );
+                    let mut detail = json!({
+                        "check":check, "requirement":recorded_text(&item["requirement"]),
+                        "evidence":recorded_text(&item["evidence"])
+                    });
+                    if include_reasons && status != "passed" {
+                        let mut seen = BTreeSet::new();
+                        let reasons: Vec<_> = item["issues"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|code| {
+                                zeekagent_verification::Issue::deserialize(code).ok()
+                            })
+                            .filter(|issue| seen.insert(*issue))
+                            .map(zeekagent_verification::issue_description)
+                            .collect();
+                        detail["reasons"] = json!(reasons);
+                    }
+                    items.push(detail);
                 }
                 total += 1;
             }

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Documentation index
@@ -25,12 +25,12 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | b111ca229dbf |
 | [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 35c6ea917d9b |
 | [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-29 | d1fe5ef75864 |
-| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | ed30cc979cd0 |
+| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-30 | 62a0f6251cd4 |
 | [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | d474133fc5f3 |
 | [How long-term memory reaches a turn](architecture/memory.md) | current | 2026-12-29 | ccfcde2e2653 |
-| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | dcff1db5b1ba |
+| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-30 | 7da8f308d4df |
 | [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | a494df2a7bd8 |
-| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | f67fde35838d |
+| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-30 | 39fa05b21a80 |
 | [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 7c557b402c12 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | f7cc9cb35d58 |
 | [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | d4300c90b143 |
@@ -50,7 +50,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Export an older profile and review a candidate offline](guides/profile-migration.md) | current | 2026-12-29 | acfb8923ed49 |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-29 | d64a0f72fa13 |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-29 | 6a236ad51029 |
-| [Review a change](guides/review.md) | current | 2026-12-29 | 1d6f328ff5df |
+| [Review a change](guides/review.md) | current | 2026-12-30 | 39e1f92679a2 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-29 | d472e92173cf |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-29 | 18b0c8deb6c8 |
 | [Troubleshoot startup and task execution](guides/troubleshooting.md) | current | 2026-12-29 | 92540732b9ec |
@@ -79,7 +79,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Subscribe to events](reference/api/api-events.md) | current | 2026-12-29 | fb40680be1db |
-| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-29 | 2cf09ad22e09 |
+| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-29 | b60e2eacbb5f |
 | [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-29 | e676adb8764e |
 | [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-29 | 0573c741941a |
 

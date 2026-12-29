@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 极简模式的单 Agent 架构
@@ -79,6 +79,8 @@ sequenceDiagram
 | `command_inputs_changed` | 先前成功执行的验证命令所声明的输入出现修改 | 普通命令也可收到提醒，不能据此认定测试通过 |
 
 这些提示只改发给模型的副本，不额外请求模型、启动进程或生成验收证据。源码探针和测试分组适用于可识别的脚本与测试结构。以 `node --test test.mjs` 为例，若完整输出中可辨识的统计行列出零个用例，模型可以检查测试发现规则。只有输出文字相似的普通脚本不会获得这条提示。进程退出码为零也不代表用户的每项要求都已验证。[生成逻辑](../../core/runtime/src/shortcuts/projection.rs) · [执行反馈](../../core/runtime/src/shortcuts/feedback.rs)
+
+[源码探针](evidence.zh-CN.md#可选的源码探针)可以给出两个舍入后相同的原始 JSON 数字。是否实际比较由当前 Agent 决定，不增加强制步骤或独立复核。
 
 ## 什么情况下完成
 

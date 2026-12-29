@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Standard execution and Goal review
@@ -76,6 +76,8 @@ For a local question the main agent can work alone. Delegation adds requests and
 The [driver](../../apps/server/src/tasks/children.rs) checks the durable queue on entry. Creating or resuming a child wakes the corresponding idle parent. Queued work blocked by dependencies or capacity continues to listen for commits. Each claim checks the lease, permission revision and candidate inputs again.
 
 [Working view](context.md) · [Input sources](model-input.md) · [Time and usage](../verification/metrics.md)
+
+After an edit, a [source probe](evidence.md#optional-source-probes) may suggest a concrete example. An independent reviewer can only receive suggestions from its own reads. Formal credit still requires a verified observation.
 
 ## What triggers review
 

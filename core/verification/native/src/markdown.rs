@@ -30,7 +30,8 @@ fn state(status: Status) -> &'static str {
     }
 }
 
-fn description(issue: Issue) -> &'static str {
+/// Public explanations come only from known verifier issue codes.
+pub fn issue_description(issue: Issue) -> &'static str {
     match issue {
         Issue::Original => "An original passage lacks its required observation.",
         Issue::Owner => "The evidence belongs to a different run or reviewer.",
@@ -105,7 +106,7 @@ impl Assessment {
         if !self.issues.is_empty() {
             out.push_str("## Outstanding checks\n\n");
             for &issue in &self.issues {
-                let _ = writeln!(out, "- {}", description(issue));
+                let _ = writeln!(out, "- {}", issue_description(issue));
             }
             out.push('\n');
         }
@@ -177,7 +178,7 @@ impl Assessment {
             }
             literal(&mut out, &row.evidence);
             for &issue in &row.issues {
-                let _ = writeln!(out, "- {}", description(issue));
+                let _ = writeln!(out, "- {}", issue_description(issue));
             }
             for path in &row.dependency_paths {
                 if let Some(file) = plan.snapshot.manifest.files.get(path) {

@@ -27,7 +27,10 @@ async function readSection(
         session_id: target.sessionId,
         checkpoint_id: target.checkpointId,
       },
-      query: { run_id: target.runId, section, offset, limit: 100 },
+      query: {
+        run_id: target.runId, section, offset, limit: 100,
+        ...((section === "blocked" || section === "failed") && { include_reasons: true }),
+      },
       signal,
     });
     if (
