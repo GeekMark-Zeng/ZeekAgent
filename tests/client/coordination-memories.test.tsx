@@ -31,7 +31,7 @@ it("shows the actual report passage before a proposed lesson can be confirmed", 
     return { status: 200, headers: {}, data };
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <SettingsPage category="Memory" theme="dark" setTheme={() => {}} />
+    <SettingsPage category="Memory" />
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Coordination memory" }));
   fireEvent.click(await screen.findByRole("button", { name: /Check the ferry manifest.*Awaiting confirmation/ }));
@@ -65,7 +65,7 @@ it("reads the original instruction on demand and confirms a versioned correction
     return {status:200,headers:{},data};
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <SettingsPage category="Memory" theme="dark" setTheme={() => {}} />
+    <SettingsPage category="Memory" />
   </ClientTestContext></PreferencesProvider>);
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperMemories")).toBe(false);
   const manager = await screen.findByRole("button",{name:"Coordination memory"});

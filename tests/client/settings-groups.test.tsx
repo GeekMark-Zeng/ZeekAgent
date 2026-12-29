@@ -81,7 +81,7 @@ function show(
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <SettingsHarness theme="dark" setTheme={() => {}} />
+        <SettingsHarness />
       </ClientTestContext>
     </PreferencesProvider>,
   );

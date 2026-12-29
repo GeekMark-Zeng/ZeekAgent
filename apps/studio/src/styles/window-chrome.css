@@ -47,15 +47,13 @@
 .rail-bottom {
   gap: 6px;
 }
-.rail-link,
-.rail-bottom > .icon-button {
+.rail-link {
   width: 38px;
   height: 38px;
   border-radius: var(--panel-radius);
   flex-shrink: 0;
 }
-.rail-link:hover,
-.rail-bottom > .icon-button:hover:not(:disabled) {
+.rail-link:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--muted) 12%, transparent);
 }
@@ -102,8 +100,7 @@
     --frame-edge: 6px;
     --rail-width: 48px;
   }
-  .rail-link,
-  .rail-bottom > .icon-button {
+  .rail-link {
     width: 34px;
     height: 34px;
     border-radius: var(--ui-radius);

@@ -13,6 +13,7 @@ import { Localized, useTranslation } from "../../../packages/design-system/i18n"
 import { MenuSelect } from "./features/shared/MenuSelect";
 import { FontPicker } from "./features/settings/FontPicker";
 import { useSystemFonts } from "./features/settings/use-system-fonts";
+import { ThemeModePicker, ThemeSettings } from "./features/settings/ThemeSettings";
 import { TextSizeSettings } from "./features/settings/TextSizeSettings";
 import "./styles/appearance.css";
 
@@ -24,11 +25,11 @@ export function AppearanceSettings() {
   return (
     <Localized>
       <section className="appearance-settings">
-        <h3>Language & typography</h3>
         <p className="muted">
           Appearance changes apply immediately and are saved on this device.
         </p>
-        <div className="form-grid">
+        <div className="form-grid appearance-options">
+          <ThemeModePicker />
           <Field label="Interface language">
             <MenuSelect
               label="Interface language"
@@ -45,6 +46,10 @@ export function AppearanceSettings() {
               ]}
             />
           </Field>
+        </div>
+        <ThemeSettings />
+        <h3>Typography</h3>
+        <div className="form-grid">
           <Field label="UI font">
             <FontPicker
               label="UI font"

@@ -326,3 +326,18 @@ it("saves only a changed workspace leaf and protects a pending draft from scope 
     ),
   ).toBe(false);
 });
+
+it("keeps visual choices device-local while an unsaved workspace edit is pending", async () => {
+  await show();
+  const scope = within(screen.getByRole("group", { name: "Settings scope" }));
+  fireEvent.click(scope.getByRole("button", { name: "Workspace" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Memory" }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Maximum results" }), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Lagoon Teal" }));
+  expect(document.documentElement.dataset.palette).toBe("lagoon");
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: "Memory" }));
+  expect(screen.getByRole("spinbutton", { name: "Maximum results" }).getAttribute("value")).toBe("15");
+});

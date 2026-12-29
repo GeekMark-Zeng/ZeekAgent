@@ -410,3 +410,15 @@ it("does not append duplicate records from a continuation carrying the same snap
     expect.objectContaining({ path: { session_id: "s" }, query: { cursor: "next", snapshot_cursor: "snapshot" } }),
   );
 });
+
+it("offers local appearance settings without opening service settings in history review", async () => {
+  start();
+  await screen.findByText("result");
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  const settings = within(screen.getByRole("dialog", { name: "Appearance" }));
+  fireEvent.click(settings.getByRole("radio", { name: "Ruby Red" }));
+  expect(document.documentElement.dataset.palette).toBe("ruby");
+  fireEvent.click(settings.getByRole("button", { name: "Close" }));
+  expect(screen.getByText("result")).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => /Settings|Provider/.test(op))).toBe(false);
+});

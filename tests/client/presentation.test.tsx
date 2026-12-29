@@ -123,6 +123,8 @@ describe("Localization and appearance", () => {
         uiFont: "inter",
         codeFont: "fira",
         uiFontSize: 14,
+        darkPalette: "studio",
+        lightPalette: "studio",
       },
     );
     expect(
@@ -130,6 +132,13 @@ describe("Localization and appearance", () => {
     ).toContain("Fira Code");
     expect(screen.getByText("Settings")).toBeTruthy();
   });
+  it("falls back per mode for unrecognized saved palettes", () => {
+    expect(normalizePreferences({ darkPalette: "toString", lightPalette: "iris" } as never)).toMatchObject({
+      darkPalette: "studio",
+      lightPalette: "iris",
+    });
+  });
+
   it("rejects unknown font identifiers from persisted preferences", () => {
     expect(
       normalizePreferences({
@@ -141,6 +150,8 @@ describe("Localization and appearance", () => {
       uiFont: "system",
       codeFont: "jetbrains",
       uiFontSize: 14,
+      darkPalette: "studio",
+      lightPalette: "studio",
     });
   });
 });

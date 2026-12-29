@@ -27,16 +27,12 @@ import {
 } from "./ServiceSettingsPanels";
 import "../../styles/settings.css";
 import { settingsPanelId, type SettingsCategory } from "./settings-navigation";
-import type { ThemePreference } from "../../use-theme";
-import { ThemeSettings } from "./ThemeSettings";
 import { userSettingsTarget, type SettingsTarget } from "./SettingsScope";
 import { WorkspaceScopedSettings } from "./WorkspaceScopedSettings";
 import { CoordinationAvailability } from "./CoordinationAvailability";
 import { FactoryReset } from "./FactoryReset";
 
 interface SettingsPageProps {
-  theme: ThemePreference;
-  setTheme: (value: ThemePreference) => void;
   category: SettingsCategory;
   searchQuery?: string;
   target?: SettingsTarget;
@@ -60,8 +56,6 @@ export function SettingsPage(props: SettingsPageProps) {
 }
 
 function SettingsContents({
-  theme,
-  setTheme,
   category: tab,
   searchQuery = "",
   target = userSettingsTarget,
@@ -73,7 +67,8 @@ function SettingsContents({
   useLayoutEffect(() => {
     if (page.current) page.current.scrollTop = 0;
   }, [tab]);
-  const settings = useQuery("getServiceSettings", {}, !workspaceScope);
+  const appearance = tab === "Appearance";
+  const settings = useQuery("getServiceSettings", {}, !workspaceScope && !appearance);
   const client = useClient();
   const { api, setShowConnection, notice, openAction } = client;
   const currentConnection = useRef(client);
@@ -150,7 +145,7 @@ function SettingsContents({
       >
         <SectionTitle
           title={tab}
-          actions={
+          actions={!appearance && (
             <>
               {!workspaceScope && (
                 <OperationMenu
@@ -179,9 +174,9 @@ function SettingsContents({
                 </Button>
               )}
             </>
-          }
+          )}
         />
-        {error && (
+        {!appearance && error && (
           <p className="error-panel" role="alert">
             {error}
           </p>
@@ -192,7 +187,11 @@ function SettingsContents({
             onDirtyChange={setWorkspaceDirty}
           />
         )}
-        {workspaceScope &&
+        {appearance ? (
+          <div className="settings-body">
+            <AppearanceSettings />
+          </div>
+        ) : workspaceScope &&
         (!target.workspaceId ||
           !["Providers & models", "Archived sessions"].includes(
             tab,
@@ -201,9 +200,7 @@ function SettingsContents({
             {settings.error && (
               <p className="error-panel">{settings.error.message}</p>
             )}
-            <ThemeSettings value={theme} onChange={setTheme} />
             <CoordinationAvailability />
-            <AppearanceSettings />
             <section className="settings-local-service">
               <h3>Local service</h3>
               <div className="setting-row">

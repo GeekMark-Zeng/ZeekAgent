@@ -14,11 +14,21 @@ import {
   type Preferences,
 } from "../../../packages/client-core/settings/preferences-model";
 
+import { useTheme } from "./use-theme";
 import { LanguageContext } from "../../../packages/design-system/i18n";
 
-const PreferencesContext = createContext({
+const PreferencesContext = createContext<{
+  preferences: Preferences;
+  colorMode: ReturnType<typeof useTheme>;
+  updatePreferences: (patch: Partial<Preferences>) => void;
+}>({
   preferences: defaultPreferences,
-  updatePreferences: (_patch: Partial<Preferences>) => {},
+  colorMode: {
+    theme: "dark",
+    preference: "system",
+    setPreference: () => {},
+  },
+  updatePreferences: () => {},
 });
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState(() => {
@@ -30,6 +40,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       return defaultPreferences;
     }
   });
+  const colorMode = useTheme(preferences);
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -61,6 +72,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     <PreferencesContext.Provider
       value={{
         preferences,
+        colorMode,
         updatePreferences: (patch) =>
           setPreferences((current) =>
             normalizePreferences({ ...current, ...patch }),

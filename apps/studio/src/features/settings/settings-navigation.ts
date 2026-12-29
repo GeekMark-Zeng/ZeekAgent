@@ -1,9 +1,11 @@
+import { studioPalettes } from "../../../../../packages/client-core/settings/preferences-model";
 import { translate } from "../../../../../packages/design-system/i18n";
 import type { IconName } from "../../../../../packages/design-system/ui";
 import { serviceSections } from "./service-settings-sections";
 
 export const settingsCategories = [
   "General",
+  "Appearance",
   "Workspace",
   "Archived sessions",
   "Providers & models",
@@ -22,6 +24,7 @@ export const categoryTabId = (category: SettingsCategory) =>
 
 export const settingsIcons: Record<SettingsCategory, IconName> = {
   General: "settings",
+  Appearance: "palette",
   Workspace: "folder",
   "Archived sessions": "archive",
   "Providers & models": "plug",
@@ -35,8 +38,12 @@ export const settingsIcons: Record<SettingsCategory, IconName> = {
 
 // Search presentation metadata only. Provider credentials and live setting values are never indexed.
 const pageTerms: Partial<Record<SettingsCategory, string[]>> = {
-  General: [
-    "Appearance",
+  Appearance: [
+    "Color theme",
+    "Display mode",
+    "Dark themes",
+    "Light themes",
+    ...Object.values(studioPalettes),
     "Follow system",
     "Dark",
     "Light",
@@ -46,6 +53,10 @@ const pageTerms: Partial<Record<SettingsCategory, string[]>> = {
     "UI text size",
     "Adjust all interface text continuously. Changes apply immediately.",
     "Code font",
+    "Code preview",
+    "Syntax highlighting",
+  ],
+  General: [
     "Local service",
     "CoreService connection",
     "Manage connection",

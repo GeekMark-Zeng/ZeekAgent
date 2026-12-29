@@ -792,10 +792,7 @@ details p {
   color: var(--muted);
 }
 .log-line time {
-  color: #a1bfdb;
-}
-:root[data-theme="light"] .log-line time {
-  color: #457492;
+  color: var(--code-variable);
 }
 .log-line:last-of-type {
   color: var(--amber);
@@ -869,11 +866,11 @@ details p {
   0%,
   100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 0 rgb(0 186 209 / 0));
+    filter: drop-shadow(0 0 0 transparent);
   }
   50% {
     transform: scale(1.04);
-    filter: drop-shadow(0 0 10px rgb(0 186 209 / 0.18));
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 18%, transparent));
   }
 }
 @media (max-height: 730px) {

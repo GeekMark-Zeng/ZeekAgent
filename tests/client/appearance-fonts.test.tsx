@@ -187,6 +187,8 @@ it("rejects malformed saved system font identifiers while preserving legacy pres
     uiFont: "system",
     codeFont: "fira",
     uiFontSize: 14,
+    darkPalette: "studio",
+    lightPalette: "studio",
   });
 });
 

@@ -11,6 +11,12 @@ Start [Studio](studio-development.md) and [connect a model](providers-and-models
 
 ![Workspace conversation with regression test results and a code diff](../assets/workbench.png)
 
+## Set up the interface
+
+Open **Settings → Appearance** to choose English or Simplified Chinese, adjust text size and select separate interface and code fonts. Changes take effect immediately across workspaces on this device.
+
+Choose **Dark** or **Light** and pick a theme from the code samples. Each mode remembers its own choice. For example, select Iris Purple for dark and Mocha Brown for light, then choose **Follow system** to switch between them automatically. Code blocks, file previews and diffs share the syntax colors. Added and removed lines retain their green and red backgrounds.
+
 ## Learn the workbench with a read-only task
 
 1. In **Sessions**, open a project folder and choose **New session**. Check the workspace name in the header. A workspace identifies a registered folder and can hold several independent conversations.

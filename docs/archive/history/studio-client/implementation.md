@@ -7,7 +7,7 @@ reviewed: 2026-12-30
 
 [简体中文](implementation.zh-CN.md) · [Handbook](../../../README.md)
 
-These 67 historical Studio observations are grouped by feature. Dates, samples, counts and limitations refer to the builds reviewed at the time. For current behavior, use the [Studio guide](../../../guides/studio-client.md) and [compatibility matrix](../../../verification/rust-port.md).
+These 68 historical Studio observations are grouped by feature. Dates, samples, counts and limitations refer to the builds reviewed at the time. For current behavior, use the [Studio guide](../../../guides/studio-client.md) and [compatibility matrix](../../../verification/rust-port.md).
 
 [Sessions and checkpoints](#sessions-and-checkpoints) · [Dispatch and reports](#dispatch-and-reports) · [Models and extensions](#models-and-extensions) · [Profiles and recovery](#profiles-and-recovery) · [Browser and permissions](#browser-and-permissions) · [Startup and shutdown](#startup-and-shutdown) · [Client and contracts](#client-and-contracts)
 
@@ -104,6 +104,7 @@ These 67 historical Studio observations are grouped by feature. Dates, samples, 
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-30 · Appearance | Checked six palettes in light and dark mode in an isolated Windows build. The editor matched the palette samples and both choices survived reload. English and Chinese controls fit ten window widths at 14 and 24 px after shortening a clipped code sample. Menu synchronization and read-only history settings passed targeted tests. |
 | Root workspace | Studio, desktop, client core and IPC have separate owners. Type checks, sandboxed preload builds, message and browser bridge regressions passed. |
 | SDK ownership | Generated bindings and validators live with the transport contract. Screens and the trusted host import the same files. |
 | Runtime adapter | The host resolves service, browser, SDK, monitoring and maintenance commands from trusted application resources. |

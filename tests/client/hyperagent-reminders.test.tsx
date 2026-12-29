@@ -171,7 +171,7 @@ it("renders visible reminder labels in the selected language as well as the acce
   render(
     <PreferencesProvider>
       <ClientTestContext value={clientContext()}>
-        <SettingsPage category="General" theme="system" setTheme={vi.fn()} />
+        <SettingsPage category="General" />
       </ClientTestContext>
     </PreferencesProvider>,
   );
@@ -217,7 +217,7 @@ it("changes only the selected user reminder setting and leaves critical and read
   render(
     <PreferencesProvider>
       <ClientTestContext value={clientContext()}>
-        <SettingsPage category="General" theme="system" setTheme={vi.fn()} />
+        <SettingsPage category="General" />
       </ClientTestContext>
     </PreferencesProvider>,
   );

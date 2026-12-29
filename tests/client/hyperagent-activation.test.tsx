@@ -43,7 +43,7 @@ it("edits the global switch from user settings without changing workspace dispat
     return ok({ items: [] });
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <SettingsPage category="General" theme="system" setTheme={vi.fn()} />
+    <SettingsPage category="General" />
   </ClientTestContext></PreferencesProvider>);
   const toggle = await screen.findByRole("switch", { name: "Enable HyperAgent" });
   await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));

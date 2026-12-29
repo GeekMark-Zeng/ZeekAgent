@@ -28,7 +28,23 @@ export const codeFonts = {
   },
   consolas: { label: "Consolas / Menlo", family: "Consolas, Menlo, monospace" },
 };
+export const studioPalettes = {
+  studio: "Studio Blue",
+  graphite: "Graphite Gray",
+  ruby: "Ruby Red",
+  iris: "Iris Purple",
+  mocha: "Mocha Brown",
+  lagoon: "Lagoon Teal",
+} as const;
+export type StudioPalette = keyof typeof studioPalettes;
+
+function knownPalette(value: StudioPalette | undefined): StudioPalette {
+  return typeof value === "string" && Object.hasOwn(studioPalettes, value) ? value : "studio";
+}
+
 export interface Preferences {
+  darkPalette: StudioPalette;
+  lightPalette: StudioPalette;
   language: Language;
   uiFont: keyof typeof uiFonts | SystemFont;
   codeFont: keyof typeof codeFonts | SystemFont;
@@ -57,6 +73,8 @@ export function resolveFontFamily(
   return Object.hasOwn(presets, value) ? presets[value].family : fallback;
 }
 export const defaultPreferences: Preferences = {
+  darkPalette: "studio",
+  lightPalette: "studio",
   language: "zh-CN",
   uiFont: "system",
   codeFont: "jetbrains",
@@ -66,6 +84,8 @@ export function normalizePreferences(
   value: Partial<Preferences> | null,
 ): Preferences {
   return {
+    darkPalette: knownPalette(value?.darkPalette),
+    lightPalette: knownPalette(value?.lightPalette),
     language: value?.language === "en" ? "en" : "zh-CN",
     uiFontSize:
       typeof value?.uiFontSize === "number" && Number.isFinite(value.uiFontSize)

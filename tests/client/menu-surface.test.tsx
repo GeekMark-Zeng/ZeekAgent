@@ -214,3 +214,20 @@ it("disposes an asynchronously prepared menu when its trigger closes before wind
   expect(window.open).not.toHaveBeenCalled();
   expect(screen.queryByRole("listbox")).toBeNull();
 });
+
+it("keeps an open desktop menu in sync with the selected palette", async () => {
+  const { popup, content } = setup();
+  const root = document.documentElement;
+  try {
+    root.dataset.palette = "iris";
+    render(<MenuSelect label="Choice" icon="settings" value="first"
+      options={[{ value: "first", label: "First" }]} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Choice" }));
+    await content.findByRole("listbox");
+    expect(popup.window.document.documentElement.dataset.palette).toBe("iris");
+    root.dataset.palette = "mocha";
+    await waitFor(() => expect(popup.window.document.documentElement.dataset.palette).toBe("mocha"));
+  } finally {
+    delete root.dataset.palette;
+  }
+});

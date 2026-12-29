@@ -7,7 +7,7 @@
   margin-top: var(--space-1);
 }
 .appearance-settings .form-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   margin-block: var(--space-4);
 }
@@ -149,6 +149,9 @@
 }
 
 @container appearance (max-width: 30rem) {
+  .appearance-settings .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .code-preview-heading .field {
     width: 100%;
   }

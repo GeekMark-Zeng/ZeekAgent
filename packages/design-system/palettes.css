@@ -1,0 +1,121 @@
+/* Each scheme pairs light and dark editor colors. Sample tiles use the same values as the live UI. */
+:root,
+[data-palette="studio"] {
+  --base: light-dark(#fdfdff, #191d24);
+  --inset: light-dark(#f5f7fb, #13171e);
+  --surface: light-dark(#f3f5f9, #20252d);
+  --text: light-dark(#192332, #eff2f7);
+  --muted: light-dark(#4d6079, #abb6c7);
+  --accent: light-dark(#155fc4, #78bcff);
+  --accent-soft: light-dark(#dfecff, #203852);
+  --accent-fill: light-dark(#1665d8, #428ff6);
+  --accent-text: light-dark(#ffffff, #071729);
+  --code-keyword: light-dark(#075fa8, #81bafb);
+  --code-string: light-dark(#21683d, #a6d58a);
+  --code-number: light-dark(#904d08, #e4b883);
+  --code-title: light-dark(#8242a8, #d5b5ef);
+  --code-type: light-dark(#056e7c, #77cbd8);
+  --code-comment: light-dark(#536875, #99aab6);
+  --code-variable: light-dark(#354b61, #c9d8e5);
+  --code-attr: light-dark(#944c06, #e4b883);
+}
+
+[data-palette="graphite"] {
+  --base: light-dark(#fcfcfd, #1d1d1f);
+  --inset: light-dark(#f5f5f6, #141416);
+  --surface: light-dark(#f0f1f3, #262629);
+  --text: light-dark(#222326, #eeeef0);
+  --muted: light-dark(#555860, #b6b7be);
+  --accent: light-dark(#474d57, #d4d6dd);
+  --accent-soft: light-dark(#e6e7ea, #38383f);
+  --accent-fill: light-dark(#454a53, #c6c9d1);
+  --accent-text: light-dark(#ffffff, #1b1b1f);
+  --code-keyword: light-dark(#a31b51, #ff8993);
+  --code-string: light-dark(#16563b, #98d7ae);
+  --code-number: light-dark(#985200, #f6c177);
+  --code-title: light-dark(#5d42ac, #bba8ff);
+  --code-type: light-dark(#145e82, #88c7ef);
+  --code-comment: light-dark(#5c6372, #a6a6b1);
+  --code-variable: light-dark(#424856, #d3d6e1);
+  --code-attr: light-dark(#85461e, #f5ae86);
+}
+
+[data-palette="ruby"] {
+  --base: light-dark(#fffcfc, #231c21);
+  --inset: light-dark(#fcf3f4, #1c1519);
+  --surface: light-dark(#f9edf0, #2c2329);
+  --text: light-dark(#35232a, #f9edef);
+  --muted: light-dark(#6f515d, #c7aeb7);
+  --accent: light-dark(#a62045, #ff91a4);
+  --accent-soft: light-dark(#ffe2e8, #502634);
+  --accent-fill: light-dark(#b82547, #f2788e);
+  --accent-text: light-dark(#ffffff, #330c16);
+  --code-keyword: light-dark(#a41b48, #ff8b9d);
+  --code-string: light-dark(#11694e, #9cdec1);
+  --code-number: light-dark(#965107, #f4bd85);
+  --code-title: light-dark(#7347ad, #d2b4fd);
+  --code-type: light-dark(#155b90, #8fcdf2);
+  --code-comment: light-dark(#735964, #b19ca5);
+  --code-variable: light-dark(#544155, #f3d8df);
+  --code-attr: light-dark(#a4341a, #f7af8f);
+}
+
+[data-palette="iris"] {
+  --base: light-dark(#fdfcff, #1e1c2a);
+  --inset: light-dark(#f6f3fc, #181622);
+  --surface: light-dark(#f2eff9, #282539);
+  --text: light-dark(#29243a, #f2effb);
+  --muted: light-dark(#605877, #beb6d6);
+  --accent: light-dark(#6941b0, #c4a5ff);
+  --accent-soft: light-dark(#eee6ff, #40305f);
+  --accent-fill: light-dark(#7147c2, #b497ff);
+  --accent-text: light-dark(#ffffff, #1e113c);
+  --code-keyword: light-dark(#922772, #f48ed0);
+  --code-string: light-dark(#146846, #a1e5ad);
+  --code-number: light-dark(#7740b3, #c3a4ff);
+  --code-title: light-dark(#254fac, #91c4ff);
+  --code-type: light-dark(#006777, #89dff0);
+  --code-comment: light-dark(#655d79, #aaa1c0);
+  --code-variable: light-dark(#3e3754, #e0d8fa);
+  --code-attr: light-dark(#a3440d, #f5be83);
+}
+
+[data-palette="mocha"] {
+  --base: light-dark(#fffbf3, #27231f);
+  --inset: light-dark(#f9f1e3, #1e1b18);
+  --surface: light-dark(#f5ecdf, #312c27);
+  --text: light-dark(#352a22, #f4ebda);
+  --muted: light-dark(#6b5746, #cab9a5);
+  --accent: light-dark(#80471f, #e6b182);
+  --accent-soft: light-dark(#f0e1cf, #493424);
+  --accent-fill: light-dark(#884e27, #d59d69);
+  --accent-text: light-dark(#ffffff, #26160c);
+  --code-keyword: light-dark(#9f3513, #ff9c78);
+  --code-string: light-dark(#4b6112, #c6d278);
+  --code-number: light-dark(#7f3e81, #e6a8d0);
+  --code-title: light-dark(#73520b, #f4c56f);
+  --code-type: light-dark(#12645d, #8bd4bd);
+  --code-comment: light-dark(#695d4a, #b4a590);
+  --code-variable: light-dark(#503e36, #efdbc4);
+  --code-attr: light-dark(#1d605e, #95cbd3);
+}
+
+[data-palette="lagoon"] {
+  --base: light-dark(#f6fcfa, #10272c);
+  --inset: light-dark(#ecf6f4, #0b1e23);
+  --surface: light-dark(#e6f2f1, #183239);
+  --text: light-dark(#163239, #e5f4f1);
+  --muted: light-dark(#406368, #a2c3c6);
+  --accent: light-dark(#00675f, #65dacc);
+  --accent-soft: light-dark(#d2f0eb, #164845);
+  --accent-fill: light-dark(#006c64, #45c5b6);
+  --accent-text: light-dark(#ffffff, #062621);
+  --code-keyword: light-dark(#006764, #51dac0);
+  --code-string: light-dark(#436100, #afd883);
+  --code-number: light-dark(#a73156, #f694aa);
+  --code-title: light-dark(#16569c, #83c4ff);
+  --code-type: light-dark(#72529a, #c4aeff);
+  --code-comment: light-dark(#4b6667, #93b5bb);
+  --code-variable: light-dark(#234c51, #c4e6e2);
+  --code-attr: light-dark(#895308, #f6ce82);
+}

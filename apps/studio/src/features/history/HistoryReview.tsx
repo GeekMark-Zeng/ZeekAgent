@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { visibleModelRef } from "../../../../../packages/client-core/providers/model-profiles";
 import { nameOf, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { compactRequirement } from "../../../../../packages/client-core/hyperagent/requirement-text";
@@ -7,7 +7,8 @@ import { Localized, useTranslation } from "../../../../../packages/design-system
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { WindowControls } from "../../WindowControls";
-import { useTheme } from "../../use-theme";
+import { AppearanceSettings } from "../../AppearanceSettings";
+import { useDialogPortal } from "../shared/overlay-suspension";
 import { usePreferences } from "../../preferences";
 import { ConnectionDialog } from "../shared/ConnectionDialog";
 import { RecordedList, useRecordedList } from "./RecordedList";
@@ -200,11 +201,30 @@ function Browser({ directory }: { directory: Directory }) {
   );
 }
 
+function HistoryAppearance({ close }: { close: () => void }) {
+  const panel = useRef<HTMLElement>(null);
+  const title = useId();
+  const portal = useDialogPortal(panel, close);
+  const t = useTranslation();
+  return portal(
+    <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
+      <section ref={panel} className="modal wide" role="dialog" aria-modal="true" aria-labelledby={title}>
+        <header>
+          <h2 id={title}>{t("Appearance")}</h2>
+          <IconButton icon="close" label="Close" data-autofocus onClick={close} />
+        </header>
+        <div className="modal-content">
+          <AppearanceSettings />
+        </div>
+      </section>
+    </div>,
+  );
+}
+
 export default function HistoryReview() {
   const { connected, connectionError, showConnection, setShowConnection, notice } = useClient();
   const [directory, setDirectory] = useState<Directory>("sessions");
-  const { preferences, updatePreferences } = usePreferences();
-  const { theme, setPreference } = useTheme();
+  const [appearance, setAppearance] = useState(false);
   return (
     <Localized>
       <div className="app desktop-window history-review">
@@ -242,16 +262,8 @@ export default function HistoryReview() {
             </button>
           ))}
           <div className="rail-bottom">
-            <IconButton
-              icon="language"
-              label={preferences.language === "en" ? "Switch to Chinese" : "Switch to English"}
-              onClick={() => updatePreferences({ language: preferences.language === "en" ? "zh-CN" : "en" })}
-            />
-            <IconButton
-              icon={theme === "dark" ? "sun" : "moon"}
-              label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              onClick={() => setPreference(theme === "dark" ? "light" : "dark")}
-            />
+            <IconButton icon="settings" className="rail-link" label="Settings" aria-haspopup="dialog"
+              onClick={() => setAppearance(true)} />
           </div>
         </nav>
         {connected ? (
@@ -263,6 +275,7 @@ export default function HistoryReview() {
             </p>
           </div>
         )}
+        {appearance && <HistoryAppearance close={() => setAppearance(false)} />}
         {showConnection && <ConnectionDialog />}
       </div>
     </Localized>

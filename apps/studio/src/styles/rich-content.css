@@ -218,72 +218,51 @@
 }
 .hljs-keyword,
 .hljs-selector-tag,
-.hljs-doctag {
-  color: #81bafb;
+.hljs-doctag,
+.hljs-name {
+  color: var(--code-keyword);
 }
 .hljs-string,
 .hljs-regexp,
-.hljs-addition,
-.hljs-template-tag {
-  color: #a6d58a;
+.hljs-template-tag,
+.hljs-template-variable {
+  color: var(--code-string);
 }
 .hljs-number,
-.hljs-literal,
-.hljs-attr {
-  color: #e4b883;
+.hljs-literal {
+  color: var(--code-number);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--code-attr);
 }
 .hljs-title,
-.hljs-title.function_,
 .hljs-section {
-  color: #d5b5ef;
+  color: var(--code-title);
 }
 .hljs-type,
 .hljs-built_in,
+.hljs-title.class_,
 .hljs-symbol {
-  color: #77cbd8;
+  color: var(--code-type);
 }
 .hljs-comment,
 .hljs-quote {
-  color: #819198;
+  color: var(--code-comment);
   font-style: italic;
 }
 .hljs-meta,
 .hljs-variable,
 .hljs-params {
-  color: #c9d8e5;
+  color: var(--code-variable);
 }
-:root[data-theme="light"] .hljs-keyword,
-:root[data-theme="light"] .hljs-selector-tag,
-:root[data-theme="light"] .hljs-doctag {
-  color: #075fa8;
+.hljs-addition {
+  color: var(--green);
 }
-:root[data-theme="light"] .hljs-string,
-:root[data-theme="light"] .hljs-regexp,
-:root[data-theme="light"] .hljs-addition {
-  color: #277747;
-}
-:root[data-theme="light"] .hljs-number,
-:root[data-theme="light"] .hljs-literal,
-:root[data-theme="light"] .hljs-attr {
-  color: #965309;
-}
-:root[data-theme="light"] .hljs-title,
-:root[data-theme="light"] .hljs-section {
-  color: #8242a8;
-}
-:root[data-theme="light"] .hljs-type,
-:root[data-theme="light"] .hljs-built_in,
-:root[data-theme="light"] .hljs-symbol {
-  color: #087a86;
-}
-:root[data-theme="light"] .hljs-comment,
-:root[data-theme="light"] .hljs-quote {
-  color: #667c71;
-}
-:root[data-theme="light"] .hljs-meta,
-:root[data-theme="light"] .hljs-variable,
-:root[data-theme="light"] .hljs-params {
-  color: #354b61;
+.hljs-deletion {
+  color: var(--red);
 }
 .stream-caret {
   display: inline-block;

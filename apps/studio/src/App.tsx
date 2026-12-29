@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession } from "./state/queries";
 import { nameOf } from "../../../packages/client-core/records";
-import { usePreferences } from "./preferences";
 import { Localized, useTranslation } from "../../../packages/design-system/i18n";
 import { Button, Glyph, IconButton, type IconName } from "../../../packages/design-system/ui";
 import { SessionNavigation } from "./features/conversation/SessionNavigation";
@@ -29,7 +28,6 @@ import { resourceUnavailable } from "../../../packages/client-core/resource-erro
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
 import { useResponsiveExplorer } from "./layout/use-responsive-explorer";
 import { ResizableExplorer } from "./layout/ResizableExplorer";
-import { useTheme } from "./use-theme";
 
 // Keep settings, the coordination console and the generated request validators off the chat startup path.
 const SettingsPage = lazy(() =>
@@ -92,12 +90,6 @@ function LiveStudio() {
     openAction,
     notice,
   } = client;
-  const { preferences, updatePreferences } = usePreferences();
-  const {
-    theme,
-    preference: themePreference,
-    setPreference: setTheme,
-  } = useTheme();
   const settingsActive = page === "settings";
   const coordinationActive = page === "hyperagent";
   const explorer = useResponsiveExplorer({ fixedOpen: settingsActive });
@@ -227,24 +219,6 @@ function LiveStudio() {
             );
           })}
           <div className="rail-bottom">
-            <IconButton
-              icon="language"
-              label={
-                preferences.language === "en"
-                  ? "Switch to Chinese"
-                  : "Switch to English"
-              }
-              onClick={() =>
-                updatePreferences({
-                  language: preferences.language === "en" ? "zh-CN" : "en",
-                })
-              }
-            />
-            <IconButton
-              icon={theme === "dark" ? "sun" : "moon"}
-              label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            />
             <button
               className={`rail-link ${page === "settings" ? "active" : ""}`}
               aria-current={settingsActive ? "page" : undefined}
@@ -367,8 +341,6 @@ function LiveStudio() {
                         target={settingsTarget}
                         onTargetChange={setSettingsTarget}
                         onDirtyChange={setSettingsDirty}
-                        theme={themePreference}
-                        setTheme={setTheme}
                         category={settingsCategory}
                         searchQuery={settingsQuery}
                       />

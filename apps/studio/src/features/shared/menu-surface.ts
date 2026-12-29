@@ -91,7 +91,7 @@ export async function openMenuSurface(
     popupDocument = target;
     const source = anchor.ownerDocument;
     const syncAppearance = () => {
-      for (const name of ["class", "style", "lang", "data-theme"])
+      for (const name of ["class", "style", "lang", "data-theme", "data-palette"])
         target.documentElement.setAttribute(
           name,
           source.documentElement.getAttribute(name) ?? "",

@@ -48,7 +48,8 @@ afterEach(() => {
 });
 
 async function show(initialPage: Page = "settings", language: Language = "en") {
-  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
+  if (!localStorage.getItem("zeek-studio-appearance"))
+    localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
   const context = clientContext({ connected: false });
   context.api.set("getServiceSettings", {}, settings);
   context.api.set(
@@ -86,7 +87,7 @@ it("replaces conversation controls with vertical settings navigation in the side
     name: "Settings categories",
   });
   expect(categories.getAttribute("aria-orientation")).toBe("vertical");
-  expect(within(categories).getAllByRole("tab")).toHaveLength(10);
+  expect(within(categories).getAllByRole("tab")).toHaveLength(11);
   expect(
     sidebar.getByRole("searchbox", { name: "Search settings" }),
   ).toBeTruthy();
@@ -173,7 +174,7 @@ it.each<Language>(["en", "zh-CN"])(
     fireEvent.click(
       screen.getByRole("button", { name: label("Clear settings search") }),
     );
-    expect(screen.getAllByRole("tab")).toHaveLength(10);
+    expect(screen.getAllByRole("tab")).toHaveLength(11);
     expect(bridge.request).not.toHaveBeenCalled();
   },
 );
@@ -225,6 +226,9 @@ it("supports empty search, keyboard navigation and the settings search shortcut"
   fireEvent.keyDown(input, { key: "Escape" });
   const general = screen.getByRole("tab", { name: "General" });
   fireEvent.keyDown(general, { key: "ArrowDown" });
+  const appearance = screen.getByRole("tab", { name: "Appearance" });
+  expect(document.activeElement).toBe(appearance);
+  fireEvent.keyDown(appearance, { key: "ArrowDown" });
   expect(document.activeElement).toBe(
     screen.getByRole("tab", { name: "Workspace" }),
   );
@@ -258,6 +262,7 @@ function systemAppearance(dark: boolean) {
 it("defaults to system appearance and follows live operating system changes", async () => {
   const changeSystem = systemAppearance(false);
   await show();
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
   expect(
     screen
       .getByRole("radio", { name: "Follow system" })
@@ -278,6 +283,7 @@ it("keeps a saved manual appearance until the user chooses to follow the system"
   const changeSystem = systemAppearance(true);
   localStorage.setItem("zeek-studio-theme", "light");
   await show();
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
   expect(
     screen.getByRole("radio", { name: "Light" }).getAttribute("aria-checked"),
   ).toBe("true");
@@ -287,4 +293,45 @@ it("keeps a saved manual appearance until the user chooses to follow the system"
   fireEvent.click(screen.getByRole("radio", { name: "Follow system" }));
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(localStorage.getItem("zeek-studio-theme")).toBe("system");
+});
+
+it("keeps appearance in a searchable settings page without duplicate rail or General controls", async () => {
+  await show();
+  const main = within(screen.getByRole("navigation", { name: "Main navigation" }));
+  expect(main.queryByRole("button", { name: /^Switch to/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Interface language" })).toBeNull();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: translate("Mocha Brown", "zh-CN") } });
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+  const panel = within(screen.getByRole("tabpanel", { name: "Appearance" }));
+  expect(panel.getByRole("button", { name: "Interface language" })).toBeTruthy();
+  expect(panel.queryByRole("button", { name: "Save changes" })).toBeNull();
+});
+
+it("remembers a palette per system mode after reopening Studio", async () => {
+  const changeSystem = systemAppearance(true);
+  await show();
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Iris Purple" }));
+  expect(document.documentElement.dataset.palette).toBe("iris");
+  changeSystem(false);
+  expect(document.documentElement.dataset.palette).toBe("studio");
+  fireEvent.click(screen.getByRole("radio", { name: "Mocha Brown" }));
+  cleanup();
+  await show();
+  expect(document.documentElement.dataset.palette).toBe("mocha");
+  changeSystem(true);
+  expect(document.documentElement.dataset.palette).toBe("iris");
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
+it("moves the selected palette and keyboard focus together", async () => {
+  await show();
+  fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+  fireEvent.keyDown(screen.getByRole("radio", { name: "Studio Blue" }), { key: "ArrowRight" });
+  const gray = screen.getByRole("radio", { name: "Graphite Gray" });
+  expect(document.activeElement).toBe(gray);
+  expect(gray.getAttribute("aria-checked")).toBe("true");
+  expect(document.documentElement.dataset.palette).toBe("graphite");
+  fireEvent.keyDown(gray, { key: "Home" });
+  expect(document.documentElement.dataset.palette).toBe("studio");
 });

@@ -84,7 +84,7 @@ function setup() {
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <SettingsHarness theme="dark" setTheme={vi.fn()} />
+        <SettingsHarness />
       </ClientTestContext>
     </PreferencesProvider>,
   );

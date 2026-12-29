@@ -94,11 +94,12 @@ export function WorkspaceScopedSettings({
     };
   }, []);
   const options = { path: { workspace_id: workspaceId } };
-  const query = useQuery("getWorkspaceConfiguration", options, !!workspaceId);
+  const active = !!workspaceId && category !== "Appearance";
+  const query = useQuery("getWorkspaceConfiguration", options, active);
   const providers = useQuery(
     "listProviders",
     { query: { workspace_id: workspaceId } },
-    !!workspaceId,
+    active,
   );
   const [base, setBase] = useState<RecordValue>({});
   const [edits, setEdits] = useState<RecordValue>({});
@@ -173,7 +174,8 @@ export function WorkspaceScopedSettings({
   const resourcePage = ["Providers & models", "Archived sessions"].includes(
     category,
   );
-  if (resourcePage && !dirty) return null;
+  // Keep edits mounted while local display settings are open, without reading or writing the service.
+  if (category === "Appearance" || (resourcePage && !dirty)) return null;
   return (
     <Localized>
       <div className="settings-body settings-content-stack">
