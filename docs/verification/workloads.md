@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Reproduce Windows load and desktop latency
@@ -45,7 +45,20 @@ In the [concurrency driver](../../tests/benchmarks/workload.mjs), 24 counts acti
 
 The 24-slot trial keeps the 120-second workload deadline, 200-second driver deadline and eight-second HTTP timeout. For a comparison, alternate builds in at least three pairs, keep all failed attempts and use the median of the per-run P95 values. Record tool failures, timeouts and integrity failures separately.
 
-- **Latency.** `claims` measures the time between the persisted creation and the first running event. `writer_queue` measures admission to the shared writer. `event_loop` belongs to the Node driver. `desktop` describes the browser host.
+Estimate batch throughput as 28 divided by each run's elapsed seconds. The clock starts before submission and stops when both objectives are observed complete. Polling every 200 ms limits precision. Compare build medians using `(candidate / baseline - 1) × 100%`. A difference between medians can differ from the change in any one pair. Keep the source fingerprint, the runtime manifest digest and the exit status for each run. Rebuilding identical sources can produce a new manifest. A change during a run invalidates that sample.
+
+| Counter | Time interval |
+| --- | --- |
+| `claims` | Creation committed to first running event, one observation per order |
+| `capacity` | Round trip for the capacity request from the Node driver |
+| `writer_queue` | From scheduling the write, including waiting for queue space, until the writer begins acquiring the transaction |
+| `sqlite_lock` | Beginning the immediate transaction until it has acquired the write lock |
+| `business_transaction` | From lock acquisition through successful commit |
+| `commit` | The final commit within that transaction |
+| `event_loop` and `desktop` | Event loop delays in the Node driver and the Electron browser host respectively |
+
+The [single writer](../../adapters/storage/native/src/writer.rs) serializes transactions. Multiple callers can wait simultaneously. To estimate cumulative work before commit, subtract `commit.total_ms` from `business_transaction.total_ms` within the same sample. Do not add commit time twice, subtract percentiles or interpret summed queue times as elapsed time. [Counters](../../adapters/storage/native/src/measurements.rs) record committed writes, and the driver rejects dropped write samples.
+
 - **Memory.** Compare `service_mib` with `service_and_browser_peak_mib`. The native observer samples the service and browser job together about every 50 ms. `with_driver` adds the driver once. Summed working sets can include shared pages. Check sample counts, `max_gap_ms` and the actual delay of the idle sample. A single peak cannot establish a leak.
 - **Shutdown.** Require the browser cleanup receipt, a successful exit within 12 seconds and no surviving job members. The stopped store must pass integrity and foreign key checks.
 

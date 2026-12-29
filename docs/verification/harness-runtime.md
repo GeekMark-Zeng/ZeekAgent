@@ -5,7 +5,7 @@ reviewed: 2026-12-30
 
 # One inventory task in Standard, Goal and Sim
 
-[简体中文](harness-runtime.zh-CN.md) · [Verification guide](README.md) · [Metrics](metrics.md) · [24 slots and two windows](stability.md#harness-comparison-on-29-december)
+[简体中文](harness-runtime.zh-CN.md) · [Verification guide](README.md) · [Metrics](metrics.md) · [24 slots and two windows](stability.md#harness-comparison-on-29-and-30-december)
 
 **All three projects delivered four files and passed the same 35 CLI checks.** Goal passed 28/28 in its first scored independent review. Standard stopped at 26/27 and was the only original to pass all six precision checks. Sim finished fastest with one agent.
 
@@ -114,7 +114,7 @@ The three original sessions opened in Windows Studio with 37, 21 and 23 checkpoi
 
 In separate loopback sessions on this final build, all 27 passed items from the Standard replay matched the legacy response across pages of 11, 11 and 5 items. The simulated Goal reviewer deliberately withheld evidence. The run ended without approval despite the suggestions. All ten Sim checkpoints contained zero formal verdicts.
 
-The full offline Rust suite after the cross-module changes passed 2,072 tests with 29 ignored. The compatibility suite passed 243 tests. Later changes used targeted regressions and package checks. The final binary and contract inventory matched 196 paths, 243 operations, 546 schemas and 42 event types. Only two valid [24-slot pairs](stability.md#harness-comparison-on-29-december) are available. Two-window expansion P95 was 62.2 ms against a 60 ms target.
+The full offline Rust suite after the cross-module changes passed 2,072 tests with 29 ignored. The compatibility suite passed 243 tests. Later changes used targeted regressions and package checks. The final binary and contract inventory matched 196 paths, 243 operations, 546 schemas and 42 event types. The [three 24-slot pairs](stability.md#harness-comparison-on-29-and-30-december) compared `71dd316` with `1def0c7`. Each build completed 84/84 orders and the median fell from 5.21 to 4.26 seconds. Both measured versions predate the checkpoint fix. Two-window expansion P95 was 62.2 ms against a 60 ms target.
 
 ## Reproduction and builds
 

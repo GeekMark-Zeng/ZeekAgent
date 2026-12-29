@@ -9,29 +9,82 @@ reviewed: 2026-12-30
 
 Read the [reproduction guide](workloads.md) before comparing a build. Use the same hardware, workload, concurrency, timeouts and model simulator. These checks do not spend a provider quota.
 
-[Runtime comparison](#harness-comparison-on-29-december) · [Saturation](#native-windows-package-27-december) · [Earlier pairs](#earlier-paired-runs) · [Restart and memory](#durability-and-memory) · [Desktop](#desktop-responsiveness) · [Six runs](#28-december--six-runs-on-the-final-archive)
+[Runtime comparison](#harness-comparison-on-29-and-30-december) · [Saturation](#native-windows-package-27-december) · [Earlier pairs](#earlier-paired-runs) · [Restart and memory](#durability-and-memory) · [Desktop](#desktop-responsiveness) · [Six runs](#28-december--six-runs-on-the-final-archive)
 
 | Question | Observed on this Windows host |
 | --- | --- |
-| How did the [runtime changes](harness-runtime.md) affect load? | Both valid pairs finished 28/28. Elapsed time fell by 22.0% and 20.3%. A third complete pair is missing |
+| How did the [runtime changes](harness-runtime.md) affect load? | Both builds completed 84/84 orders. Across three pairs the median fell from 5.21 to 4.26 s (−18.2%) |
 | Does a saturated run finish? | All three runs on 27 December finished 28/28 work orders. Median duration was 5.45 s |
 | Does a restart prevent repeated execution? | 400/400 orders completed. Resubmitting the last request added no model calls. Short runs cannot exclude day-long memory growth |
 | Did both windows meet their targets? | On 28 December the medians of six P95 measurements were **61.75 ms** to expand and **61.8 ms** to show details. Expansion exceeded 60 ms. Detail was within 100 ms |
 
-## Harness comparison on 29 December
+## Harness comparison on 29 and 30 December
 
-These two alternating pairs are **preliminary**. The [workload guide](workloads.md) requires at least three complete pairs for a version comparison. Each usable run reached 24 active work orders and 10 simultaneous model requests, verified 28/28 results and both browser receipts, and made 142 loopback model calls. HTTP, job and driver timeouts remained 8, 120 and 200 seconds. The baseline was `71dd316` (runtime `157270a73538`). The candidate used the `1def0c7` runtime (`25073c92eb48`) before the subsequent restart-evidence fix.
+**Each build completed 84/84 orders. The candidate was faster in all three pairs.** The same Windows host ran the baseline followed by the candidate in each pair. Elapsed time fell by 22.0%, 20.3% and 11.3% respectively. Both builds met all five [saturation targets](../roadmap/core-service-rust-migration.md#compare-builds-fairly). The separate two-window check follows below.
 
-| Run | Elapsed | Claim P95 | Writer queue P95 | Service peak | Group peak |
+[Per-run counters and manifest digests](data/harness-24-2026-12-30.json) · [Reproduction and timing definitions](workloads.md#read-the-24-slot-run) · [Live model results](harness-runtime.md)
+
+### Three-run medians
+
+Compute P95 or P99 within each run, then take the median of the three values per build. Changes use values before display rounding. Estimated throughput is 28 orders divided by elapsed seconds per batch. Browser host event loop delay and foreground window expansion measure different events.
+
+| Metric | Baseline | Candidate | Change |
+| --- | ---: | ---: | ---: |
+| Batch duration | 5.21 s | 4.26 s | −18.2% |
+| Orders per second | 5.37 | 6.57 | +22.3% |
+| Claim P95 | 50.04 ms | 44.08 ms | −11.9% |
+| Writer queue P95 | 115.85 ms | 89.50 ms | −22.7% |
+| Writer queue P99 | 128.37 ms | 97.83 ms | −23.8% |
+| SQLite acquisition P95 | 0.033 ms | 0.025 ms | −24.2% |
+| Write transaction P95 incl. commit | 9.597 ms | 8.523 ms | −11.2% |
+| Commit P95 | 3.321 ms | 2.931 ms | −11.7% |
+| Capacity request P95 | 30.22 ms | 20.65 ms | −31.7% |
+| Driver event loop P95 | 14.12 ms | 14.18 ms | +0.4% |
+| Browser host event loop P95 | 14.08 ms | 14.21 ms | +0.9% |
+| Service peak working set | 119.11 MiB | 113.77 MiB | −4.5% |
+| Service after release | 113.96 MiB | 111.07 MiB | −2.5% |
+| Service and browser peak | 1,710.91 MiB | 1,676.08 MiB | −2.0% |
+| Peak including driver | 1,784.49 MiB | 1,749.01 MiB | −2.0% |
+| Final live default heap | 54.70 MiB | 54.69 MiB | −0.01% |
+| Final SQLite memory | 10.64 MiB | 10.53 MiB | −1.1% |
+
+### Where time fell
+
+Each run recorded 1,031 committed writes, or 3,093 per build, with zero dropped samples. Across three runs, cumulative transaction time fell from 13.774 to 11.081 seconds, measured at the [single writer](../../adapters/storage/native/src/writer.rs).
+
+| Three-run total | Baseline | Candidate | Reduction |
+| --- | ---: | ---: | ---: |
+| Holding the write lock before commit | 9.962 s | 7.634 s | 2.328 s |
+| Commit | 3.812 s | 3.447 s | 0.365 s |
+| SQLite lock acquisition before processing | 52.462 ms | 38.283 ms | 14.179 ms |
+
+**Processing before commit accounts for about 86.4% of the 2.693 seconds saved while holding the write lock.** The writer can start the next item sooner, consistent with lower queue P95 in all three pairs. Queue waits can overlap across callers, so their sum cannot measure elapsed time saved. The comparison includes multiple runtime changes and cannot assign a causal share to each.
+
+### Individual runs and variation
+
+| Run | Elapsed | Claim P95 | Writer queue P95 | Service peak | Service and browser peak |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Baseline A | 5.46 s | 58.43 ms | 118.93 ms | 116.55 MiB | 1,710.91 MiB |
-| Candidate A | 4.26 s | 44.08 ms | 104.98 ms | 112.67 MiB | 1,670.19 MiB |
-| Baseline B | 5.17 s | 50.04 ms | 107.05 ms | 119.11 MiB | 1,705.55 MiB |
-| Candidate B | 4.12 s | 39.93 ms | 89.50 ms | 116.82 MiB | 1,676.08 MiB |
+| A · Baseline | 5.46 s | 58.43 ms | 118.93 ms | 116.55 MiB | 1,710.91 MiB |
+| A · Candidate | 4.26 s | 44.08 ms | 104.98 ms | 112.67 MiB | 1,670.19 MiB |
+| B · Baseline | 5.17 s | 50.04 ms | 107.05 ms | 119.11 MiB | 1,705.55 MiB |
+| B · Candidate | 4.12 s | 39.93 ms | 89.50 ms | 116.82 MiB | 1,676.08 MiB |
+| C · Baseline | 5.21 s | 43.14 ms | 115.85 ms | 119.19 MiB | 1,712.34 MiB |
+| C · Candidate | 4.62 s | 45.13 ms | 86.82 ms | 113.77 MiB | 1,707.68 MiB |
 
-Elapsed time fell by 22.0% and 20.3%. Each run recorded 1,031 transactions. Aggregate business transaction durations fell from 4.84 to 3.74 s and from 4.42 to 3.61 s. That sum covers overlapping operations and cannot be subtracted from elapsed time. These observations do not isolate one change or rule out a long-run leak.
+- **Two latency measures rose in C.** Claim P95 increased by 1.99 ms and capacity request P95 rose from 29.21 to 35.64 ms. Median claim time fell from 30.77 to 30.46 ms and the maximum fell from 53.20 to 50.86 ms. With 28 claims per run, the second slowest observation sets nearest-rank P95. Neither increase appeared in the first two pairs.
+- **Peak memory and retention are separate.** The median service and browser peak fell by 34.83 MiB. Sampling produced 73 to 97 points per run with a maximum gap of 77.34 ms. Live default heap allocations at the end changed very little. Summed working sets can count shared pages more than once. A short run cannot rule out long-term leaks.
 
-The first baseline attempt and a diagnostic reproduction stopped during Chromium preparation. An isolated source copy lacked the developer-only SDK installation. Restoring its pinned dependencies allowed the unchanged baseline to run. The [browser worker](../../tests/client/helpers/browser-host-entry.ts) now resolves the packaged SDK. A separate screenshot check passed without that local installation. One unmatched candidate run completed in 4.32 s. It is excluded from the pairs.
+### Builds and checks
+
+A and B ran on 29 December and C on 30 December. Baseline `71dd316` had runtime source fingerprint `157270a73538`. Candidate `1def0c7` had fingerprint `25073c92eb48`. C rebuilt the same sources, matching both fingerprints with new binary manifests. Each run retained its own manifest from start to finish. Both sides of C used the same corrected observer. The fix left both services, the browser and the [workload](../../tests/benchmarks/workload.mjs) unchanged. The later checkpoint build `e9513b3` is outside this comparison.
+
+Each run submitted two objectives with 14 orders each. The first wave reached 24 active orders and 10 waiting model requests simultaneously. Each run made 142 local model requests. HTTP, workload and driver deadlines remained 8, 120 and 200 seconds. Across six runs the driver verified 168 orders, 852 loopback model calls, 12 browser receipts and 12 final notifications. Requirements, result ownership and reports matched. The six valid runs recorded zero tool failures, timeouts or database integrity failures. Browser cleanup and post-shutdown integrity and foreign key checks passed.
+
+### Excluded attempts
+
+- An initial baseline run and a diagnostic reproduction stopped during Chromium preparation. The isolated source copy lacked the separately installed development SDK. Restoring the pinned dependencies allowed the baseline to run. The current [browser worker](../../tests/client/helpers/browser-host-entry.ts) uses the packaged SDK. A 4.32-second candidate run lacked a matched baseline.
+- On the first baseline attempt for C, the [Windows job list](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_process_id_list) reported 22 processes but returned 21 IDs. The [test observer](../../evals/native/src/windows_job.rs) asserted that these counts matched. Its exit also terminated the browser it owned. This attempt produced no complete timing and remains recorded as an observer failure.
+- With `ae6bd8c`, incomplete membership cannot supply a sample. The [reader](../../tests/benchmarks/replay.mjs) resamples within the original three-second deadline without resubmitting orders. Shutdown requires a complete list with no remaining descendants. A missing ID cannot prove exit. Each build then completed one run to form pair C.
 
 ### Windows interaction after the runtime changes
 

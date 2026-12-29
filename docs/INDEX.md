@@ -100,13 +100,13 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [One inventory task in Standard, Goal and Sim](verification/harness-runtime.md) | current | 2026-12-30 | 63fea0ef310f |
+| [One inventory task in Standard, Goal and Sim](verification/harness-runtime.md) | current | 2026-12-30 | 37f508251058 |
 | [Compare two development runs](verification/metrics.md) | current | 2026-12-29 | e3abab3c0a5d |
 | [Choose a verification path](verification/README.md) | current | 2026-12-30 | fefa90536ea6 |
 | [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-29 | 3dd2c4bffd83 |
 | [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-29 | e111813dc8fd |
-| [Windows stability checks](verification/stability.md) | current | 2026-12-30 | 2400fdfa8231 |
+| [Windows stability checks](verification/stability.md) | current | 2026-12-30 | bb7b97640bb1 |
 | [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | 95fe72773a0e |
 | [Inventory retest with Astra Goal and Sol dispatch](verification/stock-closure.md) | current | 2026-12-30 | a4fbc026125f |
 | [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | 96cf791d2f1b |
-| [Reproduce Windows load and desktop latency](verification/workloads.md) | current | 2026-12-29 | 089cafa8960a |
+| [Reproduce Windows load and desktop latency](verification/workloads.md) | current | 2026-12-30 | 93a5224dfd9b |

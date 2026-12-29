@@ -1,0 +1,909 @@
+{
+  "command": "npm run eval:load",
+  "host": "windows-x64",
+  "conditions": {
+    "objectives": 2,
+    "orders_per_objective": 14,
+    "slots": 24,
+    "model_limit": 10,
+    "timeout_seconds": {
+      "http": 8,
+      "workload": 120,
+      "driver": 200,
+      "process_snapshot": 3,
+      "browser_shutdown": 12
+    },
+    "provider": "loopback",
+    "browser": "Electron",
+    "paired_order": [
+      "baseline",
+      "candidate"
+    ],
+    "permission_level": "workspace_full"
+  },
+  "versions": {
+    "baseline": {
+      "revision": "71dd3169e65cfb16bfa77997e5a2598d1e1d5c74",
+      "source_sha256": "157270a73538b651bdf60298bf1f67e109f9c8f390c9b15e180ab28ec9a78216"
+    },
+    "candidate": {
+      "revision": "1def0c7aa3de01093b9855bd69ffb35742846cf4",
+      "source_sha256": "25073c92eb48e9b5e9ea0256fca0592370782d595e30f0ffb77e08b56d284cbe"
+    }
+  },
+  "pair_c_build": {
+    "node": "v26.5.1",
+    "electron_sha256": "ec4ab5bd768c11b5aa5768faabe122ccd007ebb17718c8280cff4b5c608bbe7e",
+    "workload_sha256": "ca5ec81ae85504a99bdf57318f518b391b56e2268467abfd4a04d679f19b699c",
+    "native_service_driver_sha256": "0cf146acd0c654a44822a64329f571b3529193383fd6645f96f37ffa75132cca",
+    "release_model_sha256": "92082f24bba0666d60ac74f1a52793ce2379dd9414ad93c424b15130d8193c76",
+    "original_native_service_driver_sha256": "57b70ee2c2b2514c293d929d1ddff81c6a876690195af62ed854d674da7834c4",
+    "observer_fix": "ae6bd8c",
+    "windows_sampler_source_sha256": "69bd2652ecb3e27c810dd5b53989fd4e72356f10fcebb29b8a04b7c71d13dcd5",
+    "snapshot_reader_sha256": "83618ad61dd7684bb9bc96a6e1c54033d8ab8e2b4982a71ee8d0f39ffacde03f",
+    "baseline_server_sha256": "6d2cf8c8deeccef651f27035de10695e52e96142347eb27e165335d877f3805b",
+    "candidate_server_sha256": "54151495ef475ab77a27ba02fd8d0f01092ee7beca8ec2345b5ce3d0e606bd18"
+  },
+  "samples": [
+    {
+      "pair": "A",
+      "variant": "baseline",
+      "date_local": "2026-12-29",
+      "manifest_sha256": "d40971ab3ca5564daf35e80cf5bcb6a98d1d018bd4edf071eb0806adccdfd9d8",
+      "exit_code": 0,
+      "metrics": {
+        "seconds": 5.46,
+        "verified": 28,
+        "peak_runs": 24,
+        "peak_model": 10,
+        "capacity": {
+          "samples": 26,
+          "p50_ms": 16.72,
+          "p95_ms": 32.45,
+          "p99_ms": 34.7,
+          "max_ms": 34.7
+        },
+        "event_loop": {
+          "samples": 206,
+          "p50_ms": 7.88,
+          "p95_ms": 13.4,
+          "p99_ms": 14.42,
+          "max_ms": 15
+        },
+        "full_collections": null,
+        "service_and_browser_peak_mib": {
+          "samples": 97,
+          "max_gap_ms": 77.34,
+          "with_driver": {
+            "WorkingSetSize": 1784.49,
+            "PagefileUsage": 895.13
+          },
+          "WorkingSetSize": 1710.91,
+          "PagefileUsage": 821.79
+        },
+        "claims": {
+          "samples": 28,
+          "p50_ms": 36.05,
+          "p95_ms": 58.43,
+          "p99_ms": 74.69,
+          "max_ms": 74.69
+        },
+        "model_requests": 142,
+        "business_transaction": {
+          "max_ms": 22.451,
+          "p50_ms": 3.86,
+          "p95_ms": 10.925,
+          "p99_ms": 16.251,
+          "samples": 1031,
+          "total_ms": 4841.492
+        },
+        "commit": {
+          "max_ms": 18.686,
+          "p50_ms": 0.881,
+          "p95_ms": 4.052,
+          "p99_ms": 10.922,
+          "samples": 1031,
+          "total_ms": 1343.58
+        },
+        "sqlite_lock": {
+          "max_ms": 0.526,
+          "p50_ms": 0.012,
+          "p95_ms": 0.033,
+          "p99_ms": 0.157,
+          "samples": 1031,
+          "total_ms": 19.255
+        },
+        "writer_queue": {
+          "max_ms": 140.679,
+          "p50_ms": 51.252,
+          "p95_ms": 118.933,
+          "p99_ms": 130.157,
+          "samples": 1031,
+          "total_ms": 55733.482
+        },
+        "service_mib": {
+          "WorkingSetSize": 114.89,
+          "PagefileUsage": 90.44,
+          "PeakWorkingSetSize": 116.55,
+          "PeakPagefileUsage": 91.71
+        },
+        "start": {
+          "heap": {
+            "default_allocated": 40702676,
+            "default_committed": 49262592,
+            "default_reserved": 50737152,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 7642736
+        },
+        "end": {
+          "heap": {
+            "default_allocated": 57010440,
+            "default_committed": 89985024,
+            "default_reserved": 100478976,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 11007912
+        },
+        "live_mib": {
+          "service": {
+            "WorkingSetSize": 114.89,
+            "PagefileUsage": 90.44,
+            "PeakWorkingSetSize": 116.55,
+            "PeakPagefileUsage": 91.71
+          },
+          "service_and_browser": {
+            "WorkingSetSize": 432.14,
+            "PagefileUsage": 247.53
+          },
+          "with_driver": {
+            "WorkingSetSize": 505.52,
+            "PagefileUsage": 320.04
+          },
+          "delay_ms": 301.11
+        },
+        "released_mib": {
+          "WorkingSetSize": 114.89,
+          "PagefileUsage": 90.44,
+          "PeakWorkingSetSize": 116.55,
+          "PeakPagefileUsage": 91.71
+        },
+        "runtime": "zeekagent-server.exe",
+        "desktop": {
+          "samples": 216,
+          "p95_ms": 13.783807000000003,
+          "p99_ms": 16.339711,
+          "max_ms": 24.072958999999997,
+          "cpu_seconds": 0.686,
+          "peak_rss_mib": 105.73046875,
+          "end_rss_mib": 105.73828125
+        }
+      }
+    },
+    {
+      "pair": "A",
+      "variant": "candidate",
+      "date_local": "2026-12-29",
+      "manifest_sha256": "b030baef025c075a64f8d4d2989daac50c53b0752b7e4d68c2bb103b7d55756c",
+      "exit_code": 0,
+      "metrics": {
+        "seconds": 4.26,
+        "verified": 28,
+        "peak_runs": 24,
+        "peak_model": 10,
+        "capacity": {
+          "samples": 21,
+          "p50_ms": 3.02,
+          "p95_ms": 19.12,
+          "p99_ms": 20.31,
+          "max_ms": 20.31
+        },
+        "event_loop": {
+          "samples": 157,
+          "p50_ms": 7.89,
+          "p95_ms": 14.96,
+          "p99_ms": 21.59,
+          "max_ms": 24.48
+        },
+        "full_collections": null,
+        "service_and_browser_peak_mib": {
+          "samples": 75,
+          "max_gap_ms": 65.49,
+          "with_driver": {
+            "WorkingSetSize": 1743.44,
+            "PagefileUsage": 880.86
+          },
+          "WorkingSetSize": 1670.19,
+          "PagefileUsage": 807.13
+        },
+        "claims": {
+          "samples": 28,
+          "p50_ms": 23.36,
+          "p95_ms": 44.08,
+          "p99_ms": 59.3,
+          "max_ms": 59.3
+        },
+        "model_requests": 142,
+        "business_transaction": {
+          "max_ms": 23.302,
+          "p50_ms": 2.791,
+          "p95_ms": 8.793,
+          "p99_ms": 15.304,
+          "samples": 1031,
+          "total_ms": 3735.464
+        },
+        "commit": {
+          "max_ms": 16.714,
+          "p50_ms": 0.703,
+          "p95_ms": 2.885,
+          "p99_ms": 10.916,
+          "samples": 1031,
+          "total_ms": 1144.791
+        },
+        "sqlite_lock": {
+          "max_ms": 0.149,
+          "p50_ms": 0.009,
+          "p95_ms": 0.024,
+          "p99_ms": 0.04,
+          "samples": 1031,
+          "total_ms": 12.328
+        },
+        "writer_queue": {
+          "max_ms": 146.69,
+          "p50_ms": 39.374,
+          "p95_ms": 104.979,
+          "p99_ms": 127.886,
+          "samples": 1031,
+          "total_ms": 43022.271
+        },
+        "service_mib": {
+          "WorkingSetSize": 109.04,
+          "PagefileUsage": 84.17,
+          "PeakWorkingSetSize": 112.67,
+          "PeakPagefileUsage": 87.24
+        },
+        "start": {
+          "heap": {
+            "default_allocated": 40694964,
+            "default_committed": 49020928,
+            "default_reserved": 50737152,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 7641472
+        },
+        "end": {
+          "heap": {
+            "default_allocated": 57308354,
+            "default_committed": 83861504,
+            "default_reserved": 100478976,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 11037336
+        },
+        "live_mib": {
+          "service": {
+            "WorkingSetSize": 109.04,
+            "PagefileUsage": 84.17,
+            "PeakWorkingSetSize": 112.67,
+            "PeakPagefileUsage": 87.24
+          },
+          "service_and_browser": {
+            "WorkingSetSize": 425.79,
+            "PagefileUsage": 241.14
+          },
+          "with_driver": {
+            "WorkingSetSize": 499.61,
+            "PagefileUsage": 314.16
+          },
+          "delay_ms": 308.77
+        },
+        "released_mib": {
+          "WorkingSetSize": 109.04,
+          "PagefileUsage": 84.17,
+          "PeakWorkingSetSize": 112.67,
+          "PeakPagefileUsage": 87.24
+        },
+        "runtime": "zeekagent-server.exe",
+        "desktop": {
+          "samples": 176,
+          "p95_ms": 12.997374999999998,
+          "p99_ms": 14.930686999999999,
+          "max_ms": 15.717118999999997,
+          "cpu_seconds": 0.468,
+          "peak_rss_mib": 105.6015625,
+          "end_rss_mib": 105.609375
+        }
+      }
+    },
+    {
+      "pair": "B",
+      "variant": "baseline",
+      "date_local": "2026-12-29",
+      "manifest_sha256": "d40971ab3ca5564daf35e80cf5bcb6a98d1d018bd4edf071eb0806adccdfd9d8",
+      "exit_code": 0,
+      "metrics": {
+        "seconds": 5.17,
+        "verified": 28,
+        "peak_runs": 24,
+        "peak_model": 10,
+        "capacity": {
+          "samples": 25,
+          "p50_ms": 5.21,
+          "p95_ms": 30.22,
+          "p99_ms": 33.02,
+          "max_ms": 33.02
+        },
+        "event_loop": {
+          "samples": 187,
+          "p50_ms": 8.87,
+          "p95_ms": 14.48,
+          "p99_ms": 15.87,
+          "max_ms": 16.17
+        },
+        "full_collections": {
+          "samples": 1,
+          "p50_ms": 0.85,
+          "p95_ms": 0.85,
+          "p99_ms": 0.85,
+          "max_ms": 0.85
+        },
+        "service_and_browser_peak_mib": {
+          "samples": 91,
+          "max_gap_ms": 66.08,
+          "with_driver": {
+            "WorkingSetSize": 1778.88,
+            "PagefileUsage": 887.48
+          },
+          "WorkingSetSize": 1705.55,
+          "PagefileUsage": 814.47
+        },
+        "claims": {
+          "samples": 28,
+          "p50_ms": 35.42,
+          "p95_ms": 50.04,
+          "p99_ms": 53.43,
+          "max_ms": 53.43
+        },
+        "model_requests": 142,
+        "business_transaction": {
+          "max_ms": 25.83,
+          "p50_ms": 3.552,
+          "p95_ms": 9.597,
+          "p99_ms": 16.214,
+          "samples": 1031,
+          "total_ms": 4424.164
+        },
+        "commit": {
+          "max_ms": 14.456,
+          "p50_ms": 0.83,
+          "p95_ms": 3.161,
+          "p99_ms": 10.949,
+          "samples": 1031,
+          "total_ms": 1241.33
+        },
+        "sqlite_lock": {
+          "max_ms": 0.416,
+          "p50_ms": 0.01,
+          "p95_ms": 0.033,
+          "p99_ms": 0.133,
+          "samples": 1031,
+          "total_ms": 16.294
+        },
+        "writer_queue": {
+          "max_ms": 148.342,
+          "p50_ms": 47.192,
+          "p95_ms": 107.05,
+          "p99_ms": 123.291,
+          "samples": 1031,
+          "total_ms": 47225.54
+        },
+        "service_mib": {
+          "WorkingSetSize": 113.75,
+          "PagefileUsage": 89.86,
+          "PeakWorkingSetSize": 119.11,
+          "PeakPagefileUsage": 94.43
+        },
+        "start": {
+          "heap": {
+            "default_allocated": 40690992,
+            "default_committed": 49979392,
+            "default_reserved": 50737152,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 7634000
+        },
+        "end": {
+          "heap": {
+            "default_allocated": 57457500,
+            "default_committed": 90902528,
+            "default_reserved": 100478976,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 11419560
+        },
+        "live_mib": {
+          "service": {
+            "WorkingSetSize": 113.75,
+            "PagefileUsage": 89.86,
+            "PeakWorkingSetSize": 119.11,
+            "PeakPagefileUsage": 94.43
+          },
+          "service_and_browser": {
+            "WorkingSetSize": 433.82,
+            "PagefileUsage": 250.5
+          },
+          "with_driver": {
+            "WorkingSetSize": 507.06,
+            "PagefileUsage": 322.59
+          },
+          "delay_ms": 308.46
+        },
+        "released_mib": {
+          "WorkingSetSize": 113.75,
+          "PagefileUsage": 89.86,
+          "PeakWorkingSetSize": 119.11,
+          "PeakPagefileUsage": 94.43
+        },
+        "runtime": "zeekagent-server.exe",
+        "desktop": {
+          "samples": 207,
+          "p95_ms": 14.078719,
+          "p99_ms": 14.996223,
+          "max_ms": 25.613055000000003,
+          "cpu_seconds": 0.499,
+          "peak_rss_mib": 105.69921875,
+          "end_rss_mib": 105.70703125
+        }
+      }
+    },
+    {
+      "pair": "B",
+      "variant": "candidate",
+      "date_local": "2026-12-29",
+      "manifest_sha256": "b030baef025c075a64f8d4d2989daac50c53b0752b7e4d68c2bb103b7d55756c",
+      "exit_code": 0,
+      "metrics": {
+        "seconds": 4.12,
+        "verified": 28,
+        "peak_runs": 24,
+        "peak_model": 10,
+        "capacity": {
+          "samples": 20,
+          "p50_ms": 7.35,
+          "p95_ms": 20.65,
+          "p99_ms": 31.63,
+          "max_ms": 31.63
+        },
+        "event_loop": {
+          "samples": 152,
+          "p50_ms": 8.31,
+          "p95_ms": 13.89,
+          "p99_ms": 15.29,
+          "max_ms": 24.83
+        },
+        "full_collections": null,
+        "service_and_browser_peak_mib": {
+          "samples": 73,
+          "max_gap_ms": 64.22,
+          "with_driver": {
+            "WorkingSetSize": 1749.01,
+            "PagefileUsage": 887.92
+          },
+          "WorkingSetSize": 1676.08,
+          "PagefileUsage": 815.17
+        },
+        "claims": {
+          "samples": 28,
+          "p50_ms": 24.48,
+          "p95_ms": 39.93,
+          "p99_ms": 42.95,
+          "max_ms": 42.95
+        },
+        "model_requests": 142,
+        "business_transaction": {
+          "max_ms": 17.703,
+          "p50_ms": 2.769,
+          "p95_ms": 8.05,
+          "p99_ms": 14.383,
+          "samples": 1031,
+          "total_ms": 3605.256
+        },
+        "commit": {
+          "max_ms": 11.269,
+          "p50_ms": 0.702,
+          "p95_ms": 2.931,
+          "p99_ms": 10.441,
+          "samples": 1031,
+          "total_ms": 1106.944
+        },
+        "sqlite_lock": {
+          "max_ms": 0.217,
+          "p50_ms": 0.009,
+          "p95_ms": 0.025,
+          "p99_ms": 0.047,
+          "samples": 1031,
+          "total_ms": 12.689
+        },
+        "writer_queue": {
+          "max_ms": 111.269,
+          "p50_ms": 40.769,
+          "p95_ms": 89.5,
+          "p99_ms": 97.833,
+          "samples": 1031,
+          "total_ms": 40504.213
+        },
+        "service_mib": {
+          "WorkingSetSize": 111.07,
+          "PagefileUsage": 87.13,
+          "PeakWorkingSetSize": 116.82,
+          "PeakPagefileUsage": 92.11
+        },
+        "start": {
+          "heap": {
+            "default_allocated": 40691361,
+            "default_committed": 49344512,
+            "default_reserved": 50737152,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 7634464
+        },
+        "end": {
+          "heap": {
+            "default_allocated": 57348908,
+            "default_committed": 89030656,
+            "default_reserved": 100478976,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 10996176
+        },
+        "live_mib": {
+          "service": {
+            "WorkingSetSize": 111.07,
+            "PagefileUsage": 87.13,
+            "PeakWorkingSetSize": 116.82,
+            "PeakPagefileUsage": 92.11
+          },
+          "service_and_browser": {
+            "WorkingSetSize": 428.37,
+            "PagefileUsage": 245.55
+          },
+          "with_driver": {
+            "WorkingSetSize": 501.52,
+            "PagefileUsage": 318.16
+          },
+          "delay_ms": 309.51
+        },
+        "released_mib": {
+          "WorkingSetSize": 111.07,
+          "PagefileUsage": 87.13,
+          "PeakWorkingSetSize": 116.82,
+          "PeakPagefileUsage": 92.11
+        },
+        "runtime": "zeekagent-server.exe",
+        "desktop": {
+          "samples": 166,
+          "p95_ms": 14.373631000000003,
+          "p99_ms": 14.930686999999999,
+          "max_ms": 28.431103,
+          "cpu_seconds": 0.609,
+          "peak_rss_mib": 105.71484375,
+          "end_rss_mib": 105.72265625
+        }
+      }
+    },
+    {
+      "pair": "C",
+      "variant": "baseline",
+      "date_local": "2026-12-30",
+      "manifest_sha256": "baf01001722eb7f53ad6a9168974184d7ba294d740c4ec7728f413b0b58bd2b3",
+      "exit_code": 0,
+      "metrics": {
+        "seconds": 5.21,
+        "verified": 28,
+        "peak_runs": 24,
+        "peak_model": 10,
+        "capacity": {
+          "samples": 25,
+          "p50_ms": 3.69,
+          "p95_ms": 29.21,
+          "p99_ms": 32.13,
+          "max_ms": 32.13
+        },
+        "event_loop": {
+          "samples": 193,
+          "p50_ms": 8.28,
+          "p95_ms": 14.12,
+          "p99_ms": 15.33,
+          "max_ms": 16.02
+        },
+        "full_collections": {
+          "samples": 1,
+          "p50_ms": 0.9,
+          "p95_ms": 0.9,
+          "p99_ms": 0.9,
+          "max_ms": 0.9
+        },
+        "service_and_browser_peak_mib": {
+          "samples": 92,
+          "max_gap_ms": 75.5,
+          "with_driver": {
+            "WorkingSetSize": 1785.54,
+            "PagefileUsage": 895.32
+          },
+          "WorkingSetSize": 1712.34,
+          "PagefileUsage": 822.7
+        },
+        "claims": {
+          "samples": 28,
+          "p50_ms": 30.77,
+          "p95_ms": 43.14,
+          "p99_ms": 53.2,
+          "max_ms": 53.2
+        },
+        "model_requests": 142,
+        "business_transaction": {
+          "max_ms": 27.897,
+          "p50_ms": 3.634,
+          "p95_ms": 9.475,
+          "p99_ms": 16.324,
+          "samples": 1031,
+          "total_ms": 4508.512
+        },
+        "commit": {
+          "max_ms": 17.285,
+          "p50_ms": 0.79,
+          "p95_ms": 3.321,
+          "p99_ms": 10.836,
+          "samples": 1031,
+          "total_ms": 1227.001
+        },
+        "sqlite_lock": {
+          "max_ms": 0.344,
+          "p50_ms": 0.01,
+          "p95_ms": 0.033,
+          "p99_ms": 0.166,
+          "samples": 1031,
+          "total_ms": 16.913
+        },
+        "writer_queue": {
+          "max_ms": 138.771,
+          "p50_ms": 48.673,
+          "p95_ms": 115.848,
+          "p99_ms": 128.371,
+          "samples": 1031,
+          "total_ms": 49007.479
+        },
+        "service_mib": {
+          "WorkingSetSize": 113.96,
+          "PagefileUsage": 90.29,
+          "PeakWorkingSetSize": 119.19,
+          "PeakPagefileUsage": 95.29
+        },
+        "start": {
+          "heap": {
+            "default_allocated": 40703717,
+            "default_committed": 49405952,
+            "default_reserved": 50737152,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 7644464
+        },
+        "end": {
+          "heap": {
+            "default_allocated": 57353471,
+            "default_committed": 90550272,
+            "default_reserved": 100478976,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 11158952
+        },
+        "live_mib": {
+          "service": {
+            "WorkingSetSize": 113.96,
+            "PagefileUsage": 90.29,
+            "PeakWorkingSetSize": 119.19,
+            "PeakPagefileUsage": 95.29
+          },
+          "service_and_browser": {
+            "WorkingSetSize": 432.35,
+            "PagefileUsage": 249
+          },
+          "with_driver": {
+            "WorkingSetSize": 505.15,
+            "PagefileUsage": 320.88
+          },
+          "delay_ms": 315.78
+        },
+        "released_mib": {
+          "WorkingSetSize": 113.96,
+          "PagefileUsage": 90.29,
+          "PeakWorkingSetSize": 119.19,
+          "PeakPagefileUsage": 95.29
+        },
+        "runtime": "zeekagent-server.exe",
+        "desktop": {
+          "samples": 203,
+          "p95_ms": 14.373631000000003,
+          "p99_ms": 16.044798999999998,
+          "max_ms": 22.696703,
+          "cpu_seconds": 0.624,
+          "peak_rss_mib": 105.796875,
+          "end_rss_mib": 105.8046875
+        }
+      }
+    },
+    {
+      "pair": "C",
+      "variant": "candidate",
+      "date_local": "2026-12-30",
+      "manifest_sha256": "5bd9142602ca6c6326297c974ba7a4cc9a772184bbd0d5382a38de34412b37eb",
+      "exit_code": 0,
+      "metrics": {
+        "seconds": 4.62,
+        "verified": 28,
+        "peak_runs": 24,
+        "peak_model": 10,
+        "capacity": {
+          "samples": 22,
+          "p50_ms": 5.46,
+          "p95_ms": 35.64,
+          "p99_ms": 36.02,
+          "max_ms": 36.02
+        },
+        "event_loop": {
+          "samples": 172,
+          "p50_ms": 7.94,
+          "p95_ms": 14.18,
+          "p99_ms": 15.02,
+          "max_ms": 15.14
+        },
+        "full_collections": {
+          "samples": 1,
+          "p50_ms": 1.12,
+          "p95_ms": 1.12,
+          "p99_ms": 1.12,
+          "max_ms": 1.12
+        },
+        "service_and_browser_peak_mib": {
+          "samples": 81,
+          "max_gap_ms": 65.84,
+          "with_driver": {
+            "WorkingSetSize": 1781.11,
+            "PagefileUsage": 888.33
+          },
+          "WorkingSetSize": 1707.68,
+          "PagefileUsage": 815.21
+        },
+        "claims": {
+          "samples": 28,
+          "p50_ms": 30.46,
+          "p95_ms": 45.13,
+          "p99_ms": 50.86,
+          "max_ms": 50.86
+        },
+        "model_requests": 142,
+        "business_transaction": {
+          "max_ms": 51.516,
+          "p50_ms": 2.877,
+          "p95_ms": 8.523,
+          "p99_ms": 15.589,
+          "samples": 1031,
+          "total_ms": 3740.343
+        },
+        "commit": {
+          "max_ms": 19.012,
+          "p50_ms": 0.747,
+          "p95_ms": 3.112,
+          "p99_ms": 11.129,
+          "samples": 1031,
+          "total_ms": 1195.147
+        },
+        "sqlite_lock": {
+          "max_ms": 0.166,
+          "p50_ms": 0.01,
+          "p95_ms": 0.025,
+          "p99_ms": 0.044,
+          "samples": 1031,
+          "total_ms": 13.266
+        },
+        "writer_queue": {
+          "max_ms": 116.099,
+          "p50_ms": 39.943,
+          "p95_ms": 86.819,
+          "p99_ms": 95.272,
+          "samples": 1031,
+          "total_ms": 39884.013
+        },
+        "service_mib": {
+          "WorkingSetSize": 112.23,
+          "PagefileUsage": 87.31,
+          "PeakWorkingSetSize": 113.77,
+          "PeakPagefileUsage": 88.41
+        },
+        "start": {
+          "heap": {
+            "default_allocated": 40701918,
+            "default_committed": 49549312,
+            "default_reserved": 50737152,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 7644392
+        },
+        "end": {
+          "heap": {
+            "default_allocated": 57451306,
+            "default_committed": 86126592,
+            "default_reserved": 100478976,
+            "process_heap_count": 4
+          },
+          "sqlite_bytes": 11185312
+        },
+        "live_mib": {
+          "service": {
+            "WorkingSetSize": 112.23,
+            "PagefileUsage": 87.31,
+            "PeakWorkingSetSize": 113.77,
+            "PeakPagefileUsage": 88.41
+          },
+          "service_and_browser": {
+            "WorkingSetSize": 432.67,
+            "PagefileUsage": 248.36
+          },
+          "with_driver": {
+            "WorkingSetSize": 505.52,
+            "PagefileUsage": 320.51
+          },
+          "delay_ms": 311.52
+        },
+        "released_mib": {
+          "WorkingSetSize": 112.23,
+          "PagefileUsage": 87.31,
+          "PeakWorkingSetSize": 113.77,
+          "PeakPagefileUsage": 88.41
+        },
+        "runtime": "zeekagent-server.exe",
+        "desktop": {
+          "samples": 187,
+          "p95_ms": 14.209791000000003,
+          "p99_ms": 15.258367,
+          "max_ms": 26.170111,
+          "cpu_seconds": 0.405,
+          "peak_rss_mib": 108.28125,
+          "end_rss_mib": 108.2890625
+        }
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "variant": "baseline",
+      "attempt": "initial",
+      "stage": "browser_startup",
+      "exit_code": 1,
+      "classification": "missing_development_sdk"
+    },
+    {
+      "variant": "baseline",
+      "attempt": "diagnostic_reproduction",
+      "stage": "browser_startup",
+      "classification": "missing_development_sdk"
+    },
+    {
+      "variant": "candidate",
+      "attempt": "unpaired",
+      "exit_code": 0,
+      "elapsed_seconds": 4.32,
+      "verified": 28
+    },
+    {
+      "variant": "baseline",
+      "attempt": "C_before_sampler_fix",
+      "stage": "job_membership_snapshot",
+      "exit_code": 1,
+      "classification": "incomplete_process_list",
+      "assigned": 22,
+      "present": 21,
+      "manifest_sha256": "baf01001722eb7f53ad6a9168974184d7ba294d740c4ec7728f413b0b58bd2b3"
+    }
+  ]
+}
