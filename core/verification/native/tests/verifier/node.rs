@@ -284,6 +284,48 @@ fn untrusted_or_ambiguous_factory_members_cannot_claim_a_restart() {
     }
 }
 
+fn direct_launcher() -> String {
+    FACTORY
+        .replace(
+            "return {file, raw, send: data => raw(file, JSON.stringify(data))};",
+            "return data => raw(file, JSON.stringify(data));",
+        )
+        .replace(
+            "const {send: run} = fixture(t);",
+            "const run = fixture(t), input = 0;",
+        )
+}
+
+#[test]
+fn a_called_closure_returned_by_a_local_fixture_matches_only_its_verified_processes() {
+    let source = direct_launcher();
+    for observed in 0..=2 {
+        assert_eq!(launches(&source, observed), observed as u8);
+    }
+}
+
+#[test]
+fn unreachable_or_shadowed_returned_launchers_do_not_prove_a_restart() {
+    let source = direct_launcher();
+    for invalid in [
+        source.replace("const run =", "let run ="),
+        source.replace("function fixture", "async function fixture"),
+        source.replace(
+            "return data =>",
+            "if (!t) return () => false; return data =>",
+        ),
+        source.replace("return data =>", "return (data, raw) =>"),
+        source.replace("run('save')", "false"),
+        source
+            .replace("const first =", "{ const run = () => true; const first =")
+            .replace("first);", "first); }"),
+        source.replace("fixture(t) {", "fixture(t, spawnSync) {"),
+        source.replace("const run = fixture(t)", "const run = fixture?.(t)"),
+    ] {
+        assert_eq!(launches(&invalid, 2), 0, "{invalid}");
+    }
+}
+
 const ASYNC_CLI: &str = r#"import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';

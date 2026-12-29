@@ -7,7 +7,7 @@ fn function(node: Node<'_>) -> bool {
     matches!(node.kind(), "arrow_function" | "function_expression")
 }
 
-fn object_return(helper: Node<'_>) -> Option<Node<'_>> {
+fn return_value(helper: Node<'_>) -> Option<Node<'_>> {
     if helper.child(0)?.kind() == "async" {
         return None;
     }
@@ -27,7 +27,7 @@ fn object_return(helper: Node<'_>) -> Option<Node<'_>> {
     } else {
         body
     };
-    (value.kind() == "object").then_some(value)
+    Some(value)
 }
 
 type Members<'a> = BTreeMap<&'a str, Node<'a>>;
@@ -45,8 +45,11 @@ impl<'a> Context<'a, '_> {
     }
 
     fn members(&self, node: Node<'a>) -> Option<Members<'a>> {
+        if node.kind() != "object" {
+            return None;
+        }
         let mut object = BTreeMap::new();
-        for member in children(object_return(node)?) {
+        for member in children(node) {
             let (key, value) = match member.kind() {
                 "shorthand_property_identifier" => (member, member),
                 "pair" => {
@@ -85,7 +88,9 @@ impl<'a> Context<'a, '_> {
                 };
                 if name.kind() == "identifier" && function(value) {
                     self.locals.insert((scope.id(), self.s.value(name)), value);
-                } else if name.kind() == "object_pattern" && value.kind() == "call_expression" {
+                } else if matches!(name.kind(), "identifier" | "object_pattern")
+                    && value.kind() == "call_expression"
+                {
                     patterns.push((scope.id(), name, value));
                 }
             }
@@ -96,12 +101,19 @@ impl<'a> Context<'a, '_> {
             let Some(factory) = self.s.callee(call).and_then(|name| self.helper(name, call)) else {
                 continue;
             };
-            let Some(members) = cache
-                .entry(factory.id())
-                .or_insert_with(|| self.members(factory))
-            else {
+            let Some((value, members)) = cache.entry(factory.id()).or_insert_with(|| {
+                let value = return_value(factory)?;
+                Some((value, self.members(value)))
+            }) else {
                 continue;
             };
+            if pattern.kind() == "identifier" {
+                if function(*value) {
+                    self.locals.insert((scope, self.s.value(pattern)), *value);
+                }
+                continue;
+            }
+            let Some(members) = members else { continue };
             for member in children(pattern) {
                 let (key, local) = match member.kind() {
                     "shorthand_property_identifier_pattern" => (member, member),
