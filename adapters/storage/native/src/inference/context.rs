@@ -25,6 +25,7 @@ pub(super) fn profile_key(db: &Connection) -> Result<Zeroizing<[u8; 32]>> {
 pub struct WorkingView {
     prefix: Option<reuse::Prefix>,
     pub reused_groups: usize,
+    pub history_build_us: u64,
     pub view: View,
     pub(crate) summary_digest: Option<String>,
     continuations: Vec<(String, [u8; 32], Continuation)>,
@@ -221,6 +222,51 @@ fn resume(
     )))
 }
 
+/// Bind the secondary actor to its own provider and visible artifacts. A read
+/// grant affects only clipping. The actual artifact tool checks it again.
+pub async fn actor_view(
+    store: &Store,
+    lease: Arc<Lease>,
+    actor: &str,
+    mut request: zeekagent_models::ModelRequest,
+) -> Result<(
+    zeekagent_models::ModelRequest,
+    zeekagent_context::ActorProjection,
+)> {
+    let mut req = Call::new("projectActorContext");
+    req.epoch = store.epoch().into();
+    let actor = actor.to_owned();
+    store
+        .read(move |db| {
+            execution::validate_lease(db, &req, &lease)?;
+            crate::delegations::verify_model(db, &lease, &actor)?;
+            let binding = run::actor_binding(db, &lease, &actor)?;
+            let can_read = request.tools.iter().any(|t| t.name == "read_artifact");
+            let context = &lease.configuration["context"];
+            let projected = zeekagent_context::project_actor(
+                &mut request,
+                binding.model().ok_or_else(conflict)?,
+                context["automatic_compression"] == true,
+                zeekagent_context::preview_chars(context),
+                |id| {
+                    can_read
+                        && crate::delegations::artifact_allowed(db, &lease, &actor, id)
+                            .unwrap_or(false)
+                },
+            )
+            .map_err(|err| match err {
+                zeekagent_context::Error::Capacity => Error::new(
+                    422,
+                    "payload_too_large",
+                    "The actor's protected exchanges cannot fit its model context.",
+                ),
+                _ => conflict(),
+            })?;
+            Ok((request, projected))
+        })
+        .await
+}
+
 /// Isolated reviewer and child exchanges have no main-session messages.
 /// Rehydrate only signatures owned by the matching ordered calls of this actor.
 pub fn actor_continuations(
@@ -229,6 +275,7 @@ pub fn actor_continuations(
     lease: &Lease,
     invocation: &str,
     turns: &[Vec<ToolCall>],
+    retained: &[bool],
 ) -> Result<Vec<Continuation>> {
     execution::validate_lease(db, req, lease)?;
     let binding = run::actor_binding(db, lease, invocation)?;
@@ -241,7 +288,7 @@ pub fn actor_continuations(
     let mut output = Vec::new();
     let mut index = 0;
     while let Some(row) = rows.next()? {
-        if row.get::<_, bool>(1)? {
+        if row.get::<_, bool>(1)? && *retained.get(index).ok_or_else(conflict)? {
             let calls = turns.get(index).ok_or_else(conflict)?;
             let id: String = row.get(0)?;
             let (issuer, saved) = resume(db, lease, &binding, &id, calls)?.ok_or_else(conflict)?;
@@ -253,25 +300,6 @@ pub fn actor_continuations(
         index += 1;
     }
     Ok(output)
-}
-
-fn editable(name: &str) -> bool {
-    matches!(
-        name,
-        "read"
-            | "list_directory"
-            | "read_file"
-            | "read_artifact"
-            | "search_files"
-            | "search_content"
-            | "git_status"
-            | "git_diff"
-            | "git_log"
-            | "run_validation"
-            | "run_browser"
-            | "get_process"
-            | "search_tools"
-    )
 }
 
 pub fn calls(blocks: &[Value]) -> Result<Vec<ToolCall>> {
@@ -680,14 +708,7 @@ fn prepare(
                     {
                         continuations.push((id.clone(), issuer, saved));
                     }
-                    removable = tool_calls.iter().all(|call| {
-                        editable(&call.name)
-                            || call.name == "run"
-                                && call
-                                    .arguments
-                                    .get("target")
-                                    .is_none_or(|v| v == "validation")
-                    });
+                    removable = tool_calls.iter().all(zeekagent_context::rereadable);
                     pending = tool_calls.clone();
                 }
                 let assistant = original(Message::Assistant {
@@ -773,6 +794,7 @@ fn prepare(
         history: WorkingView {
             prefix: (reusable && pending.is_empty()).then_some(prefix),
             reused_groups,
+            history_build_us: 0,
             view,
             summary_digest: summaries.digest.clone(),
             continuations,

@@ -142,13 +142,24 @@ impl Runs {
                 request.to_mut().messages.insert(0, Message::System(prompt));
             }
         }
+        let turns = request
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                Message::Assistant { calls, .. } => Some(calls.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let (request, projection) =
+            context::actor_view(&self.store, owner.clone(), invocation, request.into_owned())
+                .await?;
         let (projected, image_grants) = inference::run::project_tool_images(
             &self.store,
             &owner,
             invocation,
-            request.as_ref(),
+            &request,
             None,
-            None,
+            Some(projection.estimated_input),
         )
         .await?;
         let request = projected.as_ref();
@@ -160,25 +171,25 @@ impl Runs {
         if cancel.cancelled() {
             return Err(invalid());
         }
-        let turns = request
-            .messages
-            .iter()
-            .filter_map(|message| match message {
-                Message::Assistant { calls, .. } => Some(calls.clone()),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
         let actor = invocation.to_string();
         let req = call(&self.store, "admitChildModel");
         let observed = zeekagent_storage::context::Capture::new(request)?
             .with_activity(activity)
+            .with_working(projection.stats)
             .with_instructions(instructions.sources);
         let record = key.to_owned();
         let (prepared, continuations) = self
             .store
             .write(move |db| {
                 delegations::verify_model(db, &owner, &actor)?;
-                let prior = context::actor_continuations(db, &req, &owner, &actor, &turns)?;
+                let prior = context::actor_continuations(
+                    db,
+                    &req,
+                    &owner,
+                    &actor,
+                    &turns,
+                    &projection.retained,
+                )?;
                 let prepared =
                     inference::run::prepare_run(db, &req, owner.clone(), &actor, &record)?
                         .with_tool_images(db, image_grants)?;

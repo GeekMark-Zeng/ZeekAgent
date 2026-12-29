@@ -213,6 +213,8 @@ pub struct Prompt {
 }
 
 pub struct Input {
+    pub working: zeekagent_context::WorkingStats,
+    discover_context: bool,
     pub(crate) self_checks: bool,
     pub(crate) offer_scope: Option<String>,
     pub(crate) offers: crate::shortcuts::Offers,
@@ -259,20 +261,21 @@ impl Input {
             fixed = fixed.saturating_add(estimate(note));
         }
         let mut offer_scope = None;
+        let mut discover_context = false;
         if model.tool_calling {
             let surface = access.tools(cursor);
             if surface.local_selections() {
                 offer_scope = Some(cursor.offer_scope());
             }
+            discover_context = surface.discoverable("manage_context");
             request.tools = surface.offered();
             for tool in &request.tools {
-                let schema = serde_json::to_vec(&tool.parameters).map_err(|_| Error::Invalid)?;
-                let size = tool.name.len() + tool.description.len() + schema.len();
-                fixed = fixed.saturating_add((size as u64).div_ceil(3) + 12);
+                fixed = fixed.saturating_add(zeekagent_context::tool_cost(tool));
             }
         }
         let window = Window::for_model(model, fixed, automatic_compression)?;
         let Projection {
+            stats,
             messages,
             source_ids,
             omitted,
@@ -281,6 +284,8 @@ impl Input {
         request.messages.extend(messages);
         request.messages.extend(reminder);
         Ok(Self {
+            working: stats,
+            discover_context,
             self_checks: access.single && access.can_write && cursor.self_checks_enabled(),
             offer_scope,
             offers: Default::default(),
@@ -295,7 +300,7 @@ impl Input {
 impl Input {
     /// Attach one observation to the outgoing request only. The stable prefix,
     /// saved conversation, model settings and tool-result pairs stay unchanged.
-    pub fn feedback(&mut self, profile: &ModelProfile, calls: u64, usage: &serde_json::Value) {
+    pub fn feedback(&mut self, profile: &ModelProfile, calls: u64) {
         if calls == 0 || !matches!(self.request.messages.last(), Some(Message::Tool { .. })) {
             return;
         }
@@ -310,20 +315,25 @@ impl Input {
         {
             return;
         }
-        let mut fields = vec![
-            format!("Agent usage through {calls} calls"),
-            format!("context ~{used}/{limit}"),
-        ];
-        for (name, label) in [
-            ("input_tokens", "input"),
-            ("output_tokens", "output"),
-            ("cache_read_tokens", "cached input"),
-        ] {
-            if let Some(amount) = usage[name].as_u64() {
-                fields.push(format!("{label} {amount}"));
-            }
+        if self.working.reclaimable_tokens_estimate < 512 {
+            return;
         }
-        let note = Message::RuntimeContext(format!("[Runtime data only: {}]", fields.join(" | ")));
+        let control = if self
+            .request
+            .tools
+            .iter()
+            .any(|tool| tool.name == "manage_context")
+        {
+            "manage_context"
+        } else if self.discover_context {
+            "load manage_context via search_tools"
+        } else {
+            return;
+        };
+        let note = Message::RuntimeContext(format!(
+            "[Context estimate {used}/{limit}. {} older groups (~{} tokens) can be released. Optional: {control}.]",
+            self.working.reclaimable_sources, self.working.reclaimable_tokens_estimate
+        ));
         let cost = estimate(&note);
         if cost <= remaining {
             self.estimated_input += cost;

@@ -380,3 +380,24 @@ fn inspection_uses_revision_bound_short_references_and_only_relative_file_hints(
         assert_eq!(v.manage(command, true), Err(Error::Stale));
     }
 }
+
+#[test]
+fn visible_savings_distinguish_automatic_omissions_from_actions_and_pins() {
+    let mut v = notes();
+    let original = v.project(room(10000)).unwrap();
+    assert_eq!(original.stats.reclaimable_sources, 2);
+    v.manage(action(&v, "pin", 1), true).unwrap();
+    let short = v.project(room(original.estimated_input - 1)).unwrap();
+    assert_eq!(short.stats.auto_archived, 1);
+    assert_eq!(short.stats.pinned, 1);
+    assert_eq!(short.stats.archived, 0);
+    assert_eq!(short.stats.reclaimable_sources, 0);
+    assert_eq!(
+        short.stats.saved_tokens_estimate as u64,
+        original.estimated_input - short.estimated_input
+    );
+    v.manage(action(&v, "archive", 0), true).unwrap();
+    let manual = v.project(room(10000)).unwrap();
+    assert_eq!(manual.stats.auto_archived, 0);
+    assert_eq!(manual.stats.archived, 1);
+}

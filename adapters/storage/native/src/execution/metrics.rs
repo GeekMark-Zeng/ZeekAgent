@@ -31,6 +31,10 @@ const WORKING: &[&str] = &[
     "reclaimable_phase_notes",
     "phase_archived",
     "ignored_revisions",
+    "auto_archived",
+    "summarized",
+    "reused_groups",
+    "history_build_us",
 ];
 
 #[derive(Default)]

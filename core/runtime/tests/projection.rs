@@ -1058,3 +1058,74 @@ fn live_child_controls_return_with_restored_work_and_never_override_the_allowlis
     access.single = true;
     assert_eq!(tools(&access, &state), ["search_tools"]);
 }
+
+#[test]
+fn optional_reclamation_hints_require_real_capacity_and_an_accessible_tool() {
+    let profile = serde_json::from_value(json!({"name":"fixture","context_window_tokens":64000,
+        "max_output_tokens":2048, "vision":false,"structured_output":false,"tool_calling":true}))
+    .unwrap();
+    let mut view = View::new(
+        Owner {
+            session_id: "s".into(),
+            turn_id: "t".into(),
+            run_id: "run".into(),
+            invocation_id: "actor".into(),
+            generation: 1,
+            context_epoch: 0,
+            access_revision: "a".into(),
+        },
+        Default::default(),
+    )
+    .unwrap();
+    for i in 0..2 {
+        let src = |name: &str, message| Source {
+            session_id: "s".into(),
+            context_epoch: 0,
+            message_id: format!("{name}{i}"),
+            version: 1,
+            digest: name.into(),
+            message,
+        };
+        view.add(
+            vec![
+                src(
+                    "calls",
+                    Message::Assistant {
+                        text: String::new(),
+                        calls: vec![call("read", json!({"path":"notes"}))],
+                    },
+                ),
+                src(
+                    "receipt",
+                    Message::Tool {
+                        call_id: "call1".into(),
+                        content: vec![zeekagent_model_api::Content::Text("large".repeat(500))],
+                        failed: false,
+                    },
+                ),
+            ],
+            true,
+        )
+        .unwrap();
+    }
+    for disabled in [false, true] {
+        let mut config = reader();
+        if disabled {
+            config.disabled.insert("working_context".into());
+        }
+        let mut input = Input::build(
+            &config,
+            &cursor(),
+            &view,
+            &profile,
+            &Default::default(),
+            true,
+        )
+        .unwrap();
+        input.feedback(&profile, 8);
+        assert_eq!(
+            matches!(input.request.messages.last(),Some(Message::RuntimeContext(note)) if note.contains("manage_context")&&note.contains("search_tools")),
+            !disabled
+        );
+    }
+}

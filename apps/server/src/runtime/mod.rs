@@ -217,6 +217,7 @@ impl Runs {
                 continue;
             }
             frame.issued = None;
+            let started = std::time::Instant::now();
             let mut view = context::advance(
                 &self.store,
                 frame.owner.clone(),
@@ -225,6 +226,7 @@ impl Runs {
                 previous.take(),
             )
             .await?;
+            view.history_build_us = started.elapsed().as_micros().min(u64::MAX as u128) as u64;
             if frame.cursor.calls_remaining() != view.pending.len() {
                 return Err(invalid());
             }

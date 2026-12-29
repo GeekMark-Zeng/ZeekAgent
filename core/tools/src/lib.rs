@@ -456,6 +456,10 @@ impl Surface {
             && (self.selected.contains("write_file") || self.selected.contains("edit_file"))
     }
 
+    pub fn discoverable(&self, name: &str) -> bool {
+        self.selected.contains("search_tools") && self.available.contains(name)
+    }
+
     pub fn offered(&self) -> Vec<ToolDefinition> {
         let mut tools = BTreeMap::<&str, ToolDefinition>::new();
         for name in &self.selected {

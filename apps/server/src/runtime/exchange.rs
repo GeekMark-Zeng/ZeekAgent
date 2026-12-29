@@ -116,10 +116,6 @@ impl Runs {
         let info = call(&self.store, "projectActor");
         let recall_query = view.input.join("\n");
         let cycle = frame.cursor.cycle();
-        let note_for = (cycle > 0
-            && !access.disabled.contains("resource_feedback")
-            && (cycle.is_multiple_of(8) || cycle.is_multiple_of(3)))
-        .then(|| frame.invocation.clone());
         let planning = !access.single
             && access.review
             && access.can_write
@@ -130,15 +126,9 @@ impl Runs {
                 .allowed_tools
                 .as_ref()
                 .is_none_or(|tools| tools.contains("run_validation"));
-        let (model, skills, labels, recall, usage, released, outline) = self
+        let (model, skills, labels, recall, released, outline) = self
             .store
             .read(move |db| {
-                let usage = note_for
-                    .map(|id| {
-                        execution::get_invocation(db, &id)
-                            .map(|mut invocation| invocation["usage"].take())
-                    })
-                    .transpose()?;
                 let binding = run::run_binding(db, &owner)?;
                 let recall = zeekagent_storage::memory::recall_for_run(db, &owner, &recall_query)?;
                 let skills =
@@ -170,7 +160,7 @@ impl Runs {
                 } else {
                     None
                 };
-                Ok((binding, skills, labels, recall, usage, released, outline))
+                Ok((binding, skills, labels, recall, released, outline))
             })
             .await?;
         let mut prompt = zeekagent_runtime::Prompt::default();
@@ -321,8 +311,10 @@ impl Runs {
             *advice = updated;
             input = prepared;
         }
-        if let Some(current) = usage {
-            input.feedback(model.model().ok_or_else(invalid)?, cycle, &current);
+        input.working.reused_groups = view.reused_groups;
+        input.working.history_build_us = view.history_build_us;
+        if !access.disabled.contains("resource_feedback") {
+            input.feedback(model.model().ok_or_else(invalid)?, cycle);
         }
         let mut delayed = false;
         let mut fallback = None;
@@ -361,6 +353,7 @@ impl Runs {
             };
             let observed = zeekagent_storage::context::Capture::new(&projected)?
                 .with_activity(activity)
+                .with_working(input.working)
                 .sources(&view.view, &input.source_ids)?
                 .with_summaries(view)
                 .with_instructions(instructions.sources.clone())

@@ -23,6 +23,7 @@ pub enum Activity {
 pub struct Capture {
     summary_digest: Option<String>,
     estimate: Value,
+    working: Option<zeekagent_context::WorkingStats>,
     messages: Vec<Value>,
     memory: Vec<Value>,
     instructions: instructions::Sources,
@@ -145,6 +146,7 @@ impl Capture {
         });
         Ok(Self {
             summary_digest: None,
+            working: None,
             estimate,
             messages: Vec::new(),
             memory: Vec::new(),
@@ -173,6 +175,11 @@ impl Capture {
         self.summary_digest = view.summary_digest.clone();
         self
     }
+    pub fn with_working(mut self, stats: zeekagent_context::WorkingStats) -> Self {
+        self.working = Some(stats);
+        self
+    }
+
     pub fn with_activity(mut self, activity: Activity) -> Self {
         self.estimate["details"]["activity"] = json!(activity);
         self
@@ -212,6 +219,11 @@ impl Capture {
             .saturating_add(self.tools)
             .saturating_add(self.history);
         let mut diagnostics = vec![self.estimate];
+        if let Some(stats) = self.working {
+            diagnostics.push(json!({"code":"working_context","severity":"info",
+                "message":"This actor's retained working context. Savings are local estimates.",
+                "details":stats}));
+        }
         let instructions = self.instructions.publish(db, req, lease, actor)?;
         if let Some(expected) = &self.summary_digest {
             summaries::validate(db, &lease.session_id, epoch, expected)?;

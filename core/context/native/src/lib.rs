@@ -1,7 +1,9 @@
 //! Working views are derived from current authorized immutable sources. A
 //! context edit never edits history, grants access or creates evidence.
 #![forbid(unsafe_code)]
+mod actors;
 mod project;
+pub use actors::{ActorProjection, project_actor, rereadable};
 mod receipt;
 pub use receipt::{observation, preview_chars};
 
@@ -11,7 +13,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use zeekagent_model_api::Message;
 
-pub use project::{Projection, Window, estimate};
+pub use project::{Projection, Window, WorkingStats, estimate, tool_cost};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {

@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { answer, names, observations, scope, tool } from "../coordination/scenario.mjs";
-import { begin, chat, configure, messages, model, project, result, workspace } from "../providers/service.mjs";
+import { begin, chat, configure, messages, model, project, result, runPath, sessionPath, workspace } from "../providers/service.mjs";
 
 test("a batch keeps its ordered receipts, then only archives the complete selected exchange", async (t) => {
   const { folder, restart } = await project(t);
@@ -53,5 +53,12 @@ test("a batch keeps its ordered receipts, then only archives the complete select
     const entries = (await messages(client, task)).flatMap((row) => row.content_blocks);
     assert.equal(entries.filter((b) => b.type === "tool_result" && b.tool_name === "read").length, 5);
     assert.equal(round, 5);
+    const report = await client.get(runPath(task) + "/metrics");
+    assert.equal(report.working_context.archived, 1);
+    assert.ok(report.working_context.saved_tokens_estimate > 0);
+    const contexts = await client.get(sessionPath(task) + "/contexts");
+    const views = contexts.items.flatMap((item) => item.diagnostics).filter((d) => d.code === "working_context");
+    assert.ok(views.some((v) => v.details.reused_groups > 0));
+    assert.ok(views.every((v) => !JSON.stringify(v).includes("payload for")));
   });
 });
