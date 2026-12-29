@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { once } from "node:events";
+import blockedPorts from "../../../contracts/api/fetch-blocked-ports.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { keepScope, receipt } from "../../benchmarks/release-model.mjs";
@@ -146,6 +148,30 @@ function review(messages, criteria, cycles, receipts) {
   });
 }
 
+async function listenForFetch(handler) {
+  const rejected = [];
+  try {
+    // Keep rejected sockets bound so the next OS allocation cannot reuse them.
+    for (let i = 0; i < 8; i++) {
+      const server = createServer();
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const { port } = server.address();
+      if (!blockedPorts.includes(port)) {
+        server.on("request", handler);
+        return { server, port };
+      }
+      rejected.push(server);
+    }
+    throw new Error("No Fetch-compatible model port was available.");
+  } finally {
+    await Promise.all(rejected.map((server) => new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    })));
+  }
+}
+
 export async function startMixedModel({
   cycles = Number(process.env.STUDIO_MIXED_CYCLES || 12),
   recovery = process.env.STUDIO_MIXED_RECOVERY === "1",
@@ -154,7 +180,7 @@ export async function startMixedModel({
   if (recovery && cycles < 3) throw new Error("Recovery requires a third browser cycle after the paused checkpoint.");
   const metrics = { requests: 0, active: 0, peak: 0, errors: [], tools: 0, recoveryReads: 0 };
   const issued = new Map();
-  const server = createServer(async (req, res) => {
+  const { server, port } = await listenForFetch(async (req, res) => {
     metrics.requests++;
     metrics.active++;
     metrics.peak = Math.max(metrics.peak, metrics.active);
@@ -284,10 +310,9 @@ export async function startMixedModel({
       metrics.active--;
     }
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     metrics,
-    endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+    endpoint: "http://127.0.0.1:" + port + "/v1",
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();

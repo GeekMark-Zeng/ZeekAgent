@@ -1,4 +1,5 @@
 import test from "node:test";
+import { Server } from "node:http";
 import assert from "node:assert/strict";
 import { mixedPrompt, startMixedModel } from "../client/helpers/mixed-load-model.mjs";
 import { continueBrowserRun } from "../client/helpers/mixed-load-controls.mjs";
@@ -42,6 +43,32 @@ async function fixture(t, options) {
     },
   };
 }
+
+test("a blocked ephemeral port is replaced before exposing the local model to Fetch", async (t) => {
+  const address = Server.prototype.address;
+  let rejected;
+  t.mock.method(Server.prototype, "address", function () {
+    if (rejected || !this.listening) return address.call(this);
+    rejected = this;
+    return { address: "127.0.0.1", port: 10080, family: "IPv4" };
+  });
+  const model = await startMixedModel();
+  t.after(() => model.close());
+  assert.notEqual(new URL(model.endpoint).port, "10080");
+  assert.equal(rejected.listening, false);
+  assert.equal(model.metrics.requests, 0);
+});
+
+test("exhausted loopback choices leave no listener behind", async (t) => {
+  const pending = new Set();
+  t.mock.method(Server.prototype, "address", function () {
+    pending.add(this);
+    return { address: "127.0.0.1", port: 10080, family: "IPv4" };
+  });
+  await assert.rejects(startMixedModel(), /Fetch-compatible/);
+  assert.equal(pending.size, 8);
+  assert.ok([...pending].every((server) => !server.listening));
+});
 
 test("interactive replay keeps the offered tool scope before issuing browser actions", async (t) => {
   const model = await fixture(t);
