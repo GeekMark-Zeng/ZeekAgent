@@ -156,14 +156,16 @@ test("the schema reference has a sorted letter index with reachable groups", asy
   const { run, docs } = await fixture(t);
   const source = join(docs, "../../../contracts/api/openapi/openapi.json");
   const spec = JSON.parse(await readFile(source, "utf8"));
-  spec.components.schemas = { Task: {}, Answer: {}, Action: {} };
+  spec.components.schemas = { Task: {}, Answer: {}, Action: {}, HyperNotificationPreferencesPatch: {} };
   await writeFile(source, JSON.stringify(spec));
   const generated = run();
   assert.equal(generated.status, 0, generated.stderr);
   for (const suffix of [".md", ".zh-CN.md"]) {
     const catalog = await readFile(join(docs, "api-models" + suffix), "utf8");
     assert.match(catalog, /\[A\]\(#group-a\).*\[T\]\(#group-t\)/);
-    assert.match(catalog, /id="group-a"[\s\S]+## Action\b[\s\S]+## Answer\b[\s\S]+id="group-t"/);
+    const names = [...catalog.matchAll(/^## `([^`]+)`$/gm)].map((match) => match[1]);
+    assert.deepEqual(names, ["Action", "Answer", "HyperNotificationPreferencesPatch", "Task"]);
+    assert.match(catalog, /id="group-a"[\s\S]+## `Action`[\s\S]+## `Answer`[\s\S]+id="group-t"/);
   }
 });
 
@@ -245,7 +247,7 @@ test("model documentation includes contract fields and detects generated referen
   const reference = join(docs, "api-models.md");
   const body = await readFile(reference, "utf8");
   assert.match(body, /1 models/);
-  assert.match(body, /## Task/);
+  assert.match(body, /^## `Task`$/m);
   assert.match(body, /\| status \| yes \|/);
   assert.match(body, /\| generation \| no \|/);
   assert.match(body, /State \\\| outcome/);

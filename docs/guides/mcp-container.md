@@ -89,7 +89,19 @@ The service starts the guard and tool under different non-root identities. The d
 
 ## Optional network access
 
-The container uses `NetworkMode=none`. With the proxy label and explicit `network_targets`, the service supplies HTTP proxy variables for a loopback listener inside the image. For example, `[{"host":"api.example.invalid","port":443,"allow_private":false}]` illustrates one target. Replace the example with the exact approved destination. Proxy-aware HTTP and CONNECT clients can reach that host and port. The host verifies permission again and connects to a checked address. Private addresses require an explicit grant for that destination. Link-local addresses remain blocked.
+The container uses `NetworkMode=none`. With the proxy label and explicit `network_targets`, the service supplies HTTP proxy variables for a loopback listener inside the image. The following example is the value of that field. Substitute the exact approved destination.
+
+~~~json
+[
+  {
+    "host": "api.example.invalid",
+    "port": 443,
+    "allow_private": false
+  }
+]
+~~~
+
+Proxy-aware HTTP and CONNECT clients can reach that host and port. The host verifies permission again and connects to a checked address. Private addresses require an explicit grant for that destination. Link-local addresses remain blocked.
 
 The default `settings.sandbox.network_limits` allow 10 simultaneous connections, 64 MiB total across both directions and a 30-second idle timeout. A missing proxy capability, unavailable engine or missing image blocks startup. Review the job diagnostics before changing the profile.
 

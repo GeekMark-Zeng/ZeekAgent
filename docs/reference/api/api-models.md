@@ -16,7 +16,7 @@ Expand a letter and follow linked types to related fields. See OpenAPI for full 
 <details>
 <summary>A · 39</summary>
 
-## AbsoOptions
+## `AbsoOptions`
 
 Additional properties `false` · Conditions none
 
@@ -25,7 +25,7 @@ Additional properties `false` · Conditions none
 | fast_model | yes | `string` | minLength = 1 |
 | slow_model | yes | `string` | minLength = 1 |
 
-## AcceptanceEvidence
+## `AcceptanceEvidence`
 
 Additional properties `false` · Conditions none
 
@@ -43,7 +43,7 @@ Additional properties `false` · Conditions none
 | dependency_paths | yes | `Array<string>` | maxItems = 256 |
 | process_ids | no | `Array<string>` | maxItems = 64 |
 
-## Agent
+## `Agent`
 
 Additional properties `true` · Conditions none
 
@@ -59,7 +59,7 @@ Additional properties `true` · Conditions none
 | effective_tools | yes | `Array<string>` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## AgentCreate
+## `AgentCreate`
 
 Additional properties `false` · Conditions none
 
@@ -69,7 +69,7 @@ Additional properties `false` · Conditions none
 | write_scope | yes | [WriteScope](#writescope) |  |
 | enabled | no | `boolean` | default = true |
 
-## AgentDefinition
+## `AgentDefinition`
 
 Additional properties `false` · Conditions allOf
 
@@ -86,7 +86,7 @@ Additional properties `false` · Conditions allOf
 | delegation | no | [DelegationPolicy](#delegationpolicy) |  |
 | permission | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default = "workspace_full" |
 
-## AgentNode
+## `AgentNode`
 
 Additional properties `false` · Conditions none
 
@@ -107,7 +107,7 @@ Additional properties `false` · Conditions none
 | join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
 | write_scope | no | [AgentWriteScope](#agentwritescope) |  |
 
-## AgentPage
+## `AgentPage`
 
 Additional properties `true` · Conditions none
 
@@ -117,7 +117,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## AgentPatch
+## `AgentPatch`
 
 Additional properties `false` · Conditions none
 
@@ -126,7 +126,7 @@ Additional properties `false` · Conditions none
 | definition | no | [AgentDefinition](#agentdefinition) |  |
 | enabled | no | `boolean` |  |
 
-## AgentTask
+## `AgentTask`
 
 Additional properties `false` · Conditions none
 
@@ -152,7 +152,7 @@ Additional properties `false` · Conditions none
 | module_inputs | no | `{ [key: string]: unknown }` |  |
 | verification_strategy | no | `("standard" \| "goal" \| null)` | Service-frozen verification depth at admission; not task-granted authority.<br>default = null |
 
-## AgentTaskCancel
+## `AgentTaskCancel`
 
 Additional properties `false` · Conditions none
 
@@ -161,7 +161,7 @@ Additional properties `false` · Conditions none
 | expected_revision | yes | `integer` | minimum = 1 |
 | expected_generation | yes | `integer` | minimum = 1 |
 
-## AgentTaskContract
+## `AgentTaskContract`
 
 Additional properties `false` · Conditions none
 
@@ -183,7 +183,7 @@ Additional properties `false` · Conditions none
 | role_brief | no | `string` | Task guidance only. It cannot grant authority or change policy.<br>default = "" · maxLength = 4096 |
 | read_paths | no | [FileScopeTarget](#filescopetarget) array or `null` | Restrict the fixed input view. Omit to inherit it; [] grants no file reads.<br>default = null |
 
-## AgentTaskMessage
+## `AgentTaskMessage`
 
 Additional properties `false` · Conditions none
 
@@ -198,7 +198,7 @@ Additional properties `false` · Conditions none
 | created_at | yes | `string` |  |
 | delivered | no | `boolean` | default = false |
 
-## AgentTaskMessageCreate
+## `AgentTaskMessageCreate`
 
 Additional properties `false` · Conditions none
 
@@ -210,7 +210,7 @@ Additional properties `false` · Conditions none
 | kind | no | `"clarification" \| "context" \| "guidance"` | default = "context" |
 | content | yes | `string` | minLength = 1 · maxLength = 32768 |
 
-## AgentTaskMessagePage
+## `AgentTaskMessagePage`
 
 Additional properties `false` · Conditions none
 
@@ -220,7 +220,7 @@ Additional properties `false` · Conditions none
 | cursor | no | `integer` | default = 0 |
 | next_cursor | no | `integer` or `null` | default = null |
 
-## AgentTaskPage
+## `AgentTaskPage`
 
 Additional properties `false` · Conditions none
 
@@ -228,7 +228,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | items | yes | [AgentTaskSummary](#agenttasksummary) array |  |
 
-## AgentTaskSummary
+## `AgentTaskSummary`
 
 Additional properties `false` · Conditions none
 
@@ -256,7 +256,7 @@ Additional properties `false` · Conditions none
 | message_cursor | no | `integer` | default = 0 |
 | verification_strategy | no | `("standard" \| "goal" \| null)` | Service-frozen verification depth at admission; not task-granted authority.<br>default = null |
 
-## AgentWriteScope
+## `AgentWriteScope`
 
 Additional properties `false` · Conditions none
 
@@ -265,7 +265,7 @@ Additional properties `false` · Conditions none
 | allow | yes | [FileScopeAllow](#filescopeallow) array | maxItems = 256 |
 | deny | yes | [FileScopeTarget](#filescopetarget) array | maxItems = 256 |
 
-## Approval
+## `Approval`
 
 Additional properties `true` · Conditions oneOf
 
@@ -295,7 +295,7 @@ Additional properties `true` · Conditions oneOf
 | argument_schema | no | `{ [key: string]: unknown } \| null` | Frozen JSON Schema for edited_args. Runtime validation and permission checks still apply. |
 | edited_from_approval_id | no | `string` or `null` | The previous approval in this edit chain. |
 
-## ApprovalContinuationJobResult
+## `ApprovalContinuationJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -308,7 +308,7 @@ Additional properties `false` · Conditions none
 | approval_id | yes | `string` | minLength = 1 |
 | approval_version | yes | `integer` | minimum = 1 |
 
-## ApprovalDecision
+## `ApprovalDecision`
 
 Additional properties `false` · Conditions allOf
 
@@ -320,7 +320,7 @@ Additional properties `false` · Conditions allOf
 | edited_args | no | [JsonObject](#jsonobject) or `null` |  |
 | grant_scope | no | `"none" \| "session" \| "workspace" \| "user"` | default = "none" |
 
-## ApprovalDecisionResult
+## `ApprovalDecisionResult`
 
 Additional properties `true` · Conditions none
 
@@ -331,7 +331,7 @@ Additional properties `true` · Conditions none
 | new_approval_id | yes | [Id](#id) or `null` |  |
 | resume_queued | yes | `boolean` |  |
 
-## ApprovalEvent
+## `ApprovalEvent`
 
 Additional properties `true` · Conditions oneOf
 
@@ -351,7 +351,7 @@ Additional properties `true` · Conditions oneOf
 | type | yes | `"approval.request" \| "approval.resolved"` |  |
 | payload | yes | [ApprovalEventPayload](#approvaleventpayload) |  |
 
-## ApprovalEventPayload
+## `ApprovalEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -363,7 +363,7 @@ Additional properties `true` · Conditions none
 | action_digest | yes | [Digest](#digest) |  |
 | status | yes | `"pending" \| "approved" \| "rejected" \| "superseded" \| "expired"` |  |
 
-## ApprovalNode
+## `ApprovalNode`
 
 Additional properties `false` · Conditions none
 
@@ -382,7 +382,7 @@ Additional properties `false` · Conditions none
 | on_reject | no | `"terminate" \| "pause"` | default = "terminate" |
 | join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
 
-## ApprovalPage
+## `ApprovalPage`
 
 Additional properties `true` · Conditions none
 
@@ -392,7 +392,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## Artifact
+## `Artifact`
 
 Additional properties `true` · Conditions none
 
@@ -410,7 +410,7 @@ Additional properties `true` · Conditions none
 | content_url | yes | `string` | format = "uri-reference" |
 | origin | yes | [JsonObject](#jsonobject) | External file artifacts identify operation_id, run_id and file_stage=before/after. Canonical artifacts published from uploaded evidence also identify reconciled_from. Snapshot artifacts identify snapshot_id and run_id. New records also include snapshot_role as manifest or file; this optional metadata does not alter immutable content digests. |
 
-## ArtifactEvent
+## `ArtifactEvent`
 
 Additional properties `true` · Conditions none
 
@@ -430,7 +430,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"artifact.created"` |  |
 | payload | yes | [ArtifactEventPayload](#artifacteventpayload) |  |
 
-## ArtifactEventPayload
+## `ArtifactEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -441,7 +441,7 @@ Additional properties `true` · Conditions none
 | media_type | yes | `string` |  |
 | byte_length | yes | `integer` | minimum = 0 |
 
-## ArtifactPage
+## `ArtifactPage`
 
 Additional properties `true` · Conditions none
 
@@ -451,7 +451,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ArtifactRef
+## `ArtifactRef`
 
 Additional properties `true` · Conditions none
 
@@ -462,7 +462,7 @@ Additional properties `true` · Conditions none
 | media_type | no | `string` |  |
 | byte_length | no | `integer` | minimum = 0 |
 
-## ArtifactUpload
+## `ArtifactUpload`
 
 Additional properties `false` · Conditions none
 
@@ -473,7 +473,7 @@ Additional properties `false` · Conditions none
 | session_id | no | [Id](#id) |  |
 | filename | no | `string` |  |
 
-## AssertionReference
+## `AssertionReference`
 
 Additional properties `false` · Conditions anyOf
 
@@ -484,7 +484,7 @@ Additional properties `false` · Conditions anyOf
 | test_path | no | `(string \| null)` | For a command receipt, the executed test source within its input snapshot.<br>default = null |
 | test_name | no | `(string \| null)` | Exact test or assertion name in that source; inspect actual execution output to confirm it ran. A command exit code alone does not establish this assertion.<br>default = null |
 
-## Attempt
+## `Attempt`
 
 Additional properties `true` · Conditions none
 
@@ -504,7 +504,7 @@ Additional properties `true` · Conditions none
 | status | yes | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
 | error | no | [Diagnostic](#diagnostic) or `null` |  |
 
-## AttemptEvent
+## `AttemptEvent`
 
 Additional properties `true` · Conditions none
 
@@ -524,7 +524,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"attempt.started" \| "attempt.finished"` |  |
 | payload | yes | [AttemptEventPayload](#attempteventpayload) |  |
 
-## AttemptEventPayload
+## `AttemptEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -537,7 +537,7 @@ Additional properties `true` · Conditions none
 | status | yes | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
 | supersedes_attempt_id | no | [Id](#id) or `null` |  |
 
-## AttemptPage
+## `AttemptPage`
 
 Additional properties `true` · Conditions none
 
@@ -547,7 +547,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## Authorization
+## `Authorization`
 
 Additional properties `true` · Conditions none
 
@@ -565,7 +565,7 @@ Additional properties `true` · Conditions none
 | callback_url | yes | `string` | Stable loopback callback URL for this server; the single-use state identifies the transaction.<br>format = "uri" |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## AuthorizationCreate
+## `AuthorizationCreate`
 
 Additional properties `false` · Conditions none
 
@@ -574,7 +574,7 @@ Additional properties `false` · Conditions none
 | scopes | no | `Array<string>` | maxItems = 100 |
 | session_id | no | [Id](#id) or `null` |  |
 
-## AzureOpenAIOptions
+## `AzureOpenAIOptions`
 
 Additional properties `false` · Conditions none
 
@@ -589,7 +589,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>B · 10</summary>
 
-## BedrockOptions
+## `BedrockOptions`
 
 Additional properties `false` · Conditions none
 
@@ -598,7 +598,7 @@ Additional properties `false` · Conditions none
 | region | yes | `string` | pattern = "^[a-z]{2}(?:-[a-z0-9]+)+-\\d+$" |
 | base_model_id | no | `(string \| null)` | Optional known foundation model for opaque inference profile IDs; no lookup is performed.<br>default = null |
 
-## BehaviorScenario
+## `BehaviorScenario`
 
 Additional properties `false` · Conditions none
 
@@ -611,11 +611,11 @@ Additional properties `false` · Conditions none
 | oracle | yes | `string` | Why the expected result follows from the public contract or business invariant; do not derive the expected value by calling the implementation being checked.<br>minLength = 1 · maxLength = 2048 |
 | assertions | yes | [AssertionReference](#assertionreference) array | minItems = 1 · maxItems = 32 |
 
-## Binding
+## `Binding`
 
 Type `({ "from": string } \| { "value": Schemas["JsonValue"] })`
 
-## BranchNode
+## `BranchNode`
 
 Additional properties `false` · Conditions none
 
@@ -633,7 +633,7 @@ Additional properties `false` · Conditions none
 | default_to | yes | `string` | minLength = 1 |
 | join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
 
-## Breakpoint
+## `Breakpoint`
 
 Additional properties `false` · Conditions none
 
@@ -643,7 +643,7 @@ Additional properties `false` · Conditions none
 | node_id | yes | `string` | minLength = 1 |
 | when | yes | `"before" \| "after"` |  |
 
-## BreakpointSet
+## `BreakpointSet`
 
 Additional properties `true` · Conditions none
 
@@ -652,7 +652,7 @@ Additional properties `true` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | breakpoints | yes | [Breakpoint](#breakpoint) array |  |
 
-## BreakpointsUpdate
+## `BreakpointsUpdate`
 
 Additional properties `false` · Conditions none
 
@@ -660,7 +660,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | breakpoints | yes | [Breakpoint](#breakpoint) array |  |
 
-## BrowserReportReference
+## `BrowserReportReference`
 
 Additional properties `false` · Conditions none
 
@@ -671,7 +671,7 @@ Additional properties `false` · Conditions none
 | process_id | yes | `string` | minLength = 1 |
 | report_artifact_id | yes | `string` | minLength = 1 |
 
-## BrowserScreenshot
+## `BrowserScreenshot`
 
 Additional properties `false` · Conditions none
 
@@ -683,7 +683,7 @@ Additional properties `false` · Conditions none
 | filename | yes | `string` | minLength = 1 |
 | media_type | yes | `"image/png" \| "image/jpeg"` |  |
 
-## BrowserScreenshots
+## `BrowserScreenshots`
 
 Additional properties `false` · Conditions none
 
@@ -698,7 +698,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>C · 51</summary>
 
-## Capabilities
+## `Capabilities`
 
 Additional properties `true` · Conditions none
 
@@ -714,7 +714,7 @@ Additional properties `true` · Conditions none
 | diagnostics | no | [Diagnostic](#diagnostic) array |  |
 | implemented_operations | no | `Array<string>` | Operation identifiers implemented by this service build; backend availability remains separate. |
 
-## CatalogItem
+## `CatalogItem`
 
 Additional properties `true` · Conditions none
 
@@ -728,7 +728,7 @@ Additional properties `true` · Conditions none
 | source | no | [ResourceSource](#resourcesource) |  |
 | diagnostics | no | [Diagnostic](#diagnostic) array | Diagnostics for this discovered catalog item.<br>default = [] |
 
-## CatalogPage
+## `CatalogPage`
 
 Additional properties `true` · Conditions none
 
@@ -738,7 +738,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ChangeFile
+## `ChangeFile`
 
 Additional properties `false` · Conditions none
 
@@ -759,7 +759,7 @@ Additional properties `false` · Conditions none
 | after_artifact_id | no | `(string \| null)` | default = null |
 | diff_omitted_reason | no | `("binary" \| "size_limit" \| "line_limit" \| "metadata_only" \| null)` | default = null |
 
-## ChangeFilePage
+## `ChangeFilePage`
 
 Additional properties `true` · Conditions none
 
@@ -769,7 +769,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ChangeSet
+## `ChangeSet`
 
 Additional properties `false` · Conditions none
 
@@ -786,7 +786,7 @@ Additional properties `false` · Conditions none
 | status | yes | `"ready"` |  |
 | file_count | yes | `integer` | minimum = 0 |
 
-## ChangeSetCreate
+## `ChangeSetCreate`
 
 Default to the current rolling baseline. refresh_target_base explicitly captures the original directory as a new baseline without writing project files; it cannot be combined with base_snapshot_id.
 
@@ -797,7 +797,7 @@ Additional properties `false` · Conditions none
 | base_snapshot_id | no | `(string \| null)` | default = null |
 | refresh_target_base | no | `boolean` | default = false |
 
-## ChangeSetEvent
+## `ChangeSetEvent`
 
 Additional properties `true` · Conditions none
 
@@ -817,7 +817,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"changeset.changed"` |  |
 | payload | yes | [ChangeSetEventPayload](#changeseteventpayload) |  |
 
-## ChangeSetEventPayload
+## `ChangeSetEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -828,7 +828,7 @@ Additional properties `true` · Conditions none
 | digest | yes | [Digest](#digest) |  |
 | status | yes | `string` |  |
 
-## ChangeSetJobResult
+## `ChangeSetJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -837,7 +837,7 @@ Additional properties `false` · Conditions none
 | kind | yes | `"changeset"` | default = "changeset" |
 | changeset_id | yes | `string` | minLength = 1 |
 
-## ChangeSetPage
+## `ChangeSetPage`
 
 Additional properties `true` · Conditions none
 
@@ -847,7 +847,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ChangeTextPage
+## `ChangeTextPage`
 
 Additional properties `false` · Conditions none
 
@@ -862,7 +862,7 @@ Additional properties `false` · Conditions none
 | comparison_status | yes | `"ready" \| "pending" \| "unavailable"` |  |
 | change_spans | no | `(Array<Array<number>> \| null)` | Optional first-page change index. Each entry contains the zero-based display offset, removed rows, added rows, removed source lines and added source lines.<br>default = null |
 
-## ChangeTextRow
+## `ChangeTextRow`
 
 Additional properties `false` · Conditions none
 
@@ -874,7 +874,7 @@ Additional properties `false` · Conditions none
 | continuation | no | `boolean` | default = false |
 | no_newline | no | `boolean` | default = false |
 
-## Checkpoint
+## `Checkpoint`
 
 Additional properties `true` · Conditions none
 
@@ -898,7 +898,7 @@ Additional properties `true` · Conditions none
 | recorded_nodes | no | `Array<string>` | Up to four node names with a recorded workflow result, excluding their inputs and outputs.<br>maxItems = 4 |
 | recorded_node_count | no | `integer` | Number of distinct workflow nodes with a result at this checkpoint.<br>minimum = 0 |
 
-## CheckpointCriterion
+## `CheckpointCriterion`
 
 Additional properties `false` · Conditions none
 
@@ -908,7 +908,7 @@ Additional properties `false` · Conditions none
 | requirement | yes | `(string \| null)` |  |
 | evidence | yes | `(string \| null)` |  |
 
-## CheckpointDetails
+## `CheckpointDetails`
 
 Additional properties `false` · Conditions none
 
@@ -923,7 +923,7 @@ Additional properties `false` · Conditions none
 | paths | yes | `Array<string>` |  |
 | items | yes | [CheckpointCriterion](#checkpointcriterion) array |  |
 
-## CheckpointEvent
+## `CheckpointEvent`
 
 Additional properties `true` · Conditions none
 
@@ -943,7 +943,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"checkpoint.confirmed"` |  |
 | payload | yes | [CheckpointEventPayload](#checkpointeventpayload) |  |
 
-## CheckpointEventPayload
+## `CheckpointEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -952,7 +952,7 @@ Additional properties `true` · Conditions none
 | checkpoint_ref | yes | [CheckpointRef](#checkpointref) |  |
 | superstep | yes | `integer` | minimum = 0 |
 
-## CheckpointPage
+## `CheckpointPage`
 
 Additional properties `true` · Conditions none
 
@@ -962,7 +962,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## CheckpointRef
+## `CheckpointRef`
 
 Additional properties `false` · Conditions none
 
@@ -974,7 +974,7 @@ Additional properties `false` · Conditions none
 | graph_version | yes | `string` |  |
 | config_digest | yes | [Digest](#digest) |  |
 
-## CloudflareOptions
+## `CloudflareOptions`
 
 Additional properties `false` · Conditions none
 
@@ -982,7 +982,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | account_id | yes | `string` | pattern = "^[a-f0-9]{32}$" |
 
-## CloudIdentityOptions
+## `CloudIdentityOptions`
 
 Additional properties `false` · Conditions none
 
@@ -998,7 +998,7 @@ Additional properties `false` · Conditions none
 | scope | no | `(string \| null)` | default = null |
 | authority | no | `(string \| null)` | default = null |
 
-## Command
+## `Command`
 
 Additional properties `true` · Conditions none
 
@@ -1009,7 +1009,7 @@ Additional properties `true` · Conditions none
 | argument_schema | yes | [JsonSchemaDocument](#jsonschemadocument) |  |
 | available | yes | `boolean` |  |
 
-## CommandExecute
+## `CommandExecute`
 
 Additional properties `false` · Conditions allOf
 
@@ -1020,7 +1020,7 @@ Additional properties `false` · Conditions allOf
 | session_id | no | [Id](#id) or `null` |  |
 | expected_version | no | `integer` | minimum = 1 |
 
-## CommandInput
+## `CommandInput`
 
 Additional properties `false` · Conditions none
 
@@ -1034,7 +1034,7 @@ Additional properties `false` · Conditions none
 | shell | no | `"default" \| "powershell" \| "cmd" \| "bash" \| "sh"` | default = "default" |
 | timeout_seconds | no | `integer` or `null` | default = null |
 
-## CommandPage
+## `CommandPage`
 
 Additional properties `true` · Conditions none
 
@@ -1044,7 +1044,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## CommandResult
+## `CommandResult`
 
 Additional properties `true` · Conditions none
 
@@ -1054,7 +1054,7 @@ Additional properties `true` · Conditions none
 | data | yes | [JsonValue](#jsonvalue) |  |
 | resource_url | yes | `(string \| null)` |  |
 
-## CompressionPreview
+## `CompressionPreview`
 
 Additional properties `true` · Conditions none
 
@@ -1073,11 +1073,11 @@ Additional properties `true` · Conditions none
 | usage | no | [Usage](#usage) |  |
 | expires_at | yes | `string` | format = "date-time" |
 
-## CompressionResult
+## `CompressionResult`
 
 Type `({ "action": "preview"; "preview": Schemas["CompressionPreview"]; [key: string]: unknown } \| { "action": "apply"; "context": Schemas["Context"]; "effective_at"?: "next_turn" \| "next_model_call"; [key: string]: unknown })`
 
-## ConfigurationEvent
+## `ConfigurationEvent`
 
 Additional properties `true` · Conditions none
 
@@ -1097,7 +1097,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"configuration.changed"` |  |
 | payload | yes | [ConfigurationEventPayload](#configurationeventpayload) |  |
 
-## ConfigurationEventPayload
+## `ConfigurationEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -1109,7 +1109,7 @@ Additional properties `true` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | config_digest | yes | [Digest](#digest) |  |
 
-## ContentBlock
+## `ContentBlock`
 
 Additional properties `true` · Conditions none
 
@@ -1123,7 +1123,7 @@ Additional properties `true` · Conditions none
 | tool_name | no | `(string \| null)` |  |
 | data | no | [JsonValue](#jsonvalue) |  |
 
-## Context
+## `Context`
 
 Additional properties `true` · Conditions none
 
@@ -1157,7 +1157,7 @@ Additional properties `true` · Conditions none
 | checkpoint_sources | no | [CheckpointRef](#checkpointref) array | default = [] |
 | kind | no | `"observed" \| "projection"` | Actual model input or an explicit future projection returned by a control mutation. Read APIs return observed records only.<br>default = "observed" |
 
-## ContextClear
+## `ContextClear`
 
 Additional properties `false` · Conditions none
 
@@ -1165,7 +1165,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | expected_context_version | yes | `integer` | minimum = 1 |
 
-## ContextClearResult
+## `ContextClearResult`
 
 Additional properties `true` · Conditions none
 
@@ -1175,7 +1175,7 @@ Additional properties `true` · Conditions none
 | effective_at | yes | `"now" \| "next_turn"` |  |
 | source_context_id | yes | [Id](#id) |  |
 
-## ContextCompression
+## `ContextCompression`
 
 Additional properties `false` · Conditions allOf
 
@@ -1185,7 +1185,7 @@ Additional properties `false` · Conditions allOf
 | expected_context_version | yes | `integer` | minimum = 1 |
 | preview_id | no | [Id](#id) |  |
 
-## ContextEvent
+## `ContextEvent`
 
 Additional properties `true` · Conditions none
 
@@ -1205,7 +1205,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"context.changed" \| "context.compressed"` |  |
 | payload | yes | [ContextEventPayload](#contexteventpayload) |  |
 
-## ContextEventPayload
+## `ContextEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -1217,7 +1217,7 @@ Additional properties `true` · Conditions none
 | tokens_before | no | `integer` or `null` |  |
 | tokens_after | no | `integer` or `null` |  |
 
-## ContextHistoryPage
+## `ContextHistoryPage`
 
 Additional properties `false` · Conditions none
 
@@ -1227,7 +1227,7 @@ Additional properties `false` · Conditions none
 | next_version | yes | `integer` | minimum = 0 |
 | has_more | yes | `boolean` |  |
 
-## ContextSettings
+## `ContextSettings`
 
 Additional properties `false` · Conditions none
 
@@ -1238,7 +1238,7 @@ Additional properties `false` · Conditions none
 | tool_preview_chars | no | `integer` | default = 2000 · minimum = 1 |
 | preview_ttl_seconds | no | `integer` | default = 1800 · minimum = 1 |
 
-## ContextSource
+## `ContextSource`
 
 Additional properties `false` · Conditions none
 
@@ -1248,7 +1248,7 @@ Additional properties `false` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | digest | yes | [Digest](#digest) |  |
 
-## CoordinationMemory
+## `CoordinationMemory`
 
 Additional properties `false` · Conditions none
 
@@ -1271,7 +1271,7 @@ Additional properties `false` · Conditions none
 | basis | yes | [CoordinationMemoryBasis](#coordinationmemorybasis) |  |
 | source_available | no | `boolean` | default = true |
 
-## CoordinationMemoryBasis
+## `CoordinationMemoryBasis`
 
 Additional properties `false` · Conditions none
 
@@ -1287,7 +1287,7 @@ Additional properties `false` · Conditions none
 | policy_revision | no | `integer` or `null` |  |
 | report | no | [HyperReportReference](#hyperreportreference) or `null` |  |
 
-## CoordinationMemoryPage
+## `CoordinationMemoryPage`
 
 Additional properties `false` · Conditions none
 
@@ -1297,7 +1297,7 @@ Additional properties `false` · Conditions none
 | items | yes | [CoordinationMemory](#coordinationmemory) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## CoordinationMemoryReceipt
+## `CoordinationMemoryReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -1307,7 +1307,7 @@ Additional properties `false` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | supersedes | no | `(string \| null)` |  |
 
-## CoordinationMemoryRevision
+## `CoordinationMemoryRevision`
 
 Additional properties `false` · Conditions none
 
@@ -1316,7 +1316,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 |
 | content | yes | `string` | minLength = 1 |
 
-## CoverageRequirement
+## `CoverageRequirement`
 
 Additional properties `false` · Conditions none
 
@@ -1327,7 +1327,7 @@ Additional properties `false` · Conditions none
 | browser_required | no | `boolean` | default = false |
 | inspection_allowed | no | `boolean` | default = false |
 
-## Credential
+## `Credential`
 
 Additional properties `false` · Conditions none
 
@@ -1344,15 +1344,15 @@ Additional properties `false` · Conditions none
 | status | yes | `"available" \| "system_keyring_unavailable" \| "env_missing" \| "unavailable" \| "revoked"` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## CredentialCreate
+## `CredentialCreate`
 
 Type [KeyringCredentialCreate](#keyringcredentialcreate) or [EnvironmentCredentialCreate](#environmentcredentialcreate)
 
-## CredentialKind
+## `CredentialKind`
 
 Type `"provider_api_key" \| "mcp_token" \| "mcp_oauth" \| "search_api_key" \| "github_token"`
 
-## Cursor
+## `Cursor`
 
 Opaque cursor bound to the event epoch or pagination snapshot and query.
 
@@ -1365,7 +1365,7 @@ Type `string`
 <details>
 <summary>D · 10</summary>
 
-## DebugState
+## `DebugState`
 
 Additional properties `true` · Conditions none
 
@@ -1378,7 +1378,7 @@ Additional properties `true` · Conditions none
 | editable_fields | yes | `Array<string>` |  |
 | debug_capabilities | yes | `Array<"state" \| "step" \| "node_breakpoints" \| "update">` |  |
 
-## DebugStep
+## `DebugStep`
 
 Additional properties `false` · Conditions none
 
@@ -1388,7 +1388,7 @@ Additional properties `false` · Conditions none
 | expected_generation | yes | `integer` | minimum = 1 |
 | checkpoint_ref | yes | [CheckpointRef](#checkpointref) |  |
 
-## DebugUpdate
+## `DebugUpdate`
 
 Additional properties `false` · Conditions allOf
 
@@ -1402,7 +1402,7 @@ Additional properties `false` · Conditions allOf
 | node_id | no | `string` | minLength = 1 |
 | replacement_output | no | [JsonValue](#jsonvalue) |  |
 
-## DelegationPolicy
+## `DelegationPolicy`
 
 Additional properties `false` · Conditions none
 
@@ -1411,7 +1411,7 @@ Additional properties `false` · Conditions none
 | enabled | no | `boolean` | default = false |
 | template_refs | no | `Array<string>` | maxItems = 64 |
 
-## Development
+## `Development`
 
 Additional properties `false` · Conditions none
 
@@ -1435,14 +1435,14 @@ Additional properties `false` · Conditions none
 | automatic_repair_receipts | no | `Array<string>` | maxItems = 3 |
 | verification_policy | no | [VerificationPolicy](#verificationpolicy) or `null` | default = null |
 
-## DevelopmentAbandon
+## `DevelopmentAbandon`
 
 Additional properties `false` · Conditions none
 
 | Field | Required | Type | Description and constraints |
 |---|---|---|---|
 
-## DevelopmentPage
+## `DevelopmentPage`
 
 Additional properties `false` · Conditions none
 
@@ -1450,7 +1450,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | items | yes | [Development](#development) array |  |
 
-## Diagnostic
+## `Diagnostic`
 
 Additional properties `true` · Conditions none
 
@@ -1462,13 +1462,13 @@ Additional properties `true` · Conditions none
 | severity | yes | `"error" \| "warning" \| "info"` |  |
 | details | no | [JsonObject](#jsonobject) |  |
 
-## Digest
+## `Digest`
 
 SHA-256 of canonical content.
 
 Type `string`
 
-## DiscoveredModel
+## `DiscoveredModel`
 
 Additional properties `false` · Conditions none
 
@@ -1502,7 +1502,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>E · 13</summary>
 
-## Edge
+## `Edge`
 
 Additional properties `false` · Conditions none
 
@@ -1511,7 +1511,7 @@ Additional properties `false` · Conditions none
 | from | yes | `string` | minLength = 1 |
 | to | yes | `string` | minLength = 1 |
 
-## EffectiveConfiguration
+## `EffectiveConfiguration`
 
 Additional properties `false` · Conditions none
 
@@ -1525,7 +1525,7 @@ Additional properties `false` · Conditions none
 | inherited | no | Map to [JsonValue](#jsonvalue) |  |
 | overrides | no | Map to [JsonValue](#jsonvalue) |  |
 
-## EmbeddingProfile
+## `EmbeddingProfile`
 
 Additional properties `false` · Conditions none
 
@@ -1537,7 +1537,7 @@ Additional properties `false` · Conditions none
 | request_dimensions | no | `integer` or `null` | Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no parameter. |
 | credential_ref | no | [Id](#id) or `null` |  |
 
-## EnvironmentCredentialCreate
+## `EnvironmentCredentialCreate`
 
 Additional properties `false` · Conditions none
 
@@ -1549,15 +1549,15 @@ Additional properties `false` · Conditions none
 | label | no | `string` |  |
 | env_var | yes | `string` | pattern = "^[A-Za-z_][A-Za-z0-9_]*$" |
 
-## ErrorCode
+## `ErrorCode`
 
 Type `"invalid_request" \| "invalid_workflow" \| "invalid_tool_group" \| "node_type_not_supported" \| "local_access_required" \| "permission_denied" \| "origin_rejected" \| "host_rejected" \| "resource_not_found" \| "session_busy" \| "approval_resolved" \| "run_generation_conflict" \| "merge_conflict" \| "idempotency_conflict" \| "event_cursor_expired" \| "snapshot_expired" \| "checkpoint_expired" \| "preview_expired" \| "version_conflict" \| "version_required" \| "capacity_exceeded" \| "dependency_unavailable" \| "system_keyring_unavailable" \| "env_missing" \| "model_capability_unsupported" \| "credential_unavailable" \| "unsupported_media_type" \| "payload_too_large" \| "range_not_satisfiable" \| "operation_result_unknown" \| "dependency_conflict" \| "internal_error"`
 
-## ErrorPolicy
+## `ErrorPolicy`
 
 Type `({ "mode": "pause" \| "terminate" } \| { "mode": "skip"; "replacement_output": Schemas["JsonValue"] })`
 
-## ErrorResponse
+## `ErrorResponse`
 
 Additional properties `true` · Conditions none
 
@@ -1565,7 +1565,7 @@ Additional properties `true` · Conditions none
 |---|---|---|---|
 | error | yes | `{ "code": Schemas["ErrorCode"]; "message": string; "retryable": boolean; "request_id": Schemas["Id"]; "details"?: Schemas["JsonObject"]; [key: string]: unknown }` |  |
 
-## EventPosition
+## `EventPosition`
 
 Last event visible to this read. It cannot authorize an action or resume a stream.
 
@@ -1576,7 +1576,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 | sequence | yes | `integer` | minimum = 0 |
 
-## ExecutionContext
+## `ExecutionContext`
 
 Additional properties `true` · Conditions none
 
@@ -1587,11 +1587,11 @@ Additional properties `true` · Conditions none
 | working_copy_id | no | [Id](#id) or `null` |  |
 | trusted_host_mcp | no | `boolean` | default = false |
 
-## ExecutionMode
+## `ExecutionMode`
 
 Type `"trusted_local" \| "isolated"`
 
-## ExportJobResult
+## `ExportJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -1601,7 +1601,7 @@ Additional properties `true` · Conditions none
 | artifact_id | yes | [Id](#id) |  |
 | format | yes | [FormatSelection](#formatselection) |  |
 
-## ExportOptions
+## `ExportOptions`
 
 Additional properties `false` · Conditions none
 
@@ -1612,7 +1612,7 @@ Additional properties `false` · Conditions none
 | include_artifacts | no | `boolean` | default = false |
 | include_images | no | `boolean` | default = false |
 
-## ExportSettings
+## `ExportSettings`
 
 Additional properties `false` · Conditions none
 
@@ -1631,7 +1631,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>F · 13</summary>
 
-## FileBoundary
+## `FileBoundary`
 
 Additional properties `false` · Conditions none
 
@@ -1649,7 +1649,7 @@ Additional properties `false` · Conditions none
 | manifest_artifact_id | yes | `(string \| null)` |  |
 | content_url | yes | `(string \| null)` |  |
 
-## FileChangeEvent
+## `FileChangeEvent`
 
 Additional properties `true` · Conditions none
 
@@ -1669,7 +1669,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"files.changed"` |  |
 | payload | yes | [FileChangeEventPayload](#filechangeeventpayload) |  |
 
-## FileChangeEventPayload
+## `FileChangeEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -1679,7 +1679,7 @@ Additional properties `false` · Conditions none
 | workspace_id | yes | [Id](#id) or `null` |  |
 | status | yes | `"succeeded" \| "unknown" \| "failed"` |  |
 
-## FileChangePreview
+## `FileChangePreview`
 
 Additional properties `false` · Conditions none
 
@@ -1696,7 +1696,7 @@ Additional properties `false` · Conditions none
 | before_artifact_id | no | `(string \| null)` |  |
 | after_artifact_id | no | `(string \| null)` |  |
 
-## FileScopeAllow
+## `FileScopeAllow`
 
 Additional properties `false` · Conditions none
 
@@ -1706,7 +1706,7 @@ Additional properties `false` · Conditions none
 | path | yes | `string` |  |
 | operations | yes | `Array<"create" \| "write" \| "delete">` | minItems = 1 · maxItems = 3 |
 
-## FileScopeTarget
+## `FileScopeTarget`
 
 Additional properties `false` · Conditions none
 
@@ -1715,7 +1715,7 @@ Additional properties `false` · Conditions none
 | kind | yes | `"file" \| "subtree"` |  |
 | path | yes | `string` |  |
 
-## FileState
+## `FileState`
 
 Additional properties `false` · Conditions allOf
 
@@ -1726,7 +1726,7 @@ Additional properties `false` · Conditions allOf
 | byte_length | no | `integer` or `null` | default = null |
 | executable | no | `(boolean \| null)` | default = null |
 
-## ForkCreate
+## `ForkCreate`
 
 Additional properties `false` · Conditions none
 
@@ -1736,7 +1736,7 @@ Additional properties `false` · Conditions none
 | history_prefix_hash | yes | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | title | no | `string` | default = "" |
 
-## ForkJobResult
+## `ForkJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -1748,7 +1748,7 @@ Additional properties `true` · Conditions none
 | projection_boundary | yes | `(string \| null)` |  |
 | root_path | no | `(string \| null)` | default = null |
 
-## ForkPreview
+## `ForkPreview`
 
 Additional properties `true` · Conditions none
 
@@ -1770,7 +1770,7 @@ Additional properties `true` · Conditions none
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 | expires_at | yes | `string` | format = "date-time" |
 
-## ForkPreviewCreate
+## `ForkPreviewCreate`
 
 Additional properties `false` · Conditions none
 
@@ -1779,7 +1779,7 @@ Additional properties `false` · Conditions none
 | message_id | yes | `string` | minLength = 1 |
 | expected_message_version | yes | `integer` | minimum = 1 |
 
-## ForkSettings
+## `ForkSettings`
 
 Additional properties `false` · Conditions none
 
@@ -1790,7 +1790,7 @@ Additional properties `false` · Conditions none
 | max_preview_bytes | no | `integer` | default = 16777216 · minimum = 1 |
 | max_tree_sessions | no | `integer` | default = 1000 · minimum = 1 |
 
-## FormatSelection
+## `FormatSelection`
 
 Type `"html" \| "markdown" \| "json"`
 
@@ -1801,7 +1801,7 @@ Type `"html" \| "markdown" \| "json"`
 <details>
 <summary>G · 5</summary>
 
-## GitChangedFile
+## `GitChangedFile`
 
 Additional properties `false` · Conditions none
 
@@ -1814,7 +1814,7 @@ Additional properties `false` · Conditions none
 | deleted_lines | no | `integer` or `null` |  |
 | binary | no | `boolean` | default = false |
 
-## GitJobResult
+## `GitJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -1826,7 +1826,7 @@ Additional properties `true` · Conditions none
 | branch | yes | `string` |  |
 | diagnostics | no | [Diagnostic](#diagnostic) array | Diagnostics observed while executing or restoring the Git operation.<br>default = [] |
 
-## GitOperationCreate
+## `GitOperationCreate`
 
 Additional properties `false` · Conditions allOf
 
@@ -1840,7 +1840,7 @@ Additional properties `false` · Conditions allOf
 | remote | no | `string` |  |
 | force | no | `boolean` | default = false |
 
-## Grant
+## `Grant`
 
 Additional properties `true` · Conditions none
 
@@ -1859,7 +1859,7 @@ Additional properties `true` · Conditions none
 | revoked_at | yes | `(string \| null)` |  |
 | expires_at | yes | `(string \| null)` |  |
 
-## GrantPage
+## `GrantPage`
 
 Additional properties `true` · Conditions none
 
@@ -1876,7 +1876,7 @@ Additional properties `true` · Conditions none
 <details>
 <summary>H · 156</summary>
 
-## HarnessPolicy
+## `HarnessPolicy`
 
 Additional properties `false` · Conditions none
 
@@ -1887,7 +1887,7 @@ Additional properties `false` · Conditions none
 | source | yes | `"draft" \| "workspace" \| "user" \| "default"` |  |
 | disabled | no | `Array<"sim_harness" \| "compact_prompts" \| "dynamic_tools" \| "working_context" \| "resource_feedback" \| "automatic_evidence_binding" \| "simplified_execution">` | default = [] |
 
-## Health
+## `Health`
 
 Additional properties `true` · Conditions none
 
@@ -1898,7 +1898,7 @@ Additional properties `true` · Conditions none
 | storage | yes | `"ready" \| "unavailable"` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## HttpConnectionConfig
+## `HttpConnectionConfig`
 
 Additional properties `false` · Conditions none
 
@@ -1909,7 +1909,7 @@ Additional properties `false` · Conditions none
 | headers | no | `{ [key: string]: string }` |  |
 | auth | yes | [McpAuthConfig](#mcpauthconfig) |  |
 
-## HyperAcceptanceAssignment
+## `HyperAcceptanceAssignment`
 
 Additional properties `false` · Conditions none
 
@@ -1924,7 +1924,7 @@ Additional properties `false` · Conditions none
 | source_report_id | yes | `string` |  |
 | previous_owner | no | [HyperRequirementParticipant](#hyperrequirementparticipant) or `null` |  |
 
-## HyperAdoptionCandidate
+## `HyperAdoptionCandidate`
 
 Additional properties `false` · Conditions none
 
@@ -1940,7 +1940,7 @@ Additional properties `false` · Conditions none
 | run_status | no | `"queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "paused" \| "succeeded"` | default = "succeeded" |
 | source_version | yes | `string` |  |
 
-## HyperAdoptionPage
+## `HyperAdoptionPage`
 
 Additional properties `false` · Conditions none
 
@@ -1949,7 +1949,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperAdoptionCandidate](#hyperadoptioncandidate) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperAgentPage
+## `HyperAgentPage`
 
 Additional properties `false` · Conditions none
 
@@ -1958,7 +1958,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperAgentSummary](#hyperagentsummary) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperAgentSummary
+## `HyperAgentSummary`
 
 Additional properties `false` · Conditions none
 
@@ -1972,7 +1972,7 @@ Additional properties `false` · Conditions none
 | run_id | yes | `(string \| null)` |  |
 | run_status | yes | `("queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required" \| null)` |  |
 
-## HyperBrowserObservation
+## `HyperBrowserObservation`
 
 Additional properties `false` · Conditions none
 
@@ -1984,7 +1984,7 @@ Additional properties `false` · Conditions none
 | mount | yes | `string` |  |
 | checks | yes | [HyperJointCheck](#hyperjointcheck) array |  |
 
-## HyperCheckSummary
+## `HyperCheckSummary`
 
 Additional properties `false` · Conditions none
 
@@ -1994,7 +1994,7 @@ Additional properties `false` · Conditions none
 | status | yes | `"passed" \| "failed" \| "blocked" \| "skipped" \| "missing" \| "stale"` |  |
 | required | yes | `boolean` |  |
 
-## HyperContextClearReceipt
+## `HyperContextClearReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -2004,7 +2004,7 @@ Additional properties `false` · Conditions none
 | context_epoch | yes | `integer` | minimum = 1 |
 | restarted_decisions | yes | `integer` | minimum = 0 |
 
-## HyperContextDecision
+## `HyperContextDecision`
 
 Additional properties `false` · Conditions none
 
@@ -2024,7 +2024,7 @@ Additional properties `false` · Conditions none
 | source_count | yes | `integer` | minimum = 0 |
 | prepared_at | yes | `string` | format = "date-time" |
 
-## HyperContextEvent
+## `HyperContextEvent`
 
 Additional properties `true` · Conditions none
 
@@ -2044,7 +2044,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.context.recorded"` |  |
 | payload | yes | [HyperContextEventPayload](#hypercontexteventpayload) |  |
 
-## HyperContextEventPayload
+## `HyperContextEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -2054,7 +2054,7 @@ Additional properties `false` · Conditions none
 | decision_id | yes | `string` | minLength = 1 |
 | context_epoch | yes | `integer` | minimum = 1 |
 
-## HyperContextInputPassages
+## `HyperContextInputPassages`
 
 Additional properties `false` · Conditions none
 
@@ -2067,7 +2067,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperContextPassage](#hypercontextpassage) array |  |
 | next_cursor | no | `string` or `null` |  |
 
-## HyperContextPassage
+## `HyperContextPassage`
 
 Additional properties `false` · Conditions none
 
@@ -2077,7 +2077,7 @@ Additional properties `false` · Conditions none
 | end | yes | `integer` | minimum = 0 |
 | text | yes | `string` |  |
 
-## HyperContextSource
+## `HyperContextSource`
 
 Additional properties `false` · Conditions none
 
@@ -2101,7 +2101,7 @@ Additional properties `false` · Conditions none
 | report | no | [HyperReportReference](#hyperreportreference) or `null` |  |
 | retrieval_method | no | `("keyword" \| "semantic" \| null)` |  |
 
-## HyperContextSources
+## `HyperContextSources`
 
 Additional properties `false` · Conditions none
 
@@ -2110,7 +2110,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperContextSource](#hypercontextsource) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperConversation
+## `HyperConversation`
 
 Additional properties `false` · Conditions none
 
@@ -2125,7 +2125,7 @@ Additional properties `false` · Conditions none
 | created_at | yes | `string` | format = "date-time" |
 | updated_at | yes | `string` | format = "date-time" |
 
-## HyperConversationEvent
+## `HyperConversationEvent`
 
 Additional properties `true` · Conditions none
 
@@ -2145,7 +2145,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.conversation.changed"` |  |
 | payload | yes | [HyperConversationEventPayload](#hyperconversationeventpayload) |  |
 
-## HyperConversationEventPayload
+## `HyperConversationEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -2154,7 +2154,7 @@ Additional properties `false` · Conditions none
 | conversation_id | yes | `string` | minLength = 1 |
 | deleted | no | `boolean` | True when the conversation and its goals have been removed from coordination. |
 
-## HyperConversationInput
+## `HyperConversationInput`
 
 Additional properties `false` · Conditions none
 
@@ -2168,7 +2168,7 @@ Additional properties `false` · Conditions none
 | created_at | yes | `string` | format = "date-time" |
 | inquiry | no | [HyperInquiryReceipt](#hyperinquiryreceipt) or `null` |  |
 
-## HyperConversationInputPage
+## `HyperConversationInputPage`
 
 Additional properties `false` · Conditions none
 
@@ -2177,7 +2177,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperConversationInput](#hyperconversationinput) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperConversationJobResult
+## `HyperConversationJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -2190,7 +2190,7 @@ Additional properties `false` · Conditions none
 | fallback | no | [HyperModelFallback](#hypermodelfallback) or `null` |  |
 | usage | no | [Usage](#usage) |  |
 
-## HyperConversationPage
+## `HyperConversationPage`
 
 Additional properties `false` · Conditions none
 
@@ -2199,7 +2199,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperConversation](#hyperconversation) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperConversationRead
+## `HyperConversationRead`
 
 Additional properties `false` · Conditions none
 
@@ -2209,7 +2209,7 @@ Additional properties `false` · Conditions none
 | objective_id | no | `(string \| null)` |  |
 | token | yes | `string` | minLength = 1 · maxLength = 128 |
 
-## HyperConversationReceipt
+## `HyperConversationReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -2218,7 +2218,7 @@ Additional properties `false` · Conditions none
 | conversation_id | yes | `string` | minLength = 1 |
 | turn_id | yes | `string` | minLength = 1 |
 
-## HyperConversationTurn
+## `HyperConversationTurn`
 
 Additional properties `false` · Conditions none
 
@@ -2240,7 +2240,7 @@ Additional properties `false` · Conditions none
 | input_id | no | `(string \| null)` |  |
 | activity | no | `("queued" \| "running" \| "cancelling" \| null)` |  |
 
-## HyperConversationTurnPage
+## `HyperConversationTurnPage`
 
 Additional properties `false` · Conditions none
 
@@ -2249,7 +2249,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperConversationTurn](#hyperconversationturn) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperCoordinationJobResult
+## `HyperCoordinationJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -2267,7 +2267,7 @@ Additional properties `false` · Conditions none
 | source_refs | no | `Array<string>` |  |
 | usage | no | [Usage](#usage) |  |
 
-## HyperDeliveryOutcome
+## `HyperDeliveryOutcome`
 
 Additional properties `false` · Conditions none
 
@@ -2288,7 +2288,7 @@ Additional properties `false` · Conditions none
 | process_ids | no | `Array<string>` |  |
 | file_version | no | [HyperSourceVersion](#hypersourceversion) or `null` | default = null |
 
-## HyperDeliveryOutcomePage
+## `HyperDeliveryOutcomePage`
 
 Additional properties `false` · Conditions none
 
@@ -2297,7 +2297,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperDeliveryOutcome](#hyperdeliveryoutcome) array |  |
 | next_cursor | yes | `(string \| null)` |  |
 
-## HyperDeliveryReference
+## `HyperDeliveryReference`
 
 Additional properties `false` · Conditions none
 
@@ -2310,7 +2310,7 @@ Additional properties `false` · Conditions none
 | file_count | yes | `integer` | minimum = 0 |
 | user_ended | no | `(boolean \| null)` | default = null |
 
-## HyperDeliveryReporting
+## `HyperDeliveryReporting`
 
 Additional properties `false` · Conditions none
 
@@ -2320,7 +2320,7 @@ Additional properties `false` · Conditions none
 | fields | no | `Array<"outcomes" \| "versions" \| "verification" \| "limitations">` |  |
 | notes | no | `Array<string>` |  |
 
-## HyperDependencyChange
+## `HyperDependencyChange`
 
 Additional properties `false` · Conditions none
 
@@ -2336,7 +2336,7 @@ Additional properties `false` · Conditions none
 | source_report_id | yes | `string` |  |
 | source_report | no | [HyperReportReference](#hyperreportreference) or `null` |  |
 
-## HyperDispatchEvent
+## `HyperDispatchEvent`
 
 Additional properties `true` · Conditions none
 
@@ -2356,7 +2356,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.dispatch.changed"` |  |
 | payload | yes | [HyperDispatchEventPayload](#hyperdispatcheventpayload) |  |
 
-## HyperDispatchEventPayload
+## `HyperDispatchEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -2366,7 +2366,7 @@ Additional properties `false` · Conditions none
 | task_id | yes | `string` | minLength = 1 |
 | state | yes | `"leased" \| "released"` |  |
 
-## HyperEpochRequest
+## `HyperEpochRequest`
 
 Additional properties `false` · Conditions none
 
@@ -2374,7 +2374,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 
-## HyperExecutionCapacity
+## `HyperExecutionCapacity`
 
 All objectives and ordinary sessions share these service slots. Queued managed reservations count once.
 
@@ -2389,7 +2389,7 @@ Additional properties `false` · Conditions none
 | managed_reserved | yes | `integer` | minimum = 0 |
 | available | yes | `integer` | Capacity for additional managed admissions under both limits.<br>minimum = 0 |
 
-## HyperExecutionPreferences
+## `HyperExecutionPreferences`
 
 Receiver preferences, independently of authorization and the coordinator model.
 
@@ -2403,7 +2403,7 @@ Additional properties `false` · Conditions none
 | permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | verification_strategy | no | `("standard" \| "goal" \| null)` | default = null |
 
-## HyperExecutionResult
+## `HyperExecutionResult`
 
 Additional properties `false` · Conditions none
 
@@ -2417,7 +2417,7 @@ Additional properties `false` · Conditions none
 | verification_status | no | `"completed" \| "incomplete" \| "not_applicable" \| null` | Verification on the original workspace reply. Omitted for legacy summaries or absent receipts. |
 | verification_issue | no | `"failed" \| "blocked" \| "stale" \| null` | Current required check blocking the recorded workspace reply. Omitted when hidden, unclassified or unavailable. |
 
-## HyperExperienceJobResult
+## `HyperExperienceJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -2429,7 +2429,7 @@ Additional properties `false` · Conditions none
 | reason | no | `(string \| null)` | default = null |
 | usage | no | [Usage](#usage) |  |
 
-## HyperFileHandoff
+## `HyperFileHandoff`
 
 Additional properties `false` · Conditions none
 
@@ -2440,7 +2440,7 @@ Additional properties `false` · Conditions none
 | path | yes | `string` | minLength = 1 |
 | required_result | no | `(string \| null)` |  |
 
-## HyperFileHandoffState
+## `HyperFileHandoffState`
 
 Additional properties `false` · Conditions none
 
@@ -2456,7 +2456,7 @@ Additional properties `false` · Conditions none
 | producer_name | yes | `string` |  |
 | recipient_name | yes | `string` |  |
 
-## HyperFinalNotice
+## `HyperFinalNotice`
 
 Additional properties `false` · Conditions none
 
@@ -2472,7 +2472,7 @@ Additional properties `false` · Conditions none
 | published_at | yes | `string` | format = "date-time" |
 | joint_reports | no | [HyperFinalReport](#hyperfinalreport) array |  |
 
-## HyperFinalReport
+## `HyperFinalReport`
 
 Additional properties `false` · Conditions none
 
@@ -2482,7 +2482,7 @@ Additional properties `false` · Conditions none
 | process_id | yes | `string` |  |
 | artifact_id | yes | `string` |  |
 
-## HyperHandoffFileSource
+## `HyperHandoffFileSource`
 
 Additional properties `false` · Conditions none
 
@@ -2497,7 +2497,7 @@ Additional properties `false` · Conditions none
 | digest | yes | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | revalidated | yes | `boolean` |  |
 
-## HyperHandoffReference
+## `HyperHandoffReference`
 
 Additional properties `false` · Conditions none
 
@@ -2508,7 +2508,7 @@ Additional properties `false` · Conditions none
 | digest | yes | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | publication_version | yes | `integer` | minimum = 1 |
 
-## HyperInputDelivery
+## `HyperInputDelivery`
 
 Additional properties `false` · Conditions none
 
@@ -2523,7 +2523,7 @@ Additional properties `false` · Conditions none
 | state | yes | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
 | reason | no | `(string \| null)` |  |
 
-## HyperInputEvent
+## `HyperInputEvent`
 
 Additional properties `true` · Conditions none
 
@@ -2543,7 +2543,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.input.changed"` |  |
 | payload | yes | [HyperInputEventPayload](#hyperinputeventpayload) |  |
 
-## HyperInputEventPayload
+## `HyperInputEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -2554,7 +2554,7 @@ Additional properties `false` · Conditions none
 | input_id | yes | `string` | minLength = 1 |
 | input_revision | yes | `integer` | minimum = 1 |
 
-## HyperInputPage
+## `HyperInputPage`
 
 Additional properties `false` · Conditions none
 
@@ -2563,7 +2563,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperInputSummary](#hyperinputsummary) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperInputReceipt
+## `HyperInputReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -2574,7 +2574,7 @@ Additional properties `false` · Conditions none
 | input_revision | yes | `integer` | minimum = 1 |
 | version | yes | `integer` | minimum = 1 |
 
-## HyperInputSubmit
+## `HyperInputSubmit`
 
 Additional properties `false` · Conditions none
 
@@ -2589,7 +2589,7 @@ Additional properties `false` · Conditions none
 | execution_settings | no | [HyperExecutionPreferences](#hyperexecutionpreferences) or `null` |  |
 | new_task_settings | no | [HyperExecutionPreferences](#hyperexecutionpreferences) or `null` | Settings for a new objective delegated from a conversation message. Requires conversation interpretation and is mutually exclusive with execution_settings. |
 
-## HyperInputSummary
+## `HyperInputSummary`
 
 Additional properties `false` · Conditions none
 
@@ -2614,7 +2614,7 @@ Additional properties `false` · Conditions none
 | created_at | yes | `string` | format = "date-time" |
 | planning | no | [HyperPlanningReceipt](#hyperplanningreceipt) or `null` |  |
 
-## HyperInquiryReceipt
+## `HyperInquiryReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -2633,7 +2633,7 @@ Additional properties `false` · Conditions none
 | analysis | no | [HyperReviewAdvice](#hyperreviewadvice) or `null` |  |
 | sources | no | [HyperReportReference](#hyperreportreference) array |  |
 
-## HyperInstructionPage
+## `HyperInstructionPage`
 
 Additional properties `false` · Conditions none
 
@@ -2642,7 +2642,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperInstructionReceipt](#hyperinstructionreceipt) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperInstructionReceipt
+## `HyperInstructionReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -2661,7 +2661,7 @@ Additional properties `false` · Conditions none
 | source_excerpt | no | `(string \| null)` | Verified portion of the follow-up actually forwarded to this work item. |
 | reply | no | [HyperInstructionReply](#hyperinstructionreply) or `null` |  |
 
-## HyperInstructionReply
+## `HyperInstructionReply`
 
 Additional properties `false` · Conditions none
 
@@ -2676,7 +2676,7 @@ Additional properties `false` · Conditions none
 | excerpt | yes | `string` | maxLength = 220 |
 | summary | no | `(string \| null)` |  |
 
-## HyperInstructionSource
+## `HyperInstructionSource`
 
 Additional properties `false` · Conditions none
 
@@ -2687,7 +2687,7 @@ Additional properties `false` · Conditions none
 | input_revision | yes | `integer` | minimum = 1 |
 | database_epoch | yes | `string` |  |
 
-## HyperJointAttempt
+## `HyperJointAttempt`
 
 Additional properties `false` · Conditions none
 
@@ -2704,7 +2704,7 @@ Additional properties `false` · Conditions none
 | source | yes | [HyperServiceVersion](#hyperserviceversion) |  |
 | check | yes | [HyperJointCheck](#hyperjointcheck) |  |
 
-## HyperJointAttemptPage
+## `HyperJointAttemptPage`
 
 Additional properties `false` · Conditions none
 
@@ -2713,7 +2713,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperJointAttempt](#hyperjointattempt) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperJointCheck
+## `HyperJointCheck`
 
 Additional properties `false` · Conditions none
 
@@ -2727,7 +2727,7 @@ Additional properties `false` · Conditions none
 | write | yes | [HyperServiceExchange](#hyperserviceexchange) |  |
 | read | yes | [HyperServiceExchange](#hyperserviceexchange) |  |
 
-## HyperLatestProgressReport
+## `HyperLatestProgressReport`
 
 Additional properties `false` · Conditions none
 
@@ -2736,7 +2736,7 @@ Additional properties `false` · Conditions none
 | objective_id | yes | `string` |  |
 | report | yes | [HyperProgressReportPreview](#hyperprogressreportpreview) or `null` |  |
 
-## HyperMemoryRetrieval
+## `HyperMemoryRetrieval`
 
 Additional properties `false` · Conditions none
 
@@ -2750,7 +2750,7 @@ Additional properties `false` · Conditions none
 | elapsed_ms | no | `integer` | default = 0 · minimum = 0 |
 | usage | no | [Usage](#usage) |  |
 
-## HyperMessageQuote
+## `HyperMessageQuote`
 
 Additional properties `false` · Conditions none
 
@@ -2761,7 +2761,7 @@ Additional properties `false` · Conditions none
 | objective_id | no | `(string \| null)` | Source objective resolved by the server. Omitted for conversation-only messages. |
 | source_task_id | no | `(string \| null)` | Workspace work item resolved by the server for a progress report. |
 
-## HyperModelFallback
+## `HyperModelFallback`
 
 Additional properties `false` · Conditions none
 
@@ -2774,7 +2774,7 @@ Additional properties `false` · Conditions none
 | endpoint_ref | yes | `string` | minLength = 1 |
 | reason | yes | `string` | minLength = 1 |
 
-## HyperModelPatch
+## `HyperModelPatch`
 
 Additional properties `false` · Conditions none
 
@@ -2786,7 +2786,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 | coordinator_model_ref | no | `(string \| null)` |  |
 
-## HyperNotification
+## `HyperNotification`
 
 Additional properties `false` · Conditions none
 
@@ -2806,7 +2806,7 @@ Additional properties `false` · Conditions none
 | stage_previews | no | [HyperNotificationSource](#hypernotificationsource) array | Version-bound excerpts for the conversation when requested.<br>maxItems = 3 |
 | execution_summary | no | [HyperExecutionResult](#hyperexecutionresult) array | Recorded outcomes of ordinary work item execution. Formal acceptance is tracked separately. |
 
-## HyperNotificationEvent
+## `HyperNotificationEvent`
 
 Additional properties `true` · Conditions none
 
@@ -2826,7 +2826,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.notification.published" \| "hyper.notification.changed"` |  |
 | payload | yes | [HyperNotificationEventPayload](#hypernotificationeventpayload) |  |
 
-## HyperNotificationEventPayload
+## `HyperNotificationEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -2837,7 +2837,7 @@ Additional properties `false` · Conditions none
 | notification_id | yes | `string` | minLength = 1 |
 | semantic_revision | yes | `integer` | minimum = 1 |
 
-## HyperNotificationMember
+## `HyperNotificationMember`
 
 Additional properties `false` · Conditions none
 
@@ -2847,7 +2847,7 @@ Additional properties `false` · Conditions none
 | state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
 | source | no | [HyperNotificationSource](#hypernotificationsource) or `null` |  |
 
-## HyperNotificationPage
+## `HyperNotificationPage`
 
 Additional properties `false` · Conditions none
 
@@ -2859,7 +2859,7 @@ Additional properties `false` · Conditions none
 | reminder_count | no | `integer` or `null` | Returned when the client requests the preference-filtered reminder count. |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperNotificationPreferences
+## `HyperNotificationPreferences`
 
 Additional properties `false` · Conditions none
 
@@ -2870,7 +2870,7 @@ Additional properties `false` · Conditions none
 | progress_in_conversation | no | `boolean` | default = true |
 | stage_badge | no | `boolean` | default = true |
 
-## HyperNotificationPreferencesPatch
+## `HyperNotificationPreferencesPatch`
 
 Additional properties `false` · Conditions none
 
@@ -2880,7 +2880,7 @@ Additional properties `false` · Conditions none
 | progress_in_conversation | no | `boolean` |  |
 | stage_badge | no | `boolean` |  |
 
-## HyperNotificationRead
+## `HyperNotificationRead`
 
 Additional properties `false` · Conditions none
 
@@ -2889,7 +2889,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 | semantic_revision | yes | `integer` | minimum = 1 |
 
-## HyperNotificationReadReceipt
+## `HyperNotificationReadReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -2899,7 +2899,7 @@ Additional properties `false` · Conditions none
 | objective_id | yes | `string` |  |
 | read_revision | yes | `integer` | minimum = 1 |
 
-## HyperNotificationSource
+## `HyperNotificationSource`
 
 Additional properties `false` · Conditions none
 
@@ -2920,7 +2920,7 @@ Additional properties `false` · Conditions none
 | milestone | no | `("checking" \| "rechecking" \| "repairing" \| null)` |  |
 | count | no | `integer` or `null` |  |
 
-## HyperNotificationSources
+## `HyperNotificationSources`
 
 Additional properties `false` · Conditions none
 
@@ -2929,7 +2929,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperNotificationMember](#hypernotificationmember) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperObjectiveContext
+## `HyperObjectiveContext`
 
 Additional properties `false` · Conditions none
 
@@ -2941,7 +2941,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperContextDecision](#hypercontextdecision) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperObjectiveDetail
+## `HyperObjectiveDetail`
 
 Additional properties `false` · Conditions none
 
@@ -2969,7 +2969,7 @@ Additional properties `false` · Conditions none
 | work_item_count | yes | `integer` | minimum = 0 |
 | planning | no | [HyperPlanningReceipt](#hyperplanningreceipt) or `null` |  |
 
-## HyperObjectiveEvent
+## `HyperObjectiveEvent`
 
 Additional properties `true` · Conditions none
 
@@ -2989,7 +2989,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.objective.changed"` |  |
 | payload | yes | [HyperObjectiveEventPayload](#hyperobjectiveeventpayload) |  |
 
-## HyperObjectiveEventPayload
+## `HyperObjectiveEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -2999,7 +2999,7 @@ Additional properties `false` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | intent | no | `"active" \| "paused" \| "stopped"` |  |
 
-## HyperObjectivePage
+## `HyperObjectivePage`
 
 Additional properties `false` · Conditions none
 
@@ -3008,7 +3008,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperObjectiveSummary](#hyperobjectivesummary) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperObjectiveSummary
+## `HyperObjectiveSummary`
 
 Additional properties `false` · Conditions none
 
@@ -3029,7 +3029,7 @@ Additional properties `false` · Conditions none
 | created_at | yes | `string` | format = "date-time" |
 | updated_at | yes | `string` | format = "date-time" |
 
-## HyperPendingSubject
+## `HyperPendingSubject`
 
 Additional properties `false` · Conditions none
 
@@ -3039,7 +3039,7 @@ Additional properties `false` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | label | no | `(string \| null)` | default = null |
 
-## HyperPlan
+## `HyperPlan`
 
 Additional properties `false` · Conditions none
 
@@ -3050,7 +3050,7 @@ Additional properties `false` · Conditions none
 | dependencies | no | [HyperPlanDependency](#hyperplandependency) array or `null` |  |
 | source_assignments | no | [HyperSourceAssignment](#hypersourceassignment) array or `null` |  |
 
-## HyperPlanDependency
+## `HyperPlanDependency`
 
 Additional properties `false` · Conditions none
 
@@ -3060,7 +3060,7 @@ Additional properties `false` · Conditions none
 | downstream_index | yes | `integer` | minimum = 0 |
 | required_result | yes | `string` | minLength = 1 |
 
-## HyperPlanningRange
+## `HyperPlanningRange`
 
 Half-open character range in an authorized input projection.
 
@@ -3071,7 +3071,7 @@ Additional properties `false` · Conditions none
 | start | yes | `integer` | minimum = 0 |
 | end | yes | `integer` | minimum = 0 |
 
-## HyperPlanningReceipt
+## `HyperPlanningReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -3088,7 +3088,7 @@ Additional properties `false` · Conditions none
 | plan | no | [HyperPlan](#hyperplan) or `null` |  |
 | summary | no | `(string \| null)` |  |
 
-## HyperPlanningWindow
+## `HyperPlanningWindow`
 
 Additional properties `false` · Conditions none
 
@@ -3099,7 +3099,7 @@ Additional properties `false` · Conditions none
 | sources | yes | [HyperPlanningWindowSource](#hyperplanningwindowsource) array |  |
 | latest_sent_in_full | no | `boolean` | default = false |
 
-## HyperPlanningWindowSource
+## `HyperPlanningWindowSource`
 
 Additional properties `false` · Conditions none
 
@@ -3111,7 +3111,7 @@ Additional properties `false` · Conditions none
 | read_ranges | no | [HyperPlanningRange](#hyperplanningrange) array |  |
 | selected_ranges | no | [HyperPlanningRange](#hyperplanningrange) array |  |
 
-## HyperPrerequisite
+## `HyperPrerequisite`
 
 Additional properties `false` · Conditions none
 
@@ -3124,7 +3124,7 @@ Additional properties `false` · Conditions none
 | state | yes | `"awaiting_workspace" \| "awaiting_delivery" \| "available" \| "read" \| "review_required"` |  |
 | handoff | no | [HyperHandoffReference](#hyperhandoffreference) or `null` |  |
 
-## HyperPrerequisitePage
+## `HyperPrerequisitePage`
 
 Additional properties `false` · Conditions none
 
@@ -3133,7 +3133,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperPrerequisite](#hyperprerequisite) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperProfileEdit
+## `HyperProfileEdit`
 
 Additional properties `false` · Conditions none
 
@@ -3146,7 +3146,7 @@ Additional properties `false` · Conditions none
 | alias | yes | `string` |  |
 | previous_alias | no | `(string \| null)` |  |
 
-## HyperProgressHighlight
+## `HyperProgressHighlight`
 
 Additional properties `false` · Conditions none
 
@@ -3157,7 +3157,7 @@ Additional properties `false` · Conditions none
 | outcome | yes | `string` |  |
 | activity | yes | `string` |  |
 
-## HyperProgressReportPreview
+## `HyperProgressReportPreview`
 
 Additional properties `false` · Conditions none
 
@@ -3176,7 +3176,7 @@ Additional properties `false` · Conditions none
 | excerpt | yes | `string` | maxLength = 180 |
 | created_at | yes | `string` | format = "date-time" |
 
-## HyperProgressSnapshot
+## `HyperProgressSnapshot`
 
 Additional properties `false` · Conditions none
 
@@ -3194,7 +3194,7 @@ Additional properties `false` · Conditions none
 | delivery_revision | no | `integer` or `null` |  |
 | verified_count | no | `integer` or `null` |  |
 
-## HyperProposal
+## `HyperProposal`
 
 Additional properties `false` · Conditions none
 
@@ -3203,7 +3203,7 @@ Additional properties `false` · Conditions none
 | outcome | yes | `string` | minLength = 1 |
 | workspace_reference | yes | `(string \| null)` |  |
 
-## HyperPurposeDecision
+## `HyperPurposeDecision`
 
 Additional properties `false` · Conditions none
 
@@ -3215,7 +3215,7 @@ Additional properties `false` · Conditions none
 | source_version | yes | `integer` | minimum = 1 |
 | source_digest | yes | `string` | minLength = 1 |
 
-## HyperPurposeDecisionReceipt
+## `HyperPurposeDecisionReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -3228,7 +3228,7 @@ Additional properties `false` · Conditions none
 | source_id | yes | `string` |  |
 | decided_at | yes | `string` | format = "date-time" |
 
-## HyperPurposeEvidence
+## `HyperPurposeEvidence`
 
 Additional properties `false` · Conditions none
 
@@ -3248,7 +3248,7 @@ Additional properties `false` · Conditions none
 | reported_at | yes | `string` | format = "date-time" |
 | summary | yes | `string` |  |
 
-## HyperPurposeSuggestion
+## `HyperPurposeSuggestion`
 
 Additional properties `false` · Conditions none
 
@@ -3258,7 +3258,7 @@ Additional properties `false` · Conditions none
 | description | yes | `string` |  |
 | source | yes | [HyperPurposeEvidence](#hyperpurposeevidence) |  |
 
-## HyperReportReference
+## `HyperReportReference`
 
 Additional properties `false` · Conditions none
 
@@ -3275,7 +3275,7 @@ Additional properties `false` · Conditions none
 | run_id | yes | `string` |  |
 | generation | yes | `integer` | minimum = 1 |
 
-## HyperRequirement
+## `HyperRequirement`
 
 Additional properties `false` · Conditions none
 
@@ -3298,7 +3298,7 @@ Additional properties `false` · Conditions none
 | replacement_input_revision | no | `integer` or `null` |  |
 | evidence | no | [HyperRequirementEvidence](#hyperrequirementevidence) or `null` |  |
 
-## HyperRequirementEvidence
+## `HyperRequirementEvidence`
 
 Additional properties `false` · Conditions none
 
@@ -3318,7 +3318,7 @@ Additional properties `false` · Conditions none
 | check | yes | `string` |  |
 | process_ids | yes | `Array<string>` |  |
 
-## HyperRequirementPage
+## `HyperRequirementPage`
 
 Additional properties `false` · Conditions none
 
@@ -3327,7 +3327,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperRequirement](#hyperrequirement) array |  |
 | next_cursor | yes | `(string \| null)` |  |
 
-## HyperRequirementParticipant
+## `HyperRequirementParticipant`
 
 Additional properties `false` · Conditions none
 
@@ -3338,7 +3338,7 @@ Additional properties `false` · Conditions none
 | workspace_id | yes | `(string \| null)` |  |
 | workspace_name | yes | `(string \| null)` |  |
 
-## HyperRestoreDecision
+## `HyperRestoreDecision`
 
 Additional properties `false` · Conditions none
 
@@ -3350,7 +3350,7 @@ Additional properties `false` · Conditions none
 | task_id | no | `(string \| null)` | default = null |
 | permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default = null |
 
-## HyperRestoreFile
+## `HyperRestoreFile`
 
 Additional properties `false` · Conditions none
 
@@ -3362,7 +3362,7 @@ Additional properties `false` · Conditions none
 | last_known | yes | [HyperRestoreFileVersion](#hyperrestorefileversion) or `null` |  |
 | current_state | no | `("matches" \| "changed" \| "missing" \| "unavailable" \| null)` | default = null |
 
-## HyperRestoreFilePage
+## `HyperRestoreFilePage`
 
 Additional properties `false` · Conditions none
 
@@ -3371,7 +3371,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperRestoreFile](#hyperrestorefile) array |  |
 | next_cursor | no | `(string \| null)` | default = null |
 
-## HyperRestoreFileVersion
+## `HyperRestoreFileVersion`
 
 Additional properties `false` · Conditions none
 
@@ -3382,7 +3382,7 @@ Additional properties `false` · Conditions none
 | generation | yes | `integer` | minimum = 1 |
 | digest | yes | `(string \| null)` |  |
 
-## HyperRestoreReview
+## `HyperRestoreReview`
 
 Additional properties `false` · Conditions none
 
@@ -3403,7 +3403,7 @@ Additional properties `false` · Conditions none
 | items | no | [HyperRestoreTaskReview](#hyperrestoretaskreview) array |  |
 | next_cursor | no | `(string \| null)` | default = null |
 
-## HyperRestoreTaskFacts
+## `HyperRestoreTaskFacts`
 
 Additional properties `false` · Conditions none
 
@@ -3432,7 +3432,7 @@ Additional properties `false` · Conditions none
 | published_files | yes | `integer` | minimum = 0 |
 | execution_recorded | yes | `boolean` |  |
 
-## HyperRestoreTaskReview
+## `HyperRestoreTaskReview`
 
 Additional properties `false` · Conditions none
 
@@ -3446,7 +3446,7 @@ Additional properties `false` · Conditions none
 | permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default = null |
 | continued_input_id | no | `(string \| null)` | default = null |
 
-## HyperResumeRequest
+## `HyperResumeRequest`
 
 Additional properties `false` · Conditions none
 
@@ -3455,7 +3455,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 | restore_review | no | [HyperRestoreDecision](#hyperrestoredecision) or `null` | default = null |
 
-## HyperReviewAdvice
+## `HyperReviewAdvice`
 
 Additional properties `false` · Conditions none
 
@@ -3465,7 +3465,7 @@ Additional properties `false` · Conditions none
 | next_steps | yes | `Array<string>` |  |
 | source_numbers | yes | `Array<number>` | minItems = 1 |
 
-## HyperReviewJobResult
+## `HyperReviewJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -3480,7 +3480,7 @@ Additional properties `false` · Conditions none
 | reason | no | `(string \| null)` |  |
 | usage | no | [Usage](#usage) |  |
 
-## HyperServiceExchange
+## `HyperServiceExchange`
 
 Additional properties `false` · Conditions none
 
@@ -3495,7 +3495,7 @@ Additional properties `false` · Conditions none
 | started_step | yes | `integer` | minimum = 0 |
 | settled_step | yes | `integer` | minimum = 0 |
 
-## HyperServiceVersion
+## `HyperServiceVersion`
 
 Additional properties `false` · Conditions none
 
@@ -3510,7 +3510,7 @@ Additional properties `false` · Conditions none
 | receipt_id | yes | `string` |  |
 | upstream | no | [HyperSourceVersion](#hypersourceversion) array |  |
 
-## HyperSettledWorkspace
+## `HyperSettledWorkspace`
 
 Additional properties `false` · Conditions none
 
@@ -3522,7 +3522,7 @@ Additional properties `false` · Conditions none
 | blocker | no | `(string \| null)` | default = null |
 | result | no | [HyperProgressReportPreview](#hyperprogressreportpreview) or `null` | default = null |
 
-## HyperSourceAssignment
+## `HyperSourceAssignment`
 
 Bind an exact passage of a user input to responsibility in this plan.
 
@@ -3536,7 +3536,7 @@ Additional properties `false` · Conditions none
 | owner_index | yes | `integer` or `null` |  |
 | participant_indices | yes | `Array<number>` |  |
 
-## HyperSourceVersion
+## `HyperSourceVersion`
 
 Additional properties `false` · Conditions none
 
@@ -3549,7 +3549,7 @@ Additional properties `false` · Conditions none
 | digest | yes | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | path | yes | `string` |  |
 
-## HyperState
+## `HyperState`
 
 Additional properties `false` · Conditions none
 
@@ -3570,7 +3570,7 @@ Additional properties `false` · Conditions none
 | startup_recovery | no | [StartupRecoveryProgress](#startuprecoveryprogress) or `null` | default = null |
 | capacity | no | [HyperExecutionCapacity](#hyperexecutioncapacity) or `null` | Live on GET. Mutation replay can return a historical snapshot. |
 
-## HyperSynthesis
+## `HyperSynthesis`
 
 Additional properties `false` · Conditions none
 
@@ -3585,7 +3585,7 @@ Additional properties `false` · Conditions none
 | citations | no | [SynthesisCitation](#synthesiscitation) array |  |
 | workspace_assessments | no | [HyperSettledWorkspace](#hypersettledworkspace) array |  |
 
-## HyperTargetAnswer
+## `HyperTargetAnswer`
 
 Additional properties `false` · Conditions none
 
@@ -3594,7 +3594,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 | text | yes | `string` | minLength = 1 |
 
-## HyperTargetLookup
+## `HyperTargetLookup`
 
 Additional properties `false` · Conditions none
 
@@ -3604,7 +3604,7 @@ Additional properties `false` · Conditions none
 | resolution_id | yes | `string` | minLength = 1 |
 | reference | yes | `string` | minLength = 1 |
 
-## HyperTargetPage
+## `HyperTargetPage`
 
 Additional properties `false` · Conditions none
 
@@ -3613,7 +3613,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperTargetResolution](#hypertargetresolution) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperTargetResolution
+## `HyperTargetResolution`
 
 Additional properties `false` · Conditions none
 
@@ -3639,7 +3639,7 @@ Additional properties `false` · Conditions none
 | instruction_received | no | `boolean` | default = false |
 | adoption_run_id | no | `(string \| null)` |  |
 
-## HyperTaskAdoption
+## `HyperTaskAdoption`
 
 Additional properties `false` · Conditions none
 
@@ -3650,7 +3650,7 @@ Additional properties `false` · Conditions none
 | run_id | yes | `string` | minLength = 1 |
 | source_version | yes | `string` | minLength = 1 |
 
-## HyperTaskControlReceipt
+## `HyperTaskControlReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -3663,7 +3663,7 @@ Additional properties `false` · Conditions none
 | control_epoch | yes | `integer` | minimum = 1 |
 | version | yes | `integer` | minimum = 1 |
 
-## HyperTaskControlRequest
+## `HyperTaskControlRequest`
 
 Additional properties `false` · Conditions none
 
@@ -3674,7 +3674,7 @@ Additional properties `false` · Conditions none
 | session_id | no | `(string \| null)` |  |
 | run_id | no | `(string \| null)` |  |
 
-## HyperTaskDetail
+## `HyperTaskDetail`
 
 Additional properties `false` · Conditions none
 
@@ -3717,7 +3717,7 @@ Additional properties `false` · Conditions none
 | model_change_status | no | `("pending" \| "held" \| null)` |  |
 | permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 
-## HyperTaskEvent
+## `HyperTaskEvent`
 
 Additional properties `true` · Conditions none
 
@@ -3737,7 +3737,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"hyper.task.changed"` |  |
 | payload | yes | [HyperTaskEventPayload](#hypertaskeventpayload) |  |
 
-## HyperTaskEventPayload
+## `HyperTaskEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -3750,7 +3750,7 @@ Additional properties `false` · Conditions none
 | generation | yes | `integer` | minimum = 1 |
 | run_status | yes | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
 
-## HyperTaskExecution
+## `HyperTaskExecution`
 
 Additional properties `false` · Conditions none
 
@@ -3771,7 +3771,7 @@ Additional properties `false` · Conditions none
 | questions | no | [HyperPendingSubject](#hyperpendingsubject) array |  |
 | approvals | no | [HyperPendingSubject](#hyperpendingsubject) array |  |
 
-## HyperTaskPage
+## `HyperTaskPage`
 
 Additional properties `false` · Conditions none
 
@@ -3780,7 +3780,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperTaskSummary](#hypertasksummary) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperTaskPriorityPatch
+## `HyperTaskPriorityPatch`
 
 Additional properties `false` · Conditions none
 
@@ -3790,7 +3790,7 @@ Additional properties `false` · Conditions none
 | objective_id | yes | `string` | minLength = 1 |
 | priority | yes | `"normal" \| "urgent"` |  |
 
-## HyperTaskPriorityReceipt
+## `HyperTaskPriorityReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -3801,7 +3801,7 @@ Additional properties `false` · Conditions none
 | priority | yes | `"normal" \| "urgent"` |  |
 | version | yes | `integer` | minimum = 1 |
 
-## HyperTaskSettingsPatch
+## `HyperTaskSettingsPatch`
 
 Additional properties `false` · Conditions allOf, anyOf
 
@@ -3816,7 +3816,7 @@ Additional properties `false` · Conditions allOf, anyOf
 | permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
 | apply_mode | no | `"next_turn" \| "stop_then_restart"` | default = "next_turn" |
 
-## HyperTaskSettingsReceipt
+## `HyperTaskSettingsReceipt`
 
 Additional properties `false` · Conditions none
 
@@ -3831,7 +3831,7 @@ Additional properties `false` · Conditions none
 | permission_effect | yes | `"next_tool" \| "next_run" \| "unchanged"` |  |
 | run_id | no | `(string \| null)` |  |
 
-## HyperTaskSummary
+## `HyperTaskSummary`
 
 Additional properties `false` · Conditions none
 
@@ -3851,7 +3851,7 @@ Additional properties `false` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "optional_deferred" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
-## HyperUnreadMessages
+## `HyperUnreadMessages`
 
 Additional properties `false` · Conditions none
 
@@ -3863,7 +3863,7 @@ Additional properties `false` · Conditions none
 | changed_at | yes | `string` | format = "date-time" |
 | token | yes | `string` |  |
 
-## HyperWorkspaceActivity
+## `HyperWorkspaceActivity`
 
 Additional properties `false` · Conditions none
 
@@ -3882,7 +3882,7 @@ Additional properties `false` · Conditions none
 | occurred_at | yes | `string` | format = "date-time" |
 | summary | yes | `string` |  |
 
-## HyperWorkspaceActivityPage
+## `HyperWorkspaceActivityPage`
 
 Additional properties `false` · Conditions none
 
@@ -3891,7 +3891,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperWorkspaceActivity](#hyperworkspaceactivity) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperWorkspaceActivityRef
+## `HyperWorkspaceActivityRef`
 
 Additional properties `false` · Conditions none
 
@@ -3903,7 +3903,7 @@ Additional properties `false` · Conditions none
 | digest | yes | `string` |  |
 | task_id | yes | `string` |  |
 
-## HyperWorkspaceEvidence
+## `HyperWorkspaceEvidence`
 
 Additional properties `false` · Conditions none
 
@@ -3925,7 +3925,7 @@ Additional properties `false` · Conditions none
 | workspace_id | yes | `string` |  |
 | workspace_name | yes | `string` |  |
 
-## HyperWorkspacePage
+## `HyperWorkspacePage`
 
 Additional properties `false` · Conditions none
 
@@ -3934,7 +3934,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperWorkspaceSummary](#hyperworkspacesummary) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperWorkspacePolicy
+## `HyperWorkspacePolicy`
 
 Additional properties `false` · Conditions none
 
@@ -3945,7 +3945,7 @@ Additional properties `false` · Conditions none
 | workspace_id | yes | `string` |  |
 | version | yes | `integer` | minimum = 1 |
 
-## HyperWorkspacePolicyPatch
+## `HyperWorkspacePolicyPatch`
 
 Additional properties `false` · Conditions none
 
@@ -3954,7 +3954,7 @@ Additional properties `false` · Conditions none
 | database_epoch | yes | `string` | minLength = 1 · maxLength = 256 |
 | intake | yes | `"inherit" \| "paused"` |  |
 
-## HyperWorkspaceProfileReview
+## `HyperWorkspaceProfileReview`
 
 Additional properties `false` · Conditions none
 
@@ -3971,7 +3971,7 @@ Additional properties `false` · Conditions none
 | suggestions | yes | [HyperPurposeSuggestion](#hyperpurposesuggestion) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperWorkspaceRegistration
+## `HyperWorkspaceRegistration`
 
 Additional properties `false` · Conditions none
 
@@ -3983,7 +3983,7 @@ Additional properties `false` · Conditions none
 | base_path | no | `(string \| null)` |  |
 | create_directory | no | `boolean` | default = false |
 
-## HyperWorkspaceRegistrationState
+## `HyperWorkspaceRegistrationState`
 
 Additional properties `false` · Conditions none
 
@@ -3997,7 +3997,7 @@ Additional properties `false` · Conditions none
 | reason | no | `(string \| null)` |  |
 | message | no | `(string \| null)` |  |
 
-## HyperWorkspaceReport
+## `HyperWorkspaceReport`
 
 Additional properties `false` · Conditions none
 
@@ -4018,7 +4018,7 @@ Additional properties `false` · Conditions none
 | created_at | yes | `string` | format = "date-time" |
 | review_id | no | `(string \| null)` |  |
 
-## HyperWorkspaceReportPage
+## `HyperWorkspaceReportPage`
 
 Additional properties `false` · Conditions none
 
@@ -4027,7 +4027,7 @@ Additional properties `false` · Conditions none
 | items | yes | [HyperWorkspaceReport](#hyperworkspacereport) array |  |
 | next_cursor | no | `(string \| null)` |  |
 
-## HyperWorkspaceSummary
+## `HyperWorkspaceSummary`
 
 Additional properties `false` · Conditions none
 
@@ -4050,13 +4050,13 @@ Additional properties `false` · Conditions none
 <details>
 <summary>I · 19</summary>
 
-## Id
+## `Id`
 
 Opaque identifier. Clients must not derive filesystem paths from it.
 
 Type `string`
 
-## ImportPlanCreate
+## `ImportPlanCreate`
 
 Additional properties `false` · Conditions none
 
@@ -4066,7 +4066,7 @@ Additional properties `false` · Conditions none
 | write_scope | yes | [WriteScope](#writescope) |  |
 | conflict_policy | no | `"reject" \| "rename"` | default = "reject" |
 
-## IndexRebuild
+## `IndexRebuild`
 
 Additional properties `false` · Conditions allOf
 
@@ -4076,7 +4076,7 @@ Additional properties `false` · Conditions allOf
 | scope | no | `"user" \| "workspace"` | default = "user" |
 | workspace_id | no | `(string \| null)` | default = null |
 
-## IndexRebuildCancel
+## `IndexRebuildCancel`
 
 Additional properties `false` · Conditions none
 
@@ -4084,7 +4084,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | expected_version | yes | `integer` | minimum = 1 |
 
-## IndexRebuildJobResult
+## `IndexRebuildJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -4099,11 +4099,11 @@ Additional properties `false` · Conditions none
 | usage | no | [Usage](#usage) |  |
 | diagnostics | no | [Diagnostic](#diagnostic) array |  |
 
-## InputBlock
+## `InputBlock`
 
 Type [InputTextBlock](#inputtextblock) or [InputImageBlock](#inputimageblock)
 
-## InputImageBlock
+## `InputImageBlock`
 
 Additional properties `false` · Conditions none
 
@@ -4113,7 +4113,7 @@ Additional properties `false` · Conditions none
 | artifact_id | yes | [Id](#id) |  |
 | detail | no | `"auto" \| "low" \| "high"` | default = "auto" |
 
-## InputProgressEvent
+## `InputProgressEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4133,7 +4133,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"input.accepted" \| "input.applied"` |  |
 | payload | yes | [InputProgressEventPayload](#inputprogresseventpayload) |  |
 
-## InputProgressEventPayload
+## `InputProgressEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4143,7 +4143,7 @@ Additional properties `true` · Conditions none
 | status | yes | `"pending" \| "applied" \| "rejected" \| "superseded"` |  |
 | applied_generation | yes | `integer` or `null` |  |
 
-## InputRequestEvent
+## `InputRequestEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4163,7 +4163,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"input.request"` |  |
 | payload | yes | [InputRequestEventPayload](#inputrequesteventpayload) |  |
 
-## InputRequestEventPayload
+## `InputRequestEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4174,7 +4174,7 @@ Additional properties `true` · Conditions none
 | input_schema | yes | [JsonSchemaDocument](#jsonschemadocument) |  |
 | reason | yes | `string` |  |
 
-## InputTextBlock
+## `InputTextBlock`
 
 Additional properties `false` · Conditions none
 
@@ -4183,7 +4183,7 @@ Additional properties `false` · Conditions none
 | type | yes | `"text"` |  |
 | text | yes | `string` | minLength = 1 |
 
-## InstallationExecute
+## `InstallationExecute`
 
 Additional properties `false` · Conditions none
 
@@ -4192,7 +4192,7 @@ Additional properties `false` · Conditions none
 | plan_digest | yes | [Digest](#digest) |  |
 | expected_version | yes | `integer` | minimum = 1 |
 
-## InstallationJobResult
+## `InstallationJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -4203,7 +4203,7 @@ Additional properties `true` · Conditions none
 | installed_resource_id | yes | [Id](#id) |  |
 | environment_id | yes | [Id](#id) or `null` |  |
 
-## InstallationPlan
+## `InstallationPlan`
 
 Additional properties `true` · Conditions none
 
@@ -4227,7 +4227,7 @@ Additional properties `true` · Conditions none
 | job_id | no | [Id](#id) or `null` |  |
 | archive_artifact_id | no | [Id](#id) or `null` |  |
 
-## InstallationSettings
+## `InstallationSettings`
 
 Additional properties `false` · Conditions none
 
@@ -4241,7 +4241,7 @@ Additional properties `false` · Conditions none
 | install_timeout_seconds | no | `integer` | default = 600 · minimum = 1 |
 | plan_ttl_seconds | no | `integer` | default = 1800 · minimum = 1 |
 
-## IntentDecision
+## `IntentDecision`
 
 Additional properties `false` · Conditions none
 
@@ -4256,7 +4256,7 @@ Additional properties `false` · Conditions none
 | verification_risks | no | `Array<"permissions" \| "credentials" \| "isolation" \| "data_integrity" \| "recovery" \| "destructive_effects">` | Requested sensitive behavior changes that strengthen verification requirements.<br>default = [] |
 | reason | yes | `string` | minLength = 1 · maxLength = 2048 |
 
-## Invocation
+## `Invocation`
 
 Additional properties `false` · Conditions none
 
@@ -4286,7 +4286,7 @@ Additional properties `false` · Conditions none
 | output_integrated | no | `boolean` | default = false |
 | phases | no | [PhaseSummary](#phasesummary) array |  |
 
-## InvocationPage
+## `InvocationPage`
 
 Additional properties `true` · Conditions none
 
@@ -4303,7 +4303,7 @@ Additional properties `true` · Conditions none
 <details>
 <summary>J · 11</summary>
 
-## Job
+## `Job`
 
 Additional properties `true` · Conditions allOf
 
@@ -4322,7 +4322,7 @@ Additional properties `true` · Conditions allOf
 | approval_ids | yes | [Id](#id) array |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## JobAccepted
+## `JobAccepted`
 
 Additional properties `true` · Conditions none
 
@@ -4333,7 +4333,7 @@ Additional properties `true` · Conditions none
 | operation_id | no | [Id](#id) or `null` |  |
 | links | yes | `{ [key: string]: string }` |  |
 
-## JobEvent
+## `JobEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4353,7 +4353,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"job.status"` |  |
 | payload | yes | [JobEventPayload](#jobeventpayload) |  |
 
-## JobEventPayload
+## `JobEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4368,7 +4368,7 @@ Additional properties `true` · Conditions none
 | status | yes | [JobStatus](#jobstatus) |  |
 | result_url | no | `(string \| null)` |  |
 
-## JobPage
+## `JobPage`
 
 Additional properties `true` · Conditions none
 
@@ -4378,11 +4378,11 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## JobResult
+## `JobResult`
 
 Type [ApprovalContinuationJobResult](#approvalcontinuationjobresult) or [HyperCoordinationJobResult](#hypercoordinationjobresult) or [HyperConversationJobResult](#hyperconversationjobresult) or [HyperReviewJobResult](#hyperreviewjobresult) or [HyperExperienceJobResult](#hyperexperiencejobresult) or [SessionTitleJobResult](#sessiontitlejobresult) or [McpConnectionJobResult](#mcpconnectionjobresult) or [WorkspaceImportJobResult](#workspaceimportjobresult) or [WorkspaceRegistrationJobResult](#workspaceregistrationjobresult) or [WorkspaceExportJobResult](#workspaceexportjobresult) or [ForkJobResult](#forkjobresult) or [ExportJobResult](#exportjobresult) or [ShareJobResult](#sharejobresult) or [InstallationJobResult](#installationjobresult) or [GitJobResult](#gitjobresult) or [MemoryExtractionJobResult](#memoryextractionjobresult) or [IndexRebuildJobResult](#indexrebuildjobresult) or [ProviderTestJobResult](#providertestjobresult) or [ModelDiscoveryJobResult](#modeldiscoveryjobresult) or [WorkflowConversionJobResult](#workflowconversionjobresult) or [WorkingCopyJobResult](#workingcopyjobresult) or [ChangeSetJobResult](#changesetjobresult) or [SessionDeleteJobResult](#sessiondeletejobresult)
 
-## JobResume
+## `JobResume`
 
 Additional properties `false` · Conditions none
 
@@ -4390,23 +4390,23 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | expected_version | yes | `integer` | minimum = 1 |
 
-## JobStatus
+## `JobStatus`
 
 Type `"queued" \| "running" \| "cancelling" \| "waiting_approval" \| "succeeded" \| "failed" \| "cancelled" \| "recovery_required"`
 
-## JsonObject
+## `JsonObject`
 
 Application-defined JSON object; not an escape from the enclosing request schema.
 
 Type Map to [JsonValue](#jsonvalue)
 
-## JsonSchemaDocument
+## `JsonSchemaDocument`
 
 Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed vocabulary.
 
 Type Map to [JsonValue](#jsonvalue)
 
-## JsonValue
+## `JsonValue`
 
 Application-defined finite JSON value. Unknown tool fields are allowed only inside explicitly dynamic values.
 
@@ -4419,7 +4419,7 @@ Type `unknown`
 <details>
 <summary>K · 2</summary>
 
-## KalibrOptions
+## `KalibrOptions`
 
 Additional properties `false` · Conditions none
 
@@ -4429,7 +4429,7 @@ Additional properties `false` · Conditions none
 | tenant_id | yes | `string` | minLength = 1 |
 | paths | yes | `{ [key: string]: string }` |  |
 
-## KeyringCredentialCreate
+## `KeyringCredentialCreate`
 
 Additional properties `false` · Conditions none
 
@@ -4448,7 +4448,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>L · 2</summary>
 
-## Limits
+## `Limits`
 
 Additional properties `false` · Conditions none
 
@@ -4462,7 +4462,7 @@ Additional properties `false` · Conditions none
 | checkpoints_per_thread | no | `integer` | default = 100 · minimum = 1 |
 | database_backups | no | `integer` | default = 5 · minimum = 1 |
 
-## Loop
+## `Loop`
 
 Additional properties `false` · Conditions none
 
@@ -4483,11 +4483,11 @@ Additional properties `false` · Conditions none
 <details>
 <summary>M · 51</summary>
 
-## McpAuthConfig
+## `McpAuthConfig`
 
 Type `({ "type": "none" } \| { "type": "bearer"; "credential_ref": Schemas["Id"] } \| { "type": "oauth2"; "credential_ref"?: (Schemas["Id"] \| null); "scopes"?: Array<string>; "client_id"?: string; "authorization_url"?: string; "token_url"?: string; "pkce"?: true })`
 
-## McpConnection
+## `McpConnection`
 
 Additional properties `true` · Conditions none
 
@@ -4505,11 +4505,11 @@ Additional properties `true` · Conditions none
 | job_id | no | [Id](#id) or `null` | Durable startup job, including connection approval and result reconciliation. |
 | last_error | no | [Diagnostic](#diagnostic) or `null` |  |
 
-## McpConnectionConfig
+## `McpConnectionConfig`
 
 Type [StdioConnectionConfig](#stdioconnectionconfig) or [HttpConnectionConfig](#httpconnectionconfig)
 
-## McpConnectionCreate
+## `McpConnectionCreate`
 
 Additional properties `false` · Conditions none
 
@@ -4518,7 +4518,7 @@ Additional properties `false` · Conditions none
 | session_id | yes | [Id](#id) |  |
 | execution_context | yes | [ExecutionContext](#executioncontext) |  |
 
-## McpConnectionJobResult
+## `McpConnectionJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -4528,7 +4528,7 @@ Additional properties `false` · Conditions none
 | connection_id | yes | [Id](#id) |  |
 | status | yes | `"ready" \| "disconnected"` | A reconciled historical startup can finish disconnected without repeating it. |
 
-## McpConnectionPage
+## `McpConnectionPage`
 
 Additional properties `true` · Conditions none
 
@@ -4538,7 +4538,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## McpServer
+## `McpServer`
 
 Additional properties `true` · Conditions none
 
@@ -4556,7 +4556,7 @@ Additional properties `true` · Conditions none
 | authorization_status | yes | `"not_required" \| "required" \| "pending" \| "authorized" \| "failed"` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## McpServerCreate
+## `McpServerCreate`
 
 Additional properties `false` · Conditions none
 
@@ -4568,7 +4568,7 @@ Additional properties `false` · Conditions none
 | write_scope | yes | [WriteScope](#writescope) |  |
 | enabled | no | `boolean` | default = false |
 
-## McpServerPage
+## `McpServerPage`
 
 Additional properties `true` · Conditions none
 
@@ -4578,7 +4578,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## McpServerPatch
+## `McpServerPatch`
 
 Additional properties `false` · Conditions none
 
@@ -4589,7 +4589,7 @@ Additional properties `false` · Conditions none
 | connection | no | [McpConnectionConfig](#mcpconnectionconfig) |  |
 | enabled | no | `boolean` |  |
 
-## McpStatusEvent
+## `McpStatusEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4609,7 +4609,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"mcp.status"` |  |
 | payload | yes | [McpStatusEventPayload](#mcpstatuseventpayload) |  |
 
-## McpStatusEventPayload
+## `McpStatusEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4623,7 +4623,7 @@ Additional properties `true` · Conditions none
 | status | yes | `string` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## McpTool
+## `McpTool`
 
 Additional properties `true` · Conditions none
 
@@ -4644,7 +4644,7 @@ Additional properties `true` · Conditions none
 | catalog_approved | yes | `boolean` |  |
 | annotations | no | [JsonObject](#jsonobject) |  |
 
-## McpToolNode
+## `McpToolNode`
 
 Additional properties `false` · Conditions none
 
@@ -4662,7 +4662,7 @@ Additional properties `false` · Conditions none
 | tool_name | yes | `string` | minLength = 1 |
 | join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
 
-## McpToolPage
+## `McpToolPage`
 
 Additional properties `true` · Conditions none
 
@@ -4672,7 +4672,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## McpToolPatch
+## `McpToolPatch`
 
 Additional properties `false` · Conditions none
 
@@ -4681,7 +4681,7 @@ Additional properties `false` · Conditions none
 | enabled | yes | `boolean` |  |
 | catalog_digest | yes | [Digest](#digest) |  |
 
-## Memory
+## `Memory`
 
 Additional properties `true` · Conditions none
 
@@ -4702,7 +4702,7 @@ Additional properties `true` · Conditions none
 | status | yes | `"active" \| "superseded" \| "expired"` |  |
 | supersedes | no | [Id](#id) or `null` |  |
 
-## MemoryCreate
+## `MemoryCreate`
 
 Additional properties `false` · Conditions allOf
 
@@ -4715,7 +4715,7 @@ Additional properties `false` · Conditions allOf
 | category | yes | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
 | never_forget | no | `boolean` | default = false |
 
-## MemoryEvent
+## `MemoryEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4735,7 +4735,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"memory.changed"` |  |
 | payload | yes | [MemoryEventPayload](#memoryeventpayload) |  |
 
-## MemoryEventPayload
+## `MemoryEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4746,7 +4746,7 @@ Additional properties `true` · Conditions none
 | action | yes | `"created" \| "updated" \| "deleted"` |  |
 | namespace | no | `"coordination"` |  |
 
-## MemoryExtractionJobResult
+## `MemoryExtractionJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -4758,7 +4758,7 @@ Additional properties `true` · Conditions none
 | usage | no | [Usage](#usage) |  |
 | diagnostics | no | [Diagnostic](#diagnostic) array |  |
 
-## MemoryPage
+## `MemoryPage`
 
 Additional properties `true` · Conditions none
 
@@ -4768,7 +4768,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## MemoryPatch
+## `MemoryPatch`
 
 Additional properties `false` · Conditions none
 
@@ -4779,7 +4779,7 @@ Additional properties `false` · Conditions none
 | never_forget | no | `boolean` |  |
 | status | no | `"active" \| "superseded" \| "expired"` |  |
 
-## MemorySearch
+## `MemorySearch`
 
 Additional properties `false` · Conditions allOf
 
@@ -4791,7 +4791,7 @@ Additional properties `false` · Conditions allOf
 | mode | no | `"auto" \| "keyword" \| "semantic"` | default = "auto" |
 | limit | no | `integer` | default = 5 · minimum = 1 · maximum = 100 |
 
-## MemorySearchResult
+## `MemorySearchResult`
 
 Additional properties `true` · Conditions none
 
@@ -4802,7 +4802,7 @@ Additional properties `true` · Conditions none
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 | usage | no | [Usage](#usage) |  |
 
-## MemorySettings
+## `MemorySettings`
 
 Additional properties `false` · Conditions none
 
@@ -4814,7 +4814,7 @@ Additional properties `false` · Conditions none
 | retrieval_enabled | no | `boolean` | default = true |
 | embedding_provider_ref | no | `(string \| null)` | Service-level reference to an enabled user provider with an embedding profile.<br>default = null |
 
-## Message
+## `Message`
 
 Additional properties `true` · Conditions none
 
@@ -4835,7 +4835,7 @@ Additional properties `true` · Conditions none
 | source_ids | no | [Id](#id) array |  |
 | content_digest | yes | [Digest](#digest) |  |
 
-## MessageCompletedEvent
+## `MessageCompletedEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4855,7 +4855,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"message.completed"` |  |
 | payload | yes | [MessageCompletedEventPayload](#messagecompletedeventpayload) |  |
 
-## MessageCompletedEventPayload
+## `MessageCompletedEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4866,7 +4866,7 @@ Additional properties `true` · Conditions none
 | content_digest | yes | [Digest](#digest) |  |
 | message_url | yes | `string` | format = "uri-reference" |
 
-## MessageDeltaEvent
+## `MessageDeltaEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4886,7 +4886,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"message.delta" \| "reasoning.delta"` |  |
 | payload | yes | [MessageDeltaEventPayload](#messagedeltaeventpayload) |  |
 
-## MessageDeltaEventPayload
+## `MessageDeltaEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4897,7 +4897,7 @@ Additional properties `true` · Conditions none
 | delta_index | yes | `integer` | minimum = 0 |
 | text | yes | `string` |  |
 
-## MessageFailedEvent
+## `MessageFailedEvent`
 
 Additional properties `true` · Conditions none
 
@@ -4917,7 +4917,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"message.failed"` |  |
 | payload | yes | [MessageFailedEventPayload](#messagefailedeventpayload) |  |
 
-## MessageFailedEventPayload
+## `MessageFailedEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -4927,7 +4927,7 @@ Additional properties `true` · Conditions none
 | error | yes | [Diagnostic](#diagnostic) |  |
 | effective_attempt_id | no | [Id](#id) or `null` |  |
 
-## MessageHit
+## `MessageHit`
 
 Additional properties `true` · Conditions none
 
@@ -4937,7 +4937,7 @@ Additional properties `true` · Conditions none
 | snippet | yes | `string` |  |
 | score | no | `(number \| null)` |  |
 
-## MessageHitPage
+## `MessageHitPage`
 
 Additional properties `true` · Conditions none
 
@@ -4947,7 +4947,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## MessagePage
+## `MessagePage`
 
 Additional properties `true` · Conditions none
 
@@ -4957,7 +4957,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ModelActivity
+## `ModelActivity`
 
 Additional properties `false` · Conditions none
 
@@ -4970,14 +4970,14 @@ Additional properties `false` · Conditions none
 | max_retries | no | `integer` | default = 0 · minimum = 0 |
 | reason | no | `("timeout" \| "connection" \| "service_unavailable" \| "rate_limited" \| "transient_error" \| null)` | default = null |
 
-## ModelDiscover
+## `ModelDiscover`
 
 Additional properties `false` · Conditions none
 
 | Field | Required | Type | Description and constraints |
 |---|---|---|---|
 
-## ModelDiscoveryJobResult
+## `ModelDiscoveryJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -4988,7 +4988,7 @@ Additional properties `true` · Conditions none
 | models | yes | [DiscoveredModel](#discoveredmodel) array |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## ModelMetadataSource
+## `ModelMetadataSource`
 
 Additional properties `false` · Conditions none
 
@@ -4999,7 +4999,7 @@ Additional properties `false` · Conditions none
 | version | no | `(string \| null)` | default = null |
 | fields | yes | `Array<string>` |  |
 
-## ModelOutputPerformance
+## `ModelOutputPerformance`
 
 Additional properties `false` · Conditions none
 
@@ -5012,7 +5012,7 @@ Additional properties `false` · Conditions none
 | observed_output_tokens | no | `integer` | default = 0 · minimum = 0 |
 | source | yes | `"provider" \| "local_estimate" \| "unavailable"` |  |
 
-## ModelPage
+## `ModelPage`
 
 Additional properties `true` · Conditions none
 
@@ -5022,7 +5022,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ModelProfile
+## `ModelProfile`
 
 Additional properties `false` · Conditions none
 
@@ -5041,7 +5041,7 @@ Additional properties `false` · Conditions none
 | image_media_types | no | `Array<string>` |  |
 | capability_source | no | `"declared" \| "discovered" \| "tested"` |  |
 
-## ModuleCheckRecord
+## `ModuleCheckRecord`
 
 Additional properties `false` · Conditions none
 
@@ -5062,7 +5062,7 @@ Additional properties `false` · Conditions none
 | retained_process_ids | no | `Array<string>` | maxItems = 256 |
 | policy_blocked | no | `boolean` | default = false |
 
-## ModuleDelivery
+## `ModuleDelivery`
 
 Additional properties `false` · Conditions none
 
@@ -5077,7 +5077,7 @@ Additional properties `false` · Conditions none
 | publication_key | yes | `string` | minLength = 1 · maxLength = 512 |
 | owner_epoch | no | `integer` or `null` |  |
 
-## ModulePipelinePlan
+## `ModulePipelinePlan`
 
 An approved plan proposes ownership; it never grants filesystem permissions.
 
@@ -5092,7 +5092,7 @@ Additional properties `false` · Conditions none
 | scopes | no | [ModuleVerificationScope](#moduleverificationscope) array | Declare only the checks needed for the actual change. Coverage may be admitted incrementally; missing module, requirement and relationship coverage stays pending and blocks final acceptance. Enabled, required checks can cover multiple modules; no fixed combination of local, group and overall checks is mandatory. Relationship coverage requires a group or overall check with both endpoints.<br>maxItems = 128 |
 | non_goals | no | `Array<string>` | maxItems = 64 |
 
-## ModulePipelineState
+## `ModulePipelineState`
 
 Additional properties `false` · Conditions none
 
@@ -5109,7 +5109,7 @@ Additional properties `false` · Conditions none
 | repair_batches | no | [ModuleRepairBatch](#modulerepairbatch) array |  |
 | repair_requests | no | `{ [key: string]: string }` |  |
 
-## ModulePlan
+## `ModulePlan`
 
 A delivery unit; owner_key binds to a persistent task separately from this ID.
 
@@ -5127,7 +5127,7 @@ Additional properties `false` · Conditions none
 | interface_contract | no | `string` | Concrete shared inputs, outputs and call/data contracts needed for independent work.<br>default = "" · maxLength = 4096 |
 | parallel_notes | yes | `string` | Explain which work can proceed in parallel and what must wait; avoid speculative module splitting.<br>minLength = 1 · maxLength = 4096 |
 
-## ModuleRelationship
+## `ModuleRelationship`
 
 Runtime interactions are separate from implementation ordering and may cycle.
 
@@ -5141,7 +5141,7 @@ Additional properties `false` · Conditions none
 | kind | yes | `"call" \| "data" \| "shared_state"` |  |
 | contract | yes | `string` | minLength = 1 · maxLength = 4096 |
 
-## ModuleRepairBatch
+## `ModuleRepairBatch`
 
 Additional properties `false` · Conditions none
 
@@ -5158,7 +5158,7 @@ Additional properties `false` · Conditions none
 | remaining_criteria | no | `(Array<string> \| null)` | default = null |
 | strategy_adjustment | no | `boolean` | default = false |
 
-## ModuleVerificationScope
+## `ModuleVerificationScope`
 
 One check of a fixed module combination, never proof of its own input closure.
 
@@ -5181,7 +5181,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>N · 1</summary>
 
-## NetworkTarget
+## `NetworkTarget`
 
 Additional properties `false` · Conditions none
 
@@ -5198,7 +5198,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>O · 8</summary>
 
-## OAuthCallbackResult
+## `OAuthCallbackResult`
 
 Additional properties `true` · Conditions none
 
@@ -5208,7 +5208,7 @@ Additional properties `true` · Conditions none
 | status | yes | `"authorized" \| "denied" \| "failed"` |  |
 | message | yes | `string` |  |
 
-## OAuthTokenValue
+## `OAuthTokenValue`
 
 Additional properties `false` · Conditions none
 
@@ -5219,7 +5219,7 @@ Additional properties `false` · Conditions none
 | expires_at | no | `string` | An explicit timezone is required. Omit when unknown; null and numeric timestamps are rejected.<br>format = "date-time" |
 | scopes | no | `Array<string>` |  |
 
-## OCIOptions
+## `OCIOptions`
 
 Additional properties `false` · Conditions none
 
@@ -5231,7 +5231,7 @@ Additional properties `false` · Conditions none
 | config_file | no | `(string \| null)` | default = null |
 | profile | no | `string` | default = "DEFAULT" · minLength = 1 |
 
-## Operation
+## `Operation`
 
 Additional properties `true` · Conditions oneOf
 
@@ -5254,7 +5254,7 @@ Additional properties `true` · Conditions oneOf
 | edited_from_approval_id | no | `string` or `null` | The superseded approval whose edited arguments produced this operation. |
 | permission_epoch | no | `integer` | default = 0 · minimum = 0 |
 
-## OperationPage
+## `OperationPage`
 
 Additional properties `true` · Conditions none
 
@@ -5264,7 +5264,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## OperationResolution
+## `OperationResolution`
 
 Additional properties `false` · Conditions none
 
@@ -5278,7 +5278,7 @@ Additional properties `false` · Conditions none
 | result | no | [JsonValue](#jsonvalue) | For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or GitJobResult is required. The receipt must match the frozen preview visibility or Git operation, branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation. MCP tool results require artifact_id referencing a valid native ToolMessage named for the operation's tool_id. MCP rounds also require a boolean input_required and an artifact containing CallToolResult or supported InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation, sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and known tool origins must belong to this operation. Result artifacts are retained alongside evidence. Reviewed-change apply operations require exactly file_id, status=applied and after_state matching the frozen ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation; otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required. Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot identifiers must match the frozen command and identify retained snapshots owned by this operation and working-copy workspace, with a verified manifest artifact and every file's bytes. Missing references may be omitted independently; supplied references never silently degrade. Supplied outputs must be readable and verified. Known process outputs must be complete and match the process and stream. Uploaded logs are published as immutable process outputs with reconciled_from provenance. The response contains the canonical result and may differ from input. Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after snapshot and artifact reference fields. Directory deletion also requires matching before_tree_digest and integer deleted_entries. Snapshot status defaults to complete. Available snapshots must belong to this operation and workspace; all manifest bytes and frozen changed-file states are verified. Explicit snapshot_status=unavailable requires at least one side with all three references null; other sides remain verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and does not repeat the file effect. Verified snapshot dependencies receive retention pins. External-file receipts require exactly operation_id, path, root_path, status=succeeded, digest and both before_file_artifact_id/after_file_artifact_id fields, plus optional artifact_status. Identity and roots match the frozen target. Original bytes match expected_digest; writes match frozen UTF-8/Base64 content, and edits are recomputed when original bytes are available. Deletion has a null digest and after reference; creation has a null before reference. Artifact status defaults to complete. Explicit artifact_status=unavailable requires a null reference for an otherwise existing file side; supplied sides remain verified. Missing original edit bytes prevent full transformation verification; the resulting digest remains a human attestation. Known tool artifacts match operation, run and before/after file_stage. Uploaded evidence receives canonical tool artifact IDs with reconciled_from provenance. Reconciliation does not read or modify the current external file. |
 | note | yes | `string` | minLength = 1 |
 
-## OutcomeRequirement
+## `OutcomeRequirement`
 
 Additional properties `false` · Conditions none
 
@@ -5290,7 +5290,7 @@ Additional properties `false` · Conditions none
 | viewport | no | `"any" \| "desktop" \| "narrow"` | default = "any" |
 | persistent | no | `boolean` | default = false |
 
-## OutputRate
+## `OutputRate`
 
 Additional properties `false` · Conditions none
 
@@ -5317,11 +5317,11 @@ Additional properties `false` · Conditions none
 <details>
 <summary>P · 28</summary>
 
-## Permission
+## `Permission`
 
 Type `"workspace_readonly" \| "workspace_full" \| "full"`
 
-## PhaseEvent
+## `PhaseEvent`
 
 Additional properties `true` · Conditions none
 
@@ -5341,7 +5341,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"phase.change"` |  |
 | payload | yes | [PhaseEventPayload](#phaseeventpayload) |  |
 
-## PhaseEventPayload
+## `PhaseEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -5355,7 +5355,7 @@ Additional properties `true` · Conditions none
 | reason | no | `(string \| null)` |  |
 | generation | no | `integer` or `null` | default = null · minimum = 1 |
 
-## PhaseSummary
+## `PhaseSummary`
 
 Additional properties `true` · Conditions none
 
@@ -5370,7 +5370,7 @@ Additional properties `true` · Conditions none
 | usage | yes | [Usage](#usage) |  |
 | generation | no | `integer` or `null` | default = null · minimum = 1 |
 
-## PipelineSettings
+## `PipelineSettings`
 
 Additional properties `false` · Conditions none
 
@@ -5381,7 +5381,7 @@ Additional properties `false` · Conditions none
 | intent_model_ref | no | `(string \| null)` | default = null |
 | verification | no | [VerificationSettings](#verificationsettings) |  |
 
-## Plugin
+## `Plugin`
 
 Additional properties `true` · Conditions none
 
@@ -5401,7 +5401,7 @@ Additional properties `true` · Conditions none
 | status | yes | `"installed" \| "disabled" \| "unavailable"` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## PluginPage
+## `PluginPage`
 
 Additional properties `true` · Conditions none
 
@@ -5411,7 +5411,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## PluginPatch
+## `PluginPatch`
 
 Additional properties `false` · Conditions none
 
@@ -5419,7 +5419,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | enabled | yes | `boolean` |  |
 
-## Process
+## `Process`
 
 Additional properties `true` · Conditions none
 
@@ -5446,7 +5446,7 @@ Additional properties `true` · Conditions none
 | stderr_artifact_id | yes | [Id](#id) or `null` |  |
 | output_cursor | yes | [Cursor](#cursor) or `null` |  |
 
-## ProcessOutputEvent
+## `ProcessOutputEvent`
 
 Additional properties `true` · Conditions none
 
@@ -5466,7 +5466,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"process.output"` |  |
 | payload | yes | [ProcessOutputEventPayload](#processoutputeventpayload) |  |
 
-## ProcessOutputEventPayload
+## `ProcessOutputEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -5478,7 +5478,7 @@ Additional properties `true` · Conditions none
 | text | yes | `string` |  |
 | artifact_id | yes | [Id](#id) |  |
 
-## ProcessPage
+## `ProcessPage`
 
 Additional properties `true` · Conditions none
 
@@ -5488,7 +5488,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ProcessStatusEvent
+## `ProcessStatusEvent`
 
 Additional properties `true` · Conditions none
 
@@ -5508,7 +5508,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"process.status"` |  |
 | payload | yes | [ProcessStatusEventPayload](#processstatuseventpayload) |  |
 
-## ProcessStatusEventPayload
+## `ProcessStatusEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -5520,7 +5520,7 @@ Additional properties `true` · Conditions none
 | exit_code | yes | `integer` or `null` |  |
 | termination_reason | no | `(string \| null)` |  |
 
-## ProcessStop
+## `ProcessStop`
 
 Additional properties `false` · Conditions none
 
@@ -5530,7 +5530,7 @@ Additional properties `false` · Conditions none
 | expected_generation | yes | `integer` or `null` |  |
 | reason | no | `string` |  |
 
-## Provider
+## `Provider`
 
 Additional properties `true` · Conditions none
 
@@ -5545,7 +5545,7 @@ Additional properties `true` · Conditions none
 | enabled | yes | `boolean` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## ProviderCreate
+## `ProviderCreate`
 
 Additional properties `false` · Conditions none
 
@@ -5555,7 +5555,7 @@ Additional properties `false` · Conditions none
 | write_scope | yes | [WriteScope](#writescope) |  |
 | enabled | no | `boolean` | default = false |
 
-## ProviderDefinition
+## `ProviderDefinition`
 
 Additional properties `false` · Conditions allOf
 
@@ -5582,7 +5582,7 @@ Additional properties `false` · Conditions allOf
 | embedding_profile | no | [EmbeddingProfile](#embeddingprofile) or `null` | default = null |
 | fallback_model_refs | no | `Array<string>` |  |
 
-## ProviderIntegration
+## `ProviderIntegration`
 
 Additional properties `false` · Conditions none
 
@@ -5601,7 +5601,7 @@ Additional properties `false` · Conditions none
 | alias_of | no | `(string \| null)` | default = null |
 | constraints | no | `Array<string>` |  |
 
-## ProviderIntegrationCatalog
+## `ProviderIntegrationCatalog`
 
 Complete bounded builtin type catalog; no pagination, SDK import, model discovery, or network request.
 
@@ -5613,7 +5613,7 @@ Additional properties `false` · Conditions none
 | source_url | yes | `string` | format = "uri" |
 | items | yes | [ProviderIntegration](#providerintegration) array |  |
 
-## ProviderPage
+## `ProviderPage`
 
 Additional properties `true` · Conditions none
 
@@ -5623,7 +5623,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## ProviderPatch
+## `ProviderPatch`
 
 Additional properties `false` · Conditions none
 
@@ -5632,7 +5632,7 @@ Additional properties `false` · Conditions none
 | definition | no | [ProviderDefinition](#providerdefinition) |  |
 | enabled | no | `boolean` |  |
 
-## ProviderScopeMigration
+## `ProviderScopeMigration`
 
 Additional properties `false` · Conditions none
 
@@ -5642,7 +5642,7 @@ Additional properties `false` · Conditions none
 | preview_digest | yes | `string` | minLength = 1 |
 | copy_credentials | no | `boolean` | default = false |
 
-## ProviderScopeMigrationResult
+## `ProviderScopeMigrationResult`
 
 Additional properties `false` · Conditions none
 
@@ -5653,7 +5653,7 @@ Additional properties `false` · Conditions none
 | updated_session_ids | no | `Array<string>` |  |
 | copied_credential_ids | no | `Array<string>` |  |
 
-## ProviderScopePreview
+## `ProviderScopePreview`
 
 Additional properties `false` · Conditions none
 
@@ -5668,7 +5668,7 @@ Additional properties `false` · Conditions none
 | configuration_paths | no | `Array<string>` |  |
 | blockers | no | `Array<string>` |  |
 
-## ProviderScopeTarget
+## `ProviderScopeTarget`
 
 Additional properties `false` · Conditions none
 
@@ -5676,7 +5676,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | write_scope | yes | [WriteScope](#writescope) |  |
 
-## ProviderTest
+## `ProviderTest`
 
 Additional properties `false` · Conditions none
 
@@ -5685,7 +5685,7 @@ Additional properties `false` · Conditions none
 | model_ref | no | `string` |  |
 | test_kind | no | `"chat" \| "embedding"` | default = "chat" |
 
-## ProviderTestJobResult
+## `ProviderTestJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -5705,7 +5705,7 @@ Additional properties `true` · Conditions none
 <details>
 <summary>R · 26</summary>
 
-## RecordedFileChange
+## `RecordedFileChange`
 
 Additional properties `false` · Conditions none
 
@@ -5722,7 +5722,7 @@ Additional properties `false` · Conditions none
 | deleted_lines | no | `integer` or `null` |  |
 | line_stats_unavailable | no | `(string \| null)` |  |
 
-## RecoveryEvent
+## `RecoveryEvent`
 
 Additional properties `true` · Conditions none
 
@@ -5742,7 +5742,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"recovery.required"` |  |
 | payload | yes | [RecoveryEventPayload](#recoveryeventpayload) |  |
 
-## RecoveryEventPayload
+## `RecoveryEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -5752,7 +5752,7 @@ Additional properties `true` · Conditions none
 | reason | yes | `string` |  |
 | available_actions | yes | `Array<"reconcile" \| "resume" \| "abort">` |  |
 
-## Reducer
+## `Reducer`
 
 Additional properties `false` · Conditions none
 
@@ -5761,7 +5761,7 @@ Additional properties `false` · Conditions none
 | kind | yes | `"replace" \| "merge_disjoint" \| "unique_by_id"` |  |
 | id_field | no | `string` | default = "id" |
 
-## ResourceSource
+## `ResourceSource`
 
 Additional properties `true` · Conditions none
 
@@ -5774,7 +5774,7 @@ Additional properties `true` · Conditions none
 | writable | yes | `boolean` |  |
 | digest | no | [Digest](#digest) or `null` |  |
 
-## ResumePreview
+## `ResumePreview`
 
 Additional properties `true` · Conditions none
 
@@ -5803,7 +5803,7 @@ Additional properties `true` · Conditions none
 | prior_operation_ids | no | `Array<string>` |  |
 | warnings | no | `Array<string>` |  |
 
-## ResumePreviewCreate
+## `ResumePreviewCreate`
 
 Additional properties `false` · Conditions none
 
@@ -5812,7 +5812,7 @@ Additional properties `false` · Conditions none
 | checkpoint_ref | yes | [CheckpointRef](#checkpointref) |  |
 | expected_generation | yes | `integer` | minimum = 1 |
 
-## Run
+## `Run`
 
 Additional properties `true` · Conditions none
 
@@ -5849,7 +5849,7 @@ Additional properties `true` · Conditions none
 | phases | yes | [PhaseSummary](#phasesummary) array |  |
 | development_id | no | `(string \| null)` | default = null |
 
-## RunAccepted
+## `RunAccepted`
 
 Additional properties `true` · Conditions none
 
@@ -5863,7 +5863,7 @@ Additional properties `true` · Conditions none
 | version | yes | `integer` | minimum = 1 |
 | links | yes | `{ [key: string]: string }` |  |
 
-## RunCancel
+## `RunCancel`
 
 Additional properties `false` · Conditions none
 
@@ -5873,7 +5873,7 @@ Additional properties `false` · Conditions none
 | expected_generation | yes | `integer` | minimum = 1 |
 | reason | no | `string` |  |
 
-## RunChanges
+## `RunChanges`
 
 Additional properties `false` · Conditions none
 
@@ -5889,7 +5889,7 @@ Additional properties `false` · Conditions none
 | unknown_operations | no | `integer` | default = 0 · minimum = 0 |
 | active_operations | no | `integer` | default = 0 · minimum = 0 |
 
-## RunEvent
+## `RunEvent`
 
 Additional properties `true` · Conditions none
 
@@ -5909,7 +5909,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"run.created" \| "run.status" \| "run.finished"` |  |
 | payload | yes | [RunEventPayload](#runeventpayload) |  |
 
-## RunEventPayload
+## `RunEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -5920,7 +5920,7 @@ Additional properties `true` · Conditions none
 | reason | no | `(string \| null)` |  |
 | version | yes | `integer` | minimum = 1 |
 
-## RunExecutionLimit
+## `RunExecutionLimit`
 
 Host-issued permission ceiling bound to a Run and its source mandate.
 
@@ -5939,7 +5939,7 @@ Additional properties `false` · Conditions none
 | authorized_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | permission_epoch | no | `integer` | default = 0 · minimum = 0 |
 
-## RunInput
+## `RunInput`
 
 Additional properties `true` · Conditions none
 
@@ -5957,7 +5957,7 @@ Additional properties `true` · Conditions none
 | input | yes | [UserInput](#userinput) |  |
 | question_id | no | [Id](#id) or `null` |  |
 
-## RunInputCreate
+## `RunInputCreate`
 
 Additional properties `false` · Conditions allOf
 
@@ -5968,7 +5968,7 @@ Additional properties `false` · Conditions allOf
 | expected_generation | yes | `integer` | minimum = 1 |
 | question_id | no | [Id](#id) |  |
 
-## RunInputPage
+## `RunInputPage`
 
 Additional properties `true` · Conditions none
 
@@ -5978,7 +5978,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## RunMetrics
+## `RunMetrics`
 
 Additional properties `false` · Conditions none
 
@@ -5996,7 +5996,7 @@ Additional properties `false` · Conditions none
 | latest_input | yes | `{ [key: string]: (number \| null) }` |  |
 | working_context | yes | `{ [key: string]: (number \| string) }` |  |
 
-## RunPage
+## `RunPage`
 
 Additional properties `true` · Conditions none
 
@@ -6006,7 +6006,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## RunQuestion
+## `RunQuestion`
 
 Additional properties `true` · Conditions none
 
@@ -6024,7 +6024,7 @@ Additional properties `true` · Conditions none
 | reason | yes | `string` |  |
 | input_id | no | [Id](#id) or `null` |  |
 
-## RunQuestionPage
+## `RunQuestionPage`
 
 Additional properties `true` · Conditions none
 
@@ -6034,7 +6034,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## RunRecoveryChangedEvent
+## `RunRecoveryChangedEvent`
 
 Additional properties `true` · Conditions none
 
@@ -6054,7 +6054,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"run.recovery.changed"` |  |
 | payload | yes | [RunRecoveryChangedEventPayload](#runrecoverychangedeventpayload) |  |
 
-## RunRecoveryChangedEventPayload
+## `RunRecoveryChangedEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -6066,7 +6066,7 @@ Additional properties `false` · Conditions none
 | status | yes | `"unknown" \| "succeeded" \| "not_started" \| "failed"` |  |
 | source | yes | `"user" \| "executor"` |  |
 
-## RunResume
+## `RunResume`
 
 Additional properties `false` · Conditions allOf
 
@@ -6080,7 +6080,7 @@ Additional properties `false` · Conditions allOf
 | preview_id | no | [Id](#id) |  |
 | impact_digest | no | [Digest](#digest) |  |
 
-## RunSnapshot
+## `RunSnapshot`
 
 Additional properties `true` · Conditions none
 
@@ -6097,7 +6097,7 @@ Additional properties `true` · Conditions none
 | questions | yes | [RunQuestion](#runquestion) array |  |
 | inputs | yes | [RunInput](#runinput) array |  |
 
-## RunStatus
+## `RunStatus`
 
 Type `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"`
 
@@ -6108,11 +6108,11 @@ Type `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused"
 <details>
 <summary>S · 39</summary>
 
-## Scope
+## `Scope`
 
 Type `"user" \| "workspace" \| "session"`
 
-## SearchSettings
+## `SearchSettings`
 
 Additional properties `false` · Conditions none
 
@@ -6122,13 +6122,13 @@ Additional properties `false` · Conditions none
 | credential_ref | no | [Id](#id) or `null` |  |
 | enabled | no | `boolean` | default = true |
 
-## ServerEvent
+## `ServerEvent`
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
 Type [HyperContextEvent](#hypercontextevent) or [HyperDispatchEvent](#hyperdispatchevent) or [HyperObjectiveEvent](#hyperobjectiveevent) or [HyperInputEvent](#hyperinputevent) or [HyperConversationEvent](#hyperconversationevent) or [HyperTaskEvent](#hypertaskevent) or [HyperNotificationEvent](#hypernotificationevent) or [RunEvent](#runevent) or [AttemptEvent](#attemptevent) or [MessageDeltaEvent](#messagedeltaevent) or [MessageCompletedEvent](#messagecompletedevent) or [MessageFailedEvent](#messagefailedevent) or [ToolCallDeltaEvent](#toolcalldeltaevent) or [ToolExecutionEvent](#toolexecutionevent) or [SubagentEvent](#subagentevent) or [PhaseEvent](#phaseevent) or [ApprovalEvent](#approvalevent) or [InputRequestEvent](#inputrequestevent) or [InputProgressEvent](#inputprogressevent) or [CheckpointEvent](#checkpointevent) or [RecoveryEvent](#recoveryevent) or [RunRecoveryChangedEvent](#runrecoverychangedevent) or [UsageEvent](#usageevent) or [ContextEvent](#contextevent) or [MemoryEvent](#memoryevent) or [ChangeSetEvent](#changesetevent) or [ArtifactEvent](#artifactevent) or [JobEvent](#jobevent) or [ProcessStatusEvent](#processstatusevent) or [ProcessOutputEvent](#processoutputevent) or [McpStatusEvent](#mcpstatusevent) or [ConfigurationEvent](#configurationevent) or [WorkflowNodeEvent](#workflownodeevent) or [FileChangeEvent](#filechangeevent)
 
-## ServiceSettings
+## `ServiceSettings`
 
 Additional properties `true` · Conditions none
 
@@ -6153,7 +6153,7 @@ Additional properties `true` · Conditions none
 | context | no | [ContextSettings](#contextsettings) |  |
 | installations | no | [InstallationSettings](#installationsettings) |  |
 
-## Session
+## `Session`
 
 Additional properties `false` · Conditions none
 
@@ -6178,7 +6178,7 @@ Additional properties `false` · Conditions none
 | archived | no | `boolean` | default = false |
 | context_epoch | no | `integer` | default = 0 · minimum = 0 |
 
-## SessionActivity
+## `SessionActivity`
 
 Additional properties `false` · Conditions none
 
@@ -6188,7 +6188,7 @@ Additional properties `false` · Conditions none
 | can_delete | yes | `boolean` |  |
 | resources | yes | [SessionActivityItem](#sessionactivityitem) array |  |
 
-## SessionActivityItem
+## `SessionActivityItem`
 
 Additional properties `false` · Conditions none
 
@@ -6198,7 +6198,7 @@ Additional properties `false` · Conditions none
 | id | yes | `string` |  |
 | status | yes | `string` |  |
 
-## SessionContextWindow
+## `SessionContextWindow`
 
 Additional properties `false` · Conditions none
 
@@ -6227,7 +6227,7 @@ Additional properties `false` · Conditions none
 | overhead_observed | no | `boolean` | default = false |
 | diagnostics | no | [Diagnostic](#diagnostic) array |  |
 
-## SessionDeleteJobResult
+## `SessionDeleteJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -6242,7 +6242,7 @@ Additional properties `false` · Conditions none
 | deleted_blobs | no | `integer` | default = 0 · minimum = 0 |
 | deleted_working_copies | no | `integer` | default = 0 · minimum = 0 |
 
-## SessionFromMessage
+## `SessionFromMessage`
 
 Additional properties `false` · Conditions none
 
@@ -6257,7 +6257,7 @@ Additional properties `false` · Conditions none
 | input | yes | [UserInput](#userinput) |  |
 | model_ref | no | `(string \| null)` | default = null |
 
-## SessionPage
+## `SessionPage`
 
 Additional properties `true` · Conditions none
 
@@ -6267,7 +6267,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## SessionPatch
+## `SessionPatch`
 
 Additional properties `false` · Conditions none
 
@@ -6280,7 +6280,7 @@ Additional properties `false` · Conditions none
 | model_ref | no | `(string \| null)` |  |
 | archived | no | `boolean` |  |
 
-## SessionStarted
+## `SessionStarted`
 
 Additional properties `false` · Conditions none
 
@@ -6290,7 +6290,7 @@ Additional properties `false` · Conditions none
 | run | yes | [RunAccepted](#runaccepted) |  |
 | title_job_id | no | `(string \| null)` | default = null |
 
-## SessionStop
+## `SessionStop`
 
 Additional properties `false` · Conditions none
 
@@ -6298,7 +6298,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | expected_version | yes | `integer` | minimum = 1 |
 
-## SessionTitleJobResult
+## `SessionTitleJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -6310,7 +6310,7 @@ Additional properties `false` · Conditions none
 | applied | no | `boolean` | default = false |
 | usage | no | [Usage](#usage) |  |
 
-## SessionTree
+## `SessionTree`
 
 Additional properties `true` · Conditions none
 
@@ -6320,7 +6320,7 @@ Additional properties `true` · Conditions none
 | sessions | yes | [Session](#session) array |  |
 | snapshot_cursor | yes | `string` | minLength = 1 |
 
-## SettingsPatch
+## `SettingsPatch`
 
 Additional properties `false` · Conditions none
 
@@ -6339,7 +6339,7 @@ Additional properties `false` · Conditions none
 | context | no | [ContextSettings](#contextsettings) |  |
 | installations | no | [InstallationSettings](#installationsettings) |  |
 
-## ShareCreate
+## `ShareCreate`
 
 Additional properties `false` · Conditions none
 
@@ -6350,7 +6350,7 @@ Additional properties `false` · Conditions none
 | visibility | no | `"public" \| "secret"` | default = "public" |
 | credential_ref | yes | [Id](#id) |  |
 
-## ShareJobResult
+## `ShareJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -6361,7 +6361,7 @@ Additional properties `true` · Conditions none
 | gist_url | yes | `string` | format = "uri" |
 | visibility | yes | `"public" \| "secret"` |  |
 
-## SharePreview
+## `SharePreview`
 
 Additional properties `true` · Conditions none
 
@@ -6379,7 +6379,7 @@ Additional properties `true` · Conditions none
 | expires_at | yes | `string` | format = "date-time" |
 | description | no | `string` | default = "" |
 
-## SharePreviewCreate
+## `SharePreviewCreate`
 
 Additional properties `false` · Conditions none
 
@@ -6389,7 +6389,7 @@ Additional properties `false` · Conditions none
 | description | no | `string` |  |
 | options | yes | [ExportOptions](#exportoptions) |  |
 
-## ShroudOptions
+## `ShroudOptions`
 
 Additional properties `false` · Conditions none
 
@@ -6398,7 +6398,7 @@ Additional properties `false` · Conditions none
 | agent_id | yes | `string` | pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$" |
 | upstream_provider | yes | `string` | pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" |
 
-## Skill
+## `Skill`
 
 Additional properties `true` · Conditions none
 
@@ -6415,7 +6415,7 @@ Additional properties `true` · Conditions none
 | overridden_sources | no | [ResourceSource](#resourcesource) array |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## SkillCreate
+## `SkillCreate`
 
 Additional properties `false` · Conditions none
 
@@ -6425,7 +6425,7 @@ Additional properties `false` · Conditions none
 | write_scope | yes | [WriteScope](#writescope) |  |
 | enabled | no | `boolean` | default = true |
 
-## SkillDefinition
+## `SkillDefinition`
 
 Additional properties `false` · Conditions none
 
@@ -6440,7 +6440,7 @@ Additional properties `false` · Conditions none
 | allowed_tools | no | `Array<string>` |  |
 | when_to_use | no | `string` |  |
 
-## SkillPage
+## `SkillPage`
 
 Additional properties `true` · Conditions none
 
@@ -6450,7 +6450,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## SkillPatch
+## `SkillPatch`
 
 Additional properties `false` · Conditions none
 
@@ -6459,7 +6459,7 @@ Additional properties `false` · Conditions none
 | definition | no | [SkillDefinition](#skilldefinition) |  |
 | enabled | no | `boolean` |  |
 
-## SkillValidation
+## `SkillValidation`
 
 Additional properties `false` · Conditions none
 
@@ -6468,11 +6468,11 @@ Additional properties `false` · Conditions none
 | definition | yes | [SkillDefinition](#skilldefinition) |  |
 | directory_name | no | `string` |  |
 
-## SourceReference
+## `SourceReference`
 
 Type `({ "kind": "local"; "path": string } \| { "kind": "git"; "url": string; "ref"?: (string \| null) } \| { "kind": "artifact"; "artifact_id": Schemas["Id"] })`
 
-## SpendGuardOptions
+## `SpendGuardOptions`
 
 Additional properties `false` · Conditions none
 
@@ -6487,7 +6487,7 @@ Additional properties `false` · Conditions none
 | pricing | yes | Map to [JsonValue](#jsonvalue) |  |
 | claim_amount_atomic | yes | `string` | pattern = "^[1-9][0-9]{0,29}$" |
 
-## StartupRecoveryProgress
+## `StartupRecoveryProgress`
 
 Additional properties `false` · Conditions none
 
@@ -6498,7 +6498,7 @@ Additional properties `false` · Conditions none
 | remaining | yes | `integer` | minimum = 0 |
 | needs_review | yes | `integer` | minimum = 0 |
 
-## StdioConnectionConfig
+## `StdioConnectionConfig`
 
 Additional properties `false` · Conditions allOf
 
@@ -6514,7 +6514,7 @@ Additional properties `false` · Conditions allOf
 | workspace_access | no | `"workspace_readonly" \| "workspace_full"` | Isolated stdio mount ceiling; writable mounts require writable session and agent permissions. Trusted host processes are not OS-sandboxed by this field.<br>default = "workspace_readonly" |
 | network_targets | no | [NetworkTarget](#networktarget) array | Reviewed egress destinations for isolated stdio. Empty means no outbound proxy.<br>default = [] · maxItems = 64 |
 
-## SubagentEvent
+## `SubagentEvent`
 
 Additional properties `true` · Conditions none
 
@@ -6534,11 +6534,11 @@ Additional properties `true` · Conditions none
 | type | yes | `"subagent.event"` |  |
 | payload | yes | [SubagentEventPayload](#subagenteventpayload) |  |
 
-## SubagentEventPayload
+## `SubagentEventPayload`
 
 Type `({ "kind": "invocation"; "invocation_id": Schemas["Id"]; "parent_invocation_id": (Schemas["Id"] \| null); "agent_name": (string \| null); "status": Schemas["RunStatus"]; "summary": (string \| null); "context_url": string } \| { "kind": "task"; "action": "cancel_requested"; "task_id": Schemas["Id"]; "development_id": Schemas["Id"]; "status": "queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"; "revision": number } \| ({ "kind": "message"; "action": "message_queued" \| "message_delivered"; "task_id": Schemas["Id"]; "development_id": Schemas["Id"]; "message_id": (Schemas["Id"] \| null); "message_cursor": number }))`
 
-## SubagentInvocationEventPayload
+## `SubagentInvocationEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -6552,7 +6552,7 @@ Additional properties `false` · Conditions none
 | summary | yes | `(string \| null)` |  |
 | context_url | yes | `string` | format = "uri-reference" |
 
-## SubagentMessageEventPayload
+## `SubagentMessageEventPayload`
 
 Additional properties `false` · Conditions allOf
 
@@ -6565,7 +6565,7 @@ Additional properties `false` · Conditions allOf
 | message_id | yes | [Id](#id) or `null` | The individually queued message ID; null for cumulative delivery confirmation. |
 | message_cursor | yes | `integer` | Queued message sequence or the durable checkpoint's cumulative delivery cursor.<br>minimum = 1 |
 
-## SubagentTaskEventPayload
+## `SubagentTaskEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -6578,7 +6578,7 @@ Additional properties `false` · Conditions none
 | status | yes | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` |  |
 | revision | yes | `integer` | minimum = 1 |
 
-## SubgraphNode
+## `SubgraphNode`
 
 Additional properties `false` · Conditions none
 
@@ -6596,7 +6596,7 @@ Additional properties `false` · Conditions none
 | workflow_digest | yes | [Digest](#digest) |  |
 | join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
 
-## SynthesisCitation
+## `SynthesisCitation`
 
 Additional properties `false` · Conditions none
 
@@ -6613,7 +6613,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>T · 9</summary>
 
-## ToolCallDeltaEvent
+## `ToolCallDeltaEvent`
 
 Additional properties `true` · Conditions none
 
@@ -6633,7 +6633,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"tool_call.delta"` |  |
 | payload | yes | [ToolCallDeltaEventPayload](#toolcalldeltaeventpayload) |  |
 
-## ToolCallDeltaEventPayload
+## `ToolCallDeltaEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -6649,7 +6649,7 @@ Additional properties `true` · Conditions none
 | arguments_reset | no | `boolean` | Replace the saved argument text when true; otherwise append arguments_delta.<br>default = false |
 | source | no | `"stream" \| "final"` | Native incremental output or backfill from the completed model output. |
 
-## ToolExecutionEvent
+## `ToolExecutionEvent`
 
 Additional properties `true` · Conditions none
 
@@ -6669,7 +6669,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"tool.execution"` |  |
 | payload | yes | [ToolExecutionEventPayload](#toolexecutioneventpayload) |  |
 
-## ToolExecutionEventPayload
+## `ToolExecutionEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -6684,7 +6684,7 @@ Additional properties `true` · Conditions none
 | output_artifact_id | no | [Id](#id) or `null` |  |
 | error | no | [Diagnostic](#diagnostic) or `null` |  |
 
-## ToolPermissionSettings
+## `ToolPermissionSettings`
 
 Additional properties `false` · Conditions none
 
@@ -6694,7 +6694,7 @@ Additional properties `false` · Conditions none
 | max_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default = "full" |
 | allowed_tools | no | `(Array<string> \| null)` | default = null · uniqueItems = true |
 
-## Turn
+## `Turn`
 
 Additional properties `true` · Conditions none
 
@@ -6710,7 +6710,7 @@ Additional properties `true` · Conditions none
 | input | yes | [UserInput](#userinput) |  |
 | effective_run_id | yes | [Id](#id) or `null` |  |
 
-## TurnCreate
+## `TurnCreate`
 
 Additional properties `false` · Conditions none
 
@@ -6725,7 +6725,7 @@ Additional properties `false` · Conditions none
 | development_action | no | `"auto" \| "new" \| "continue"` | default = "auto" |
 | development_id | no | `(string \| null)` | default = null |
 
-## TurnPage
+## `TurnPage`
 
 Additional properties `true` · Conditions none
 
@@ -6735,7 +6735,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## TurnRetry
+## `TurnRetry`
 
 Additional properties `false` · Conditions none
 
@@ -6751,7 +6751,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>U · 9</summary>
 
-## UnknownOperationPage
+## `UnknownOperationPage`
 
 Additional properties `false` · Conditions none
 
@@ -6762,7 +6762,7 @@ Additional properties `false` · Conditions none
 | items | yes | [UnknownOperationReference](#unknownoperationreference) array |  |
 | next_cursor | no | `string` or `null` | default = null |
 
-## UnknownOperationReference
+## `UnknownOperationReference`
 
 Additional properties `false` · Conditions none
 
@@ -6775,7 +6775,7 @@ Additional properties `false` · Conditions none
 | action_digest | yes | [Digest](#digest) |  |
 | tool | no | `string` or `null` | default = null |
 
-## Usage
+## `Usage`
 
 Additional properties `true` · Conditions none
 
@@ -6792,7 +6792,7 @@ Additional properties `true` · Conditions none
 | estimated | yes | `boolean` |  |
 | source | yes | `"provider" \| "local_estimate" \| "unavailable"` |  |
 
-## UsageBreakdown
+## `UsageBreakdown`
 
 Additional properties `false` · Conditions none
 
@@ -6807,7 +6807,7 @@ Additional properties `false` · Conditions none
 | reasoning_tokens | yes | `integer` or `null` |  |
 | partial_usage | no | Map to [UsageSubtotal](#usagesubtotal) |  |
 
-## UsageEvent
+## `UsageEvent`
 
 Additional properties `true` · Conditions none
 
@@ -6827,7 +6827,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"token.usage"` |  |
 | payload | yes | [UsageEventPayload](#usageeventpayload) |  |
 
-## UsageEventPayload
+## `UsageEventPayload`
 
 Additional properties `true` · Conditions none
 
@@ -6838,7 +6838,7 @@ Additional properties `true` · Conditions none
 | usage | yes | [Usage](#usage) |  |
 | cumulative | yes | `boolean` |  |
 
-## UsageSubtotal
+## `UsageSubtotal`
 
 Additional properties `false` · Conditions none
 
@@ -6847,7 +6847,7 @@ Additional properties `false` · Conditions none
 | known_sum | yes | `integer` | minimum = 0 |
 | reported_requests | yes | `integer` | minimum = 1 |
 
-## UserInput
+## `UserInput`
 
 Additional properties `false` · Conditions none
 
@@ -6858,7 +6858,7 @@ Additional properties `false` · Conditions none
 | mentioned_agents | no | `Array<string>` | Forced specialist references for turns and steering inputs. Answers cannot request new specialists.<br>default = [] · uniqueItems = true |
 | selected_skill_ids | no | `Array<string>` | Explicit skill resource IDs to load before the main Agent processes this input.<br>uniqueItems = true |
 
-## UserOutcome
+## `UserOutcome`
 
 Additional properties `false` · Conditions none
 
@@ -6876,7 +6876,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>V · 7</summary>
 
-## ValidationResult
+## `ValidationResult`
 
 Additional properties `true` · Conditions none
 
@@ -6887,7 +6887,7 @@ Additional properties `true` · Conditions none
 | compiled_graph_digest | no | [Digest](#digest) or `null` |  |
 | capabilities | no | [JsonObject](#jsonobject) |  |
 
-## VerificationCheck
+## `VerificationCheck`
 
 Additional properties `false` · Conditions none
 
@@ -6906,7 +6906,7 @@ Additional properties `false` · Conditions none
 | required | no | `boolean` | default = true |
 | enabled | no | `boolean` | default = true |
 
-## VerificationPolicy
+## `VerificationPolicy`
 
 Additional properties `false` · Conditions none
 
@@ -6917,7 +6917,7 @@ Additional properties `false` · Conditions none
 | revision | no | `integer` | default = 1 · minimum = 1 |
 | source_id | no | `(string \| null)` | default = null |
 
-## VerificationPolicyTarget
+## `VerificationPolicyTarget`
 
 Additional properties `false` · Conditions none
 
@@ -6926,7 +6926,7 @@ Additional properties `false` · Conditions none
 | development_id | yes | `string` | minLength = 1 |
 | expected_revision | yes | `integer` | minimum = 0 |
 
-## VerificationReport
+## `VerificationReport`
 
 Additional properties `false` · Conditions none
 
@@ -6941,7 +6941,7 @@ Additional properties `false` · Conditions none
 | process_ids | yes | `Array<string>` | Managed process receipts supporting this verdict. For passed, cite only successful completed checks. Explain superseded harness failures in summary, not as passing evidence. Never omit an unresolved relevant failure to claim success.<br>maxItems = 256 |
 | acceptance_items | no | [AcceptanceEvidence](#acceptanceevidence) array | Evidence for distinct required outcomes. Keep each item's actual dependencies and cited process IDs so unaffected evidence can be reused after a focused repair. Describe each requirement's evidence once, without duplicating the full summary. This refines one report and does not request additional agents or test layers.<br>maxItems = 64 |
 
-## VerificationSettings
+## `VerificationSettings`
 
 Additional properties `false` · Conditions none
 
@@ -6952,7 +6952,7 @@ Additional properties `false` · Conditions none
 | max_repairs | no | `integer` | default = 3 · minimum = 0 · maximum = 3 |
 | checks | no | [VerificationCheck](#verificationcheck) array | maxItems = 32 |
 
-## VertexOptions
+## `VertexOptions`
 
 Additional properties `false` · Conditions none
 
@@ -6969,7 +6969,7 @@ Additional properties `false` · Conditions none
 <details>
 <summary>W · 37</summary>
 
-## WatsonxOptions
+## `WatsonxOptions`
 
 Additional properties `false` · Conditions oneOf
 
@@ -6982,7 +6982,7 @@ Additional properties `false` · Conditions oneOf
 | auth_mode | no | `"iam_api_key" \| "bearer"` | default = "iam_api_key" |
 | iam_url | no | `string` | default = "https://iam.cloud.ibm.com/identity/token" |
 
-## Workflow
+## `Workflow`
 
 Additional properties `true` · Conditions none
 
@@ -7000,7 +7000,7 @@ Additional properties `true` · Conditions none
 | node_types | yes | `Array<"agent" \| "branch" \| "approval" \| "mcp_tool" \| "subgraph">` |  |
 | template_document | no | [WorkflowDocument](#workflowdocument) |  |
 
-## WorkflowConversion
+## `WorkflowConversion`
 
 Additional properties `false` · Conditions allOf
 
@@ -7013,7 +7013,7 @@ Additional properties `false` · Conditions allOf
 | yaml | no | `string` | minLength = 1 |
 | document | no | [WorkflowDocument](#workflowdocument) |  |
 
-## WorkflowConversionJobResult
+## `WorkflowConversionJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -7023,7 +7023,7 @@ Additional properties `true` · Conditions none
 | draft | yes | [WorkflowConversionResult](#workflowconversionresult) |  |
 | usage | no | [Usage](#usage) |  |
 
-## WorkflowConversionResult
+## `WorkflowConversionResult`
 
 Additional properties `true` · Conditions none
 
@@ -7035,7 +7035,7 @@ Additional properties `true` · Conditions none
 | inferred_dependencies | yes | `Array<string>` |  |
 | requires_confirmation | yes | `true` |  |
 
-## WorkflowCreate
+## `WorkflowCreate`
 
 Additional properties `false` · Conditions none
 
@@ -7047,7 +7047,7 @@ Additional properties `false` · Conditions none
 | document | yes | [WorkflowDocument](#workflowdocument) |  |
 | enabled | no | `boolean` | default = false |
 
-## WorkflowDocument
+## `WorkflowDocument`
 
 Additional properties `false` · Conditions none
 
@@ -7069,11 +7069,11 @@ Additional properties `false` · Conditions none
 | display | no | [JsonObject](#jsonobject) |  |
 | initial_state | no | `{ [key: string]: unknown }` | Explicit initial user State. Must satisfy state_schema; schema defaults are not applied.<br>default = {} |
 
-## WorkflowNode
+## `WorkflowNode`
 
 Type [AgentNode](#agentnode) or [BranchNode](#branchnode) or [ApprovalNode](#approvalnode) or [McpToolNode](#mcptoolnode) or [SubgraphNode](#subgraphnode)
 
-## WorkflowNodeEvent
+## `WorkflowNodeEvent`
 
 Additional properties `true` · Conditions none
 
@@ -7093,7 +7093,7 @@ Additional properties `true` · Conditions none
 | type | yes | `"workflow.node"` |  |
 | payload | yes | [WorkflowNodeEventPayload](#workflownodeeventpayload) |  |
 
-## WorkflowNodeEventPayload
+## `WorkflowNodeEventPayload`
 
 Additional properties `false` · Conditions none
 
@@ -7106,7 +7106,7 @@ Additional properties `false` · Conditions none
 | stage | yes | `"execute" \| "complete"` |  |
 | status | yes | `"started" \| "completed" \| "waiting" \| "failed" \| "cancelled"` |  |
 
-## WorkflowPage
+## `WorkflowPage`
 
 Additional properties `true` · Conditions none
 
@@ -7116,7 +7116,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## WorkflowPatch
+## `WorkflowPatch`
 
 Additional properties `false` · Conditions none
 
@@ -7126,7 +7126,7 @@ Additional properties `false` · Conditions none
 | description | no | `string` |  |
 | enabled | no | `boolean` |  |
 
-## WorkflowRunCreate
+## `WorkflowRunCreate`
 
 Additional properties `false` · Conditions none
 
@@ -7138,11 +7138,11 @@ Additional properties `false` · Conditions none
 | debug | no | `boolean` | default = false |
 | busy_action | no | `"reject" \| "queue"` | default = "queue" |
 
-## WorkflowSource
+## `WorkflowSource`
 
 Type `({ "format": "json"; "document": Schemas["WorkflowDocument"] } \| { "format": "yaml"; "yaml": string })`
 
-## WorkflowValidation
+## `WorkflowValidation`
 
 Additional properties `false` · Conditions none
 
@@ -7151,7 +7151,7 @@ Additional properties `false` · Conditions none
 | source | yes | [WorkflowSource](#workflowsource) |  |
 | workspace_id | no | [Id](#id) or `null` |  |
 
-## WorkflowVersion
+## `WorkflowVersion`
 
 Additional properties `true` · Conditions none
 
@@ -7168,7 +7168,7 @@ Additional properties `true` · Conditions none
 | resource_digests | yes | Map to [Digest](#digest) |  |
 | compiler_version | yes | `string` |  |
 
-## WorkflowVersionCreate
+## `WorkflowVersionCreate`
 
 Additional properties `false` · Conditions none
 
@@ -7176,7 +7176,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | source | yes | [WorkflowSource](#workflowsource) |  |
 
-## WorkflowVersionPage
+## `WorkflowVersionPage`
 
 Additional properties `true` · Conditions none
 
@@ -7186,7 +7186,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## WorkingCopy
+## `WorkingCopy`
 
 Additional properties `true` · Conditions none
 
@@ -7210,7 +7210,7 @@ Additional properties `true` · Conditions none
 | capture_job_id | no | `(string \| null)` | default = null |
 | initial_snapshot_id | no | `(string \| null)` | default = null |
 
-## WorkingCopyJobResult
+## `WorkingCopyJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -7221,7 +7221,7 @@ Additional properties `false` · Conditions none
 | snapshot_id | yes | `string` | minLength = 1 |
 | root_path | yes | `string` | minLength = 1 |
 
-## WorkingCopySettings
+## `WorkingCopySettings`
 
 Additional properties `false` · Conditions none
 
@@ -7237,7 +7237,7 @@ Additional properties `false` · Conditions none
 | exclude | no | `Array<string>` |  |
 | include | no | `Array<string>` |  |
 
-## Workspace
+## `Workspace`
 
 Additional properties `false` · Conditions none
 
@@ -7259,7 +7259,7 @@ Additional properties `false` · Conditions none
 | execution_backends | no | `Array<"trusted_local" \| "isolated">` |  |
 | diagnostics | no | [Diagnostic](#diagnostic) array |  |
 
-## WorkspaceAvailability
+## `WorkspaceAvailability`
 
 Additional properties `false` · Conditions none
 
@@ -7271,7 +7271,7 @@ Additional properties `false` · Conditions none
 | status | yes | `"available" \| "missing" \| "inaccessible" \| "changed" \| "unknown"` |  |
 | checked_at | yes | `string` | format = "date-time" |
 
-## WorkspaceConfigurationPatch
+## `WorkspaceConfigurationPatch`
 
 Additional properties `false` · Conditions none
 
@@ -7285,7 +7285,7 @@ Additional properties `false` · Conditions none
 | context | no | [ContextSettings](#contextsettings) |  |
 | reset_fields | no | `Array<string>` | Remove workspace overrides to inherit user settings; use paths such as memory.top_k.<br>maxItems = 32 |
 
-## WorkspaceCreate
+## `WorkspaceCreate`
 
 Additional properties `false` · Conditions none
 
@@ -7296,7 +7296,7 @@ Additional properties `false` · Conditions none
 | root_path | yes | `string` | minLength = 1 |
 | name | no | `string` | minLength = 1 |
 
-## WorkspaceExport
+## `WorkspaceExport`
 
 Additional properties `false` · Conditions none
 
@@ -7304,7 +7304,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | selection | yes | `Array<"configuration" \| "sessions" \| "memories" \| "workflows" \| "skills" \| "agents">` | minItems = 1 · uniqueItems = true |
 
-## WorkspaceExportJobResult
+## `WorkspaceExportJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -7313,7 +7313,7 @@ Additional properties `true` · Conditions none
 | kind | yes | `"workspace_export"` |  |
 | artifact_id | yes | [Id](#id) |  |
 
-## WorkspaceGitChanges
+## `WorkspaceGitChanges`
 
 Additional properties `false` · Conditions none
 
@@ -7329,7 +7329,7 @@ Additional properties `false` · Conditions none
 | next_offset | no | `integer` or `null` |  |
 | checked_at | yes | `string` | format = "date-time" |
 
-## WorkspaceImport
+## `WorkspaceImport`
 
 Additional properties `false` · Conditions none
 
@@ -7339,7 +7339,7 @@ Additional properties `false` · Conditions none
 | selection | yes | `Array<"configuration" \| "sessions" \| "memories" \| "workflows" \| "skills" \| "agents">` | minItems = 1 · uniqueItems = true |
 | conflict_policy | no | `"reject" \| "rename"` | default = "reject" |
 
-## WorkspaceImportJobResult
+## `WorkspaceImportJobResult`
 
 Additional properties `true` · Conditions none
 
@@ -7350,7 +7350,7 @@ Additional properties `true` · Conditions none
 | imported_counts | yes | `{ [key: string]: number }` |  |
 | diagnostics | yes | [Diagnostic](#diagnostic) array |  |
 
-## WorkspacePage
+## `WorkspacePage`
 
 Additional properties `true` · Conditions none
 
@@ -7360,7 +7360,7 @@ Additional properties `true` · Conditions none
 | next_cursor | yes | [Cursor](#cursor) or `null` |  |
 | snapshot_cursor | yes | [Cursor](#cursor) |  |
 
-## WorkspacePatch
+## `WorkspacePatch`
 
 Additional properties `false` · Conditions none
 
@@ -7371,7 +7371,7 @@ Additional properties `false` · Conditions none
 | name | no | `string` | minLength = 1 |
 | archived | no | `boolean` |  |
 
-## WorkspacePreview
+## `WorkspacePreview`
 
 Additional properties `false` · Conditions none
 
@@ -7388,7 +7388,7 @@ Additional properties `false` · Conditions none
 | byte_length | no | `integer` | default = 0 |
 | truncated | no | `boolean` | default = false |
 
-## WorkspacePreviewEntry
+## `WorkspacePreviewEntry`
 
 Additional properties `false` · Conditions none
 
@@ -7397,7 +7397,7 @@ Additional properties `false` · Conditions none
 | path | yes | `string` |  |
 | kind | yes | `"directory" \| "file"` |  |
 
-## WorkspaceReassociate
+## `WorkspaceReassociate`
 
 Additional properties `false` · Conditions none
 
@@ -7405,7 +7405,7 @@ Additional properties `false` · Conditions none
 |---|---|---|---|
 | root_path | yes | `string` | minLength = 1 |
 
-## WorkspaceRegistrationJobResult
+## `WorkspaceRegistrationJobResult`
 
 Additional properties `false` · Conditions none
 
@@ -7417,7 +7417,7 @@ Additional properties `false` · Conditions none
 | workspace_id | yes | [Id](#id) |  |
 | source_input_id | yes | [Id](#id) |  |
 
-## WriteScope
+## `WriteScope`
 
 Additional properties `false` · Conditions allOf
 

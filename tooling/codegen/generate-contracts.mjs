@@ -347,7 +347,7 @@ for (const zh of [false, true]) {
   const heading = zh ? `\u5b57\u6bb5\u7d22\u5f15 \u00b7 ${schemas.length} \u4e2a\u6a21\u578b` : `Fields \u00b7 ${schemas.length} models`;
   await directory("api-models", heading, zh, schemas, ([name]) => name[0].toUpperCase(), (lines, group) => {
     for (const [name, schema] of group.toSorted(([a], [b]) => a.localeCompare(b, "en"))) {
-      lines.push(`## ${name}`, "");
+      lines.push(`## \`${name}\``, "");
       if (schema.description) lines.push(description(schema.description, zh), "");
       if (!schema.properties) {
         lines.push((zh ? "\u7c7b\u578b " : "Type ") + fieldType(schema, zh), "");

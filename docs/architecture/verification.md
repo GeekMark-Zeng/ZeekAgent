@@ -27,16 +27,15 @@ The [planner](../../core/verification/native/src/requirements.rs) retains the us
 
 ~~~mermaid
 flowchart TD
-  A[Original requirement] --> S[Authorized snapshot]
-  S --> R{What was requested?}
-  R -->|Read or explain| Q[Read the source and quote the exact passage]
-  R -->|Execute| T[Observe a named test or a browser assertion]
-  Q --> G[Validate source and identity]
+  A[User request] -->|Inspect| Q[Source and quote]
+  A -->|Run| T[Observed assertion]
+  Q --> G[Check evidence and owner]
   T --> G
-  G -->|Supported| P[Pass the individual claim]
-  G -->|Product defect| F[Preserve failure and repair if permitted]
-  G -->|Missing evidence| M[Collect the missing proof]
-  G -->|Inputs changed| N[Bind a new snapshot]
+  S[Authorized snapshot] --> G
+  G -->|Supported| P[Pass this claim]
+  G -->|Defect| F[Repair if allowed]
+  G -->|Gap| M[Collect proof]
+  G -->|Input changed| N[Recheck snapshot]
 ~~~
 
 A read-only assignment with explicit requirements remains subject to its review policy. A verifier must use the files it actually read. The [quote resolver](../../core/verification/native/src/inspection.rs) locates contiguous text and checks an explicit line number where supplied. Conflicting references, stale bytes and manually written line ranges cannot establish provenance.

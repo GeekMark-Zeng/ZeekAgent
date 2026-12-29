@@ -16,7 +16,7 @@ reviewed: 2026-12-29
 <details>
 <summary>A · 39</summary>
 
-## AbsoOptions
+## `AbsoOptions`
 
 额外属性 `false` · 条件 无
 
@@ -25,7 +25,7 @@ reviewed: 2026-12-29
 | fast_model | 是 | `string` | minLength = 1 |
 | slow_model | 是 | `string` | minLength = 1 |
 
-## AcceptanceEvidence
+## `AcceptanceEvidence`
 
 额外属性 `false` · 条件 无
 
@@ -43,7 +43,7 @@ reviewed: 2026-12-29
 | dependency_paths | 是 | `Array<string>` | maxItems = 256 |
 | process_ids | 否 | `Array<string>` | maxItems = 64 |
 
-## Agent
+## `Agent`
 
 额外属性 `true` · 条件 无
 
@@ -59,7 +59,7 @@ reviewed: 2026-12-29
 | effective_tools | 是 | `Array<string>` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## AgentCreate
+## `AgentCreate`
 
 额外属性 `false` · 条件 无
 
@@ -69,7 +69,7 @@ reviewed: 2026-12-29
 | write_scope | 是 | [WriteScope](#writescope) |  |
 | enabled | 否 | `boolean` | default = true |
 
-## AgentDefinition
+## `AgentDefinition`
 
 额外属性 `false` · 条件 allOf
 
@@ -86,7 +86,7 @@ reviewed: 2026-12-29
 | delegation | 否 | [DelegationPolicy](#delegationpolicy) |  |
 | permission | 否 | `"workspace_readonly" \| "workspace_full" \| "full"` | default = "workspace_full" |
 
-## AgentNode
+## `AgentNode`
 
 额外属性 `false` · 条件 无
 
@@ -107,7 +107,7 @@ reviewed: 2026-12-29
 | join | 否 | `"all" \| "any"` | 存在多个前向前驱时必填。声明的循环回边单独处理。 |
 | write_scope | 否 | [AgentWriteScope](#agentwritescope) |  |
 
-## AgentPage
+## `AgentPage`
 
 额外属性 `true` · 条件 无
 
@@ -117,7 +117,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## AgentPatch
+## `AgentPatch`
 
 额外属性 `false` · 条件 无
 
@@ -126,7 +126,7 @@ reviewed: 2026-12-29
 | definition | 否 | [AgentDefinition](#agentdefinition) |  |
 | enabled | 否 | `boolean` |  |
 
-## AgentTask
+## `AgentTask`
 
 额外属性 `false` · 条件 无
 
@@ -152,7 +152,7 @@ reviewed: 2026-12-29
 | module_inputs | 否 | `{ [key: string]: unknown }` |  |
 | verification_strategy | 否 | `("standard" \| "goal" \| null)` | 服务受理时冻结的核验深度，不能作为任务授权。<br>default = null |
 
-## AgentTaskCancel
+## `AgentTaskCancel`
 
 额外属性 `false` · 条件 无
 
@@ -161,7 +161,7 @@ reviewed: 2026-12-29
 | expected_revision | 是 | `integer` | minimum = 1 |
 | expected_generation | 是 | `integer` | minimum = 1 |
 
-## AgentTaskContract
+## `AgentTaskContract`
 
 额外属性 `false` · 条件 无
 
@@ -183,7 +183,7 @@ reviewed: 2026-12-29
 | role_brief | 否 | `string` | 仅作任务指导，不能授权或更改策略。<br>default = "" · maxLength = 4096 |
 | read_paths | 否 | [FileScopeTarget](#filescopetarget) 数组 或 `null` | 缩小固定输入范围。省略时继承，空数组表示不能读取文件。<br>default = null |
 
-## AgentTaskMessage
+## `AgentTaskMessage`
 
 额外属性 `false` · 条件 无
 
@@ -198,7 +198,7 @@ reviewed: 2026-12-29
 | created_at | 是 | `string` |  |
 | delivered | 否 | `boolean` | default = false |
 
-## AgentTaskMessageCreate
+## `AgentTaskMessageCreate`
 
 额外属性 `false` · 条件 无
 
@@ -210,7 +210,7 @@ reviewed: 2026-12-29
 | kind | 否 | `"clarification" \| "context" \| "guidance"` | default = "context" |
 | content | 是 | `string` | minLength = 1 · maxLength = 32768 |
 
-## AgentTaskMessagePage
+## `AgentTaskMessagePage`
 
 额外属性 `false` · 条件 无
 
@@ -220,7 +220,7 @@ reviewed: 2026-12-29
 | cursor | 否 | `integer` | default = 0 |
 | next_cursor | 否 | `integer` 或 `null` | default = null |
 
-## AgentTaskPage
+## `AgentTaskPage`
 
 额外属性 `false` · 条件 无
 
@@ -228,7 +228,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | items | 是 | [AgentTaskSummary](#agenttasksummary) 数组 |  |
 
-## AgentTaskSummary
+## `AgentTaskSummary`
 
 额外属性 `false` · 条件 无
 
@@ -256,7 +256,7 @@ reviewed: 2026-12-29
 | message_cursor | 否 | `integer` | default = 0 |
 | verification_strategy | 否 | `("standard" \| "goal" \| null)` | 服务受理时冻结的核验深度，不能作为任务授权。<br>default = null |
 
-## AgentWriteScope
+## `AgentWriteScope`
 
 额外属性 `false` · 条件 无
 
@@ -265,7 +265,7 @@ reviewed: 2026-12-29
 | allow | 是 | [FileScopeAllow](#filescopeallow) 数组 | maxItems = 256 |
 | deny | 是 | [FileScopeTarget](#filescopetarget) 数组 | maxItems = 256 |
 
-## Approval
+## `Approval`
 
 额外属性 `true` · 条件 oneOf
 
@@ -295,7 +295,7 @@ reviewed: 2026-12-29
 | argument_schema | 否 | `{ [key: string]: unknown } \| null` | edited_args 的冻结 JSON Schema。运行时校验和权限检查仍然生效。 |
 | edited_from_approval_id | 否 | `string` 或 `null` | 本次编辑链的上一个审批。 |
 
-## ApprovalContinuationJobResult
+## `ApprovalContinuationJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -308,7 +308,7 @@ reviewed: 2026-12-29
 | approval_id | 是 | `string` | minLength = 1 |
 | approval_version | 是 | `integer` | minimum = 1 |
 
-## ApprovalDecision
+## `ApprovalDecision`
 
 额外属性 `false` · 条件 allOf
 
@@ -320,7 +320,7 @@ reviewed: 2026-12-29
 | edited_args | 否 | [JsonObject](#jsonobject) 或 `null` |  |
 | grant_scope | 否 | `"none" \| "session" \| "workspace" \| "user"` | default = "none" |
 
-## ApprovalDecisionResult
+## `ApprovalDecisionResult`
 
 额外属性 `true` · 条件 无
 
@@ -331,7 +331,7 @@ reviewed: 2026-12-29
 | new_approval_id | 是 | [Id](#id) 或 `null` |  |
 | resume_queued | 是 | `boolean` |  |
 
-## ApprovalEvent
+## `ApprovalEvent`
 
 额外属性 `true` · 条件 oneOf
 
@@ -351,7 +351,7 @@ reviewed: 2026-12-29
 | type | 是 | `"approval.request" \| "approval.resolved"` |  |
 | payload | 是 | [ApprovalEventPayload](#approvaleventpayload) |  |
 
-## ApprovalEventPayload
+## `ApprovalEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -363,7 +363,7 @@ reviewed: 2026-12-29
 | action_digest | 是 | [Digest](#digest) |  |
 | status | 是 | `"pending" \| "approved" \| "rejected" \| "superseded" \| "expired"` |  |
 
-## ApprovalNode
+## `ApprovalNode`
 
 额外属性 `false` · 条件 无
 
@@ -382,7 +382,7 @@ reviewed: 2026-12-29
 | on_reject | 否 | `"terminate" \| "pause"` | default = "terminate" |
 | join | 否 | `"all" \| "any"` | 存在多个前向前驱时必填。声明的循环回边单独处理。 |
 
-## ApprovalPage
+## `ApprovalPage`
 
 额外属性 `true` · 条件 无
 
@@ -392,7 +392,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## Artifact
+## `Artifact`
 
 额外属性 `true` · 条件 无
 
@@ -410,7 +410,7 @@ reviewed: 2026-12-29
 | content_url | 是 | `string` | format = "uri-reference" |
 | origin | 是 | [JsonObject](#jsonobject) | 外部文件产物记录 operation_id、run_id 和前后阶段 file_stage，上传核对后的正式产物另有 reconciled_from。快照产物记录 snapshot_id 和 run_id，新记录还用 snapshot_role 区分清单与文件。可选元数据不改变内容摘要。 |
 
-## ArtifactEvent
+## `ArtifactEvent`
 
 额外属性 `true` · 条件 无
 
@@ -430,7 +430,7 @@ reviewed: 2026-12-29
 | type | 是 | `"artifact.created"` |  |
 | payload | 是 | [ArtifactEventPayload](#artifacteventpayload) |  |
 
-## ArtifactEventPayload
+## `ArtifactEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -441,7 +441,7 @@ reviewed: 2026-12-29
 | media_type | 是 | `string` |  |
 | byte_length | 是 | `integer` | minimum = 0 |
 
-## ArtifactPage
+## `ArtifactPage`
 
 额外属性 `true` · 条件 无
 
@@ -451,7 +451,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ArtifactRef
+## `ArtifactRef`
 
 额外属性 `true` · 条件 无
 
@@ -462,7 +462,7 @@ reviewed: 2026-12-29
 | media_type | 否 | `string` |  |
 | byte_length | 否 | `integer` | minimum = 0 |
 
-## ArtifactUpload
+## `ArtifactUpload`
 
 额外属性 `false` · 条件 无
 
@@ -473,7 +473,7 @@ reviewed: 2026-12-29
 | session_id | 否 | [Id](#id) |  |
 | filename | 否 | `string` |  |
 
-## AssertionReference
+## `AssertionReference`
 
 额外属性 `false` · 条件 anyOf
 
@@ -484,7 +484,7 @@ reviewed: 2026-12-29
 | test_path | 否 | `(string \| null)` | 命令回执输入快照中实际执行的测试源文件。<br>default = null |
 | test_name | 否 | `(string \| null)` | 源文件中精确的测试或断言名称。须核对真实输出，单看退出码不足以确认已执行。<br>default = null |
 
-## Attempt
+## `Attempt`
 
 额外属性 `true` · 条件 无
 
@@ -504,7 +504,7 @@ reviewed: 2026-12-29
 | status | 是 | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
 | error | 否 | [Diagnostic](#diagnostic) 或 `null` |  |
 
-## AttemptEvent
+## `AttemptEvent`
 
 额外属性 `true` · 条件 无
 
@@ -524,7 +524,7 @@ reviewed: 2026-12-29
 | type | 是 | `"attempt.started" \| "attempt.finished"` |  |
 | payload | 是 | [AttemptEventPayload](#attempteventpayload) |  |
 
-## AttemptEventPayload
+## `AttemptEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -537,7 +537,7 @@ reviewed: 2026-12-29
 | status | 是 | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
 | supersedes_attempt_id | 否 | [Id](#id) 或 `null` |  |
 
-## AttemptPage
+## `AttemptPage`
 
 额外属性 `true` · 条件 无
 
@@ -547,7 +547,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## Authorization
+## `Authorization`
 
 额外属性 `true` · 条件 无
 
@@ -565,7 +565,7 @@ reviewed: 2026-12-29
 | callback_url | 是 | `string` | 该服务的固定回环回调地址，单次使用的状态值标识本次事务。<br>format = "uri" |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## AuthorizationCreate
+## `AuthorizationCreate`
 
 额外属性 `false` · 条件 无
 
@@ -574,7 +574,7 @@ reviewed: 2026-12-29
 | scopes | 否 | `Array<string>` | maxItems = 100 |
 | session_id | 否 | [Id](#id) 或 `null` |  |
 
-## AzureOpenAIOptions
+## `AzureOpenAIOptions`
 
 额外属性 `false` · 条件 无
 
@@ -589,7 +589,7 @@ reviewed: 2026-12-29
 <details>
 <summary>B · 10</summary>
 
-## BedrockOptions
+## `BedrockOptions`
 
 额外属性 `false` · 条件 无
 
@@ -598,7 +598,7 @@ reviewed: 2026-12-29
 | region | 是 | `string` | pattern = "^[a-z]{2}(?:-[a-z0-9]+)+-\\d+$" |
 | base_model_id | 否 | `(string \| null)` | 可选的已知基础模型，用于不透明的推理配置标识，不发起查询。<br>default = null |
 
-## BehaviorScenario
+## `BehaviorScenario`
 
 额外属性 `false` · 条件 无
 
@@ -611,11 +611,11 @@ reviewed: 2026-12-29
 | oracle | 是 | `string` | 说明公开契约或业务不变量如何推导期望值。不能用被测实现计算期望。<br>minLength = 1 · maxLength = 2048 |
 | assertions | 是 | [AssertionReference](#assertionreference) 数组 | minItems = 1 · maxItems = 32 |
 
-## Binding
+## `Binding`
 
 类型 `({ "from": string } \| { "value": Schemas["JsonValue"] })`
 
-## BranchNode
+## `BranchNode`
 
 额外属性 `false` · 条件 无
 
@@ -633,7 +633,7 @@ reviewed: 2026-12-29
 | default_to | 是 | `string` | minLength = 1 |
 | join | 否 | `"all" \| "any"` | 存在多个前向前驱时必填。声明的循环回边单独处理。 |
 
-## Breakpoint
+## `Breakpoint`
 
 额外属性 `false` · 条件 无
 
@@ -643,7 +643,7 @@ reviewed: 2026-12-29
 | node_id | 是 | `string` | minLength = 1 |
 | when | 是 | `"before" \| "after"` |  |
 
-## BreakpointSet
+## `BreakpointSet`
 
 额外属性 `true` · 条件 无
 
@@ -652,7 +652,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | breakpoints | 是 | [Breakpoint](#breakpoint) 数组 |  |
 
-## BreakpointsUpdate
+## `BreakpointsUpdate`
 
 额外属性 `false` · 条件 无
 
@@ -660,7 +660,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | breakpoints | 是 | [Breakpoint](#breakpoint) 数组 |  |
 
-## BrowserReportReference
+## `BrowserReportReference`
 
 额外属性 `false` · 条件 无
 
@@ -671,7 +671,7 @@ reviewed: 2026-12-29
 | process_id | 是 | `string` | minLength = 1 |
 | report_artifact_id | 是 | `string` | minLength = 1 |
 
-## BrowserScreenshot
+## `BrowserScreenshot`
 
 额外属性 `false` · 条件 无
 
@@ -683,7 +683,7 @@ reviewed: 2026-12-29
 | filename | 是 | `string` | minLength = 1 |
 | media_type | 是 | `"image/png" \| "image/jpeg"` |  |
 
-## BrowserScreenshots
+## `BrowserScreenshots`
 
 额外属性 `false` · 条件 无
 
@@ -698,7 +698,7 @@ reviewed: 2026-12-29
 <details>
 <summary>C · 51</summary>
 
-## Capabilities
+## `Capabilities`
 
 额外属性 `true` · 条件 无
 
@@ -714,7 +714,7 @@ reviewed: 2026-12-29
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 |  |
 | implemented_operations | 否 | `Array<string>` | 当前服务实现的操作标识，实际后端可用性另行判断。 |
 
-## CatalogItem
+## `CatalogItem`
 
 额外属性 `true` · 条件 无
 
@@ -728,7 +728,7 @@ reviewed: 2026-12-29
 | source | 否 | [ResourceSource](#resourcesource) |  |
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 | 该发现条目的诊断信息。<br>default = [] |
 
-## CatalogPage
+## `CatalogPage`
 
 额外属性 `true` · 条件 无
 
@@ -738,7 +738,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ChangeFile
+## `ChangeFile`
 
 额外属性 `false` · 条件 无
 
@@ -759,7 +759,7 @@ reviewed: 2026-12-29
 | after_artifact_id | 否 | `(string \| null)` | default = null |
 | diff_omitted_reason | 否 | `("binary" \| "size_limit" \| "line_limit" \| "metadata_only" \| null)` | default = null |
 
-## ChangeFilePage
+## `ChangeFilePage`
 
 额外属性 `true` · 条件 无
 
@@ -769,7 +769,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ChangeSet
+## `ChangeSet`
 
 额外属性 `false` · 条件 无
 
@@ -786,7 +786,7 @@ reviewed: 2026-12-29
 | status | 是 | `"ready"` |  |
 | file_count | 是 | `integer` | minimum = 0 |
 
-## ChangeSetCreate
+## `ChangeSetCreate`
 
 默认使用当前滚动基线。refresh_target_base 显式捕获原始目录作为新基线，不写入项目文件，不能与 base_snapshot_id 同时使用。
 
@@ -797,7 +797,7 @@ reviewed: 2026-12-29
 | base_snapshot_id | 否 | `(string \| null)` | default = null |
 | refresh_target_base | 否 | `boolean` | default = false |
 
-## ChangeSetEvent
+## `ChangeSetEvent`
 
 额外属性 `true` · 条件 无
 
@@ -817,7 +817,7 @@ reviewed: 2026-12-29
 | type | 是 | `"changeset.changed"` |  |
 | payload | 是 | [ChangeSetEventPayload](#changeseteventpayload) |  |
 
-## ChangeSetEventPayload
+## `ChangeSetEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -828,7 +828,7 @@ reviewed: 2026-12-29
 | digest | 是 | [Digest](#digest) |  |
 | status | 是 | `string` |  |
 
-## ChangeSetJobResult
+## `ChangeSetJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -837,7 +837,7 @@ reviewed: 2026-12-29
 | kind | 是 | `"changeset"` | default = "changeset" |
 | changeset_id | 是 | `string` | minLength = 1 |
 
-## ChangeSetPage
+## `ChangeSetPage`
 
 额外属性 `true` · 条件 无
 
@@ -847,7 +847,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ChangeTextPage
+## `ChangeTextPage`
 
 额外属性 `false` · 条件 无
 
@@ -862,7 +862,7 @@ reviewed: 2026-12-29
 | comparison_status | 是 | `"ready" \| "pending" \| "unavailable"` |  |
 | change_spans | 否 | `(Array<Array<number>> \| null)` | 可选的第一页变更索引。每项记录从零开始的显示偏移、删除和新增的行数及对应源代码行。<br>default = null |
 
-## ChangeTextRow
+## `ChangeTextRow`
 
 额外属性 `false` · 条件 无
 
@@ -874,7 +874,7 @@ reviewed: 2026-12-29
 | continuation | 否 | `boolean` | default = false |
 | no_newline | 否 | `boolean` | default = false |
 
-## Checkpoint
+## `Checkpoint`
 
 额外属性 `true` · 条件 无
 
@@ -898,7 +898,7 @@ reviewed: 2026-12-29
 | recorded_nodes | 否 | `Array<string>` | 记录了结果的工作流节点名，最多四个。省略输入和输出。<br>maxItems = 4 |
 | recorded_node_count | 否 | `integer` | 该检查点有结果的不同工作流节点数。<br>minimum = 0 |
 
-## CheckpointCriterion
+## `CheckpointCriterion`
 
 额外属性 `false` · 条件 无
 
@@ -908,7 +908,7 @@ reviewed: 2026-12-29
 | requirement | 是 | `(string \| null)` |  |
 | evidence | 是 | `(string \| null)` |  |
 
-## CheckpointDetails
+## `CheckpointDetails`
 
 额外属性 `false` · 条件 无
 
@@ -923,7 +923,7 @@ reviewed: 2026-12-29
 | paths | 是 | `Array<string>` |  |
 | items | 是 | [CheckpointCriterion](#checkpointcriterion) 数组 |  |
 
-## CheckpointEvent
+## `CheckpointEvent`
 
 额外属性 `true` · 条件 无
 
@@ -943,7 +943,7 @@ reviewed: 2026-12-29
 | type | 是 | `"checkpoint.confirmed"` |  |
 | payload | 是 | [CheckpointEventPayload](#checkpointeventpayload) |  |
 
-## CheckpointEventPayload
+## `CheckpointEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -952,7 +952,7 @@ reviewed: 2026-12-29
 | checkpoint_ref | 是 | [CheckpointRef](#checkpointref) |  |
 | superstep | 是 | `integer` | minimum = 0 |
 
-## CheckpointPage
+## `CheckpointPage`
 
 额外属性 `true` · 条件 无
 
@@ -962,7 +962,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## CheckpointRef
+## `CheckpointRef`
 
 额外属性 `false` · 条件 无
 
@@ -974,7 +974,7 @@ reviewed: 2026-12-29
 | graph_version | 是 | `string` |  |
 | config_digest | 是 | [Digest](#digest) |  |
 
-## CloudflareOptions
+## `CloudflareOptions`
 
 额外属性 `false` · 条件 无
 
@@ -982,7 +982,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | account_id | 是 | `string` | pattern = "^[a-f0-9]{32}$" |
 
-## CloudIdentityOptions
+## `CloudIdentityOptions`
 
 额外属性 `false` · 条件 无
 
@@ -998,7 +998,7 @@ reviewed: 2026-12-29
 | scope | 否 | `(string \| null)` | default = null |
 | authority | 否 | `(string \| null)` | default = null |
 
-## Command
+## `Command`
 
 额外属性 `true` · 条件 无
 
@@ -1009,7 +1009,7 @@ reviewed: 2026-12-29
 | argument_schema | 是 | [JsonSchemaDocument](#jsonschemadocument) |  |
 | available | 是 | `boolean` |  |
 
-## CommandExecute
+## `CommandExecute`
 
 额外属性 `false` · 条件 allOf
 
@@ -1020,7 +1020,7 @@ reviewed: 2026-12-29
 | session_id | 否 | [Id](#id) 或 `null` |  |
 | expected_version | 否 | `integer` | minimum = 1 |
 
-## CommandInput
+## `CommandInput`
 
 额外属性 `false` · 条件 无
 
@@ -1034,7 +1034,7 @@ reviewed: 2026-12-29
 | shell | 否 | `"default" \| "powershell" \| "cmd" \| "bash" \| "sh"` | default = "default" |
 | timeout_seconds | 否 | `integer` 或 `null` | default = null |
 
-## CommandPage
+## `CommandPage`
 
 额外属性 `true` · 条件 无
 
@@ -1044,7 +1044,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## CommandResult
+## `CommandResult`
 
 额外属性 `true` · 条件 无
 
@@ -1054,7 +1054,7 @@ reviewed: 2026-12-29
 | data | 是 | [JsonValue](#jsonvalue) |  |
 | resource_url | 是 | `(string \| null)` |  |
 
-## CompressionPreview
+## `CompressionPreview`
 
 额外属性 `true` · 条件 无
 
@@ -1073,11 +1073,11 @@ reviewed: 2026-12-29
 | usage | 否 | [Usage](#usage) |  |
 | expires_at | 是 | `string` | format = "date-time" |
 
-## CompressionResult
+## `CompressionResult`
 
 类型 `({ "action": "preview"; "preview": Schemas["CompressionPreview"]; [key: string]: unknown } \| { "action": "apply"; "context": Schemas["Context"]; "effective_at"?: "next_turn" \| "next_model_call"; [key: string]: unknown })`
 
-## ConfigurationEvent
+## `ConfigurationEvent`
 
 额外属性 `true` · 条件 无
 
@@ -1097,7 +1097,7 @@ reviewed: 2026-12-29
 | type | 是 | `"configuration.changed"` |  |
 | payload | 是 | [ConfigurationEventPayload](#configurationeventpayload) |  |
 
-## ConfigurationEventPayload
+## `ConfigurationEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -1109,7 +1109,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | config_digest | 是 | [Digest](#digest) |  |
 
-## ContentBlock
+## `ContentBlock`
 
 额外属性 `true` · 条件 无
 
@@ -1123,7 +1123,7 @@ reviewed: 2026-12-29
 | tool_name | 否 | `(string \| null)` |  |
 | data | 否 | [JsonValue](#jsonvalue) |  |
 
-## Context
+## `Context`
 
 额外属性 `true` · 条件 无
 
@@ -1157,7 +1157,7 @@ reviewed: 2026-12-29
 | checkpoint_sources | 否 | [CheckpointRef](#checkpointref) 数组 | default = [] |
 | kind | 否 | `"observed" \| "projection"` | 已观测的模型输入，或控制操作显式返回的未来投影。读取接口只返回实际记录。<br>default = "observed" |
 
-## ContextClear
+## `ContextClear`
 
 额外属性 `false` · 条件 无
 
@@ -1165,7 +1165,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | expected_context_version | 是 | `integer` | minimum = 1 |
 
-## ContextClearResult
+## `ContextClearResult`
 
 额外属性 `true` · 条件 无
 
@@ -1175,7 +1175,7 @@ reviewed: 2026-12-29
 | effective_at | 是 | `"now" \| "next_turn"` |  |
 | source_context_id | 是 | [Id](#id) |  |
 
-## ContextCompression
+## `ContextCompression`
 
 额外属性 `false` · 条件 allOf
 
@@ -1185,7 +1185,7 @@ reviewed: 2026-12-29
 | expected_context_version | 是 | `integer` | minimum = 1 |
 | preview_id | 否 | [Id](#id) |  |
 
-## ContextEvent
+## `ContextEvent`
 
 额外属性 `true` · 条件 无
 
@@ -1205,7 +1205,7 @@ reviewed: 2026-12-29
 | type | 是 | `"context.changed" \| "context.compressed"` |  |
 | payload | 是 | [ContextEventPayload](#contexteventpayload) |  |
 
-## ContextEventPayload
+## `ContextEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -1217,7 +1217,7 @@ reviewed: 2026-12-29
 | tokens_before | 否 | `integer` 或 `null` |  |
 | tokens_after | 否 | `integer` 或 `null` |  |
 
-## ContextHistoryPage
+## `ContextHistoryPage`
 
 额外属性 `false` · 条件 无
 
@@ -1227,7 +1227,7 @@ reviewed: 2026-12-29
 | next_version | 是 | `integer` | minimum = 0 |
 | has_more | 是 | `boolean` |  |
 
-## ContextSettings
+## `ContextSettings`
 
 额外属性 `false` · 条件 无
 
@@ -1238,7 +1238,7 @@ reviewed: 2026-12-29
 | tool_preview_chars | 否 | `integer` | default = 2000 · minimum = 1 |
 | preview_ttl_seconds | 否 | `integer` | default = 1800 · minimum = 1 |
 
-## ContextSource
+## `ContextSource`
 
 额外属性 `false` · 条件 无
 
@@ -1248,7 +1248,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | digest | 是 | [Digest](#digest) |  |
 
-## CoordinationMemory
+## `CoordinationMemory`
 
 额外属性 `false` · 条件 无
 
@@ -1271,7 +1271,7 @@ reviewed: 2026-12-29
 | basis | 是 | [CoordinationMemoryBasis](#coordinationmemorybasis) |  |
 | source_available | 否 | `boolean` | default = true |
 
-## CoordinationMemoryBasis
+## `CoordinationMemoryBasis`
 
 额外属性 `false` · 条件 无
 
@@ -1287,7 +1287,7 @@ reviewed: 2026-12-29
 | policy_revision | 否 | `integer` 或 `null` |  |
 | report | 否 | [HyperReportReference](#hyperreportreference) 或 `null` |  |
 
-## CoordinationMemoryPage
+## `CoordinationMemoryPage`
 
 额外属性 `false` · 条件 无
 
@@ -1297,7 +1297,7 @@ reviewed: 2026-12-29
 | items | 是 | [CoordinationMemory](#coordinationmemory) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## CoordinationMemoryReceipt
+## `CoordinationMemoryReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -1307,7 +1307,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | supersedes | 否 | `(string \| null)` |  |
 
-## CoordinationMemoryRevision
+## `CoordinationMemoryRevision`
 
 额外属性 `false` · 条件 无
 
@@ -1316,7 +1316,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 |
 | content | 是 | `string` | minLength = 1 |
 
-## CoverageRequirement
+## `CoverageRequirement`
 
 额外属性 `false` · 条件 无
 
@@ -1327,7 +1327,7 @@ reviewed: 2026-12-29
 | browser_required | 否 | `boolean` | default = false |
 | inspection_allowed | 否 | `boolean` | default = false |
 
-## Credential
+## `Credential`
 
 额外属性 `false` · 条件 无
 
@@ -1344,15 +1344,15 @@ reviewed: 2026-12-29
 | status | 是 | `"available" \| "system_keyring_unavailable" \| "env_missing" \| "unavailable" \| "revoked"` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## CredentialCreate
+## `CredentialCreate`
 
 类型 [KeyringCredentialCreate](#keyringcredentialcreate) 或 [EnvironmentCredentialCreate](#environmentcredentialcreate)
 
-## CredentialKind
+## `CredentialKind`
 
 类型 `"provider_api_key" \| "mcp_token" \| "mcp_oauth" \| "search_api_key" \| "github_token"`
 
-## Cursor
+## `Cursor`
 
 绑定事件代次或分页快照和查询条件的不透明游标。
 
@@ -1365,7 +1365,7 @@ reviewed: 2026-12-29
 <details>
 <summary>D · 10</summary>
 
-## DebugState
+## `DebugState`
 
 额外属性 `true` · 条件 无
 
@@ -1378,7 +1378,7 @@ reviewed: 2026-12-29
 | editable_fields | 是 | `Array<string>` |  |
 | debug_capabilities | 是 | `Array<"state" \| "step" \| "node_breakpoints" \| "update">` |  |
 
-## DebugStep
+## `DebugStep`
 
 额外属性 `false` · 条件 无
 
@@ -1388,7 +1388,7 @@ reviewed: 2026-12-29
 | expected_generation | 是 | `integer` | minimum = 1 |
 | checkpoint_ref | 是 | [CheckpointRef](#checkpointref) |  |
 
-## DebugUpdate
+## `DebugUpdate`
 
 额外属性 `false` · 条件 allOf
 
@@ -1402,7 +1402,7 @@ reviewed: 2026-12-29
 | node_id | 否 | `string` | minLength = 1 |
 | replacement_output | 否 | [JsonValue](#jsonvalue) |  |
 
-## DelegationPolicy
+## `DelegationPolicy`
 
 额外属性 `false` · 条件 无
 
@@ -1411,7 +1411,7 @@ reviewed: 2026-12-29
 | enabled | 否 | `boolean` | default = false |
 | template_refs | 否 | `Array<string>` | maxItems = 64 |
 
-## Development
+## `Development`
 
 额外属性 `false` · 条件 无
 
@@ -1435,14 +1435,14 @@ reviewed: 2026-12-29
 | automatic_repair_receipts | 否 | `Array<string>` | maxItems = 3 |
 | verification_policy | 否 | [VerificationPolicy](#verificationpolicy) 或 `null` | default = null |
 
-## DevelopmentAbandon
+## `DevelopmentAbandon`
 
 额外属性 `false` · 条件 无
 
 | 字段 | 必填 | 类型 | 说明与约束 |
 |---|---|---|---|
 
-## DevelopmentPage
+## `DevelopmentPage`
 
 额外属性 `false` · 条件 无
 
@@ -1450,7 +1450,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | items | 是 | [Development](#development) 数组 |  |
 
-## Diagnostic
+## `Diagnostic`
 
 额外属性 `true` · 条件 无
 
@@ -1462,13 +1462,13 @@ reviewed: 2026-12-29
 | severity | 是 | `"error" \| "warning" \| "info"` |  |
 | details | 否 | [JsonObject](#jsonobject) |  |
 
-## Digest
+## `Digest`
 
 规范化内容的 SHA-256。
 
 类型 `string`
 
-## DiscoveredModel
+## `DiscoveredModel`
 
 额外属性 `false` · 条件 无
 
@@ -1502,7 +1502,7 @@ reviewed: 2026-12-29
 <details>
 <summary>E · 13</summary>
 
-## Edge
+## `Edge`
 
 额外属性 `false` · 条件 无
 
@@ -1511,7 +1511,7 @@ reviewed: 2026-12-29
 | from | 是 | `string` | minLength = 1 |
 | to | 是 | `string` | minLength = 1 |
 
-## EffectiveConfiguration
+## `EffectiveConfiguration`
 
 额外属性 `false` · 条件 无
 
@@ -1525,7 +1525,7 @@ reviewed: 2026-12-29
 | inherited | 否 | 映射值 [JsonValue](#jsonvalue) |  |
 | overrides | 否 | 映射值 [JsonValue](#jsonvalue) |  |
 
-## EmbeddingProfile
+## `EmbeddingProfile`
 
 额外属性 `false` · 条件 无
 
@@ -1537,7 +1537,7 @@ reviewed: 2026-12-29
 | request_dimensions | 否 | `integer` 或 `null` | 可选的 API 维数参数。指定时须等于 dimensions，省略或 null 时不发送。 |
 | credential_ref | 否 | [Id](#id) 或 `null` |  |
 
-## EnvironmentCredentialCreate
+## `EnvironmentCredentialCreate`
 
 额外属性 `false` · 条件 无
 
@@ -1549,15 +1549,15 @@ reviewed: 2026-12-29
 | label | 否 | `string` |  |
 | env_var | 是 | `string` | pattern = "^[A-Za-z_][A-Za-z0-9_]*$" |
 
-## ErrorCode
+## `ErrorCode`
 
 类型 `"invalid_request" \| "invalid_workflow" \| "invalid_tool_group" \| "node_type_not_supported" \| "local_access_required" \| "permission_denied" \| "origin_rejected" \| "host_rejected" \| "resource_not_found" \| "session_busy" \| "approval_resolved" \| "run_generation_conflict" \| "merge_conflict" \| "idempotency_conflict" \| "event_cursor_expired" \| "snapshot_expired" \| "checkpoint_expired" \| "preview_expired" \| "version_conflict" \| "version_required" \| "capacity_exceeded" \| "dependency_unavailable" \| "system_keyring_unavailable" \| "env_missing" \| "model_capability_unsupported" \| "credential_unavailable" \| "unsupported_media_type" \| "payload_too_large" \| "range_not_satisfiable" \| "operation_result_unknown" \| "dependency_conflict" \| "internal_error"`
 
-## ErrorPolicy
+## `ErrorPolicy`
 
 类型 `({ "mode": "pause" \| "terminate" } \| { "mode": "skip"; "replacement_output": Schemas["JsonValue"] })`
 
-## ErrorResponse
+## `ErrorResponse`
 
 额外属性 `true` · 条件 无
 
@@ -1565,7 +1565,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | error | 是 | `{ "code": Schemas["ErrorCode"]; "message": string; "retryable": boolean; "request_id": Schemas["Id"]; "details"?: Schemas["JsonObject"]; [key: string]: unknown }` |  |
 
-## EventPosition
+## `EventPosition`
 
 本次读取可见的最后一个事件。不能用于授权操作或恢复事件流。
 
@@ -1576,7 +1576,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 | sequence | 是 | `integer` | minimum = 0 |
 
-## ExecutionContext
+## `ExecutionContext`
 
 额外属性 `true` · 条件 无
 
@@ -1587,11 +1587,11 @@ reviewed: 2026-12-29
 | working_copy_id | 否 | [Id](#id) 或 `null` |  |
 | trusted_host_mcp | 否 | `boolean` | default = false |
 
-## ExecutionMode
+## `ExecutionMode`
 
 类型 `"trusted_local" \| "isolated"`
 
-## ExportJobResult
+## `ExportJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -1601,7 +1601,7 @@ reviewed: 2026-12-29
 | artifact_id | 是 | [Id](#id) |  |
 | format | 是 | [FormatSelection](#formatselection) |  |
 
-## ExportOptions
+## `ExportOptions`
 
 额外属性 `false` · 条件 无
 
@@ -1612,7 +1612,7 @@ reviewed: 2026-12-29
 | include_artifacts | 否 | `boolean` | default = false |
 | include_images | 否 | `boolean` | default = false |
 
-## ExportSettings
+## `ExportSettings`
 
 额外属性 `false` · 条件 无
 
@@ -1631,7 +1631,7 @@ reviewed: 2026-12-29
 <details>
 <summary>F · 13</summary>
 
-## FileBoundary
+## `FileBoundary`
 
 额外属性 `false` · 条件 无
 
@@ -1649,7 +1649,7 @@ reviewed: 2026-12-29
 | manifest_artifact_id | 是 | `(string \| null)` |  |
 | content_url | 是 | `(string \| null)` |  |
 
-## FileChangeEvent
+## `FileChangeEvent`
 
 额外属性 `true` · 条件 无
 
@@ -1669,7 +1669,7 @@ reviewed: 2026-12-29
 | type | 是 | `"files.changed"` |  |
 | payload | 是 | [FileChangeEventPayload](#filechangeeventpayload) |  |
 
-## FileChangeEventPayload
+## `FileChangeEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -1679,7 +1679,7 @@ reviewed: 2026-12-29
 | workspace_id | 是 | [Id](#id) 或 `null` |  |
 | status | 是 | `"succeeded" \| "unknown" \| "failed"` |  |
 
-## FileChangePreview
+## `FileChangePreview`
 
 额外属性 `false` · 条件 无
 
@@ -1696,7 +1696,7 @@ reviewed: 2026-12-29
 | before_artifact_id | 否 | `(string \| null)` |  |
 | after_artifact_id | 否 | `(string \| null)` |  |
 
-## FileScopeAllow
+## `FileScopeAllow`
 
 额外属性 `false` · 条件 无
 
@@ -1706,7 +1706,7 @@ reviewed: 2026-12-29
 | path | 是 | `string` |  |
 | operations | 是 | `Array<"create" \| "write" \| "delete">` | minItems = 1 · maxItems = 3 |
 
-## FileScopeTarget
+## `FileScopeTarget`
 
 额外属性 `false` · 条件 无
 
@@ -1715,7 +1715,7 @@ reviewed: 2026-12-29
 | kind | 是 | `"file" \| "subtree"` |  |
 | path | 是 | `string` |  |
 
-## FileState
+## `FileState`
 
 额外属性 `false` · 条件 allOf
 
@@ -1726,7 +1726,7 @@ reviewed: 2026-12-29
 | byte_length | 否 | `integer` 或 `null` | default = null |
 | executable | 否 | `(boolean \| null)` | default = null |
 
-## ForkCreate
+## `ForkCreate`
 
 额外属性 `false` · 条件 无
 
@@ -1736,7 +1736,7 @@ reviewed: 2026-12-29
 | history_prefix_hash | 是 | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | title | 否 | `string` | default = "" |
 
-## ForkJobResult
+## `ForkJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -1748,7 +1748,7 @@ reviewed: 2026-12-29
 | projection_boundary | 是 | `(string \| null)` |  |
 | root_path | 否 | `(string \| null)` | default = null |
 
-## ForkPreview
+## `ForkPreview`
 
 额外属性 `true` · 条件 无
 
@@ -1770,7 +1770,7 @@ reviewed: 2026-12-29
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 | expires_at | 是 | `string` | format = "date-time" |
 
-## ForkPreviewCreate
+## `ForkPreviewCreate`
 
 额外属性 `false` · 条件 无
 
@@ -1779,7 +1779,7 @@ reviewed: 2026-12-29
 | message_id | 是 | `string` | minLength = 1 |
 | expected_message_version | 是 | `integer` | minimum = 1 |
 
-## ForkSettings
+## `ForkSettings`
 
 额外属性 `false` · 条件 无
 
@@ -1790,7 +1790,7 @@ reviewed: 2026-12-29
 | max_preview_bytes | 否 | `integer` | default = 16777216 · minimum = 1 |
 | max_tree_sessions | 否 | `integer` | default = 1000 · minimum = 1 |
 
-## FormatSelection
+## `FormatSelection`
 
 类型 `"html" \| "markdown" \| "json"`
 
@@ -1801,7 +1801,7 @@ reviewed: 2026-12-29
 <details>
 <summary>G · 5</summary>
 
-## GitChangedFile
+## `GitChangedFile`
 
 额外属性 `false` · 条件 无
 
@@ -1814,7 +1814,7 @@ reviewed: 2026-12-29
 | deleted_lines | 否 | `integer` 或 `null` |  |
 | binary | 否 | `boolean` | default = false |
 
-## GitJobResult
+## `GitJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -1826,7 +1826,7 @@ reviewed: 2026-12-29
 | branch | 是 | `string` |  |
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 | 执行或恢复 Git 操作时记录的诊断信息。<br>default = [] |
 
-## GitOperationCreate
+## `GitOperationCreate`
 
 额外属性 `false` · 条件 allOf
 
@@ -1840,7 +1840,7 @@ reviewed: 2026-12-29
 | remote | 否 | `string` |  |
 | force | 否 | `boolean` | default = false |
 
-## Grant
+## `Grant`
 
 额外属性 `true` · 条件 无
 
@@ -1859,7 +1859,7 @@ reviewed: 2026-12-29
 | revoked_at | 是 | `(string \| null)` |  |
 | expires_at | 是 | `(string \| null)` |  |
 
-## GrantPage
+## `GrantPage`
 
 额外属性 `true` · 条件 无
 
@@ -1876,7 +1876,7 @@ reviewed: 2026-12-29
 <details>
 <summary>H · 156</summary>
 
-## HarnessPolicy
+## `HarnessPolicy`
 
 额外属性 `false` · 条件 无
 
@@ -1887,7 +1887,7 @@ reviewed: 2026-12-29
 | source | 是 | `"draft" \| "workspace" \| "user" \| "default"` |  |
 | disabled | 否 | `Array<"sim_harness" \| "compact_prompts" \| "dynamic_tools" \| "working_context" \| "resource_feedback" \| "automatic_evidence_binding" \| "simplified_execution">` | default = [] |
 
-## Health
+## `Health`
 
 额外属性 `true` · 条件 无
 
@@ -1898,7 +1898,7 @@ reviewed: 2026-12-29
 | storage | 是 | `"ready" \| "unavailable"` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## HttpConnectionConfig
+## `HttpConnectionConfig`
 
 额外属性 `false` · 条件 无
 
@@ -1909,7 +1909,7 @@ reviewed: 2026-12-29
 | headers | 否 | `{ [key: string]: string }` |  |
 | auth | 是 | [McpAuthConfig](#mcpauthconfig) |  |
 
-## HyperAcceptanceAssignment
+## `HyperAcceptanceAssignment`
 
 额外属性 `false` · 条件 无
 
@@ -1924,7 +1924,7 @@ reviewed: 2026-12-29
 | source_report_id | 是 | `string` |  |
 | previous_owner | 否 | [HyperRequirementParticipant](#hyperrequirementparticipant) 或 `null` |  |
 
-## HyperAdoptionCandidate
+## `HyperAdoptionCandidate`
 
 额外属性 `false` · 条件 无
 
@@ -1940,7 +1940,7 @@ reviewed: 2026-12-29
 | run_status | 否 | `"queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "paused" \| "succeeded"` | default = "succeeded" |
 | source_version | 是 | `string` |  |
 
-## HyperAdoptionPage
+## `HyperAdoptionPage`
 
 额外属性 `false` · 条件 无
 
@@ -1949,7 +1949,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperAdoptionCandidate](#hyperadoptioncandidate) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperAgentPage
+## `HyperAgentPage`
 
 额外属性 `false` · 条件 无
 
@@ -1958,7 +1958,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperAgentSummary](#hyperagentsummary) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperAgentSummary
+## `HyperAgentSummary`
 
 额外属性 `false` · 条件 无
 
@@ -1972,7 +1972,7 @@ reviewed: 2026-12-29
 | run_id | 是 | `(string \| null)` |  |
 | run_status | 是 | `("queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required" \| null)` |  |
 
-## HyperBrowserObservation
+## `HyperBrowserObservation`
 
 额外属性 `false` · 条件 无
 
@@ -1984,7 +1984,7 @@ reviewed: 2026-12-29
 | mount | 是 | `string` |  |
 | checks | 是 | [HyperJointCheck](#hyperjointcheck) 数组 |  |
 
-## HyperCheckSummary
+## `HyperCheckSummary`
 
 额外属性 `false` · 条件 无
 
@@ -1994,7 +1994,7 @@ reviewed: 2026-12-29
 | status | 是 | `"passed" \| "failed" \| "blocked" \| "skipped" \| "missing" \| "stale"` |  |
 | required | 是 | `boolean` |  |
 
-## HyperContextClearReceipt
+## `HyperContextClearReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -2004,7 +2004,7 @@ reviewed: 2026-12-29
 | context_epoch | 是 | `integer` | minimum = 1 |
 | restarted_decisions | 是 | `integer` | minimum = 0 |
 
-## HyperContextDecision
+## `HyperContextDecision`
 
 额外属性 `false` · 条件 无
 
@@ -2024,7 +2024,7 @@ reviewed: 2026-12-29
 | source_count | 是 | `integer` | minimum = 0 |
 | prepared_at | 是 | `string` | format = "date-time" |
 
-## HyperContextEvent
+## `HyperContextEvent`
 
 额外属性 `true` · 条件 无
 
@@ -2044,7 +2044,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.context.recorded"` |  |
 | payload | 是 | [HyperContextEventPayload](#hypercontexteventpayload) |  |
 
-## HyperContextEventPayload
+## `HyperContextEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -2054,7 +2054,7 @@ reviewed: 2026-12-29
 | decision_id | 是 | `string` | minLength = 1 |
 | context_epoch | 是 | `integer` | minimum = 1 |
 
-## HyperContextInputPassages
+## `HyperContextInputPassages`
 
 额外属性 `false` · 条件 无
 
@@ -2067,7 +2067,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperContextPassage](#hypercontextpassage) 数组 |  |
 | next_cursor | 否 | `string` 或 `null` |  |
 
-## HyperContextPassage
+## `HyperContextPassage`
 
 额外属性 `false` · 条件 无
 
@@ -2077,7 +2077,7 @@ reviewed: 2026-12-29
 | end | 是 | `integer` | minimum = 0 |
 | text | 是 | `string` |  |
 
-## HyperContextSource
+## `HyperContextSource`
 
 额外属性 `false` · 条件 无
 
@@ -2101,7 +2101,7 @@ reviewed: 2026-12-29
 | report | 否 | [HyperReportReference](#hyperreportreference) 或 `null` |  |
 | retrieval_method | 否 | `("keyword" \| "semantic" \| null)` |  |
 
-## HyperContextSources
+## `HyperContextSources`
 
 额外属性 `false` · 条件 无
 
@@ -2110,7 +2110,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperContextSource](#hypercontextsource) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperConversation
+## `HyperConversation`
 
 额外属性 `false` · 条件 无
 
@@ -2125,7 +2125,7 @@ reviewed: 2026-12-29
 | created_at | 是 | `string` | format = "date-time" |
 | updated_at | 是 | `string` | format = "date-time" |
 
-## HyperConversationEvent
+## `HyperConversationEvent`
 
 额外属性 `true` · 条件 无
 
@@ -2145,7 +2145,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.conversation.changed"` |  |
 | payload | 是 | [HyperConversationEventPayload](#hyperconversationeventpayload) |  |
 
-## HyperConversationEventPayload
+## `HyperConversationEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -2154,7 +2154,7 @@ reviewed: 2026-12-29
 | conversation_id | 是 | `string` | minLength = 1 |
 | deleted | 否 | `boolean` | 会话及其目标均已退出协调时为真。 |
 
-## HyperConversationInput
+## `HyperConversationInput`
 
 额外属性 `false` · 条件 无
 
@@ -2168,7 +2168,7 @@ reviewed: 2026-12-29
 | created_at | 是 | `string` | format = "date-time" |
 | inquiry | 否 | [HyperInquiryReceipt](#hyperinquiryreceipt) 或 `null` |  |
 
-## HyperConversationInputPage
+## `HyperConversationInputPage`
 
 额外属性 `false` · 条件 无
 
@@ -2177,7 +2177,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperConversationInput](#hyperconversationinput) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperConversationJobResult
+## `HyperConversationJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -2190,7 +2190,7 @@ reviewed: 2026-12-29
 | fallback | 否 | [HyperModelFallback](#hypermodelfallback) 或 `null` |  |
 | usage | 否 | [Usage](#usage) |  |
 
-## HyperConversationPage
+## `HyperConversationPage`
 
 额外属性 `false` · 条件 无
 
@@ -2199,7 +2199,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperConversation](#hyperconversation) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperConversationRead
+## `HyperConversationRead`
 
 额外属性 `false` · 条件 无
 
@@ -2209,7 +2209,7 @@ reviewed: 2026-12-29
 | objective_id | 否 | `(string \| null)` |  |
 | token | 是 | `string` | minLength = 1 · maxLength = 128 |
 
-## HyperConversationReceipt
+## `HyperConversationReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -2218,7 +2218,7 @@ reviewed: 2026-12-29
 | conversation_id | 是 | `string` | minLength = 1 |
 | turn_id | 是 | `string` | minLength = 1 |
 
-## HyperConversationTurn
+## `HyperConversationTurn`
 
 额外属性 `false` · 条件 无
 
@@ -2240,7 +2240,7 @@ reviewed: 2026-12-29
 | input_id | 否 | `(string \| null)` |  |
 | activity | 否 | `("queued" \| "running" \| "cancelling" \| null)` |  |
 
-## HyperConversationTurnPage
+## `HyperConversationTurnPage`
 
 额外属性 `false` · 条件 无
 
@@ -2249,7 +2249,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperConversationTurn](#hyperconversationturn) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperCoordinationJobResult
+## `HyperCoordinationJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -2267,7 +2267,7 @@ reviewed: 2026-12-29
 | source_refs | 否 | `Array<string>` |  |
 | usage | 否 | [Usage](#usage) |  |
 
-## HyperDeliveryOutcome
+## `HyperDeliveryOutcome`
 
 额外属性 `false` · 条件 无
 
@@ -2288,7 +2288,7 @@ reviewed: 2026-12-29
 | process_ids | 否 | `Array<string>` |  |
 | file_version | 否 | [HyperSourceVersion](#hypersourceversion) 或 `null` | default = null |
 
-## HyperDeliveryOutcomePage
+## `HyperDeliveryOutcomePage`
 
 额外属性 `false` · 条件 无
 
@@ -2297,7 +2297,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperDeliveryOutcome](#hyperdeliveryoutcome) 数组 |  |
 | next_cursor | 是 | `(string \| null)` |  |
 
-## HyperDeliveryReference
+## `HyperDeliveryReference`
 
 额外属性 `false` · 条件 无
 
@@ -2310,7 +2310,7 @@ reviewed: 2026-12-29
 | file_count | 是 | `integer` | minimum = 0 |
 | user_ended | 否 | `(boolean \| null)` | default = null |
 
-## HyperDeliveryReporting
+## `HyperDeliveryReporting`
 
 额外属性 `false` · 条件 无
 
@@ -2320,7 +2320,7 @@ reviewed: 2026-12-29
 | fields | 否 | `Array<"outcomes" \| "versions" \| "verification" \| "limitations">` |  |
 | notes | 否 | `Array<string>` |  |
 
-## HyperDependencyChange
+## `HyperDependencyChange`
 
 额外属性 `false` · 条件 无
 
@@ -2336,7 +2336,7 @@ reviewed: 2026-12-29
 | source_report_id | 是 | `string` |  |
 | source_report | 否 | [HyperReportReference](#hyperreportreference) 或 `null` |  |
 
-## HyperDispatchEvent
+## `HyperDispatchEvent`
 
 额外属性 `true` · 条件 无
 
@@ -2356,7 +2356,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.dispatch.changed"` |  |
 | payload | 是 | [HyperDispatchEventPayload](#hyperdispatcheventpayload) |  |
 
-## HyperDispatchEventPayload
+## `HyperDispatchEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -2366,7 +2366,7 @@ reviewed: 2026-12-29
 | task_id | 是 | `string` | minLength = 1 |
 | state | 是 | `"leased" \| "released"` |  |
 
-## HyperEpochRequest
+## `HyperEpochRequest`
 
 额外属性 `false` · 条件 无
 
@@ -2374,7 +2374,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 
-## HyperExecutionCapacity
+## `HyperExecutionCapacity`
 
 所有目标和普通会话共享服务名额。受管排队预留只计一次。
 
@@ -2389,7 +2389,7 @@ reviewed: 2026-12-29
 | managed_reserved | 是 | `integer` | minimum = 0 |
 | available | 是 | `integer` | 同时满足两项上限时还可接收的受管工作量。<br>minimum = 0 |
 
-## HyperExecutionPreferences
+## `HyperExecutionPreferences`
 
 接收方的偏好，与授权和协调模型分别管理。
 
@@ -2403,7 +2403,7 @@ reviewed: 2026-12-29
 | permission_level | 否 | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | verification_strategy | 否 | `("standard" \| "goal" \| null)` | default = null |
 
-## HyperExecutionResult
+## `HyperExecutionResult`
 
 额外属性 `false` · 条件 无
 
@@ -2417,7 +2417,7 @@ reviewed: 2026-12-29
 | verification_status | 否 | `"completed" \| "incomplete" \| "not_applicable" \| null` | 原始工作区答复的核验状态。旧摘要或无回执时省略。 |
 | verification_issue | 否 | `"failed" \| "blocked" \| "stale" \| null` | 工作区回复对应的必要检查未通过、受阻或已失效。会话不可见、原因不明或没有记录时省略。 |
 
-## HyperExperienceJobResult
+## `HyperExperienceJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -2429,7 +2429,7 @@ reviewed: 2026-12-29
 | reason | 否 | `(string \| null)` | default = null |
 | usage | 否 | [Usage](#usage) |  |
 
-## HyperFileHandoff
+## `HyperFileHandoff`
 
 额外属性 `false` · 条件 无
 
@@ -2440,7 +2440,7 @@ reviewed: 2026-12-29
 | path | 是 | `string` | minLength = 1 |
 | required_result | 否 | `(string \| null)` |  |
 
-## HyperFileHandoffState
+## `HyperFileHandoffState`
 
 额外属性 `false` · 条件 无
 
@@ -2456,7 +2456,7 @@ reviewed: 2026-12-29
 | producer_name | 是 | `string` |  |
 | recipient_name | 是 | `string` |  |
 
-## HyperFinalNotice
+## `HyperFinalNotice`
 
 额外属性 `false` · 条件 无
 
@@ -2472,7 +2472,7 @@ reviewed: 2026-12-29
 | published_at | 是 | `string` | format = "date-time" |
 | joint_reports | 否 | [HyperFinalReport](#hyperfinalreport) 数组 |  |
 
-## HyperFinalReport
+## `HyperFinalReport`
 
 额外属性 `false` · 条件 无
 
@@ -2482,7 +2482,7 @@ reviewed: 2026-12-29
 | process_id | 是 | `string` |  |
 | artifact_id | 是 | `string` |  |
 
-## HyperHandoffFileSource
+## `HyperHandoffFileSource`
 
 额外属性 `false` · 条件 无
 
@@ -2497,7 +2497,7 @@ reviewed: 2026-12-29
 | digest | 是 | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | revalidated | 是 | `boolean` |  |
 
-## HyperHandoffReference
+## `HyperHandoffReference`
 
 额外属性 `false` · 条件 无
 
@@ -2508,7 +2508,7 @@ reviewed: 2026-12-29
 | digest | 是 | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | publication_version | 是 | `integer` | minimum = 1 |
 
-## HyperInputDelivery
+## `HyperInputDelivery`
 
 额外属性 `false` · 条件 无
 
@@ -2523,7 +2523,7 @@ reviewed: 2026-12-29
 | state | 是 | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
 | reason | 否 | `(string \| null)` |  |
 
-## HyperInputEvent
+## `HyperInputEvent`
 
 额外属性 `true` · 条件 无
 
@@ -2543,7 +2543,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.input.changed"` |  |
 | payload | 是 | [HyperInputEventPayload](#hyperinputeventpayload) |  |
 
-## HyperInputEventPayload
+## `HyperInputEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -2554,7 +2554,7 @@ reviewed: 2026-12-29
 | input_id | 是 | `string` | minLength = 1 |
 | input_revision | 是 | `integer` | minimum = 1 |
 
-## HyperInputPage
+## `HyperInputPage`
 
 额外属性 `false` · 条件 无
 
@@ -2563,7 +2563,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperInputSummary](#hyperinputsummary) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperInputReceipt
+## `HyperInputReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -2574,7 +2574,7 @@ reviewed: 2026-12-29
 | input_revision | 是 | `integer` | minimum = 1 |
 | version | 是 | `integer` | minimum = 1 |
 
-## HyperInputSubmit
+## `HyperInputSubmit`
 
 额外属性 `false` · 条件 无
 
@@ -2589,7 +2589,7 @@ reviewed: 2026-12-29
 | execution_settings | 否 | [HyperExecutionPreferences](#hyperexecutionpreferences) 或 `null` |  |
 | new_task_settings | 否 | [HyperExecutionPreferences](#hyperexecutionpreferences) 或 `null` | 通过对话委派新目标时采用的设置。要求启用对话意图识别，与 execution_settings 互斥。 |
 
-## HyperInputSummary
+## `HyperInputSummary`
 
 额外属性 `false` · 条件 无
 
@@ -2614,7 +2614,7 @@ reviewed: 2026-12-29
 | created_at | 是 | `string` | format = "date-time" |
 | planning | 否 | [HyperPlanningReceipt](#hyperplanningreceipt) 或 `null` |  |
 
-## HyperInquiryReceipt
+## `HyperInquiryReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -2633,7 +2633,7 @@ reviewed: 2026-12-29
 | analysis | 否 | [HyperReviewAdvice](#hyperreviewadvice) 或 `null` |  |
 | sources | 否 | [HyperReportReference](#hyperreportreference) 数组 |  |
 
-## HyperInstructionPage
+## `HyperInstructionPage`
 
 额外属性 `false` · 条件 无
 
@@ -2642,7 +2642,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperInstructionReceipt](#hyperinstructionreceipt) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperInstructionReceipt
+## `HyperInstructionReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -2661,7 +2661,7 @@ reviewed: 2026-12-29
 | source_excerpt | 否 | `(string \| null)` | 实际转交给本工单且已经核对的跟进内容。 |
 | reply | 否 | [HyperInstructionReply](#hyperinstructionreply) 或 `null` |  |
 
-## HyperInstructionReply
+## `HyperInstructionReply`
 
 额外属性 `false` · 条件 无
 
@@ -2676,7 +2676,7 @@ reviewed: 2026-12-29
 | excerpt | 是 | `string` | maxLength = 220 |
 | summary | 否 | `(string \| null)` |  |
 
-## HyperInstructionSource
+## `HyperInstructionSource`
 
 额外属性 `false` · 条件 无
 
@@ -2687,7 +2687,7 @@ reviewed: 2026-12-29
 | input_revision | 是 | `integer` | minimum = 1 |
 | database_epoch | 是 | `string` |  |
 
-## HyperJointAttempt
+## `HyperJointAttempt`
 
 额外属性 `false` · 条件 无
 
@@ -2704,7 +2704,7 @@ reviewed: 2026-12-29
 | source | 是 | [HyperServiceVersion](#hyperserviceversion) |  |
 | check | 是 | [HyperJointCheck](#hyperjointcheck) |  |
 
-## HyperJointAttemptPage
+## `HyperJointAttemptPage`
 
 额外属性 `false` · 条件 无
 
@@ -2713,7 +2713,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperJointAttempt](#hyperjointattempt) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperJointCheck
+## `HyperJointCheck`
 
 额外属性 `false` · 条件 无
 
@@ -2727,7 +2727,7 @@ reviewed: 2026-12-29
 | write | 是 | [HyperServiceExchange](#hyperserviceexchange) |  |
 | read | 是 | [HyperServiceExchange](#hyperserviceexchange) |  |
 
-## HyperLatestProgressReport
+## `HyperLatestProgressReport`
 
 额外属性 `false` · 条件 无
 
@@ -2736,7 +2736,7 @@ reviewed: 2026-12-29
 | objective_id | 是 | `string` |  |
 | report | 是 | [HyperProgressReportPreview](#hyperprogressreportpreview) 或 `null` |  |
 
-## HyperMemoryRetrieval
+## `HyperMemoryRetrieval`
 
 额外属性 `false` · 条件 无
 
@@ -2750,7 +2750,7 @@ reviewed: 2026-12-29
 | elapsed_ms | 否 | `integer` | default = 0 · minimum = 0 |
 | usage | 否 | [Usage](#usage) |  |
 
-## HyperMessageQuote
+## `HyperMessageQuote`
 
 额外属性 `false` · 条件 无
 
@@ -2761,7 +2761,7 @@ reviewed: 2026-12-29
 | objective_id | 否 | `(string \| null)` | 由服务端解析的来源目标。纯聊天消息省略。 |
 | source_task_id | 否 | `(string \| null)` | 由服务端为进度汇报确定的工作区工单。 |
 
-## HyperModelFallback
+## `HyperModelFallback`
 
 额外属性 `false` · 条件 无
 
@@ -2774,7 +2774,7 @@ reviewed: 2026-12-29
 | endpoint_ref | 是 | `string` | minLength = 1 |
 | reason | 是 | `string` | minLength = 1 |
 
-## HyperModelPatch
+## `HyperModelPatch`
 
 额外属性 `false` · 条件 无
 
@@ -2786,7 +2786,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 | coordinator_model_ref | 否 | `(string \| null)` |  |
 
-## HyperNotification
+## `HyperNotification`
 
 额外属性 `false` · 条件 无
 
@@ -2806,7 +2806,7 @@ reviewed: 2026-12-29
 | stage_previews | 否 | [HyperNotificationSource](#hypernotificationsource) 数组 | 按需提供绑定到具体版本的会话摘录。<br>maxItems = 3 |
 | execution_summary | 否 | [HyperExecutionResult](#hyperexecutionresult) 数组 | 普通工单的执行结果。正式验收另行跟踪。 |
 
-## HyperNotificationEvent
+## `HyperNotificationEvent`
 
 额外属性 `true` · 条件 无
 
@@ -2826,7 +2826,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.notification.published" \| "hyper.notification.changed"` |  |
 | payload | 是 | [HyperNotificationEventPayload](#hypernotificationeventpayload) |  |
 
-## HyperNotificationEventPayload
+## `HyperNotificationEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -2837,7 +2837,7 @@ reviewed: 2026-12-29
 | notification_id | 是 | `string` | minLength = 1 |
 | semantic_revision | 是 | `integer` | minimum = 1 |
 
-## HyperNotificationMember
+## `HyperNotificationMember`
 
 额外属性 `false` · 条件 无
 
@@ -2847,7 +2847,7 @@ reviewed: 2026-12-29
 | state | 是 | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
 | source | 否 | [HyperNotificationSource](#hypernotificationsource) 或 `null` |  |
 
-## HyperNotificationPage
+## `HyperNotificationPage`
 
 额外属性 `false` · 条件 无
 
@@ -2859,7 +2859,7 @@ reviewed: 2026-12-29
 | reminder_count | 否 | `integer` 或 `null` | 客户端请求按偏好过滤的提醒数时返回。 |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperNotificationPreferences
+## `HyperNotificationPreferences`
 
 额外属性 `false` · 条件 无
 
@@ -2870,7 +2870,7 @@ reviewed: 2026-12-29
 | progress_in_conversation | 否 | `boolean` | default = true |
 | stage_badge | 否 | `boolean` | default = true |
 
-## HyperNotificationPreferencesPatch
+## `HyperNotificationPreferencesPatch`
 
 额外属性 `false` · 条件 无
 
@@ -2880,7 +2880,7 @@ reviewed: 2026-12-29
 | progress_in_conversation | 否 | `boolean` |  |
 | stage_badge | 否 | `boolean` |  |
 
-## HyperNotificationRead
+## `HyperNotificationRead`
 
 额外属性 `false` · 条件 无
 
@@ -2889,7 +2889,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 | semantic_revision | 是 | `integer` | minimum = 1 |
 
-## HyperNotificationReadReceipt
+## `HyperNotificationReadReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -2899,7 +2899,7 @@ reviewed: 2026-12-29
 | objective_id | 是 | `string` |  |
 | read_revision | 是 | `integer` | minimum = 1 |
 
-## HyperNotificationSource
+## `HyperNotificationSource`
 
 额外属性 `false` · 条件 无
 
@@ -2920,7 +2920,7 @@ reviewed: 2026-12-29
 | milestone | 否 | `("checking" \| "rechecking" \| "repairing" \| null)` |  |
 | count | 否 | `integer` 或 `null` |  |
 
-## HyperNotificationSources
+## `HyperNotificationSources`
 
 额外属性 `false` · 条件 无
 
@@ -2929,7 +2929,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperNotificationMember](#hypernotificationmember) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperObjectiveContext
+## `HyperObjectiveContext`
 
 额外属性 `false` · 条件 无
 
@@ -2941,7 +2941,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperContextDecision](#hypercontextdecision) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperObjectiveDetail
+## `HyperObjectiveDetail`
 
 额外属性 `false` · 条件 无
 
@@ -2969,7 +2969,7 @@ reviewed: 2026-12-29
 | work_item_count | 是 | `integer` | minimum = 0 |
 | planning | 否 | [HyperPlanningReceipt](#hyperplanningreceipt) 或 `null` |  |
 
-## HyperObjectiveEvent
+## `HyperObjectiveEvent`
 
 额外属性 `true` · 条件 无
 
@@ -2989,7 +2989,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.objective.changed"` |  |
 | payload | 是 | [HyperObjectiveEventPayload](#hyperobjectiveeventpayload) |  |
 
-## HyperObjectiveEventPayload
+## `HyperObjectiveEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -2999,7 +2999,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | intent | 否 | `"active" \| "paused" \| "stopped"` |  |
 
-## HyperObjectivePage
+## `HyperObjectivePage`
 
 额外属性 `false` · 条件 无
 
@@ -3008,7 +3008,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperObjectiveSummary](#hyperobjectivesummary) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperObjectiveSummary
+## `HyperObjectiveSummary`
 
 额外属性 `false` · 条件 无
 
@@ -3029,7 +3029,7 @@ reviewed: 2026-12-29
 | created_at | 是 | `string` | format = "date-time" |
 | updated_at | 是 | `string` | format = "date-time" |
 
-## HyperPendingSubject
+## `HyperPendingSubject`
 
 额外属性 `false` · 条件 无
 
@@ -3039,7 +3039,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | label | 否 | `(string \| null)` | default = null |
 
-## HyperPlan
+## `HyperPlan`
 
 额外属性 `false` · 条件 无
 
@@ -3050,7 +3050,7 @@ reviewed: 2026-12-29
 | dependencies | 否 | [HyperPlanDependency](#hyperplandependency) 数组 或 `null` |  |
 | source_assignments | 否 | [HyperSourceAssignment](#hypersourceassignment) 数组 或 `null` |  |
 
-## HyperPlanDependency
+## `HyperPlanDependency`
 
 额外属性 `false` · 条件 无
 
@@ -3060,7 +3060,7 @@ reviewed: 2026-12-29
 | downstream_index | 是 | `integer` | minimum = 0 |
 | required_result | 是 | `string` | minLength = 1 |
 
-## HyperPlanningRange
+## `HyperPlanningRange`
 
 获准输入投影内的半开字符区间。
 
@@ -3071,7 +3071,7 @@ reviewed: 2026-12-29
 | start | 是 | `integer` | minimum = 0 |
 | end | 是 | `integer` | minimum = 0 |
 
-## HyperPlanningReceipt
+## `HyperPlanningReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -3088,7 +3088,7 @@ reviewed: 2026-12-29
 | plan | 否 | [HyperPlan](#hyperplan) 或 `null` |  |
 | summary | 否 | `(string \| null)` |  |
 
-## HyperPlanningWindow
+## `HyperPlanningWindow`
 
 额外属性 `false` · 条件 无
 
@@ -3099,7 +3099,7 @@ reviewed: 2026-12-29
 | sources | 是 | [HyperPlanningWindowSource](#hyperplanningwindowsource) 数组 |  |
 | latest_sent_in_full | 否 | `boolean` | default = false |
 
-## HyperPlanningWindowSource
+## `HyperPlanningWindowSource`
 
 额外属性 `false` · 条件 无
 
@@ -3111,7 +3111,7 @@ reviewed: 2026-12-29
 | read_ranges | 否 | [HyperPlanningRange](#hyperplanningrange) 数组 |  |
 | selected_ranges | 否 | [HyperPlanningRange](#hyperplanningrange) 数组 |  |
 
-## HyperPrerequisite
+## `HyperPrerequisite`
 
 额外属性 `false` · 条件 无
 
@@ -3124,7 +3124,7 @@ reviewed: 2026-12-29
 | state | 是 | `"awaiting_workspace" \| "awaiting_delivery" \| "available" \| "read" \| "review_required"` |  |
 | handoff | 否 | [HyperHandoffReference](#hyperhandoffreference) 或 `null` |  |
 
-## HyperPrerequisitePage
+## `HyperPrerequisitePage`
 
 额外属性 `false` · 条件 无
 
@@ -3133,7 +3133,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperPrerequisite](#hyperprerequisite) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperProfileEdit
+## `HyperProfileEdit`
 
 额外属性 `false` · 条件 无
 
@@ -3146,7 +3146,7 @@ reviewed: 2026-12-29
 | alias | 是 | `string` |  |
 | previous_alias | 否 | `(string \| null)` |  |
 
-## HyperProgressHighlight
+## `HyperProgressHighlight`
 
 额外属性 `false` · 条件 无
 
@@ -3157,7 +3157,7 @@ reviewed: 2026-12-29
 | outcome | 是 | `string` |  |
 | activity | 是 | `string` |  |
 
-## HyperProgressReportPreview
+## `HyperProgressReportPreview`
 
 额外属性 `false` · 条件 无
 
@@ -3176,7 +3176,7 @@ reviewed: 2026-12-29
 | excerpt | 是 | `string` | maxLength = 180 |
 | created_at | 是 | `string` | format = "date-time" |
 
-## HyperProgressSnapshot
+## `HyperProgressSnapshot`
 
 额外属性 `false` · 条件 无
 
@@ -3194,7 +3194,7 @@ reviewed: 2026-12-29
 | delivery_revision | 否 | `integer` 或 `null` |  |
 | verified_count | 否 | `integer` 或 `null` |  |
 
-## HyperProposal
+## `HyperProposal`
 
 额外属性 `false` · 条件 无
 
@@ -3203,7 +3203,7 @@ reviewed: 2026-12-29
 | outcome | 是 | `string` | minLength = 1 |
 | workspace_reference | 是 | `(string \| null)` |  |
 
-## HyperPurposeDecision
+## `HyperPurposeDecision`
 
 额外属性 `false` · 条件 无
 
@@ -3215,7 +3215,7 @@ reviewed: 2026-12-29
 | source_version | 是 | `integer` | minimum = 1 |
 | source_digest | 是 | `string` | minLength = 1 |
 
-## HyperPurposeDecisionReceipt
+## `HyperPurposeDecisionReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -3228,7 +3228,7 @@ reviewed: 2026-12-29
 | source_id | 是 | `string` |  |
 | decided_at | 是 | `string` | format = "date-time" |
 
-## HyperPurposeEvidence
+## `HyperPurposeEvidence`
 
 额外属性 `false` · 条件 无
 
@@ -3248,7 +3248,7 @@ reviewed: 2026-12-29
 | reported_at | 是 | `string` | format = "date-time" |
 | summary | 是 | `string` |  |
 
-## HyperPurposeSuggestion
+## `HyperPurposeSuggestion`
 
 额外属性 `false` · 条件 无
 
@@ -3258,7 +3258,7 @@ reviewed: 2026-12-29
 | description | 是 | `string` |  |
 | source | 是 | [HyperPurposeEvidence](#hyperpurposeevidence) |  |
 
-## HyperReportReference
+## `HyperReportReference`
 
 额外属性 `false` · 条件 无
 
@@ -3275,7 +3275,7 @@ reviewed: 2026-12-29
 | run_id | 是 | `string` |  |
 | generation | 是 | `integer` | minimum = 1 |
 
-## HyperRequirement
+## `HyperRequirement`
 
 额外属性 `false` · 条件 无
 
@@ -3298,7 +3298,7 @@ reviewed: 2026-12-29
 | replacement_input_revision | 否 | `integer` 或 `null` |  |
 | evidence | 否 | [HyperRequirementEvidence](#hyperrequirementevidence) 或 `null` |  |
 
-## HyperRequirementEvidence
+## `HyperRequirementEvidence`
 
 额外属性 `false` · 条件 无
 
@@ -3318,7 +3318,7 @@ reviewed: 2026-12-29
 | check | 是 | `string` |  |
 | process_ids | 是 | `Array<string>` |  |
 
-## HyperRequirementPage
+## `HyperRequirementPage`
 
 额外属性 `false` · 条件 无
 
@@ -3327,7 +3327,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperRequirement](#hyperrequirement) 数组 |  |
 | next_cursor | 是 | `(string \| null)` |  |
 
-## HyperRequirementParticipant
+## `HyperRequirementParticipant`
 
 额外属性 `false` · 条件 无
 
@@ -3338,7 +3338,7 @@ reviewed: 2026-12-29
 | workspace_id | 是 | `(string \| null)` |  |
 | workspace_name | 是 | `(string \| null)` |  |
 
-## HyperRestoreDecision
+## `HyperRestoreDecision`
 
 额外属性 `false` · 条件 无
 
@@ -3350,7 +3350,7 @@ reviewed: 2026-12-29
 | task_id | 否 | `(string \| null)` | default = null |
 | permission_level | 否 | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default = null |
 
-## HyperRestoreFile
+## `HyperRestoreFile`
 
 额外属性 `false` · 条件 无
 
@@ -3362,7 +3362,7 @@ reviewed: 2026-12-29
 | last_known | 是 | [HyperRestoreFileVersion](#hyperrestorefileversion) 或 `null` |  |
 | current_state | 否 | `("matches" \| "changed" \| "missing" \| "unavailable" \| null)` | default = null |
 
-## HyperRestoreFilePage
+## `HyperRestoreFilePage`
 
 额外属性 `false` · 条件 无
 
@@ -3371,7 +3371,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperRestoreFile](#hyperrestorefile) 数组 |  |
 | next_cursor | 否 | `(string \| null)` | default = null |
 
-## HyperRestoreFileVersion
+## `HyperRestoreFileVersion`
 
 额外属性 `false` · 条件 无
 
@@ -3382,7 +3382,7 @@ reviewed: 2026-12-29
 | generation | 是 | `integer` | minimum = 1 |
 | digest | 是 | `(string \| null)` |  |
 
-## HyperRestoreReview
+## `HyperRestoreReview`
 
 额外属性 `false` · 条件 无
 
@@ -3403,7 +3403,7 @@ reviewed: 2026-12-29
 | items | 否 | [HyperRestoreTaskReview](#hyperrestoretaskreview) 数组 |  |
 | next_cursor | 否 | `(string \| null)` | default = null |
 
-## HyperRestoreTaskFacts
+## `HyperRestoreTaskFacts`
 
 额外属性 `false` · 条件 无
 
@@ -3432,7 +3432,7 @@ reviewed: 2026-12-29
 | published_files | 是 | `integer` | minimum = 0 |
 | execution_recorded | 是 | `boolean` |  |
 
-## HyperRestoreTaskReview
+## `HyperRestoreTaskReview`
 
 额外属性 `false` · 条件 无
 
@@ -3446,7 +3446,7 @@ reviewed: 2026-12-29
 | permission_ceiling | 否 | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default = null |
 | continued_input_id | 否 | `(string \| null)` | default = null |
 
-## HyperResumeRequest
+## `HyperResumeRequest`
 
 额外属性 `false` · 条件 无
 
@@ -3455,7 +3455,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 | restore_review | 否 | [HyperRestoreDecision](#hyperrestoredecision) 或 `null` | default = null |
 
-## HyperReviewAdvice
+## `HyperReviewAdvice`
 
 额外属性 `false` · 条件 无
 
@@ -3465,7 +3465,7 @@ reviewed: 2026-12-29
 | next_steps | 是 | `Array<string>` |  |
 | source_numbers | 是 | `Array<number>` | minItems = 1 |
 
-## HyperReviewJobResult
+## `HyperReviewJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -3480,7 +3480,7 @@ reviewed: 2026-12-29
 | reason | 否 | `(string \| null)` |  |
 | usage | 否 | [Usage](#usage) |  |
 
-## HyperServiceExchange
+## `HyperServiceExchange`
 
 额外属性 `false` · 条件 无
 
@@ -3495,7 +3495,7 @@ reviewed: 2026-12-29
 | started_step | 是 | `integer` | minimum = 0 |
 | settled_step | 是 | `integer` | minimum = 0 |
 
-## HyperServiceVersion
+## `HyperServiceVersion`
 
 额外属性 `false` · 条件 无
 
@@ -3510,7 +3510,7 @@ reviewed: 2026-12-29
 | receipt_id | 是 | `string` |  |
 | upstream | 否 | [HyperSourceVersion](#hypersourceversion) 数组 |  |
 
-## HyperSettledWorkspace
+## `HyperSettledWorkspace`
 
 额外属性 `false` · 条件 无
 
@@ -3522,7 +3522,7 @@ reviewed: 2026-12-29
 | blocker | 否 | `(string \| null)` | default = null |
 | result | 否 | [HyperProgressReportPreview](#hyperprogressreportpreview) 或 `null` | default = null |
 
-## HyperSourceAssignment
+## `HyperSourceAssignment`
 
 将用户输入的精确原文与本计划的责任归属绑定。
 
@@ -3536,7 +3536,7 @@ reviewed: 2026-12-29
 | owner_index | 是 | `integer` 或 `null` |  |
 | participant_indices | 是 | `Array<number>` |  |
 
-## HyperSourceVersion
+## `HyperSourceVersion`
 
 额外属性 `false` · 条件 无
 
@@ -3549,7 +3549,7 @@ reviewed: 2026-12-29
 | digest | 是 | `string` | pattern = "^sha256:[a-f0-9]{64}$" |
 | path | 是 | `string` |  |
 
-## HyperState
+## `HyperState`
 
 额外属性 `false` · 条件 无
 
@@ -3570,7 +3570,7 @@ reviewed: 2026-12-29
 | startup_recovery | 否 | [StartupRecoveryProgress](#startuprecoveryprogress) 或 `null` | default = null |
 | capacity | 否 | [HyperExecutionCapacity](#hyperexecutioncapacity) 或 `null` | GET 返回实时值，写操作重放可能返回历史快照。 |
 
-## HyperSynthesis
+## `HyperSynthesis`
 
 额外属性 `false` · 条件 无
 
@@ -3585,7 +3585,7 @@ reviewed: 2026-12-29
 | citations | 否 | [SynthesisCitation](#synthesiscitation) 数组 |  |
 | workspace_assessments | 否 | [HyperSettledWorkspace](#hypersettledworkspace) 数组 |  |
 
-## HyperTargetAnswer
+## `HyperTargetAnswer`
 
 额外属性 `false` · 条件 无
 
@@ -3594,7 +3594,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 | text | 是 | `string` | minLength = 1 |
 
-## HyperTargetLookup
+## `HyperTargetLookup`
 
 额外属性 `false` · 条件 无
 
@@ -3604,7 +3604,7 @@ reviewed: 2026-12-29
 | resolution_id | 是 | `string` | minLength = 1 |
 | reference | 是 | `string` | minLength = 1 |
 
-## HyperTargetPage
+## `HyperTargetPage`
 
 额外属性 `false` · 条件 无
 
@@ -3613,7 +3613,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperTargetResolution](#hypertargetresolution) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperTargetResolution
+## `HyperTargetResolution`
 
 额外属性 `false` · 条件 无
 
@@ -3639,7 +3639,7 @@ reviewed: 2026-12-29
 | instruction_received | 否 | `boolean` | default = false |
 | adoption_run_id | 否 | `(string \| null)` |  |
 
-## HyperTaskAdoption
+## `HyperTaskAdoption`
 
 额外属性 `false` · 条件 无
 
@@ -3650,7 +3650,7 @@ reviewed: 2026-12-29
 | run_id | 是 | `string` | minLength = 1 |
 | source_version | 是 | `string` | minLength = 1 |
 
-## HyperTaskControlReceipt
+## `HyperTaskControlReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -3663,7 +3663,7 @@ reviewed: 2026-12-29
 | control_epoch | 是 | `integer` | minimum = 1 |
 | version | 是 | `integer` | minimum = 1 |
 
-## HyperTaskControlRequest
+## `HyperTaskControlRequest`
 
 额外属性 `false` · 条件 无
 
@@ -3674,7 +3674,7 @@ reviewed: 2026-12-29
 | session_id | 否 | `(string \| null)` |  |
 | run_id | 否 | `(string \| null)` |  |
 
-## HyperTaskDetail
+## `HyperTaskDetail`
 
 额外属性 `false` · 条件 无
 
@@ -3717,7 +3717,7 @@ reviewed: 2026-12-29
 | model_change_status | 否 | `("pending" \| "held" \| null)` |  |
 | permission_ceiling | 否 | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 
-## HyperTaskEvent
+## `HyperTaskEvent`
 
 额外属性 `true` · 条件 无
 
@@ -3737,7 +3737,7 @@ reviewed: 2026-12-29
 | type | 是 | `"hyper.task.changed"` |  |
 | payload | 是 | [HyperTaskEventPayload](#hypertaskeventpayload) |  |
 
-## HyperTaskEventPayload
+## `HyperTaskEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -3750,7 +3750,7 @@ reviewed: 2026-12-29
 | generation | 是 | `integer` | minimum = 1 |
 | run_status | 是 | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
 
-## HyperTaskExecution
+## `HyperTaskExecution`
 
 额外属性 `false` · 条件 无
 
@@ -3771,7 +3771,7 @@ reviewed: 2026-12-29
 | questions | 否 | [HyperPendingSubject](#hyperpendingsubject) 数组 |  |
 | approvals | 否 | [HyperPendingSubject](#hyperpendingsubject) 数组 |  |
 
-## HyperTaskPage
+## `HyperTaskPage`
 
 额外属性 `false` · 条件 无
 
@@ -3780,7 +3780,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperTaskSummary](#hypertasksummary) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperTaskPriorityPatch
+## `HyperTaskPriorityPatch`
 
 额外属性 `false` · 条件 无
 
@@ -3790,7 +3790,7 @@ reviewed: 2026-12-29
 | objective_id | 是 | `string` | minLength = 1 |
 | priority | 是 | `"normal" \| "urgent"` |  |
 
-## HyperTaskPriorityReceipt
+## `HyperTaskPriorityReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -3801,7 +3801,7 @@ reviewed: 2026-12-29
 | priority | 是 | `"normal" \| "urgent"` |  |
 | version | 是 | `integer` | minimum = 1 |
 
-## HyperTaskSettingsPatch
+## `HyperTaskSettingsPatch`
 
 额外属性 `false` · 条件 allOf, anyOf
 
@@ -3816,7 +3816,7 @@ reviewed: 2026-12-29
 | permission_level | 否 | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
 | apply_mode | 否 | `"next_turn" \| "stop_then_restart"` | default = "next_turn" |
 
-## HyperTaskSettingsReceipt
+## `HyperTaskSettingsReceipt`
 
 额外属性 `false` · 条件 无
 
@@ -3831,7 +3831,7 @@ reviewed: 2026-12-29
 | permission_effect | 是 | `"next_tool" \| "next_run" \| "unchanged"` |  |
 | run_id | 否 | `(string \| null)` |  |
 
-## HyperTaskSummary
+## `HyperTaskSummary`
 
 额外属性 `false` · 条件 无
 
@@ -3851,7 +3851,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | activity | 是 | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "optional_deferred" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
-## HyperUnreadMessages
+## `HyperUnreadMessages`
 
 额外属性 `false` · 条件 无
 
@@ -3863,7 +3863,7 @@ reviewed: 2026-12-29
 | changed_at | 是 | `string` | format = "date-time" |
 | token | 是 | `string` |  |
 
-## HyperWorkspaceActivity
+## `HyperWorkspaceActivity`
 
 额外属性 `false` · 条件 无
 
@@ -3882,7 +3882,7 @@ reviewed: 2026-12-29
 | occurred_at | 是 | `string` | format = "date-time" |
 | summary | 是 | `string` |  |
 
-## HyperWorkspaceActivityPage
+## `HyperWorkspaceActivityPage`
 
 额外属性 `false` · 条件 无
 
@@ -3891,7 +3891,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperWorkspaceActivity](#hyperworkspaceactivity) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperWorkspaceActivityRef
+## `HyperWorkspaceActivityRef`
 
 额外属性 `false` · 条件 无
 
@@ -3903,7 +3903,7 @@ reviewed: 2026-12-29
 | digest | 是 | `string` |  |
 | task_id | 是 | `string` |  |
 
-## HyperWorkspaceEvidence
+## `HyperWorkspaceEvidence`
 
 额外属性 `false` · 条件 无
 
@@ -3925,7 +3925,7 @@ reviewed: 2026-12-29
 | workspace_id | 是 | `string` |  |
 | workspace_name | 是 | `string` |  |
 
-## HyperWorkspacePage
+## `HyperWorkspacePage`
 
 额外属性 `false` · 条件 无
 
@@ -3934,7 +3934,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperWorkspaceSummary](#hyperworkspacesummary) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperWorkspacePolicy
+## `HyperWorkspacePolicy`
 
 额外属性 `false` · 条件 无
 
@@ -3945,7 +3945,7 @@ reviewed: 2026-12-29
 | workspace_id | 是 | `string` |  |
 | version | 是 | `integer` | minimum = 1 |
 
-## HyperWorkspacePolicyPatch
+## `HyperWorkspacePolicyPatch`
 
 额外属性 `false` · 条件 无
 
@@ -3954,7 +3954,7 @@ reviewed: 2026-12-29
 | database_epoch | 是 | `string` | minLength = 1 · maxLength = 256 |
 | intake | 是 | `"inherit" \| "paused"` |  |
 
-## HyperWorkspaceProfileReview
+## `HyperWorkspaceProfileReview`
 
 额外属性 `false` · 条件 无
 
@@ -3971,7 +3971,7 @@ reviewed: 2026-12-29
 | suggestions | 是 | [HyperPurposeSuggestion](#hyperpurposesuggestion) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperWorkspaceRegistration
+## `HyperWorkspaceRegistration`
 
 额外属性 `false` · 条件 无
 
@@ -3983,7 +3983,7 @@ reviewed: 2026-12-29
 | base_path | 否 | `(string \| null)` |  |
 | create_directory | 否 | `boolean` | default = false |
 
-## HyperWorkspaceRegistrationState
+## `HyperWorkspaceRegistrationState`
 
 额外属性 `false` · 条件 无
 
@@ -3997,7 +3997,7 @@ reviewed: 2026-12-29
 | reason | 否 | `(string \| null)` |  |
 | message | 否 | `(string \| null)` |  |
 
-## HyperWorkspaceReport
+## `HyperWorkspaceReport`
 
 额外属性 `false` · 条件 无
 
@@ -4018,7 +4018,7 @@ reviewed: 2026-12-29
 | created_at | 是 | `string` | format = "date-time" |
 | review_id | 否 | `(string \| null)` |  |
 
-## HyperWorkspaceReportPage
+## `HyperWorkspaceReportPage`
 
 额外属性 `false` · 条件 无
 
@@ -4027,7 +4027,7 @@ reviewed: 2026-12-29
 | items | 是 | [HyperWorkspaceReport](#hyperworkspacereport) 数组 |  |
 | next_cursor | 否 | `(string \| null)` |  |
 
-## HyperWorkspaceSummary
+## `HyperWorkspaceSummary`
 
 额外属性 `false` · 条件 无
 
@@ -4050,13 +4050,13 @@ reviewed: 2026-12-29
 <details>
 <summary>I · 19</summary>
 
-## Id
+## `Id`
 
 不透明标识，客户端不能据此推导文件路径。
 
 类型 `string`
 
-## ImportPlanCreate
+## `ImportPlanCreate`
 
 额外属性 `false` · 条件 无
 
@@ -4066,7 +4066,7 @@ reviewed: 2026-12-29
 | write_scope | 是 | [WriteScope](#writescope) |  |
 | conflict_policy | 否 | `"reject" \| "rename"` | default = "reject" |
 
-## IndexRebuild
+## `IndexRebuild`
 
 额外属性 `false` · 条件 allOf
 
@@ -4076,7 +4076,7 @@ reviewed: 2026-12-29
 | scope | 否 | `"user" \| "workspace"` | default = "user" |
 | workspace_id | 否 | `(string \| null)` | default = null |
 
-## IndexRebuildCancel
+## `IndexRebuildCancel`
 
 额外属性 `false` · 条件 无
 
@@ -4084,7 +4084,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | expected_version | 是 | `integer` | minimum = 1 |
 
-## IndexRebuildJobResult
+## `IndexRebuildJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -4099,11 +4099,11 @@ reviewed: 2026-12-29
 | usage | 否 | [Usage](#usage) |  |
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 |  |
 
-## InputBlock
+## `InputBlock`
 
 类型 [InputTextBlock](#inputtextblock) 或 [InputImageBlock](#inputimageblock)
 
-## InputImageBlock
+## `InputImageBlock`
 
 额外属性 `false` · 条件 无
 
@@ -4113,7 +4113,7 @@ reviewed: 2026-12-29
 | artifact_id | 是 | [Id](#id) |  |
 | detail | 否 | `"auto" \| "low" \| "high"` | default = "auto" |
 
-## InputProgressEvent
+## `InputProgressEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4133,7 +4133,7 @@ reviewed: 2026-12-29
 | type | 是 | `"input.accepted" \| "input.applied"` |  |
 | payload | 是 | [InputProgressEventPayload](#inputprogresseventpayload) |  |
 
-## InputProgressEventPayload
+## `InputProgressEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4143,7 +4143,7 @@ reviewed: 2026-12-29
 | status | 是 | `"pending" \| "applied" \| "rejected" \| "superseded"` |  |
 | applied_generation | 是 | `integer` 或 `null` |  |
 
-## InputRequestEvent
+## `InputRequestEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4163,7 +4163,7 @@ reviewed: 2026-12-29
 | type | 是 | `"input.request"` |  |
 | payload | 是 | [InputRequestEventPayload](#inputrequesteventpayload) |  |
 
-## InputRequestEventPayload
+## `InputRequestEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4174,7 +4174,7 @@ reviewed: 2026-12-29
 | input_schema | 是 | [JsonSchemaDocument](#jsonschemadocument) |  |
 | reason | 是 | `string` |  |
 
-## InputTextBlock
+## `InputTextBlock`
 
 额外属性 `false` · 条件 无
 
@@ -4183,7 +4183,7 @@ reviewed: 2026-12-29
 | type | 是 | `"text"` |  |
 | text | 是 | `string` | minLength = 1 |
 
-## InstallationExecute
+## `InstallationExecute`
 
 额外属性 `false` · 条件 无
 
@@ -4192,7 +4192,7 @@ reviewed: 2026-12-29
 | plan_digest | 是 | [Digest](#digest) |  |
 | expected_version | 是 | `integer` | minimum = 1 |
 
-## InstallationJobResult
+## `InstallationJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -4203,7 +4203,7 @@ reviewed: 2026-12-29
 | installed_resource_id | 是 | [Id](#id) |  |
 | environment_id | 是 | [Id](#id) 或 `null` |  |
 
-## InstallationPlan
+## `InstallationPlan`
 
 额外属性 `true` · 条件 无
 
@@ -4227,7 +4227,7 @@ reviewed: 2026-12-29
 | job_id | 否 | [Id](#id) 或 `null` |  |
 | archive_artifact_id | 否 | [Id](#id) 或 `null` |  |
 
-## InstallationSettings
+## `InstallationSettings`
 
 额外属性 `false` · 条件 无
 
@@ -4241,7 +4241,7 @@ reviewed: 2026-12-29
 | install_timeout_seconds | 否 | `integer` | default = 600 · minimum = 1 |
 | plan_ttl_seconds | 否 | `integer` | default = 1800 · minimum = 1 |
 
-## IntentDecision
+## `IntentDecision`
 
 额外属性 `false` · 条件 无
 
@@ -4256,7 +4256,7 @@ reviewed: 2026-12-29
 | verification_risks | 否 | `Array<"permissions" \| "credentials" \| "isolation" \| "data_integrity" \| "recovery" \| "destructive_effects">` | 需要加强核验的敏感行为变更。<br>default = [] |
 | reason | 是 | `string` | minLength = 1 · maxLength = 2048 |
 
-## Invocation
+## `Invocation`
 
 额外属性 `false` · 条件 无
 
@@ -4286,7 +4286,7 @@ reviewed: 2026-12-29
 | output_integrated | 否 | `boolean` | default = false |
 | phases | 否 | [PhaseSummary](#phasesummary) 数组 |  |
 
-## InvocationPage
+## `InvocationPage`
 
 额外属性 `true` · 条件 无
 
@@ -4303,7 +4303,7 @@ reviewed: 2026-12-29
 <details>
 <summary>J · 11</summary>
 
-## Job
+## `Job`
 
 额外属性 `true` · 条件 allOf
 
@@ -4322,7 +4322,7 @@ reviewed: 2026-12-29
 | approval_ids | 是 | [Id](#id) 数组 |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## JobAccepted
+## `JobAccepted`
 
 额外属性 `true` · 条件 无
 
@@ -4333,7 +4333,7 @@ reviewed: 2026-12-29
 | operation_id | 否 | [Id](#id) 或 `null` |  |
 | links | 是 | `{ [key: string]: string }` |  |
 
-## JobEvent
+## `JobEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4353,7 +4353,7 @@ reviewed: 2026-12-29
 | type | 是 | `"job.status"` |  |
 | payload | 是 | [JobEventPayload](#jobeventpayload) |  |
 
-## JobEventPayload
+## `JobEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4368,7 +4368,7 @@ reviewed: 2026-12-29
 | status | 是 | [JobStatus](#jobstatus) |  |
 | result_url | 否 | `(string \| null)` |  |
 
-## JobPage
+## `JobPage`
 
 额外属性 `true` · 条件 无
 
@@ -4378,11 +4378,11 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## JobResult
+## `JobResult`
 
 类型 [ApprovalContinuationJobResult](#approvalcontinuationjobresult) 或 [HyperCoordinationJobResult](#hypercoordinationjobresult) 或 [HyperConversationJobResult](#hyperconversationjobresult) 或 [HyperReviewJobResult](#hyperreviewjobresult) 或 [HyperExperienceJobResult](#hyperexperiencejobresult) 或 [SessionTitleJobResult](#sessiontitlejobresult) 或 [McpConnectionJobResult](#mcpconnectionjobresult) 或 [WorkspaceImportJobResult](#workspaceimportjobresult) 或 [WorkspaceRegistrationJobResult](#workspaceregistrationjobresult) 或 [WorkspaceExportJobResult](#workspaceexportjobresult) 或 [ForkJobResult](#forkjobresult) 或 [ExportJobResult](#exportjobresult) 或 [ShareJobResult](#sharejobresult) 或 [InstallationJobResult](#installationjobresult) 或 [GitJobResult](#gitjobresult) 或 [MemoryExtractionJobResult](#memoryextractionjobresult) 或 [IndexRebuildJobResult](#indexrebuildjobresult) 或 [ProviderTestJobResult](#providertestjobresult) 或 [ModelDiscoveryJobResult](#modeldiscoveryjobresult) 或 [WorkflowConversionJobResult](#workflowconversionjobresult) 或 [WorkingCopyJobResult](#workingcopyjobresult) 或 [ChangeSetJobResult](#changesetjobresult) 或 [SessionDeleteJobResult](#sessiondeletejobresult)
 
-## JobResume
+## `JobResume`
 
 额外属性 `false` · 条件 无
 
@@ -4390,23 +4390,23 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | expected_version | 是 | `integer` | minimum = 1 |
 
-## JobStatus
+## `JobStatus`
 
 类型 `"queued" \| "running" \| "cancelling" \| "waiting_approval" \| "succeeded" \| "failed" \| "cancelled" \| "recovery_required"`
 
-## JsonObject
+## `JsonObject`
 
 应用定义的 JSON 对象，仍受外层请求结构约束。
 
 类型 映射值 [JsonValue](#jsonvalue)
 
-## JsonSchemaDocument
+## `JsonSchemaDocument`
 
 受限的 JSON Schema 2020-12，仅允许本地 $ref。服务校验可用词汇。
 
 类型 映射值 [JsonValue](#jsonvalue)
 
-## JsonValue
+## `JsonValue`
 
 应用定义的有限 JSON 值。未知工具字段只允许出现在显式动态值中。
 
@@ -4419,7 +4419,7 @@ reviewed: 2026-12-29
 <details>
 <summary>K · 2</summary>
 
-## KalibrOptions
+## `KalibrOptions`
 
 额外属性 `false` · 条件 无
 
@@ -4429,7 +4429,7 @@ reviewed: 2026-12-29
 | tenant_id | 是 | `string` | minLength = 1 |
 | paths | 是 | `{ [key: string]: string }` |  |
 
-## KeyringCredentialCreate
+## `KeyringCredentialCreate`
 
 额外属性 `false` · 条件 无
 
@@ -4448,7 +4448,7 @@ reviewed: 2026-12-29
 <details>
 <summary>L · 2</summary>
 
-## Limits
+## `Limits`
 
 额外属性 `false` · 条件 无
 
@@ -4462,7 +4462,7 @@ reviewed: 2026-12-29
 | checkpoints_per_thread | 否 | `integer` | default = 100 · minimum = 1 |
 | database_backups | 否 | `integer` | default = 5 · minimum = 1 |
 
-## Loop
+## `Loop`
 
 额外属性 `false` · 条件 无
 
@@ -4483,11 +4483,11 @@ reviewed: 2026-12-29
 <details>
 <summary>M · 51</summary>
 
-## McpAuthConfig
+## `McpAuthConfig`
 
 类型 `({ "type": "none" } \| { "type": "bearer"; "credential_ref": Schemas["Id"] } \| { "type": "oauth2"; "credential_ref"?: (Schemas["Id"] \| null); "scopes"?: Array<string>; "client_id"?: string; "authorization_url"?: string; "token_url"?: string; "pkce"?: true })`
 
-## McpConnection
+## `McpConnection`
 
 额外属性 `true` · 条件 无
 
@@ -4505,11 +4505,11 @@ reviewed: 2026-12-29
 | job_id | 否 | [Id](#id) 或 `null` | 持久启动作业，包含连接审批和结果核对。 |
 | last_error | 否 | [Diagnostic](#diagnostic) 或 `null` |  |
 
-## McpConnectionConfig
+## `McpConnectionConfig`
 
 类型 [StdioConnectionConfig](#stdioconnectionconfig) 或 [HttpConnectionConfig](#httpconnectionconfig)
 
-## McpConnectionCreate
+## `McpConnectionCreate`
 
 额外属性 `false` · 条件 无
 
@@ -4518,7 +4518,7 @@ reviewed: 2026-12-29
 | session_id | 是 | [Id](#id) |  |
 | execution_context | 是 | [ExecutionContext](#executioncontext) |  |
 
-## McpConnectionJobResult
+## `McpConnectionJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -4528,7 +4528,7 @@ reviewed: 2026-12-29
 | connection_id | 是 | [Id](#id) |  |
 | status | 是 | `"ready" \| "disconnected"` | 已核对的历史启动可在断开状态结束，无需重复启动。 |
 
-## McpConnectionPage
+## `McpConnectionPage`
 
 额外属性 `true` · 条件 无
 
@@ -4538,7 +4538,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## McpServer
+## `McpServer`
 
 额外属性 `true` · 条件 无
 
@@ -4556,7 +4556,7 @@ reviewed: 2026-12-29
 | authorization_status | 是 | `"not_required" \| "required" \| "pending" \| "authorized" \| "failed"` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## McpServerCreate
+## `McpServerCreate`
 
 额外属性 `false` · 条件 无
 
@@ -4568,7 +4568,7 @@ reviewed: 2026-12-29
 | write_scope | 是 | [WriteScope](#writescope) |  |
 | enabled | 否 | `boolean` | default = false |
 
-## McpServerPage
+## `McpServerPage`
 
 额外属性 `true` · 条件 无
 
@@ -4578,7 +4578,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## McpServerPatch
+## `McpServerPatch`
 
 额外属性 `false` · 条件 无
 
@@ -4589,7 +4589,7 @@ reviewed: 2026-12-29
 | connection | 否 | [McpConnectionConfig](#mcpconnectionconfig) |  |
 | enabled | 否 | `boolean` |  |
 
-## McpStatusEvent
+## `McpStatusEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4609,7 +4609,7 @@ reviewed: 2026-12-29
 | type | 是 | `"mcp.status"` |  |
 | payload | 是 | [McpStatusEventPayload](#mcpstatuseventpayload) |  |
 
-## McpStatusEventPayload
+## `McpStatusEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4623,7 +4623,7 @@ reviewed: 2026-12-29
 | status | 是 | `string` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## McpTool
+## `McpTool`
 
 额外属性 `true` · 条件 无
 
@@ -4644,7 +4644,7 @@ reviewed: 2026-12-29
 | catalog_approved | 是 | `boolean` |  |
 | annotations | 否 | [JsonObject](#jsonobject) |  |
 
-## McpToolNode
+## `McpToolNode`
 
 额外属性 `false` · 条件 无
 
@@ -4662,7 +4662,7 @@ reviewed: 2026-12-29
 | tool_name | 是 | `string` | minLength = 1 |
 | join | 否 | `"all" \| "any"` | 存在多个前向前驱时必填。声明的循环回边单独处理。 |
 
-## McpToolPage
+## `McpToolPage`
 
 额外属性 `true` · 条件 无
 
@@ -4672,7 +4672,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## McpToolPatch
+## `McpToolPatch`
 
 额外属性 `false` · 条件 无
 
@@ -4681,7 +4681,7 @@ reviewed: 2026-12-29
 | enabled | 是 | `boolean` |  |
 | catalog_digest | 是 | [Digest](#digest) |  |
 
-## Memory
+## `Memory`
 
 额外属性 `true` · 条件 无
 
@@ -4702,7 +4702,7 @@ reviewed: 2026-12-29
 | status | 是 | `"active" \| "superseded" \| "expired"` |  |
 | supersedes | 否 | [Id](#id) 或 `null` |  |
 
-## MemoryCreate
+## `MemoryCreate`
 
 额外属性 `false` · 条件 allOf
 
@@ -4715,7 +4715,7 @@ reviewed: 2026-12-29
 | category | 是 | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
 | never_forget | 否 | `boolean` | default = false |
 
-## MemoryEvent
+## `MemoryEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4735,7 +4735,7 @@ reviewed: 2026-12-29
 | type | 是 | `"memory.changed"` |  |
 | payload | 是 | [MemoryEventPayload](#memoryeventpayload) |  |
 
-## MemoryEventPayload
+## `MemoryEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4746,7 +4746,7 @@ reviewed: 2026-12-29
 | action | 是 | `"created" \| "updated" \| "deleted"` |  |
 | namespace | 否 | `"coordination"` |  |
 
-## MemoryExtractionJobResult
+## `MemoryExtractionJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -4758,7 +4758,7 @@ reviewed: 2026-12-29
 | usage | 否 | [Usage](#usage) |  |
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 |  |
 
-## MemoryPage
+## `MemoryPage`
 
 额外属性 `true` · 条件 无
 
@@ -4768,7 +4768,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## MemoryPatch
+## `MemoryPatch`
 
 额外属性 `false` · 条件 无
 
@@ -4779,7 +4779,7 @@ reviewed: 2026-12-29
 | never_forget | 否 | `boolean` |  |
 | status | 否 | `"active" \| "superseded" \| "expired"` |  |
 
-## MemorySearch
+## `MemorySearch`
 
 额外属性 `false` · 条件 allOf
 
@@ -4791,7 +4791,7 @@ reviewed: 2026-12-29
 | mode | 否 | `"auto" \| "keyword" \| "semantic"` | default = "auto" |
 | limit | 否 | `integer` | default = 5 · minimum = 1 · maximum = 100 |
 
-## MemorySearchResult
+## `MemorySearchResult`
 
 额外属性 `true` · 条件 无
 
@@ -4802,7 +4802,7 @@ reviewed: 2026-12-29
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 | usage | 否 | [Usage](#usage) |  |
 
-## MemorySettings
+## `MemorySettings`
 
 额外属性 `false` · 条件 无
 
@@ -4814,7 +4814,7 @@ reviewed: 2026-12-29
 | retrieval_enabled | 否 | `boolean` | default = true |
 | embedding_provider_ref | 否 | `(string \| null)` | 服务级引用，指向启用且声明了嵌入模型的用户级服务商。<br>default = null |
 
-## Message
+## `Message`
 
 额外属性 `true` · 条件 无
 
@@ -4835,7 +4835,7 @@ reviewed: 2026-12-29
 | source_ids | 否 | [Id](#id) 数组 |  |
 | content_digest | 是 | [Digest](#digest) |  |
 
-## MessageCompletedEvent
+## `MessageCompletedEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4855,7 +4855,7 @@ reviewed: 2026-12-29
 | type | 是 | `"message.completed"` |  |
 | payload | 是 | [MessageCompletedEventPayload](#messagecompletedeventpayload) |  |
 
-## MessageCompletedEventPayload
+## `MessageCompletedEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4866,7 +4866,7 @@ reviewed: 2026-12-29
 | content_digest | 是 | [Digest](#digest) |  |
 | message_url | 是 | `string` | format = "uri-reference" |
 
-## MessageDeltaEvent
+## `MessageDeltaEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4886,7 +4886,7 @@ reviewed: 2026-12-29
 | type | 是 | `"message.delta" \| "reasoning.delta"` |  |
 | payload | 是 | [MessageDeltaEventPayload](#messagedeltaeventpayload) |  |
 
-## MessageDeltaEventPayload
+## `MessageDeltaEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4897,7 +4897,7 @@ reviewed: 2026-12-29
 | delta_index | 是 | `integer` | minimum = 0 |
 | text | 是 | `string` |  |
 
-## MessageFailedEvent
+## `MessageFailedEvent`
 
 额外属性 `true` · 条件 无
 
@@ -4917,7 +4917,7 @@ reviewed: 2026-12-29
 | type | 是 | `"message.failed"` |  |
 | payload | 是 | [MessageFailedEventPayload](#messagefailedeventpayload) |  |
 
-## MessageFailedEventPayload
+## `MessageFailedEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -4927,7 +4927,7 @@ reviewed: 2026-12-29
 | error | 是 | [Diagnostic](#diagnostic) |  |
 | effective_attempt_id | 否 | [Id](#id) 或 `null` |  |
 
-## MessageHit
+## `MessageHit`
 
 额外属性 `true` · 条件 无
 
@@ -4937,7 +4937,7 @@ reviewed: 2026-12-29
 | snippet | 是 | `string` |  |
 | score | 否 | `(number \| null)` |  |
 
-## MessageHitPage
+## `MessageHitPage`
 
 额外属性 `true` · 条件 无
 
@@ -4947,7 +4947,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## MessagePage
+## `MessagePage`
 
 额外属性 `true` · 条件 无
 
@@ -4957,7 +4957,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ModelActivity
+## `ModelActivity`
 
 额外属性 `false` · 条件 无
 
@@ -4970,14 +4970,14 @@ reviewed: 2026-12-29
 | max_retries | 否 | `integer` | default = 0 · minimum = 0 |
 | reason | 否 | `("timeout" \| "connection" \| "service_unavailable" \| "rate_limited" \| "transient_error" \| null)` | default = null |
 
-## ModelDiscover
+## `ModelDiscover`
 
 额外属性 `false` · 条件 无
 
 | 字段 | 必填 | 类型 | 说明与约束 |
 |---|---|---|---|
 
-## ModelDiscoveryJobResult
+## `ModelDiscoveryJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -4988,7 +4988,7 @@ reviewed: 2026-12-29
 | models | 是 | [DiscoveredModel](#discoveredmodel) 数组 |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## ModelMetadataSource
+## `ModelMetadataSource`
 
 额外属性 `false` · 条件 无
 
@@ -4999,7 +4999,7 @@ reviewed: 2026-12-29
 | version | 否 | `(string \| null)` | default = null |
 | fields | 是 | `Array<string>` |  |
 
-## ModelOutputPerformance
+## `ModelOutputPerformance`
 
 额外属性 `false` · 条件 无
 
@@ -5012,7 +5012,7 @@ reviewed: 2026-12-29
 | observed_output_tokens | 否 | `integer` | default = 0 · minimum = 0 |
 | source | 是 | `"provider" \| "local_estimate" \| "unavailable"` |  |
 
-## ModelPage
+## `ModelPage`
 
 额外属性 `true` · 条件 无
 
@@ -5022,7 +5022,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ModelProfile
+## `ModelProfile`
 
 额外属性 `false` · 条件 无
 
@@ -5041,7 +5041,7 @@ reviewed: 2026-12-29
 | image_media_types | 否 | `Array<string>` |  |
 | capability_source | 否 | `"declared" \| "discovered" \| "tested"` |  |
 
-## ModuleCheckRecord
+## `ModuleCheckRecord`
 
 额外属性 `false` · 条件 无
 
@@ -5062,7 +5062,7 @@ reviewed: 2026-12-29
 | retained_process_ids | 否 | `Array<string>` | maxItems = 256 |
 | policy_blocked | 否 | `boolean` | default = false |
 
-## ModuleDelivery
+## `ModuleDelivery`
 
 额外属性 `false` · 条件 无
 
@@ -5077,7 +5077,7 @@ reviewed: 2026-12-29
 | publication_key | 是 | `string` | minLength = 1 · maxLength = 512 |
 | owner_epoch | 否 | `integer` 或 `null` |  |
 
-## ModulePipelinePlan
+## `ModulePipelinePlan`
 
 批准计划只确定拟议归属，不能授予文件权限。
 
@@ -5092,7 +5092,7 @@ reviewed: 2026-12-29
 | scopes | 否 | [ModuleVerificationScope](#moduleverificationscope) 数组 | 按实际变更声明检查。允许增量覆盖，缺少模块、要求或关系覆盖会阻止最终验收。一个必需检查可覆盖多个模块。关系检查必须同时包含两个端点。<br>maxItems = 128 |
 | non_goals | 否 | `Array<string>` | maxItems = 64 |
 
-## ModulePipelineState
+## `ModulePipelineState`
 
 额外属性 `false` · 条件 无
 
@@ -5109,7 +5109,7 @@ reviewed: 2026-12-29
 | repair_batches | 否 | [ModuleRepairBatch](#modulerepairbatch) 数组 |  |
 | repair_requests | 否 | `{ [key: string]: string }` |  |
 
-## ModulePlan
+## `ModulePlan`
 
 交付单元。owner_key 单独绑定持久任务。
 
@@ -5127,7 +5127,7 @@ reviewed: 2026-12-29
 | interface_contract | 否 | `string` | 独立开发需要的共享输入、输出和调用或数据约定。<br>default = "" · maxLength = 4096 |
 | parallel_notes | 是 | `string` | 说明哪些工作可以并行、哪些必须等待，避免无依据拆分。<br>minLength = 1 · maxLength = 4096 |
 
-## ModuleRelationship
+## `ModuleRelationship`
 
 运行时交互与开发顺序分开，交互可以成环。
 
@@ -5141,7 +5141,7 @@ reviewed: 2026-12-29
 | kind | 是 | `"call" \| "data" \| "shared_state"` |  |
 | contract | 是 | `string` | minLength = 1 · maxLength = 4096 |
 
-## ModuleRepairBatch
+## `ModuleRepairBatch`
 
 额外属性 `false` · 条件 无
 
@@ -5158,7 +5158,7 @@ reviewed: 2026-12-29
 | remaining_criteria | 否 | `(Array<string> \| null)` | default = null |
 | strategy_adjustment | 否 | `boolean` | default = false |
 
-## ModuleVerificationScope
+## `ModuleVerificationScope`
 
 固定模块组合的一项检查，不能自行证明输入范围完整。
 
@@ -5181,7 +5181,7 @@ reviewed: 2026-12-29
 <details>
 <summary>N · 1</summary>
 
-## NetworkTarget
+## `NetworkTarget`
 
 额外属性 `false` · 条件 无
 
@@ -5198,7 +5198,7 @@ reviewed: 2026-12-29
 <details>
 <summary>O · 8</summary>
 
-## OAuthCallbackResult
+## `OAuthCallbackResult`
 
 额外属性 `true` · 条件 无
 
@@ -5208,7 +5208,7 @@ reviewed: 2026-12-29
 | status | 是 | `"authorized" \| "denied" \| "failed"` |  |
 | message | 是 | `string` |  |
 
-## OAuthTokenValue
+## `OAuthTokenValue`
 
 额外属性 `false` · 条件 无
 
@@ -5219,7 +5219,7 @@ reviewed: 2026-12-29
 | expires_at | 否 | `string` | 必须包含明确时区。未知时省略，不接受 null 或数字时间戳。<br>format = "date-time" |
 | scopes | 否 | `Array<string>` |  |
 
-## OCIOptions
+## `OCIOptions`
 
 额外属性 `false` · 条件 无
 
@@ -5231,7 +5231,7 @@ reviewed: 2026-12-29
 | config_file | 否 | `(string \| null)` | default = null |
 | profile | 否 | `string` | default = "DEFAULT" · minLength = 1 |
 
-## Operation
+## `Operation`
 
 额外属性 `true` · 条件 oneOf
 
@@ -5254,7 +5254,7 @@ reviewed: 2026-12-29
 | edited_from_approval_id | 否 | `string` 或 `null` | 本操作由编辑哪一项已被替换的审批参数产生。 |
 | permission_epoch | 否 | `integer` | default = 0 · minimum = 0 |
 
-## OperationPage
+## `OperationPage`
 
 额外属性 `true` · 条件 无
 
@@ -5264,7 +5264,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## OperationResolution
+## `OperationResolution`
 
 额外属性 `false` · 条件 无
 
@@ -5278,7 +5278,7 @@ reviewed: 2026-12-29
 | result | 否 | [JsonValue](#jsonvalue) | 确认成功需提交匹配冻结目标的回执。Gist 与 Git 作业分别使用 ShareJobResult、GitJobResult，核对可见性或分支及预期提交。MCP 必须引用本次工具的原生 ToolMessage，交互轮还须提供 input_required 和支持的结果产物。变更应用核对 file_id、applied 状态和含值类型的完整 after_state。进程可显式提交 null 表示未知，否则核对进程、退出码、结束原因、输出、所属快照清单与文件内容。工作副本操作核对路径、摘要、前后快照和产物，目录删除还核对原树摘要和删除项数。外部文件核对根目录、预期内容、写入或编辑结果及前后产物。缺失项须按契约明确标为不可用，已提供的引用始终核验。核对不重新执行操作、不补造快照、不接触当前外部文件。上传证据生成带来源的正式产物，返回值可能不同于输入。无效回执返回 422 并保持未知状态。完整分支条件见 OpenAPI 原文。 |
 | note | 是 | `string` | minLength = 1 |
 
-## OutcomeRequirement
+## `OutcomeRequirement`
 
 额外属性 `false` · 条件 无
 
@@ -5290,7 +5290,7 @@ reviewed: 2026-12-29
 | viewport | 否 | `"any" \| "desktop" \| "narrow"` | default = "any" |
 | persistent | 否 | `boolean` | default = false |
 
-## OutputRate
+## `OutputRate`
 
 额外属性 `false` · 条件 无
 
@@ -5317,11 +5317,11 @@ reviewed: 2026-12-29
 <details>
 <summary>P · 28</summary>
 
-## Permission
+## `Permission`
 
 类型 `"workspace_readonly" \| "workspace_full" \| "full"`
 
-## PhaseEvent
+## `PhaseEvent`
 
 额外属性 `true` · 条件 无
 
@@ -5341,7 +5341,7 @@ reviewed: 2026-12-29
 | type | 是 | `"phase.change"` |  |
 | payload | 是 | [PhaseEventPayload](#phaseeventpayload) |  |
 
-## PhaseEventPayload
+## `PhaseEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -5355,7 +5355,7 @@ reviewed: 2026-12-29
 | reason | 否 | `(string \| null)` |  |
 | generation | 否 | `integer` 或 `null` | default = null · minimum = 1 |
 
-## PhaseSummary
+## `PhaseSummary`
 
 额外属性 `true` · 条件 无
 
@@ -5370,7 +5370,7 @@ reviewed: 2026-12-29
 | usage | 是 | [Usage](#usage) |  |
 | generation | 否 | `integer` 或 `null` | default = null · minimum = 1 |
 
-## PipelineSettings
+## `PipelineSettings`
 
 额外属性 `false` · 条件 无
 
@@ -5381,7 +5381,7 @@ reviewed: 2026-12-29
 | intent_model_ref | 否 | `(string \| null)` | default = null |
 | verification | 否 | [VerificationSettings](#verificationsettings) |  |
 
-## Plugin
+## `Plugin`
 
 额外属性 `true` · 条件 无
 
@@ -5401,7 +5401,7 @@ reviewed: 2026-12-29
 | status | 是 | `"installed" \| "disabled" \| "unavailable"` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## PluginPage
+## `PluginPage`
 
 额外属性 `true` · 条件 无
 
@@ -5411,7 +5411,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## PluginPatch
+## `PluginPatch`
 
 额外属性 `false` · 条件 无
 
@@ -5419,7 +5419,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | enabled | 是 | `boolean` |  |
 
-## Process
+## `Process`
 
 额外属性 `true` · 条件 无
 
@@ -5446,7 +5446,7 @@ reviewed: 2026-12-29
 | stderr_artifact_id | 是 | [Id](#id) 或 `null` |  |
 | output_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 
-## ProcessOutputEvent
+## `ProcessOutputEvent`
 
 额外属性 `true` · 条件 无
 
@@ -5466,7 +5466,7 @@ reviewed: 2026-12-29
 | type | 是 | `"process.output"` |  |
 | payload | 是 | [ProcessOutputEventPayload](#processoutputeventpayload) |  |
 
-## ProcessOutputEventPayload
+## `ProcessOutputEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -5478,7 +5478,7 @@ reviewed: 2026-12-29
 | text | 是 | `string` |  |
 | artifact_id | 是 | [Id](#id) |  |
 
-## ProcessPage
+## `ProcessPage`
 
 额外属性 `true` · 条件 无
 
@@ -5488,7 +5488,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ProcessStatusEvent
+## `ProcessStatusEvent`
 
 额外属性 `true` · 条件 无
 
@@ -5508,7 +5508,7 @@ reviewed: 2026-12-29
 | type | 是 | `"process.status"` |  |
 | payload | 是 | [ProcessStatusEventPayload](#processstatuseventpayload) |  |
 
-## ProcessStatusEventPayload
+## `ProcessStatusEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -5520,7 +5520,7 @@ reviewed: 2026-12-29
 | exit_code | 是 | `integer` 或 `null` |  |
 | termination_reason | 否 | `(string \| null)` |  |
 
-## ProcessStop
+## `ProcessStop`
 
 额外属性 `false` · 条件 无
 
@@ -5530,7 +5530,7 @@ reviewed: 2026-12-29
 | expected_generation | 是 | `integer` 或 `null` |  |
 | reason | 否 | `string` |  |
 
-## Provider
+## `Provider`
 
 额外属性 `true` · 条件 无
 
@@ -5545,7 +5545,7 @@ reviewed: 2026-12-29
 | enabled | 是 | `boolean` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## ProviderCreate
+## `ProviderCreate`
 
 额外属性 `false` · 条件 无
 
@@ -5555,7 +5555,7 @@ reviewed: 2026-12-29
 | write_scope | 是 | [WriteScope](#writescope) |  |
 | enabled | 否 | `boolean` | default = false |
 
-## ProviderDefinition
+## `ProviderDefinition`
 
 额外属性 `false` · 条件 allOf
 
@@ -5582,7 +5582,7 @@ reviewed: 2026-12-29
 | embedding_profile | 否 | [EmbeddingProfile](#embeddingprofile) 或 `null` | default = null |
 | fallback_model_refs | 否 | `Array<string>` |  |
 
-## ProviderIntegration
+## `ProviderIntegration`
 
 额外属性 `false` · 条件 无
 
@@ -5601,7 +5601,7 @@ reviewed: 2026-12-29
 | alias_of | 否 | `(string \| null)` | default = null |
 | constraints | 否 | `Array<string>` |  |
 
-## ProviderIntegrationCatalog
+## `ProviderIntegrationCatalog`
 
 内置类型的完整有限清单。无需分页、导入 SDK、发现模型或联网。
 
@@ -5613,7 +5613,7 @@ reviewed: 2026-12-29
 | source_url | 是 | `string` | format = "uri" |
 | items | 是 | [ProviderIntegration](#providerintegration) 数组 |  |
 
-## ProviderPage
+## `ProviderPage`
 
 额外属性 `true` · 条件 无
 
@@ -5623,7 +5623,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## ProviderPatch
+## `ProviderPatch`
 
 额外属性 `false` · 条件 无
 
@@ -5632,7 +5632,7 @@ reviewed: 2026-12-29
 | definition | 否 | [ProviderDefinition](#providerdefinition) |  |
 | enabled | 否 | `boolean` |  |
 
-## ProviderScopeMigration
+## `ProviderScopeMigration`
 
 额外属性 `false` · 条件 无
 
@@ -5642,7 +5642,7 @@ reviewed: 2026-12-29
 | preview_digest | 是 | `string` | minLength = 1 |
 | copy_credentials | 否 | `boolean` | default = false |
 
-## ProviderScopeMigrationResult
+## `ProviderScopeMigrationResult`
 
 额外属性 `false` · 条件 无
 
@@ -5653,7 +5653,7 @@ reviewed: 2026-12-29
 | updated_session_ids | 否 | `Array<string>` |  |
 | copied_credential_ids | 否 | `Array<string>` |  |
 
-## ProviderScopePreview
+## `ProviderScopePreview`
 
 额外属性 `false` · 条件 无
 
@@ -5668,7 +5668,7 @@ reviewed: 2026-12-29
 | configuration_paths | 否 | `Array<string>` |  |
 | blockers | 否 | `Array<string>` |  |
 
-## ProviderScopeTarget
+## `ProviderScopeTarget`
 
 额外属性 `false` · 条件 无
 
@@ -5676,7 +5676,7 @@ reviewed: 2026-12-29
 |---|---|---|---|
 | write_scope | 是 | [WriteScope](#writescope) |  |
 
-## ProviderTest
+## `ProviderTest`
 
 额外属性 `false` · 条件 无
 
@@ -5685,7 +5685,7 @@ reviewed: 2026-12-29
 | model_ref | 否 | `string` |  |
 | test_kind | 否 | `"chat" \| "embedding"` | default = "chat" |
 
-## ProviderTestJobResult
+## `ProviderTestJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -5705,7 +5705,7 @@ reviewed: 2026-12-29
 <details>
 <summary>R · 26</summary>
 
-## RecordedFileChange
+## `RecordedFileChange`
 
 额外属性 `false` · 条件 无
 
@@ -5722,7 +5722,7 @@ reviewed: 2026-12-29
 | deleted_lines | 否 | `integer` 或 `null` |  |
 | line_stats_unavailable | 否 | `(string \| null)` |  |
 
-## RecoveryEvent
+## `RecoveryEvent`
 
 额外属性 `true` · 条件 无
 
@@ -5742,7 +5742,7 @@ reviewed: 2026-12-29
 | type | 是 | `"recovery.required"` |  |
 | payload | 是 | [RecoveryEventPayload](#recoveryeventpayload) |  |
 
-## RecoveryEventPayload
+## `RecoveryEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -5752,7 +5752,7 @@ reviewed: 2026-12-29
 | reason | 是 | `string` |  |
 | available_actions | 是 | `Array<"reconcile" \| "resume" \| "abort">` |  |
 
-## Reducer
+## `Reducer`
 
 额外属性 `false` · 条件 无
 
@@ -5761,7 +5761,7 @@ reviewed: 2026-12-29
 | kind | 是 | `"replace" \| "merge_disjoint" \| "unique_by_id"` |  |
 | id_field | 否 | `string` | default = "id" |
 
-## ResourceSource
+## `ResourceSource`
 
 额外属性 `true` · 条件 无
 
@@ -5774,7 +5774,7 @@ reviewed: 2026-12-29
 | writable | 是 | `boolean` |  |
 | digest | 否 | [Digest](#digest) 或 `null` |  |
 
-## ResumePreview
+## `ResumePreview`
 
 额外属性 `true` · 条件 无
 
@@ -5803,7 +5803,7 @@ reviewed: 2026-12-29
 | prior_operation_ids | 否 | `Array<string>` |  |
 | warnings | 否 | `Array<string>` |  |
 
-## ResumePreviewCreate
+## `ResumePreviewCreate`
 
 额外属性 `false` · 条件 无
 
@@ -5812,7 +5812,7 @@ reviewed: 2026-12-29
 | checkpoint_ref | 是 | [CheckpointRef](#checkpointref) |  |
 | expected_generation | 是 | `integer` | minimum = 1 |
 
-## Run
+## `Run`
 
 额外属性 `true` · 条件 无
 
@@ -5849,7 +5849,7 @@ reviewed: 2026-12-29
 | phases | 是 | [PhaseSummary](#phasesummary) 数组 |  |
 | development_id | 否 | `(string \| null)` | default = null |
 
-## RunAccepted
+## `RunAccepted`
 
 额外属性 `true` · 条件 无
 
@@ -5863,7 +5863,7 @@ reviewed: 2026-12-29
 | version | 是 | `integer` | minimum = 1 |
 | links | 是 | `{ [key: string]: string }` |  |
 
-## RunCancel
+## `RunCancel`
 
 额外属性 `false` · 条件 无
 
@@ -5873,7 +5873,7 @@ reviewed: 2026-12-29
 | expected_generation | 是 | `integer` | minimum = 1 |
 | reason | 否 | `string` |  |
 
-## RunChanges
+## `RunChanges`
 
 额外属性 `false` · 条件 无
 
@@ -5889,7 +5889,7 @@ reviewed: 2026-12-29
 | unknown_operations | 否 | `integer` | default = 0 · minimum = 0 |
 | active_operations | 否 | `integer` | default = 0 · minimum = 0 |
 
-## RunEvent
+## `RunEvent`
 
 额外属性 `true` · 条件 无
 
@@ -5909,7 +5909,7 @@ reviewed: 2026-12-29
 | type | 是 | `"run.created" \| "run.status" \| "run.finished"` |  |
 | payload | 是 | [RunEventPayload](#runeventpayload) |  |
 
-## RunEventPayload
+## `RunEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -5920,7 +5920,7 @@ reviewed: 2026-12-29
 | reason | 否 | `(string \| null)` |  |
 | version | 是 | `integer` | minimum = 1 |
 
-## RunExecutionLimit
+## `RunExecutionLimit`
 
 由宿主签发，与运行及原始授权绑定的权限上限。
 
@@ -5939,7 +5939,7 @@ reviewed: 2026-12-29
 | authorized_permission | 否 | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | permission_epoch | 否 | `integer` | default = 0 · minimum = 0 |
 
-## RunInput
+## `RunInput`
 
 额外属性 `true` · 条件 无
 
@@ -5957,7 +5957,7 @@ reviewed: 2026-12-29
 | input | 是 | [UserInput](#userinput) |  |
 | question_id | 否 | [Id](#id) 或 `null` |  |
 
-## RunInputCreate
+## `RunInputCreate`
 
 额外属性 `false` · 条件 allOf
 
@@ -5968,7 +5968,7 @@ reviewed: 2026-12-29
 | expected_generation | 是 | `integer` | minimum = 1 |
 | question_id | 否 | [Id](#id) |  |
 
-## RunInputPage
+## `RunInputPage`
 
 额外属性 `true` · 条件 无
 
@@ -5978,7 +5978,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## RunMetrics
+## `RunMetrics`
 
 额外属性 `false` · 条件 无
 
@@ -5996,7 +5996,7 @@ reviewed: 2026-12-29
 | latest_input | 是 | `{ [key: string]: (number \| null) }` |  |
 | working_context | 是 | `{ [key: string]: (number \| string) }` |  |
 
-## RunPage
+## `RunPage`
 
 额外属性 `true` · 条件 无
 
@@ -6006,7 +6006,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## RunQuestion
+## `RunQuestion`
 
 额外属性 `true` · 条件 无
 
@@ -6024,7 +6024,7 @@ reviewed: 2026-12-29
 | reason | 是 | `string` |  |
 | input_id | 否 | [Id](#id) 或 `null` |  |
 
-## RunQuestionPage
+## `RunQuestionPage`
 
 额外属性 `true` · 条件 无
 
@@ -6034,7 +6034,7 @@ reviewed: 2026-12-29
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## RunRecoveryChangedEvent
+## `RunRecoveryChangedEvent`
 
 额外属性 `true` · 条件 无
 
@@ -6054,7 +6054,7 @@ reviewed: 2026-12-29
 | type | 是 | `"run.recovery.changed"` |  |
 | payload | 是 | [RunRecoveryChangedEventPayload](#runrecoverychangedeventpayload) |  |
 
-## RunRecoveryChangedEventPayload
+## `RunRecoveryChangedEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -6066,7 +6066,7 @@ reviewed: 2026-12-29
 | status | 是 | `"unknown" \| "succeeded" \| "not_started" \| "failed"` |  |
 | source | 是 | `"user" \| "executor"` |  |
 
-## RunResume
+## `RunResume`
 
 额外属性 `false` · 条件 allOf
 
@@ -6080,7 +6080,7 @@ reviewed: 2026-12-29
 | preview_id | 否 | [Id](#id) |  |
 | impact_digest | 否 | [Digest](#digest) |  |
 
-## RunSnapshot
+## `RunSnapshot`
 
 额外属性 `true` · 条件 无
 
@@ -6097,7 +6097,7 @@ reviewed: 2026-12-29
 | questions | 是 | [RunQuestion](#runquestion) 数组 |  |
 | inputs | 是 | [RunInput](#runinput) 数组 |  |
 
-## RunStatus
+## `RunStatus`
 
 类型 `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"`
 
@@ -6108,11 +6108,11 @@ reviewed: 2026-12-29
 <details>
 <summary>S · 39</summary>
 
-## Scope
+## `Scope`
 
 类型 `"user" \| "workspace" \| "session"`
 
-## SearchSettings
+## `SearchSettings`
 
 额外属性 `false` · 条件 无
 
@@ -6122,13 +6122,13 @@ reviewed: 2026-12-29
 | credential_ref | 否 | [Id](#id) 或 `null` |  |
 | enabled | 否 | `boolean` | default = true |
 
-## ServerEvent
+## `ServerEvent`
 
 SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 
 类型 [HyperContextEvent](#hypercontextevent) 或 [HyperDispatchEvent](#hyperdispatchevent) 或 [HyperObjectiveEvent](#hyperobjectiveevent) 或 [HyperInputEvent](#hyperinputevent) 或 [HyperConversationEvent](#hyperconversationevent) 或 [HyperTaskEvent](#hypertaskevent) 或 [HyperNotificationEvent](#hypernotificationevent) 或 [RunEvent](#runevent) 或 [AttemptEvent](#attemptevent) 或 [MessageDeltaEvent](#messagedeltaevent) 或 [MessageCompletedEvent](#messagecompletedevent) 或 [MessageFailedEvent](#messagefailedevent) 或 [ToolCallDeltaEvent](#toolcalldeltaevent) 或 [ToolExecutionEvent](#toolexecutionevent) 或 [SubagentEvent](#subagentevent) 或 [PhaseEvent](#phaseevent) 或 [ApprovalEvent](#approvalevent) 或 [InputRequestEvent](#inputrequestevent) 或 [InputProgressEvent](#inputprogressevent) 或 [CheckpointEvent](#checkpointevent) 或 [RecoveryEvent](#recoveryevent) 或 [RunRecoveryChangedEvent](#runrecoverychangedevent) 或 [UsageEvent](#usageevent) 或 [ContextEvent](#contextevent) 或 [MemoryEvent](#memoryevent) 或 [ChangeSetEvent](#changesetevent) 或 [ArtifactEvent](#artifactevent) 或 [JobEvent](#jobevent) 或 [ProcessStatusEvent](#processstatusevent) 或 [ProcessOutputEvent](#processoutputevent) 或 [McpStatusEvent](#mcpstatusevent) 或 [ConfigurationEvent](#configurationevent) 或 [WorkflowNodeEvent](#workflownodeevent) 或 [FileChangeEvent](#filechangeevent)
 
-## ServiceSettings
+## `ServiceSettings`
 
 额外属性 `true` · 条件 无
 
@@ -6153,7 +6153,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | context | 否 | [ContextSettings](#contextsettings) |  |
 | installations | 否 | [InstallationSettings](#installationsettings) |  |
 
-## Session
+## `Session`
 
 额外属性 `false` · 条件 无
 
@@ -6178,7 +6178,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | archived | 否 | `boolean` | default = false |
 | context_epoch | 否 | `integer` | default = 0 · minimum = 0 |
 
-## SessionActivity
+## `SessionActivity`
 
 额外属性 `false` · 条件 无
 
@@ -6188,7 +6188,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | can_delete | 是 | `boolean` |  |
 | resources | 是 | [SessionActivityItem](#sessionactivityitem) 数组 |  |
 
-## SessionActivityItem
+## `SessionActivityItem`
 
 额外属性 `false` · 条件 无
 
@@ -6198,7 +6198,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | id | 是 | `string` |  |
 | status | 是 | `string` |  |
 
-## SessionContextWindow
+## `SessionContextWindow`
 
 额外属性 `false` · 条件 无
 
@@ -6227,7 +6227,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | overhead_observed | 否 | `boolean` | default = false |
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 |  |
 
-## SessionDeleteJobResult
+## `SessionDeleteJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -6242,7 +6242,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | deleted_blobs | 否 | `integer` | default = 0 · minimum = 0 |
 | deleted_working_copies | 否 | `integer` | default = 0 · minimum = 0 |
 
-## SessionFromMessage
+## `SessionFromMessage`
 
 额外属性 `false` · 条件 无
 
@@ -6257,7 +6257,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | input | 是 | [UserInput](#userinput) |  |
 | model_ref | 否 | `(string \| null)` | default = null |
 
-## SessionPage
+## `SessionPage`
 
 额外属性 `true` · 条件 无
 
@@ -6267,7 +6267,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## SessionPatch
+## `SessionPatch`
 
 额外属性 `false` · 条件 无
 
@@ -6280,7 +6280,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | model_ref | 否 | `(string \| null)` |  |
 | archived | 否 | `boolean` |  |
 
-## SessionStarted
+## `SessionStarted`
 
 额外属性 `false` · 条件 无
 
@@ -6290,7 +6290,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | run | 是 | [RunAccepted](#runaccepted) |  |
 | title_job_id | 否 | `(string \| null)` | default = null |
 
-## SessionStop
+## `SessionStop`
 
 额外属性 `false` · 条件 无
 
@@ -6298,7 +6298,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 |---|---|---|---|
 | expected_version | 是 | `integer` | minimum = 1 |
 
-## SessionTitleJobResult
+## `SessionTitleJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -6310,7 +6310,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | applied | 否 | `boolean` | default = false |
 | usage | 否 | [Usage](#usage) |  |
 
-## SessionTree
+## `SessionTree`
 
 额外属性 `true` · 条件 无
 
@@ -6320,7 +6320,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | sessions | 是 | [Session](#session) 数组 |  |
 | snapshot_cursor | 是 | `string` | minLength = 1 |
 
-## SettingsPatch
+## `SettingsPatch`
 
 额外属性 `false` · 条件 无
 
@@ -6339,7 +6339,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | context | 否 | [ContextSettings](#contextsettings) |  |
 | installations | 否 | [InstallationSettings](#installationsettings) |  |
 
-## ShareCreate
+## `ShareCreate`
 
 额外属性 `false` · 条件 无
 
@@ -6350,7 +6350,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | visibility | 否 | `"public" \| "secret"` | default = "public" |
 | credential_ref | 是 | [Id](#id) |  |
 
-## ShareJobResult
+## `ShareJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -6361,7 +6361,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | gist_url | 是 | `string` | format = "uri" |
 | visibility | 是 | `"public" \| "secret"` |  |
 
-## SharePreview
+## `SharePreview`
 
 额外属性 `true` · 条件 无
 
@@ -6379,7 +6379,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | expires_at | 是 | `string` | format = "date-time" |
 | description | 否 | `string` | default = "" |
 
-## SharePreviewCreate
+## `SharePreviewCreate`
 
 额外属性 `false` · 条件 无
 
@@ -6389,7 +6389,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | description | 否 | `string` |  |
 | options | 是 | [ExportOptions](#exportoptions) |  |
 
-## ShroudOptions
+## `ShroudOptions`
 
 额外属性 `false` · 条件 无
 
@@ -6398,7 +6398,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | agent_id | 是 | `string` | pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$" |
 | upstream_provider | 是 | `string` | pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" |
 
-## Skill
+## `Skill`
 
 额外属性 `true` · 条件 无
 
@@ -6415,7 +6415,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | overridden_sources | 否 | [ResourceSource](#resourcesource) 数组 |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## SkillCreate
+## `SkillCreate`
 
 额外属性 `false` · 条件 无
 
@@ -6425,7 +6425,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | write_scope | 是 | [WriteScope](#writescope) |  |
 | enabled | 否 | `boolean` | default = true |
 
-## SkillDefinition
+## `SkillDefinition`
 
 额外属性 `false` · 条件 无
 
@@ -6440,7 +6440,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | allowed_tools | 否 | `Array<string>` |  |
 | when_to_use | 否 | `string` |  |
 
-## SkillPage
+## `SkillPage`
 
 额外属性 `true` · 条件 无
 
@@ -6450,7 +6450,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## SkillPatch
+## `SkillPatch`
 
 额外属性 `false` · 条件 无
 
@@ -6459,7 +6459,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | definition | 否 | [SkillDefinition](#skilldefinition) |  |
 | enabled | 否 | `boolean` |  |
 
-## SkillValidation
+## `SkillValidation`
 
 额外属性 `false` · 条件 无
 
@@ -6468,11 +6468,11 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | definition | 是 | [SkillDefinition](#skilldefinition) |  |
 | directory_name | 否 | `string` |  |
 
-## SourceReference
+## `SourceReference`
 
 类型 `({ "kind": "local"; "path": string } \| { "kind": "git"; "url": string; "ref"?: (string \| null) } \| { "kind": "artifact"; "artifact_id": Schemas["Id"] })`
 
-## SpendGuardOptions
+## `SpendGuardOptions`
 
 额外属性 `false` · 条件 无
 
@@ -6487,7 +6487,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | pricing | 是 | 映射值 [JsonValue](#jsonvalue) |  |
 | claim_amount_atomic | 是 | `string` | pattern = "^[1-9][0-9]{0,29}$" |
 
-## StartupRecoveryProgress
+## `StartupRecoveryProgress`
 
 额外属性 `false` · 条件 无
 
@@ -6498,7 +6498,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | remaining | 是 | `integer` | minimum = 0 |
 | needs_review | 是 | `integer` | minimum = 0 |
 
-## StdioConnectionConfig
+## `StdioConnectionConfig`
 
 额外属性 `false` · 条件 allOf
 
@@ -6514,7 +6514,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | workspace_access | 否 | `"workspace_readonly" \| "workspace_full"` | 隔离 stdio 的挂载上限。可写挂载要求会话和智能体均有写权限。此字段不提供受信任宿主进程的操作系统级沙箱。<br>default = "workspace_readonly" |
 | network_targets | 否 | [NetworkTarget](#networktarget) 数组 | 隔离 stdio 已核准的出站目标。空列表表示没有出站代理。<br>default = [] · maxItems = 64 |
 
-## SubagentEvent
+## `SubagentEvent`
 
 额外属性 `true` · 条件 无
 
@@ -6534,11 +6534,11 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | type | 是 | `"subagent.event"` |  |
 | payload | 是 | [SubagentEventPayload](#subagenteventpayload) |  |
 
-## SubagentEventPayload
+## `SubagentEventPayload`
 
 类型 `({ "kind": "invocation"; "invocation_id": Schemas["Id"]; "parent_invocation_id": (Schemas["Id"] \| null); "agent_name": (string \| null); "status": Schemas["RunStatus"]; "summary": (string \| null); "context_url": string } \| { "kind": "task"; "action": "cancel_requested"; "task_id": Schemas["Id"]; "development_id": Schemas["Id"]; "status": "queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"; "revision": number } \| ({ "kind": "message"; "action": "message_queued" \| "message_delivered"; "task_id": Schemas["Id"]; "development_id": Schemas["Id"]; "message_id": (Schemas["Id"] \| null); "message_cursor": number }))`
 
-## SubagentInvocationEventPayload
+## `SubagentInvocationEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -6552,7 +6552,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | summary | 是 | `(string \| null)` |  |
 | context_url | 是 | `string` | format = "uri-reference" |
 
-## SubagentMessageEventPayload
+## `SubagentMessageEventPayload`
 
 额外属性 `false` · 条件 allOf
 
@@ -6565,7 +6565,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | message_id | 是 | [Id](#id) 或 `null` | 单独排队的消息 ID，累计送达确认取 null。 |
 | message_cursor | 是 | `integer` | 排队消息序号或持久检查点的累计送达游标。<br>minimum = 1 |
 
-## SubagentTaskEventPayload
+## `SubagentTaskEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -6578,7 +6578,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | status | 是 | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` |  |
 | revision | 是 | `integer` | minimum = 1 |
 
-## SubgraphNode
+## `SubgraphNode`
 
 额外属性 `false` · 条件 无
 
@@ -6596,7 +6596,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | workflow_digest | 是 | [Digest](#digest) |  |
 | join | 否 | `"all" \| "any"` | 存在多个前向前驱时必填。声明的循环回边单独处理。 |
 
-## SynthesisCitation
+## `SynthesisCitation`
 
 额外属性 `false` · 条件 无
 
@@ -6613,7 +6613,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 <details>
 <summary>T · 9</summary>
 
-## ToolCallDeltaEvent
+## `ToolCallDeltaEvent`
 
 额外属性 `true` · 条件 无
 
@@ -6633,7 +6633,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | type | 是 | `"tool_call.delta"` |  |
 | payload | 是 | [ToolCallDeltaEventPayload](#toolcalldeltaeventpayload) |  |
 
-## ToolCallDeltaEventPayload
+## `ToolCallDeltaEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -6649,7 +6649,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | arguments_reset | 否 | `boolean` | 为真时替换保存的参数文本，否则追加 arguments_delta。<br>default = false |
 | source | 否 | `"stream" \| "final"` | 原生增量输出或由已完成的模型输出补齐的内容。 |
 
-## ToolExecutionEvent
+## `ToolExecutionEvent`
 
 额外属性 `true` · 条件 无
 
@@ -6669,7 +6669,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | type | 是 | `"tool.execution"` |  |
 | payload | 是 | [ToolExecutionEventPayload](#toolexecutioneventpayload) |  |
 
-## ToolExecutionEventPayload
+## `ToolExecutionEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -6684,7 +6684,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | output_artifact_id | 否 | [Id](#id) 或 `null` |  |
 | error | 否 | [Diagnostic](#diagnostic) 或 `null` |  |
 
-## ToolPermissionSettings
+## `ToolPermissionSettings`
 
 额外属性 `false` · 条件 无
 
@@ -6694,7 +6694,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | max_level | 否 | `"workspace_readonly" \| "workspace_full" \| "full"` | default = "full" |
 | allowed_tools | 否 | `(Array<string> \| null)` | default = null · uniqueItems = true |
 
-## Turn
+## `Turn`
 
 额外属性 `true` · 条件 无
 
@@ -6710,7 +6710,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | input | 是 | [UserInput](#userinput) |  |
 | effective_run_id | 是 | [Id](#id) 或 `null` |  |
 
-## TurnCreate
+## `TurnCreate`
 
 额外属性 `false` · 条件 无
 
@@ -6725,7 +6725,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | development_action | 否 | `"auto" \| "new" \| "continue"` | default = "auto" |
 | development_id | 否 | `(string \| null)` | default = null |
 
-## TurnPage
+## `TurnPage`
 
 额外属性 `true` · 条件 无
 
@@ -6735,7 +6735,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## TurnRetry
+## `TurnRetry`
 
 额外属性 `false` · 条件 无
 
@@ -6751,7 +6751,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 <details>
 <summary>U · 9</summary>
 
-## UnknownOperationPage
+## `UnknownOperationPage`
 
 额外属性 `false` · 条件 无
 
@@ -6762,7 +6762,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | items | 是 | [UnknownOperationReference](#unknownoperationreference) 数组 |  |
 | next_cursor | 否 | `string` 或 `null` | default = null |
 
-## UnknownOperationReference
+## `UnknownOperationReference`
 
 额外属性 `false` · 条件 无
 
@@ -6775,7 +6775,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | action_digest | 是 | [Digest](#digest) |  |
 | tool | 否 | `string` 或 `null` | default = null |
 
-## Usage
+## `Usage`
 
 额外属性 `true` · 条件 无
 
@@ -6792,7 +6792,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | estimated | 是 | `boolean` |  |
 | source | 是 | `"provider" \| "local_estimate" \| "unavailable"` |  |
 
-## UsageBreakdown
+## `UsageBreakdown`
 
 额外属性 `false` · 条件 无
 
@@ -6807,7 +6807,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | reasoning_tokens | 是 | `integer` 或 `null` |  |
 | partial_usage | 否 | 映射值 [UsageSubtotal](#usagesubtotal) |  |
 
-## UsageEvent
+## `UsageEvent`
 
 额外属性 `true` · 条件 无
 
@@ -6827,7 +6827,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | type | 是 | `"token.usage"` |  |
 | payload | 是 | [UsageEventPayload](#usageeventpayload) |  |
 
-## UsageEventPayload
+## `UsageEventPayload`
 
 额外属性 `true` · 条件 无
 
@@ -6838,7 +6838,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | usage | 是 | [Usage](#usage) |  |
 | cumulative | 是 | `boolean` |  |
 
-## UsageSubtotal
+## `UsageSubtotal`
 
 额外属性 `false` · 条件 无
 
@@ -6847,7 +6847,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | known_sum | 是 | `integer` | minimum = 0 |
 | reported_requests | 是 | `integer` | minimum = 1 |
 
-## UserInput
+## `UserInput`
 
 额外属性 `false` · 条件 无
 
@@ -6858,7 +6858,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | mentioned_agents | 否 | `Array<string>` | 回合和跟进指令强制指定的专家引用。回答问题时不能新增专家。<br>default = [] · uniqueItems = true |
 | selected_skill_ids | 否 | `Array<string>` | 主 Agent 处理此输入前明确要求加载的技能资源 ID。<br>uniqueItems = true |
 
-## UserOutcome
+## `UserOutcome`
 
 额外属性 `false` · 条件 无
 
@@ -6876,7 +6876,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 <details>
 <summary>V · 7</summary>
 
-## ValidationResult
+## `ValidationResult`
 
 额外属性 `true` · 条件 无
 
@@ -6887,7 +6887,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | compiled_graph_digest | 否 | [Digest](#digest) 或 `null` |  |
 | capabilities | 否 | [JsonObject](#jsonobject) |  |
 
-## VerificationCheck
+## `VerificationCheck`
 
 额外属性 `false` · 条件 无
 
@@ -6906,7 +6906,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | required | 否 | `boolean` | default = true |
 | enabled | 否 | `boolean` | default = true |
 
-## VerificationPolicy
+## `VerificationPolicy`
 
 额外属性 `false` · 条件 无
 
@@ -6917,7 +6917,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | revision | 否 | `integer` | default = 1 · minimum = 1 |
 | source_id | 否 | `(string \| null)` | default = null |
 
-## VerificationPolicyTarget
+## `VerificationPolicyTarget`
 
 额外属性 `false` · 条件 无
 
@@ -6926,7 +6926,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | development_id | 是 | `string` | minLength = 1 |
 | expected_revision | 是 | `integer` | minimum = 0 |
 
-## VerificationReport
+## `VerificationReport`
 
 额外属性 `false` · 条件 无
 
@@ -6941,7 +6941,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | process_ids | 是 | `Array<string>` | 支持结论的受管进程回执。通过项只引用已完成且成功的检查。已纠正的测试故障写在摘要中，不得隐去未解决的相关失败。<br>maxItems = 256 |
 | acceptance_items | 否 | [AcceptanceEvidence](#acceptanceevidence) 数组 | 各项结果的证据，保留实际依赖和进程 ID，以便局部修复后复用。每项说明一次，不重复整体摘要，不额外申请智能体或测试层次。<br>maxItems = 64 |
 
-## VerificationSettings
+## `VerificationSettings`
 
 额外属性 `false` · 条件 无
 
@@ -6952,7 +6952,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | max_repairs | 否 | `integer` | default = 3 · minimum = 0 · maximum = 3 |
 | checks | 否 | [VerificationCheck](#verificationcheck) 数组 | maxItems = 32 |
 
-## VertexOptions
+## `VertexOptions`
 
 额外属性 `false` · 条件 无
 
@@ -6969,7 +6969,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 <details>
 <summary>W · 37</summary>
 
-## WatsonxOptions
+## `WatsonxOptions`
 
 额外属性 `false` · 条件 oneOf
 
@@ -6982,7 +6982,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | auth_mode | 否 | `"iam_api_key" \| "bearer"` | default = "iam_api_key" |
 | iam_url | 否 | `string` | default = "https://iam.cloud.ibm.com/identity/token" |
 
-## Workflow
+## `Workflow`
 
 额外属性 `true` · 条件 无
 
@@ -7000,7 +7000,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | node_types | 是 | `Array<"agent" \| "branch" \| "approval" \| "mcp_tool" \| "subgraph">` |  |
 | template_document | 否 | [WorkflowDocument](#workflowdocument) |  |
 
-## WorkflowConversion
+## `WorkflowConversion`
 
 额外属性 `false` · 条件 allOf
 
@@ -7013,7 +7013,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | yaml | 否 | `string` | minLength = 1 |
 | document | 否 | [WorkflowDocument](#workflowdocument) |  |
 
-## WorkflowConversionJobResult
+## `WorkflowConversionJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -7023,7 +7023,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | draft | 是 | [WorkflowConversionResult](#workflowconversionresult) |  |
 | usage | 否 | [Usage](#usage) |  |
 
-## WorkflowConversionResult
+## `WorkflowConversionResult`
 
 额外属性 `true` · 条件 无
 
@@ -7035,7 +7035,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | inferred_dependencies | 是 | `Array<string>` |  |
 | requires_confirmation | 是 | `true` |  |
 
-## WorkflowCreate
+## `WorkflowCreate`
 
 额外属性 `false` · 条件 无
 
@@ -7047,7 +7047,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | document | 是 | [WorkflowDocument](#workflowdocument) |  |
 | enabled | 否 | `boolean` | default = false |
 
-## WorkflowDocument
+## `WorkflowDocument`
 
 额外属性 `false` · 条件 无
 
@@ -7069,11 +7069,11 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | display | 否 | [JsonObject](#jsonobject) |  |
 | initial_state | 否 | `{ [key: string]: unknown }` | 显式提供的初始用户状态。必须满足 state_schema，结构中的默认值不会自动生效。<br>default = {} |
 
-## WorkflowNode
+## `WorkflowNode`
 
 类型 [AgentNode](#agentnode) 或 [BranchNode](#branchnode) 或 [ApprovalNode](#approvalnode) 或 [McpToolNode](#mcptoolnode) 或 [SubgraphNode](#subgraphnode)
 
-## WorkflowNodeEvent
+## `WorkflowNodeEvent`
 
 额外属性 `true` · 条件 无
 
@@ -7093,7 +7093,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | type | 是 | `"workflow.node"` |  |
 | payload | 是 | [WorkflowNodeEventPayload](#workflownodeeventpayload) |  |
 
-## WorkflowNodeEventPayload
+## `WorkflowNodeEventPayload`
 
 额外属性 `false` · 条件 无
 
@@ -7106,7 +7106,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | stage | 是 | `"execute" \| "complete"` |  |
 | status | 是 | `"started" \| "completed" \| "waiting" \| "failed" \| "cancelled"` |  |
 
-## WorkflowPage
+## `WorkflowPage`
 
 额外属性 `true` · 条件 无
 
@@ -7116,7 +7116,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## WorkflowPatch
+## `WorkflowPatch`
 
 额外属性 `false` · 条件 无
 
@@ -7126,7 +7126,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | description | 否 | `string` |  |
 | enabled | 否 | `boolean` |  |
 
-## WorkflowRunCreate
+## `WorkflowRunCreate`
 
 额外属性 `false` · 条件 无
 
@@ -7138,11 +7138,11 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | debug | 否 | `boolean` | default = false |
 | busy_action | 否 | `"reject" \| "queue"` | default = "queue" |
 
-## WorkflowSource
+## `WorkflowSource`
 
 类型 `({ "format": "json"; "document": Schemas["WorkflowDocument"] } \| { "format": "yaml"; "yaml": string })`
 
-## WorkflowValidation
+## `WorkflowValidation`
 
 额外属性 `false` · 条件 无
 
@@ -7151,7 +7151,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | source | 是 | [WorkflowSource](#workflowsource) |  |
 | workspace_id | 否 | [Id](#id) 或 `null` |  |
 
-## WorkflowVersion
+## `WorkflowVersion`
 
 额外属性 `true` · 条件 无
 
@@ -7168,7 +7168,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | resource_digests | 是 | 映射值 [Digest](#digest) |  |
 | compiler_version | 是 | `string` |  |
 
-## WorkflowVersionCreate
+## `WorkflowVersionCreate`
 
 额外属性 `false` · 条件 无
 
@@ -7176,7 +7176,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 |---|---|---|---|
 | source | 是 | [WorkflowSource](#workflowsource) |  |
 
-## WorkflowVersionPage
+## `WorkflowVersionPage`
 
 额外属性 `true` · 条件 无
 
@@ -7186,7 +7186,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## WorkingCopy
+## `WorkingCopy`
 
 额外属性 `true` · 条件 无
 
@@ -7210,7 +7210,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | capture_job_id | 否 | `(string \| null)` | default = null |
 | initial_snapshot_id | 否 | `(string \| null)` | default = null |
 
-## WorkingCopyJobResult
+## `WorkingCopyJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -7221,7 +7221,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | snapshot_id | 是 | `string` | minLength = 1 |
 | root_path | 是 | `string` | minLength = 1 |
 
-## WorkingCopySettings
+## `WorkingCopySettings`
 
 额外属性 `false` · 条件 无
 
@@ -7237,7 +7237,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | exclude | 否 | `Array<string>` |  |
 | include | 否 | `Array<string>` |  |
 
-## Workspace
+## `Workspace`
 
 额外属性 `false` · 条件 无
 
@@ -7259,7 +7259,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | execution_backends | 否 | `Array<"trusted_local" \| "isolated">` |  |
 | diagnostics | 否 | [Diagnostic](#diagnostic) 数组 |  |
 
-## WorkspaceAvailability
+## `WorkspaceAvailability`
 
 额外属性 `false` · 条件 无
 
@@ -7271,7 +7271,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | status | 是 | `"available" \| "missing" \| "inaccessible" \| "changed" \| "unknown"` |  |
 | checked_at | 是 | `string` | format = "date-time" |
 
-## WorkspaceConfigurationPatch
+## `WorkspaceConfigurationPatch`
 
 额外属性 `false` · 条件 无
 
@@ -7285,7 +7285,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | context | 否 | [ContextSettings](#contextsettings) |  |
 | reset_fields | 否 | `Array<string>` | 移除工作区覆盖项以继承用户设置，使用 memory.top_k 等路径。<br>maxItems = 32 |
 
-## WorkspaceCreate
+## `WorkspaceCreate`
 
 额外属性 `false` · 条件 无
 
@@ -7296,7 +7296,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | root_path | 是 | `string` | minLength = 1 |
 | name | 否 | `string` | minLength = 1 |
 
-## WorkspaceExport
+## `WorkspaceExport`
 
 额外属性 `false` · 条件 无
 
@@ -7304,7 +7304,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 |---|---|---|---|
 | selection | 是 | `Array<"configuration" \| "sessions" \| "memories" \| "workflows" \| "skills" \| "agents">` | minItems = 1 · uniqueItems = true |
 
-## WorkspaceExportJobResult
+## `WorkspaceExportJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -7313,7 +7313,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | kind | 是 | `"workspace_export"` |  |
 | artifact_id | 是 | [Id](#id) |  |
 
-## WorkspaceGitChanges
+## `WorkspaceGitChanges`
 
 额外属性 `false` · 条件 无
 
@@ -7329,7 +7329,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_offset | 否 | `integer` 或 `null` |  |
 | checked_at | 是 | `string` | format = "date-time" |
 
-## WorkspaceImport
+## `WorkspaceImport`
 
 额外属性 `false` · 条件 无
 
@@ -7339,7 +7339,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | selection | 是 | `Array<"configuration" \| "sessions" \| "memories" \| "workflows" \| "skills" \| "agents">` | minItems = 1 · uniqueItems = true |
 | conflict_policy | 否 | `"reject" \| "rename"` | default = "reject" |
 
-## WorkspaceImportJobResult
+## `WorkspaceImportJobResult`
 
 额外属性 `true` · 条件 无
 
@@ -7350,7 +7350,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | imported_counts | 是 | `{ [key: string]: number }` |  |
 | diagnostics | 是 | [Diagnostic](#diagnostic) 数组 |  |
 
-## WorkspacePage
+## `WorkspacePage`
 
 额外属性 `true` · 条件 无
 
@@ -7360,7 +7360,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | next_cursor | 是 | [Cursor](#cursor) 或 `null` |  |
 | snapshot_cursor | 是 | [Cursor](#cursor) |  |
 
-## WorkspacePatch
+## `WorkspacePatch`
 
 额外属性 `false` · 条件 无
 
@@ -7371,7 +7371,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | name | 否 | `string` | minLength = 1 |
 | archived | 否 | `boolean` |  |
 
-## WorkspacePreview
+## `WorkspacePreview`
 
 额外属性 `false` · 条件 无
 
@@ -7388,7 +7388,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | byte_length | 否 | `integer` | default = 0 |
 | truncated | 否 | `boolean` | default = false |
 
-## WorkspacePreviewEntry
+## `WorkspacePreviewEntry`
 
 额外属性 `false` · 条件 无
 
@@ -7397,7 +7397,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | path | 是 | `string` |  |
 | kind | 是 | `"directory" \| "file"` |  |
 
-## WorkspaceReassociate
+## `WorkspaceReassociate`
 
 额外属性 `false` · 条件 无
 
@@ -7405,7 +7405,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 |---|---|---|---|
 | root_path | 是 | `string` | minLength = 1 |
 
-## WorkspaceRegistrationJobResult
+## `WorkspaceRegistrationJobResult`
 
 额外属性 `false` · 条件 无
 
@@ -7417,7 +7417,7 @@ SSE 帧内的一条 JSON 对象。传输格式为 text/event-stream。
 | workspace_id | 是 | [Id](#id) |  |
 | source_input_id | 是 | [Id](#id) |  |
 
-## WriteScope
+## `WriteScope`
 
 额外属性 `false` · 条件 allOf
 

@@ -52,7 +52,13 @@ Keep a fixed-seed benchmark separate from ordinary tests. Store the seed, work c
 
 A measurement alone cannot replace a behavior assertion. `reused_measurement=true` with `new_process_started=false` points to the original process. Count that process once. Changed files, a new seed, incomplete output or an explicit request for fresh measurement can require a new process.
 
-A standalone Node benchmark can include a one-level breakdown in its single JSON line, for example `{"count":800,"seconds":0.75,"operations":{"create":400,"change":400}}`. Counter names must be nonblank and values must be nonnegative integers. The result still needs at least two top-level numeric fields and a positive timing value traceable to the source. Counters cannot satisfy either condition. The selector still treats `node bench.mjs` and `node --test bench.mjs` as distinct commands.
+A standalone Node benchmark can report a one-level breakdown. The following example is one complete line of JSON.
+
+~~~json
+{"count":800,"seconds":0.75,"operations":{"create":400,"change":400}}
+~~~
+
+Counter names must be nonblank and values must be nonnegative integers. The result still needs at least two top-level numeric fields and a positive timing value traceable to the source. Counters cannot satisfy either condition. The selector still treats `node bench.mjs` and `node --test bench.mjs` as distinct commands.
 
 The selector checks each potential remeasurement instruction separately. In Chinese, a prohibition on reusing an assigned identifier alone does not request another measurement. A prohibition on reusing prior measurements, an ambiguous prohibition, a separate clause requiring another run or an explicit remeasurement parameter still prevents reuse.
 

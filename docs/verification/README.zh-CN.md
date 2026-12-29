@@ -43,7 +43,11 @@ reviewed: 2026-12-29
 
 ~~~powershell
 npm run prepare:sidecar
-node --experimental-sqlite --test --test-concurrency=1 tests/compatibility/runtime/coverage-planning.test.mjs tests/compatibility/runtime/goal-supplement.test.mjs
+$cases = @(
+    'tests/compatibility/runtime/coverage-planning.test.mjs'
+    'tests/compatibility/runtime/goal-supplement.test.mjs'
+)
+node --experimental-sqlite --test --test-concurrency=1 @cases
 ~~~
 
 需要跨场景回归时运行 `npm run test:compatibility`。要单独核对浏览器归档，运行 `npm run eval:load -- --screenshots`。
@@ -52,7 +56,15 @@ node --experimental-sqlite --test --test-concurrency=1 tests/compatibility/runti
 
 ### 验证检查点恢复
 
-准备运行时后执行 `node --experimental-sqlite --test --test-concurrency=1 tests/compatibility/runtime/checkpoints.test.mjs tests/compatibility/runtime/terminal-continuation.test.mjs`。每个测试使用独立临时项目、数据库和本机回环模型。
+准备运行时后，用下列命令验证检查点恢复与原任务续接。每个测试使用独立临时项目、数据库和本机回环模型。
+
+~~~powershell
+$cases = @(
+    'tests/compatibility/runtime/checkpoints.test.mjs'
+    'tests/compatibility/runtime/terminal-continuation.test.mjs'
+)
+node --experimental-sqlite --test --test-concurrency=1 @cases
+~~~
 
 | 操作 | 预期结果 |
 | --- | --- |

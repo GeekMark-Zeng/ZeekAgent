@@ -66,7 +66,7 @@ The script checks executable digests against the package receipt and uses a fres
 
 ## Isolated development and debugging
 
-By default, development uses `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`. An installed build uses `core`. For a disposable profile, open a new PowerShell session, run the following commands and close that shell after testing. The override changes the profile and logs only. It cannot select an executable.
+The default profile lives in `dev.zeekagent.studio` under `%LOCALAPPDATA%`. Development uses its `core-dev` directory. An installed build uses `core`. For a disposable profile, open a separate PowerShell window, run the following commands and close that shell after testing. The override changes the profile and logs only. It cannot select an executable.
 
 Point `STUDIO_PROFILE_DIR` at the **parent** that contains `core-dev` or `core`. Studio checks the selected path before creating Electron state. A database directory or one of its descendants is rejected. Choose the original outer directory for existing history, or a separate empty directory for a new test.
 

@@ -43,7 +43,11 @@ Prepare the sidecar, then choose the relevant checks. For verification changes, 
 
 ~~~powershell
 npm run prepare:sidecar
-node --experimental-sqlite --test --test-concurrency=1 tests/compatibility/runtime/coverage-planning.test.mjs tests/compatibility/runtime/goal-supplement.test.mjs
+$cases = @(
+    'tests/compatibility/runtime/coverage-planning.test.mjs'
+    'tests/compatibility/runtime/goal-supplement.test.mjs'
+)
+node --experimental-sqlite --test --test-concurrency=1 @cases
 ~~~
 
 Run `npm run test:compatibility` for a cross-scenario regression pass. For the browser archive check alone, use `npm run eval:load -- --screenshots`.
@@ -52,7 +56,15 @@ The screenshot check requires one successful simulated order and five local mode
 
 ### Verify checkpoint recovery
 
-After preparing the runtime, run `node --experimental-sqlite --test --test-concurrency=1 tests/compatibility/runtime/checkpoints.test.mjs tests/compatibility/runtime/terminal-continuation.test.mjs`. The private service uses a loopback model. Each test starts with disposable files and its own database.
+After preparing the sidecar, check recovery and continuation. Each test uses a loopback model, disposable files and a private database.
+
+~~~powershell
+$cases = @(
+    'tests/compatibility/runtime/checkpoints.test.mjs'
+    'tests/compatibility/runtime/terminal-continuation.test.mjs'
+)
+node --experimental-sqlite --test --test-concurrency=1 @cases
+~~~
 
 | Action | Required result |
 | --- | --- |

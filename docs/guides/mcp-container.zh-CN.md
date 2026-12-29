@@ -89,7 +89,19 @@ settings:
 
 ## 按需启用网络
 
-容器使用 `NetworkMode=none`。当镜像具备代理标签且显式设置了 `network_targets`，服务会设置 HTTP 代理环境变量，指向镜像内部的回环监听器。以 `[{"host":"api.example.invalid","port":443,"allow_private":false}]` 为例，请替换为获准的确切目标。支持代理的 HTTP 和 CONNECT 客户端可以访问该主机与端口。宿主会复核权限并连接已检查的地址。访问私网地址需为该目标单独授权，链路本地地址始终受限。
+容器使用 `NetworkMode=none`。当镜像具备代理标签且显式设置了 `network_targets`，服务会设置 HTTP 代理环境变量，指向镜像内部的回环监听器。下方示例为该字段的值，使用时请替换为获准的确切目标。
+
+~~~json
+[
+  {
+    "host": "api.example.invalid",
+    "port": 443,
+    "allow_private": false
+  }
+]
+~~~
+
+支持代理的 HTTP 和 CONNECT 客户端可以访问该主机与端口。宿主会复核权限并连接已检查的地址。访问私网地址需为该目标单独授权，链路本地地址始终受限。
 
 `settings.sandbox.network_limits` 默认允许 10 条并发连接，双向传输总量为 64 MiB，空闲超时为 30 秒。缺少必要的代理能力、引擎不可用或镜像不存在都会阻止启动。调整配置前请查看任务诊断。
 

@@ -25,15 +25,15 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | 121854e351b7 |
 | [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 35c6ea917d9b |
 | [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-29 | d1fe5ef75864 |
-| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | 426e5db729eb |
+| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | 7ef47948585a |
 | [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | 647b6b6d13e7 |
 | [How long-term memory reaches a turn](architecture/memory.md) | current | 2026-12-29 | 32c22dd4b17c |
 | [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | c0d6a097b70a |
-| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | 62eca0c7eeaf |
+| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | 62f5be8ab174 |
 | [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | 1ecdc1ddeaab |
 | [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 7c557b402c12 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | d241eda0c0b4 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 9434e764f1cd |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 224b54eae840 |
 
 ## guides
 
@@ -44,7 +44,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-29 | f6b77ebd7ff6 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-29 | c50bcb94be11 |
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-29 | 324a9b90198f |
-| [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-29 | 08abe35e201d |
+| [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-29 | a76fdd340abd |
 | [Back up and recover native profiles](guides/native-recovery.md) | current | 2026-12-29 | 7aee91904810 |
 | [Cutover, observation and rollback](guides/profile-cutover.md) | current | 2026-12-29 | f85e86ae38b3 |
 | [Export an older profile and review a candidate offline](guides/profile-migration.md) | current | 2026-12-29 | acfb8923ed49 |
@@ -52,7 +52,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-29 | 6a236ad51029 |
 | [Review a change](guides/review.md) | current | 2026-12-29 | 1d6f328ff5df |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-29 | 3d7755c6c76c |
-| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-29 | 939845bd6b3d |
+| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-29 | 18b0c8deb6c8 |
 | [Troubleshoot startup and task execution](guides/troubleshooting.md) | current | 2026-12-29 | 92540732b9ec |
 
 ## implementation/core-service
@@ -79,7 +79,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Subscribe to events](reference/api/api-events.md) | current | 2026-12-29 | fb40680be1db |
-| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-29 | bb03a504e5c0 |
+| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-29 | 2cf09ad22e09 |
 | [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-29 | e676adb8764e |
 | [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-29 | 0573c741941a |
 
@@ -101,7 +101,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Compare two development runs](verification/metrics.md) | current | 2026-12-29 | 2f9f5125da4a |
-| [Choose a verification path](verification/README.md) | current | 2026-12-29 | 24dd32eec95f |
+| [Choose a verification path](verification/README.md) | current | 2026-12-29 | 8254c8e1f289 |
 | [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-29 | 3dd2c4bffd83 |
 | [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-29 | e111813dc8fd |
 | [Windows stability checks](verification/stability.md) | current | 2026-12-29 | 15faf3ceaa22 |

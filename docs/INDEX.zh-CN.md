@@ -25,15 +25,15 @@ reviewed: 2026-12-29
 | [上下文如何进入下一次模型请求](architecture/context.zh-CN.md) | 现行 | 2026-12-29 | e418af51e863 |
 | [HyperAgent 如何派工和接收结果](architecture/coordination.zh-CN.md) | 现行 | 2026-12-29 | 81a0325f9726 |
 | [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-29 | 3969d34892a6 |
-| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | e543cf7cd467 |
+| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | a4211052f91d |
 | [标准、Goal 与极简模式怎样执行](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | 8120c4478082 |
 | [长期记忆怎样跨回合生效](architecture/memory.zh-CN.md) | 现行 | 2026-12-29 | 206c9f7e39e0 |
 | [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-29 | 7e0f6ac6d721 |
-| [模型每轮收到的提示词与工具](architecture/model-input.zh-CN.md) | 现行 | 2026-12-29 | 3f401413dc5b |
+| [模型每轮收到的提示词与工具](architecture/model-input.zh-CN.md) | 现行 | 2026-12-29 | eddb37d38b90 |
 | [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-29 | 5f87de31761e |
 | [系统架构与阅读路线](architecture/system.zh-CN.md) | 现行 | 2026-12-29 | b3cebb6a3970 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 0e83e06c3508 |
-| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | ad863e88484a |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 191909334034 |
 
 ## guides
 
@@ -44,7 +44,7 @@ reviewed: 2026-12-29
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-29 | 7df81ddbb5ff |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-29 | de980d7e46bf |
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-29 | 9b4ceba9831e |
-| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-29 | d88f77660d78 |
+| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-29 | 2f1867ac67df |
 | [备份与恢复原生资料](guides/native-recovery.zh-CN.md) | 现行 | 2026-12-29 | ad079e2acd48 |
 | [旧库切换、观察与回退](guides/profile-cutover.zh-CN.md) | 现行 | 2026-12-29 | 0f93b187798e |
 | [从旧库导出并只读核对候选库](guides/profile-migration.zh-CN.md) | 现行 | 2026-12-29 | bfcee79a15ae |
@@ -52,7 +52,7 @@ reviewed: 2026-12-29
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-29 | 956623c305dd |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-29 | fed543d31e7a |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-29 | acf90e0dc402 |
-| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-29 | 0de21958a199 |
+| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-29 | 3e0eb0a68cde |
 | [按现象排查启动和任务问题](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-29 | 641be78836ce |
 
 ## implementation/core-service
@@ -79,7 +79,7 @@ reviewed: 2026-12-29
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-29 | aef053802666 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-29 | bd3bef5f4875 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-29 | 43debee54ae5 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-29 | f7eeffcf28a2 |
 | [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-29 | e148cee17e1b |
 
@@ -101,7 +101,7 @@ reviewed: 2026-12-29
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [怎样比较两次开发任务](verification/metrics.zh-CN.md) | 现行 | 2026-12-29 | 83bdfc3d8394 |
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-29 | 6c356551fa85 |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-29 | e3953b5a3c01 |
 | [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-29 | 7ec89291a64c |
 | [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-29 | 25a27fe88f37 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-29 | 49b35b113632 |

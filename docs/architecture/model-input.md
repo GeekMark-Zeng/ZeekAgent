@@ -30,13 +30,13 @@ The original request remains authoritative. Standard asks the agent to plan by d
 
 ~~~mermaid
 flowchart TD
-  A[Host capabilities] --> C[Filter authorized tools]
+  A[Host capabilities] --> C[Filter tools]
   B[Role and grants] --> C
-  C --> D[Initial and loaded tools]
-  D --> E[Current tool definitions]
+  C --> D[Select tools]
+  D --> E[This request]
   E -->|Discover and load| D
-  E -->|Propose action| F[Recheck and execute]
-  F --> G[Record the outcome]
+  E -->|Propose action| F[Run if allowed]
+  F --> G[Record outcome]
 ~~~
 
 | Category | Initial Standard candidates | Initial Sim candidates |
