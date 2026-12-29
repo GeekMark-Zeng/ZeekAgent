@@ -58,6 +58,8 @@ The [exporter](../../evals/runners/metrics.mjs) reads the selected run in a read
 | `first_formal_pass`, `current_formal` | Compare the first formal verdict with the current generation. If absent, check whether verification was required and completed |
 | `steer_inputs` | Count of follow-up guidance during execution. Check approvals and manual retries separately |
 
+A repair can replace an earlier report in the current phase. For a single acceptance report, [scored_reviews](../../evals/scoring/observations.mjs) follows the saved review rounds tied to the same generation, input revision and requirements. It checks the final version and snapshot first. A request to gather references without scored items is not a verdict. If the first review failed and the repair passed, `first_formal_pass` remains false. Missing or ambiguous history does not create a sequence of rounds.
+
 The [wait estimator](../../evals/scoring/elapsed.mjs) merges overlapping intervals. For example, waits from seconds 0–4 and 2–5 overlap a tool working from 3–4. Their union spans five seconds, of which at most four can be deducted. Unknown intervals stay in the estimate.
 
 ## Why context size and usage differ

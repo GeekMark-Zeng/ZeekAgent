@@ -25,7 +25,7 @@ reviewed: 2026-12-29
 | [上下文如何进入下一次模型请求](architecture/context.zh-CN.md) | 现行 | 2026-12-29 | 17709ed4c2d4 |
 | [HyperAgent 如何派工和接收结果](architecture/coordination.zh-CN.md) | 现行 | 2026-12-29 | 81a0325f9726 |
 | [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-29 | 3969d34892a6 |
-| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | a4211052f91d |
+| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | 376cd76b687f |
 | [标准、Goal 与极简模式怎样执行](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | 262e845361e7 |
 | [长期记忆怎样跨回合生效](architecture/memory.zh-CN.md) | 现行 | 2026-12-29 | 19f62e7f3faa |
 | [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-29 | ba87fc451de9 |
@@ -33,7 +33,7 @@ reviewed: 2026-12-29
 | [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-29 | 6cb67ba9aa87 |
 | [系统架构与阅读路线](architecture/system.zh-CN.md) | 现行 | 2026-12-29 | b3cebb6a3970 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 7d53539819bb |
-| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 5bb0842d5d71 |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 3cf8b7479511 |
 
 ## guides
 
@@ -100,7 +100,7 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [怎样比较两次开发任务](verification/metrics.zh-CN.md) | 现行 | 2026-12-29 | 83bdfc3d8394 |
+| [怎样比较两次开发任务](verification/metrics.zh-CN.md) | 现行 | 2026-12-29 | 849fc40ac236 |
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-29 | e3953b5a3c01 |
 | [实测对照 · 会议室预约系统](verification/results.zh-CN.md) | 现行 | 2026-12-29 | 7ec89291a64c |
 | [CoreService 兼容性核对记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-29 | 25a27fe88f37 |

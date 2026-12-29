@@ -28,6 +28,8 @@ A test may obtain its launcher through `const {send} = fixture(t)`. The [helper 
 
 The [Windows observer](../../adapters/sandbox/native/src/windows/launch/node.rs) links each test worker to its direct children within the current job. A process ID can be used again only after an exit and a strictly later OS creation time. Duplicate exits, unfinished children and uncertain ownership invalidate the launch observations. The job's process count alone cannot establish which entry ran.
 
+For a restart, run the **same entry at least twice in one named test**. Use the current executable and an absolute path such as `join(import.meta.dirname, "import.mjs")` so the observer can match it to the registered file. Two tests with one launch each cannot prove reopening. When the plan requires both successful and refused keyed retries, provide two distinct named tests that each relaunch the CLI. The one-time [readiness check](../../core/verification/native/src/readiness.rs) distinguishes these cases before review. The reviewer sees `minimum_launches_in_one_assertion` on applicable criteria. Neither signal awards credit.
+
 For example, a helper calls `node import.mjs` twice in one test. Analysis checks that both calls are reachable. Observation must match two actual child processes. Running a helper alone or printing the command cannot prove restart behavior. See the [live evidence gap](../verification/stock-closure.md).
 
 ## One missing named check in Goal
@@ -49,6 +51,8 @@ The developer can insert lines once while preserving the matched text, then run 
 A requested standalone Node benchmark with a verified timing record can also reveal a missing named assertion. The service checks the authorized process, current inputs, source and captured output. When possible, put a named test around the measurement from the start and assert the workload totals and resulting state. The service combines these gaps with any existing readiness reminder. Resuming a checkpoint does not create another opportunity.
 
 Keep a fixed-seed benchmark separate from ordinary tests. Store the seed, work count and numeric result in the program output. When the [measurement selector](../../core/verification/native/src/measurement.rs) can prove the same invocation, input manifest, command, environment and valid execution boundary, an eligible ordinary collection may reuse a measurement. Only a standalone benchmark may match a permutation of the same unique input paths. Each list stays bound to its original request. A containing directory is a different declaration and argument order still matters. A newer failed or unconfirmed execution with the same files supersedes the old measurement in either order. The stored duration must fit the old and new deadlines. Goal review and explicit remeasurement have separate rules.
+
+After a developer requests reference collection, an admitted read-only collector with validation access can see up to three current `recorded_measurement` summaries. These contain elapsed time and [selected numeric fields](../../core/verification/native/src/measurement.rs), without arguments, raw output or assertion keys. A receipt stays marked `receipt_only`. These summaries are not supplied for independent Goal measurements.
 
 A measurement alone cannot replace a behavior assertion. `reused_measurement=true` with `new_process_started=false` points to the original process. Count that process once. Changed files, a new seed, incomplete output or an explicit request for fresh measurement can require a new process.
 

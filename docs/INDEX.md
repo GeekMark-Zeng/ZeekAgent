@@ -25,7 +25,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | b111ca229dbf |
 | [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 35c6ea917d9b |
 | [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-29 | d1fe5ef75864 |
-| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | 7ef47948585a |
+| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | ed30cc979cd0 |
 | [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | d474133fc5f3 |
 | [How long-term memory reaches a turn](architecture/memory.md) | current | 2026-12-29 | ccfcde2e2653 |
 | [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | dcff1db5b1ba |
@@ -33,7 +33,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | f67fde35838d |
 | [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 7c557b402c12 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | f7cc9cb35d58 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 592d6b9c7d89 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | d4300c90b143 |
 
 ## guides
 
@@ -100,7 +100,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Compare two development runs](verification/metrics.md) | current | 2026-12-29 | 2f9f5125da4a |
+| [Compare two development runs](verification/metrics.md) | current | 2026-12-29 | e3abab3c0a5d |
 | [Choose a verification path](verification/README.md) | current | 2026-12-29 | 8254c8e1f289 |
 | [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-29 | 3dd2c4bffd83 |
 | [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-29 | e111813dc8fd |

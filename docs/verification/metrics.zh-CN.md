@@ -58,6 +58,8 @@ node --experimental-sqlite evals/runners/metrics.mjs --database "<database-file>
 | `first_formal_pass`、`current_formal` | 分别看首次正式判定和当前代次。字段为空时先查是否启用验收、判定有无完成 |
 | `steer_inputs` | 记录运行中追加的引导次数。审批与手动重试另行核对 |
 
+补修可能替换当前阶段里保存的报告。只有一份验收报告时，[scored_reviews](../../evals/scoring/observations.mjs) 先核对最终版本与快照，再按顺序列出同一运行代次、输入修订和要求下已评分的轮次。只请求收集引用、没有评分项的步骤不算一次判定。首次复核失败且修复后通过时，`first_formal_pass` 仍为假。历史缺失或绑定有歧义时不推测轮次。
+
 [等待时间算法](../../evals/scoring/elapsed.mjs)先合并重叠区间。例如两次等待分别在第 0–4 秒、第 2–5 秒，期间工具在第 3–4 秒工作。等待并集为 5 秒，至多扣除 4 秒。观察不到的时段保留在估算内。
 
 ## 为什么上下文大小和用量不同
