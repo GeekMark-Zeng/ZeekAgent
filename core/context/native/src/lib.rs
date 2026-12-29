@@ -80,14 +80,14 @@ impl Group {
     }
 }
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct State {
     #[serde(default)]
     changes: BTreeMap<String, Edit>,
 }
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 enum Edit {
     Pinned,
@@ -180,6 +180,23 @@ impl View {
             .then_some(group.messages.as_slice())
         })
     }
+    pub fn belongs_to(&self, owner: &Owner, state: &State) -> bool {
+        &self.owner == owner && &self.state == state
+    }
+
+    /// Only for rechecking sealed continuations. Projection separately
+    /// restricts forwarding to calls retained in the current window.
+    pub fn issued_batches(&self) -> impl Iterator<Item = (&str, &[zeekagent_model_api::ToolCall])> {
+        self.groups.iter().filter_map(|g| {
+            if let Some(Message::Assistant { calls, .. }) = g.messages.first()
+                && !calls.is_empty()
+            {
+                return Some((g.items.first()?.message_id.as_str(), calls.as_slice()));
+            }
+            None
+        })
+    }
+
     pub fn state(&self) -> &State {
         &self.state
     }

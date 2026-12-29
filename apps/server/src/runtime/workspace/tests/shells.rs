@@ -77,6 +77,7 @@ async fn explicit_local_pwsh_flows_through_the_current_tool_surface_and_receipt(
             let (host, _signal) = super::readiness::host(fixture.store.clone())?;
             let cursor = Cursor::start(&owner.run_id, owner.generation, actor, true).unwrap();
             let frame = Frame {
+                issued: None,
                 owner: owner.clone(),
                 invocation: actor.into(),
                 cursor,

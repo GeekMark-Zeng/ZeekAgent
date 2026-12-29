@@ -112,6 +112,7 @@ async fn assignment(
             check(
                 &engine,
                 Frame {
+                    issued: None,
                     owner,
                     invocation: actor.to_owned(),
                     cursor,

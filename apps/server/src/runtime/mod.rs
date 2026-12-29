@@ -42,6 +42,8 @@ struct Frame {
     owner: Arc<Lease>,
     invocation: String,
     cursor: Cursor,
+    // Ephemeral only. Recovery reconstructs pending calls from the signed journal.
+    issued: Option<(context::Proposal, std::collections::VecDeque<ToolCall>)>,
 }
 
 fn invalid() -> Error {
@@ -164,6 +166,7 @@ impl Runs {
         #[cfg(windows)] mut background: workspace::Background,
     ) -> Result<()> {
         let mut advice = AdviceCache::default();
+        let mut previous = None;
         loop {
             if stop.cancelled() {
                 return Err(invalid());
@@ -173,6 +176,7 @@ impl Runs {
             if matches!(frame.cursor.step(), Step::Review | Step::Complete) {
                 #[cfg(windows)]
                 background.drain().await?;
+                previous = None;
                 match journal::deliver(self, frame, stop).await? {
                     Some(next) => {
                         frame = next;
@@ -181,38 +185,73 @@ impl Runs {
                     None => return Ok(()),
                 }
             }
-            let mut view = context::working_view(
+            let (access, steered) = self.access(&frame).await?;
+            if !steered
+                && frame.cursor.step() == Step::Tools
+                && let Some((_, calls)) = &mut frame.issued
+                && calls
+                    .front()
+                    .is_some_and(|tool| tool.name != "manage_context")
+            {
+                if frame.cursor.calls_remaining() != calls.len() {
+                    return Err(invalid());
+                }
+                let tool = calls.pop_front().ok_or_else(invalid)?;
+                frame.cursor.verify(&tool).map_err(|_| invalid())?;
+                if calls.is_empty() {
+                    frame.issued = None;
+                }
+                let next = self
+                    .execute_tool(
+                        frame,
+                        None,
+                        &access,
+                        tool,
+                        stop,
+                        #[cfg(windows)]
+                        &mut background,
+                    )
+                    .await?;
+                let Some(current) = next else { return Ok(()) };
+                frame = current;
+                continue;
+            }
+            frame.issued = None;
+            let mut view = context::advance(
                 &self.store,
                 frame.owner.clone(),
                 &frame.invocation,
                 frame.cursor.context.clone(),
+                previous.take(),
             )
             .await?;
             if frame.cursor.calls_remaining() != view.pending.len() {
                 return Err(invalid());
             }
-            let (access, steered) = self.access(&frame).await?;
             let next = if steered && frame.cursor.step() != Step::AwaitAnswer {
                 #[cfg(windows)]
                 background.drain().await?;
                 self.apply_steering(frame, view.pending).await?
             } else if frame.cursor.step() == Step::Model {
-                self.generate(
-                    frame,
-                    &view,
-                    &access,
-                    &mut advice,
-                    stop,
-                    #[cfg(windows)]
-                    &mut background,
-                )
-                .await?
+                let next = self
+                    .generate(
+                        frame,
+                        &view,
+                        &access,
+                        &mut advice,
+                        stop,
+                        #[cfg(windows)]
+                        &mut background,
+                    )
+                    .await?;
+                previous = view.into_cache();
+                next
             } else {
                 let tool = view.pending.first().ok_or_else(invalid)?.clone();
                 frame.cursor.verify(&tool).map_err(|_| invalid())?;
                 self.execute_tool(
                     frame,
-                    &mut view,
+                    Some(&mut view),
                     &access,
                     tool,
                     stop,

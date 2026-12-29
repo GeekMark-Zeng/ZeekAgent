@@ -1,7 +1,9 @@
 //! One authorization-bound model view per execution. History is never
 //! reconstructed from a global text search or from another caller's transcript.
 use super::*;
+mod reuse;
 use crate::{Store, artifacts};
+pub use reuse::Proposal;
 use rusqlite::OptionalExtension;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -21,6 +23,8 @@ pub(super) fn profile_key(db: &Connection) -> Result<Zeroizing<[u8; 32]>> {
 }
 
 pub struct WorkingView {
+    prefix: Option<reuse::Prefix>,
+    pub reused_groups: usize,
     pub view: View,
     pub(crate) summary_digest: Option<String>,
     continuations: Vec<(String, [u8; 32], Continuation)>,
@@ -30,6 +34,12 @@ pub struct WorkingView {
 }
 
 impl WorkingView {
+    pub fn into_cache(mut self) -> Option<Self> {
+        self.prefix.as_ref()?;
+        self.continuations.clear();
+        Some(self)
+    }
+
     /// Compression may remove an entire issued exchange. Its opaque state must not
     /// constrain the surviving messages or be routed to a different leaf model.
     pub fn continuations(&self, source_ids: &[String], binding: &Binding) -> Vec<&Continuation> {
@@ -370,12 +380,24 @@ pub async fn working_view(
     invocation: &str,
     state: State,
 ) -> Result<WorkingView> {
+    advance(store, lease, invocation, state, None).await
+}
+
+/// Only reuse a settled prefix after rechecking the ordered visibility query.
+/// Images, replay and compressed history use the fully verified cold path.
+pub async fn advance(
+    store: &Store,
+    lease: Arc<Lease>,
+    invocation: &str,
+    state: State,
+    prior: Option<WorkingView>,
+) -> Result<WorkingView> {
     let invocation = invocation.to_owned();
     let mut req = Call::new("projectModelContext");
     req.epoch = store.epoch().to_owned();
     let (mut plan, lease, req) = store
         .read(move |db| {
-            let plan = prepare(db, &req, &lease, &invocation, state)?;
+            let plan = prepare(db, &req, &lease, &invocation, state, prior)?;
             Ok((plan, lease, req))
         })
         .await?;
@@ -470,11 +492,11 @@ fn prepare(
     lease: &Lease,
     invocation: &str,
     state: State,
+    prior: Option<WorkingView>,
 ) -> Result<Plan> {
     let owner = owner(db, req, lease, invocation)?;
     let epoch = owner.context_epoch;
     let binding = run::run_binding(db, lease)?;
-    let view = View::new(owner.clone(), state).map_err(|_| conflict())?;
     let summaries = crate::context::summaries::Plan::run(db, lease, epoch)?;
     let mut images = Images::default();
     let mut groups = Vec::new();
@@ -490,20 +512,57 @@ fn prepare(
     } else {
         0
     };
-    let mut rows = q.query(params![
-        lease.session_id,
-        epoch,
-        lease.turn_id,
-        invocation,
-        replay
-    ])?;
+    let arguments = params![lease.session_id, epoch, lease.turn_id, invocation, replay];
+    let mut rows = q.query(arguments)?;
     let mut pending: Vec<ToolCall> = Vec::new();
     let mut batch = Vec::new();
     let mut removable = false;
-    let mut input = Vec::new();
-    let mut latest_user = None;
+    let version = execution::permission_revision(db, &lease.session_id)?;
+    let mut reusable = summaries.digest.is_none()
+        && replay.is_none()
+        && lease.configuration["historical_boundary"].is_null();
+    let mut prior = prior.filter(|history| {
+        reusable
+            && history.pending.is_empty()
+            && history.view.belongs_to(&owner, &state)
+            && history
+                .prefix
+                .as_ref()
+                .is_some_and(|p| p.binding == binding.fingerprint() && p.revision == version)
+    });
+    if let Some(p) = prior.as_ref().and_then(|h| h.prefix.as_ref())
+        && !p.matches(db, lease, invocation, &mut rows)?
+    {
+        drop(rows);
+        rows = q.query(arguments)?;
+        prior = None;
+    }
+    let (view, mut prefix, mut input, mut latest_user) = if let Some(old) = prior {
+        (
+            old.view,
+            old.prefix.ok_or_else(conflict)?,
+            old.input,
+            old.latest_user,
+        )
+    } else {
+        (
+            View::new(owner.clone(), state).map_err(|_| conflict())?,
+            reuse::Prefix::new(&binding, version),
+            vec![],
+            None,
+        )
+    };
+    let reused_groups = view.groups().len();
     let mut continuations = Vec::new();
+    for ((id, calls), attempt) in view.issued_batches().zip(&prefix.calls) {
+        if let Some((issuer, saved)) = resume(db, lease, &binding, attempt, calls)? {
+            continuations.push((id.to_owned(), issuer, saved));
+        }
+    }
     while let Some(row) = rows.next()? {
+        if reusable {
+            prefix.remember(row)?;
+        }
         let raw: Value = serde_json::from_str(&row.get::<_, String>(0)?)?;
         let active: bool = row.get(1)?;
         if replay.is_some() && !active {
@@ -557,6 +616,7 @@ fn prepare(
                             block["text"].as_str().ok_or_else(conflict)?.to_string(),
                         )),
                         Some("artifact" | "image") => {
+                            reusable = false;
                             let ref_id = block["artifact_id"].as_str().ok_or_else(conflict)?;
                             let meta = artifacts::get_for_session(db, ref_id, &lease.session_id)?;
                             if meta["origin"]["session_id"]
@@ -614,6 +674,7 @@ fn prepare(
                 };
                 if !tool_calls.is_empty() {
                     let attempt: String = row.get(4)?;
+                    prefix.calls.push(attempt.clone());
                     if let Some((issuer, saved)) =
                         resume(db, lease, &binding, &attempt, &tool_calls)?
                     {
@@ -676,8 +737,11 @@ fn prepare(
                     item["text"].as_str().ok_or_else(conflict)?,
                     zeekagent_context::preview_chars(&lease.configuration["context"]),
                     |id| {
-                        crate::delegations::artifact_allowed(db, lease, invocation, id)
-                            .unwrap_or(false)
+                        let permitted =
+                            crate::delegations::artifact_allowed(db, lease, invocation, id)
+                                .unwrap_or(false);
+                        prefix.readable.insert(id.to_owned(), permitted);
+                        permitted
                     },
                 );
                 batch.push(original(Message::Tool {
@@ -707,6 +771,8 @@ fn prepare(
         images,
         groups,
         history: WorkingView {
+            prefix: (reusable && pending.is_empty()).then_some(prefix),
+            reused_groups,
             view,
             summary_digest: summaries.digest.clone(),
             continuations,

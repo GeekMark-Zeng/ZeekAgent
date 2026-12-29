@@ -44,6 +44,7 @@ impl Runs {
             .then(|| (frame.invocation.clone(), frame.cursor.tool_key()));
         let local = owner.configuration["execution_mode"] == "trusted_local";
         let parent = frame.invocation.clone();
+        let issued = frame.issued.as_ref().map(|(key, _)| key.clone());
         let browser =
             local && zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
         #[cfg(windows)]
@@ -74,6 +75,9 @@ impl Runs {
         self.store
             .read(move |db| {
                 let (permission, mut steered) = execution::proposal_access(db, &req, &owner)?;
+                if let Some(key) = issued {
+                    key.verify(db, &owner, &parent)?;
+                }
                 if steered && let Some((actor, key)) = &pending {
                     steered = !execution::continuing_proposal(db, &owner, actor, key)?;
                 }
@@ -184,7 +188,7 @@ impl Runs {
     pub(super) async fn execute_tool(
         &self,
         mut frame: Frame,
-        view: &mut WorkingView,
+        view: Option<&mut WorkingView>,
         access: &Access,
         proposal: ToolCall,
         stop: &Cancellation,
@@ -403,13 +407,16 @@ impl Runs {
                         Err(error) => return Err(error),
                     }
                 }
-                "manage_context" => match view.view.manage(arguments, single) {
-                    Ok(result) => {
-                        frame.cursor.context = view.view.state().clone();
-                        Observation::success(&name, result)
+                "manage_context" => {
+                    let view = view.ok_or_else(invalid)?;
+                    match view.view.manage(arguments, single) {
+                        Ok(result) => {
+                            frame.cursor.context = view.view.state().clone();
+                            Observation::success(&name, result)
+                        }
+                        Err(e) => Observation::error(&name, &e.to_string()),
                     }
-                    Err(e) => Observation::error(&name, &e.to_string()),
-                },
+                }
                 "ask_user" if answer => Observation::success(&name, json!({"answered":true})),
                 "ask_user" if single => {
                     let req = call(&self.store, "askUser");

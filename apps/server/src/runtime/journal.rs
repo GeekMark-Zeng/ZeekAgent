@@ -153,6 +153,7 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                 cursor.use_self_checks().map_err(|_| invalid())?;
             }
             let mut frame = Frame {
+                issued: None,
                 owner,
                 invocation,
                 cursor,

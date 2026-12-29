@@ -163,6 +163,7 @@ async fn resume(host: &Runs, case: &Interrupted) -> Result<Frame> {
     let cursor = Cursor::resume(state, &owner.run_id, owner.generation, &invocation).unwrap();
     cursor.verify(&case.proposal).unwrap();
     Ok(Frame {
+        issued: None,
         owner,
         invocation,
         cursor,

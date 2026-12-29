@@ -458,6 +458,12 @@ impl Runs {
                             {
                                 db.execute_batch("RELEASE assistant_output")?;
                                 frame.cursor.bind_visible(&input, result.tool_calls());
+                                if !result.tool_calls().is_empty() {
+                                    frame.issued = Some((
+                                        context::Proposal::issued(value)?,
+                                        result.tool_calls().iter().cloned().collect(),
+                                    ));
+                                }
                                 if frame.cursor.calls_remaining() == 0 {
                                     journal::boundary(db, &req, &mut frame)?;
                                 }

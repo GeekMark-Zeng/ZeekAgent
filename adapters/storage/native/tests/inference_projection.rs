@@ -22,6 +22,10 @@ struct Session {
 }
 impl Session {
     async fn create(vision: bool, protocol: &str) -> Result<Self> {
+        Self::with_attachment(vision, protocol, true).await
+    }
+
+    async fn with_attachment(vision: bool, protocol: &str, image: bool) -> Result<Self> {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path().join("profile")).await?;
         let mut provider = Call::new("createProvider");
@@ -51,6 +55,12 @@ impl Session {
             "input":{"content_blocks":[{"type":"text","text":"Describe it."},
                 {"type":"image","artifact_id":artifact["id"],"detail":"high"}]}
         });
+        if !image {
+            start.body["input"]["content_blocks"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(1);
+        }
         let key = RequestKey::new("POST", "/sessions", "request", &start)?;
         store
             .mutate(start, key, conversations::prepare, conversations::handle)
@@ -81,6 +91,20 @@ impl Session {
         })
     }
 
+    async fn advance(
+        &self,
+        previous: Option<context::WorkingView>,
+    ) -> Result<context::WorkingView> {
+        context::advance(
+            &self.store,
+            self.lease.clone(),
+            &self.invocation,
+            State::default(),
+            previous,
+        )
+        .await
+    }
+
     async fn project(&self) -> Result<Value> {
         let history = context::working_view(
             &self.store,
@@ -99,6 +123,88 @@ impl Session {
         let body = payload::prepare(&binding, &ModelRequest::chat(projected.messages)).unwrap();
         Ok(body.body().clone())
     }
+}
+
+#[tokio::test]
+async fn advancing_appends_only_new_visible_history_and_agrees_with_a_cold_projection() {
+    let f = Session::with_attachment(false, "openai_chat", false)
+        .await
+        .unwrap();
+    let initial = f.advance(None).await.unwrap();
+    let mut req = Call::new("followup");
+    req.epoch = f.store.epoch().into();
+    let owner = f.lease.clone();
+    f.store
+        .write(move |db| {
+            conversations::append_message(
+                db,
+                &req,
+                conversations::NewMessage {
+                    session_id: &owner.session_id,
+                    turn_id: Some(&owner.turn_id),
+                    invocation_id: None,
+                    attempt_id: None,
+                    role: "user",
+                    agent_name: None,
+                    status: "completed",
+                    blocks: vec![json!({"type":"text","text":"Updated scope."})],
+                    source_ids: vec![],
+                },
+            )
+        })
+        .await
+        .unwrap();
+    let warm = f.advance(initial.into_cache()).await.unwrap();
+    let cold = f.advance(None).await.unwrap();
+    assert_eq!(warm.reused_groups, 1);
+    assert_eq!(warm.input, ["Describe it.", "Updated scope."]);
+    assert_eq!(warm.input, cold.input);
+    assert_eq!(warm.view.revision().unwrap(), cold.view.revision().unwrap());
+    f.store.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_changed_permission_revision_invalidates_the_cached_view() {
+    let f = Session::with_attachment(false, "openai_chat", false)
+        .await
+        .unwrap();
+    let initial = f.advance(None).await.unwrap().into_cache();
+    let owner = f.lease.clone();
+    f.store
+        .write(move |db| {
+            db.execute(
+                "UPDATE zeek_sessions SET permission_revision=permission_revision+1 WHERE id=?",
+                [&owner.session_id],
+            )?;
+            Ok::<_, zeekagent_storage::Error>(())
+        })
+        .await
+        .unwrap();
+    let next = f.advance(initial).await.unwrap();
+    assert_eq!(next.reused_groups, 0);
+    f.store.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_corrupt_source_cannot_hide_behind_an_unchanged_cached_version() {
+    let f = Session::with_attachment(false, "openai_chat", false)
+        .await
+        .unwrap();
+    let initial = f.advance(None).await.unwrap().into_cache();
+    assert!(initial.is_some());
+    f.store.write(move|db|{
+        db.execute("UPDATE zeek_message_versions SET snapshot_json=json_set(snapshot_json,'$.content_blocks[0].text','other')",[])?;
+        Ok::<_,zeekagent_storage::Error>(())
+    }).await.unwrap();
+    assert!(f.advance(initial).await.is_err());
+    f.store.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn media_views_never_cache_past_an_authority_check() {
+    let f = Session::create(true, "openai_chat").await.unwrap();
+    assert!(f.advance(None).await.unwrap().into_cache().is_none());
+    f.store.shutdown().await.unwrap();
 }
 
 #[tokio::test]
