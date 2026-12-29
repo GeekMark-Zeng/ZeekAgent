@@ -22,11 +22,17 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-27 | d99606fde90d |
-| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | cd915a4172e1 |
-| [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-27 | 4d072b422c8e |
-| [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 140e361de4ae |
-| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | 391a9cd17722 |
+| [上下文如何进入下一次模型请求](architecture/context.zh-CN.md) | 现行 | 2026-12-29 | 7939aa051996 |
+| [HyperAgent 如何派工和接收结果](architecture/coordination.zh-CN.md) | 现行 | 2026-12-29 | 75319b7966a8 |
+| [CoreService 的 Rust 架构](architecture/core-service-rust.zh-CN.md) | 现行 | 2026-12-29 | 3969d34892a6 |
+| [执行证据、补测与基准复用](architecture/evidence.zh-CN.md) | 现行 | 2026-12-29 | e543cf7cd467 |
+| [标准、Goal 与极简模式怎样执行](architecture/execution.zh-CN.md) | 现行 | 2026-12-29 | 8120c4478082 |
+| [极简模式的单 Agent 架构](architecture/minimal.zh-CN.md) | 现行 | 2026-12-29 | be756edd4a42 |
+| [模型每轮收到的提示词与工具](architecture/model-input.zh-CN.md) | 现行 | 2026-12-29 | 142a807653ae |
+| [标准模式与 Goal 的工作方式](architecture/standard.zh-CN.md) | 现行 | 2026-12-29 | 38c01491aaa1 |
+| [系统架构与阅读路线](architecture/system.zh-CN.md) | 现行 | 2026-12-29 | ab3d1e70f5da |
+| [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-29 | 0e83e06c3508 |
+| [什么结果可以算作通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-29 | ad863e88484a |
 
 ## guides
 

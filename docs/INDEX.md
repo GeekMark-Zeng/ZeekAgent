@@ -22,11 +22,17 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-27 | bf5accf2219a |
-| [Execution and context](architecture/execution.md) | current | 2026-12-29 | 6b22a3faf447 |
-| [How Studio runs a task](architecture/system.md) | current | 2026-12-27 | 3265dd3257ee |
-| [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | d2b798c62da9 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 85aaf0a1ddb4 |
+| [How context enters the next model request](architecture/context.md) | current | 2026-12-29 | 640786b5e1c4 |
+| [How HyperAgent dispatches work and receives results](architecture/coordination.md) | current | 2026-12-29 | 29391e5b291d |
+| [Inside CoreService](architecture/core-service-rust.md) | current | 2026-12-29 | d1fe5ef75864 |
+| [Execution evidence, supplements and benchmark reuse](architecture/evidence.md) | current | 2026-12-29 | 426e5db729eb |
+| [How Standard, Goal and Sim run a task](architecture/execution.md) | current | 2026-12-29 | 647b6b6d13e7 |
+| [The single-agent architecture of Sim](architecture/minimal.md) | current | 2026-12-29 | 1ca69d50fe1a |
+| [Prompts and tools in one model request](architecture/model-input.md) | current | 2026-12-29 | 081466b3aa78 |
+| [Standard execution and Goal review](architecture/standard.md) | current | 2026-12-29 | 53c292cf8bab |
+| [System architecture and reading paths](architecture/system.md) | current | 2026-12-29 | 8148c8801243 |
+| [Tool access and isolation](architecture/tools.md) | current | 2026-12-29 | d241eda0c0b4 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-29 | 9434e764f1cd |
 
 ## guides
 

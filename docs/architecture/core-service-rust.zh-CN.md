@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # CoreService 的 Rust 架构
@@ -69,13 +69,24 @@ flowchart TB
 | 哪些结果需要验收 | [验收模块](../../core/verification/native/)与[复核宿主](../../apps/server/src/review.rs) | 将原文要求与当前文件、获准读取的内容和实际执行结果绑定。 |
 | 委派成果归谁 | [任务委派](../../core/delegation/native/)与[跨工作区协调](../../core/coordination/native/) | 同时保留原始指令、接收方、范围和成果版本。 |
 
-### 任务模式
+### 如何跟踪运行中的决策
 
-**极简模式**由一个工作区 Agent 决定如何调查、测试、修复和交付，也可以管理自己的工作上下文。最终答复应说明实际做了什么。宿主仍会核对待结算操作。新建极简任务的正式验收状态为 `not_required`。
+[执行模式对照](execution.zh-CN.md)说明标准、Goal 和极简各自何时收尾。调试时，先从[模型请求](model-input.zh-CN.md)确认工具与提示，再看[工作视图](context.zh-CN.md)和[证据判定](verification.zh-CN.md)。跨工作区还要检查[原文归属和交付](coordination.zh-CN.md)。
 
-**标准模式**支持受限委派，并按策略决定是否启动验收。**Goal** 使用标准模式，保留独立复核要求。复核员使用固定输入和单独的只读权限。补引用、补执行和修产品缺陷会进入不同的处理路径。详见[验收判定](verification.zh-CN.md)。
+## 工作副本就绪后为什么还要排队
 
-**HyperAgent** 单独保存会话和目标。每轮可以直接回复、澄清或派工。有效计划在执行前把原文要求分给工作区，每张工单对应工作区会话。汇报保留来源身份和成果版本，普通委派总结与正式验收分别记录。详见[多工作区协调](../guides/hyperagent.zh-CN.md)。
+[启动时](../../apps/server/src/workers.rs)先核对遗留操作、后台作业与运行状态，再启动工作线程。执行任务、服务商作业、协调、记忆和工作副本准备各有调度路径。完成一次副本准备，只代表其中一个条件满足。
+
+| 等待位置 | 影响 | 读代码时看什么 |
+| --- | --- | --- |
+| 等待领取运行 | 正在占用的运行名额、同一会话中更早的回合、同工作区的活跃执行或未结算进程都可能阻止领取 | [持久队列](../../adapters/storage/native/src/execution/queue.rs)与 `concurrent_runs` |
+| 等待派工许可 | 受管工单还需要启用自动派工、目标和工单处于活动状态、工作区接收未暂停且未超过上限 | [协调派发](../../adapters/storage/native/src/hyper/dispatch.rs) |
+| 等待请求模型 | 运行已领取，仍可能等待共享的模型请求名额 | [服务工作线程](../../apps/server/src/workers.rs)与 `concurrent_model_requests` |
+| 等待写入 | 排队、取得写锁和事务本身都会产生延迟 | [写入计时](../../adapters/storage/native/src/writer.rs)的三个区间 |
+
+[调度器](../../core/scheduler/src/lib.rs)先订阅变化，再根据空闲容量领取。多个提交可能合并为一次唤醒，领取条件以数据库当前状态为准。工作线程持有租约，写回前重新确认归属。停止服务时先通知运行中的任务，等待它们释放所持资源。
+
+写入器共用一个有界入口，内部区分 `Control`、`Ready` 和 `Normal`。存在其他等待项时，连续处理四个控制项后会让出一次机会。普通写入等待时，就绪项也不能无限插队。该顺序不保证固定延迟。观测方法见[负载验证](../verification/stability.zh-CN.md)。
 
 ## 持久化与恢复
 

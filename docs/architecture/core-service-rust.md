@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # Inside CoreService
@@ -69,13 +69,24 @@ Capability discovery cannot grant execution. The workspace, effective permission
 | What must be verified? | [Verification](../../core/verification/native/) and [review host](../../apps/server/src/review.rs) | Bind original requirements to the current files, authorized reads and actual executions. |
 | Who owns a delegated result? | [Delegation](../../core/delegation/native/) and [coordination](../../core/coordination/native/) | Keep the source instruction, recipient, scope and result revision together. |
 
-### Task modes
+### Tracing a decision during a run
 
-**Sim** gives one workspace agent control over investigation, testing, repair and delivery. It can manage its working context. Its answer records what the agent did. The host still settles pending effects. A new Sim task records `not_required` for formal verification.
+[Compare delivery paths](execution.md) for Standard, Goal and Sim. For debugging, inspect [prompts and tools](model-input.md), the [working view](context.md) and [review decisions](verification.md). Cross-workspace work also needs [source ownership and delivery checks](coordination.md).
 
-**Standard** supports bounded delegation and policy-selected verification. **Goal** selects Standard and preserves its independent review requirements. A review uses a frozen input set and a separate read-only authority. Receipt collection, missing checks and product repairs have different outcomes. See [verification](verification.md) for the decision rules.
+## Why a ready working copy may still wait
 
-**HyperAgent** has its own conversation and goals. A dialogue turn can answer, clarify or delegate. An accepted plan binds source passages to workspaces before execution. Each work item has its own workspace session. Reports retain the source identity and result revision. An ordinary summary and a formally accepted result are distinct. [Coordination guide](../guides/hyperagent.md).
+At [startup](../../apps/server/src/workers.rs) the service reconciles effects, jobs and runs before opening workers. Runs, provider jobs, coordination, memory and working-copy preparation have distinct scheduling paths. Finishing a copy satisfies one prerequisite.
+
+| Wait point | What can hold the work | Code to inspect |
+| --- | --- | --- |
+| Claiming a run | Occupied slots, earlier turns in the session, active work in the same workspace or unsettled processes | [Durable queue](../../adapters/storage/native/src/execution/queue.rs) and `concurrent_runs` |
+| Dispatch admission | Managed work also requires automatic dispatch, active objective and item, open workspace intake and room below the ceiling | [Dispatch](../../adapters/storage/native/src/hyper/dispatch.rs) |
+| Model request | A claimed run can still wait for a shared model slot | [Workers](../../apps/server/src/workers.rs) and `concurrent_model_requests` |
+| Committing state | Queueing, acquiring the write lock and running the transaction each take time | Three intervals in [writer timings](../../adapters/storage/native/src/writer.rs) |
+
+The [scheduler](../../core/scheduler/src/lib.rs) subscribes to changes before claiming up to the free capacity. Several commits can produce one wakeup. Current database state determines eligibility. The worker holds a lease and checks ownership again before committing. Shutdown signals active tasks and drains workers so they can release resources.
+
+The writer uses bounded admission with internal `Control`, `Ready` and `Normal` queues. With other work waiting, four consecutive controls yield an opportunity to other writes. Ready items also yield to waiting normal writes. This order does not promise fixed latency. See the [load measurements](../verification/stability.md).
 
 ## Persistence and recovery
 
