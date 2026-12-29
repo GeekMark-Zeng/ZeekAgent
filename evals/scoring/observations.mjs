@@ -76,6 +76,37 @@ export function formal(phase, candidates = []) {
   };
 }
 
+// A native phase can emit only the last decision after a repair. Follow
+// that exact report back to scored rounds, excluding empty collection steps.
+// Earlier generations or changed assignments cannot fill in this history.
+export function scoredReviews(phase, candidates) {
+  const terminal = formal(phase, candidates);
+  if (!terminal?.snapshot_digest || Array.isArray(phase.details.required_checks) ||
+      Object.keys(terminal.verdict).length !== 1 || !terminal.verdict.acceptance) return [];
+  const last = phase.details.round;
+  const version = phase.details.reports.acceptance.report.version;
+  const bound = candidates.find((c) => c.version === version && c.document_version === version &&
+    c.generation === phase.generation && c.round === last && c.digest === terminal.snapshot_digest &&
+    c.status === terminal.verdict.acceptance);
+  if (!bound) return [];
+  const rounds = new Map();
+  for (const row of candidates) {
+    if (row.generation !== bound.generation || row.input_revision !== bound.input_revision ||
+        row.requirement_key !== bound.requirement_key || !Number.isSafeInteger(row.round) ||
+        row.round < 1 || row.round > last) continue;
+    if (rounds.has(row.round) || row.version !== row.document_version ||
+        !digest.test(row.version) || !digest.test(row.digest)) return [];
+    rounds.set(row.round, row);
+  }
+  return [...rounds.values()].sort((a, b) => a.round - b.round)
+    .filter((row) => row.receipt_status === row.status && ["passed", "failed", "blocked"].includes(row.status) &&
+      Number.isSafeInteger(row.total) && row.total > 0 &&
+      ["developer", "reviewer", "final_reviewer"].includes(row.role) &&
+      ["complete", "repair_product", "preserve", "correct_harness", "check_missing", "final_read_only_review"]
+        .includes(row.decision))
+    .map(({ round, role, status, passed, total, decision }) => ({ round, role, status, passed, total, decision }));
+}
+
 export function external(raw, run, review) {
   if (!raw) return null;
   const observed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));

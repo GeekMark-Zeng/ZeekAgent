@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 
 import { elapsed } from "../scoring/elapsed.mjs";
-import { external, formal } from "../scoring/observations.mjs";
+import { external, formal, scoredReviews } from "../scoring/observations.mjs";
 import { usage } from "../scoring/requests.mjs";
 
 const runStates = [
@@ -191,7 +191,14 @@ function reviews(db, id) {
       `
     SELECT v.generation, v.version, json_extract(document_json,'$.version') AS document_version,
       json_extract(document_json,'$.snapshot_digest') AS digest, json_extract(document_json,'$.round') AS round,
-      json_extract(document_json,'$.status') AS status
+      json_extract(document_json,'$.status') AS status, json_extract(document_json,'$.input_revision') AS input_revision,
+      json_extract(document_json,'$.requirement_key') AS requirement_key,
+      json_extract(document_json,'$.decision.next') AS decision,
+      json_extract(document_json,'$.observed_by.role') AS role,
+      json_extract(document_json,'$.receipt.status') AS receipt_status,
+      json_array_length(document_json,'$.receipt.items') AS total,
+      (SELECT count(*) FROM json_each(document_json,'$.receipt.items') i
+        WHERE CASE WHEN i.type='object' THEN json_extract(i.value,'$.status')='passed' ELSE 0 END) AS passed
     FROM zeek_verification_reviews v
     WHERE v.run_id=? AND json_extract(document_json,'$.run_id')=v.run_id`,
     )
@@ -306,12 +313,13 @@ function report(db, id, checks) {
   `,
     )
     .get(id);
-  const first = phases(db, id, true)
-    .map((item) => formal(item))
-    .find(Boolean);
+  const candidates = reviews(db, id);
+  const initial = phases(db, id, true).find((item) => formal(item));
+  const first = formal(initial, candidates);
+  const earlier = scoredReviews(initial, candidates).find((item) => item.round < initial.details.round);
   const current = phases(db, id, false);
   const phase = current.findLast((item) => item.phase === "verify" && item.generation === run.generation);
-  const review = formal(phase, reviews(db, id));
+  const review = formal(phase, candidates);
   return {
     format: "zeek.evaluation/1",
     run_id: id,
@@ -324,8 +332,9 @@ function report(db, id, checks) {
     ...usage(models),
     processes: { ...commands, not_passed: commands.count - commands.passed },
     steer_inputs: steer.count,
-    first_formal_verdict: first?.verdict ?? null,
-    first_formal_pass: first?.passed ?? null,
+    first_formal_verdict: earlier ? { acceptance: earlier.status } : first?.verdict ?? null,
+    first_formal_pass: earlier ? earlier.status === "passed" : first?.passed ?? null,
+    scored_reviews: scoredReviews(phase, candidates),
     current_formal: review,
     independent_checks: external(checks, run, review),
     phase_timings: current.map(timing),

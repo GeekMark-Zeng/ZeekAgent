@@ -281,6 +281,54 @@ for (const native of [true, false]) {
   );
 }
 
+test("a repaired native run reports its first scored failure even when only completion emitted a phase", (t) => {
+  const run = store(t, {
+    native: true,
+    change({ db, phase, insert }) {
+      db.exec("DELETE FROM zeek_events WHERE type='phase.change'; DELETE FROM zeek_verification_reviews");
+      phase.details.round = 3;
+      insert("zeek_events", null, "phase.change", instant(1800), "run_1", null, phase);
+      const addReview = (round, status, next, marks, stamp) =>
+        insert("zeek_verification_reviews", "run_1", 2, stamp, {
+          run_id: "run_1", round, status, version: stamp, snapshot_digest: digest,
+          observed_by: { role: "reviewer" }, decision: { next }, markdown: privateValue,
+          receipt: { status, items: marks.map((mark) => ({ status: mark, requirement: privateValue })) },
+        });
+      addReview(3, "passed", "complete", ["passed", "passed"], version);
+      addReview(1, "blocked", "collect_references", [], "sha256:" + "2".repeat(64));
+      addReview(2, "failed", "repair_product", ["passed", "failed"], "sha256:" + "3".repeat(64));
+    },
+  });
+  const output = success(run({}));
+  assert.equal(output.first_formal_pass, false);
+  assert.deepEqual(output.first_formal_verdict, { acceptance: "failed" });
+  assert.equal(output.current_formal.passed, true);
+  assert.deepEqual(output.scored_reviews.map((r) => [r.round, r.passed, r.total]), [[2, 1, 2], [3, 2, 2]]);
+});
+
+test("a prior scored review cannot cross an input revision or generation", (t) => {
+  const run = store(t, {
+    native: true,
+    change({ db, phase, insert }) {
+      db.exec("DELETE FROM zeek_events WHERE type='phase.change'; DELETE FROM zeek_verification_reviews");
+      phase.details.round = 2;
+      insert("zeek_events", null, "phase.change", instant(1800), "run_1", null, phase);
+      for (const [generation, input, round] of [[1, 1, 1], [2, 0, 1], [2, 1, 2]]) {
+        const status = round === 1 ? "failed" : "passed";
+        const stamp = round === 2 ? version : "sha256:" + String(generation).repeat(64);
+        insert("zeek_verification_reviews", "run_1", generation, stamp, {
+          run_id: "run_1", round, status, version: stamp, input_revision: input, snapshot_digest: digest,
+          observed_by: { role: "reviewer" }, decision: { next: round === 2 ? "complete" : "repair_product" },
+          receipt: { status, items: [{ status }] },
+        });
+      }
+    },
+  });
+  const output = success(run());
+  assert.deepEqual(output.scored_reviews.map((r) => r.round), [2]);
+  assert.equal(output.first_formal_pass, true);
+});
+
 test("superseded native review evidence cannot be attached to a newer snapshot", (t) => {
   const run = store(t, {
     native: true,
