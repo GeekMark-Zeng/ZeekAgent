@@ -42,6 +42,8 @@ enum Readiness {
         distinct: bool,
         measurement: bool,
         boundaries: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        restart: bool,
     },
     Sent,
 }
@@ -51,6 +53,12 @@ const TRANSITION_HINT: &str = concat!(
     "Reuse equivalent current evidence if available. For an actual gap, check preserved state, ",
     "the next valid operation and reopening where applicable. Stay within the assignment. ",
     "Do not repeat passing checks. This is a reminder, not an acceptance result."
+);
+
+const CLI_RESTART_HINT: &str = concat!(
+    "No current named test binds two launches of the CLI to a restart check. ",
+    "Use the current executable and an absolute entry path for both launches in one test. ",
+    "Check the state after reopening and rerun only the affected test suite, not the benchmark."
 );
 
 const CLI_RETRY_HINT: &str = concat!(
@@ -91,27 +99,36 @@ impl Readiness {
         let flags = match self {
             Self::Pending => return Some(TRANSITION_HINT),
             Self::PendingCliRetries => return Some(CLI_RETRY_HINT),
-            Self::PendingBoth => [false, true, true, false, false],
+            Self::PendingBoth => [false, true, true, false, false, false],
             Self::PendingDistinct {
                 transition,
                 cli_retries,
-            } => [true, transition, cli_retries, false, false],
+            } => [true, transition, cli_retries, false, false, false],
             Self::PendingExecution {
                 transition,
                 cli_retries,
                 distinct,
                 measurement,
                 boundaries,
-            } => [distinct, transition, cli_retries, measurement, boundaries],
+                restart,
+            } => [
+                distinct,
+                transition,
+                cli_retries,
+                measurement,
+                boundaries,
+                restart,
+            ],
             Self::Sent => return None,
         };
         // Cache only the combinations actually used. No user text enters the checkpoint or cache.
-        const HINTS: [&str; 5] = [
+        const HINTS: [&str; 6] = [
             DISTINCT_HINT,
             TRANSITION_HINT,
             CLI_RETRY_HINT,
             MEASUREMENT_HINT,
             BOUNDARY_HINT,
+            CLI_RESTART_HINT,
         ];
         static CACHE: [std::sync::OnceLock<String>; 1 << HINTS.len()] =
             [const { std::sync::OnceLock::new() }; 1 << HINTS.len()];
@@ -249,11 +266,18 @@ impl Cursor {
                 .is_some_and(|entry| !entry.valid() || !data.formal || data.readiness.is_none())
             || matches!(
                 data.readiness,
-                Some(Readiness::PendingExecution {
-                    measurement: false,
-                    boundaries: false,
-                    ..
-                })
+                Some(
+                    Readiness::PendingExecution {
+                        measurement: false,
+                        boundaries: false,
+                        restart: false,
+                        ..
+                    } | Readiness::PendingExecution {
+                        cli_retries: true,
+                        restart: true,
+                        ..
+                    }
+                )
             )
             || data.transition_hint().is_some() && (data.step != Step::Model || !data.formal)
             || data.expected.is_empty() == matches!(data.step, Step::Tools | Step::AwaitAnswer)
@@ -420,8 +444,9 @@ impl Cursor {
                 distinct,
                 measurement,
                 boundaries,
+                restart,
             } => {
-                if !measurement && !boundaries {
+                if !(measurement || boundaries || restart) || restart && cli_retries {
                     return Err(Error::Invalid);
                 }
                 Readiness::PendingExecution {
@@ -430,6 +455,7 @@ impl Cursor {
                     distinct,
                     measurement,
                     boundaries,
+                    restart,
                 }
             }
         };

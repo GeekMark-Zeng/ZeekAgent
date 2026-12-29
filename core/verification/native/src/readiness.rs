@@ -27,6 +27,7 @@ pub enum ReadinessGap {
         distinct: bool,
         measurement: bool,
         boundaries: bool,
+        restart: bool,
     },
 }
 
@@ -103,6 +104,7 @@ impl Plan {
 pub struct MissingEvidence {
     pub transition: BTreeSet<String>,
     pub cli_retries: BTreeSet<String>,
+    pub cli_restart: BTreeSet<String>,
     pub distinct_checks: BTreeSet<String>,
     pub measurements: BTreeSet<String>,
     pub cli_boundaries: BTreeSet<String>,
@@ -110,13 +112,17 @@ pub struct MissingEvidence {
 
 impl MissingEvidence {
     pub fn gap(&self) -> Option<ReadinessGap> {
-        if !self.measurements.is_empty() || !self.cli_boundaries.is_empty() {
+        if !self.measurements.is_empty()
+            || !self.cli_boundaries.is_empty()
+            || !self.cli_restart.is_empty()
+        {
             return Some(ReadinessGap::ExecutionChecks {
                 transition: !self.transition.is_empty(),
                 cli_retries: !self.cli_retries.is_empty(),
                 distinct: !self.distinct_checks.is_empty(),
                 measurement: !self.measurements.is_empty(),
                 boundaries: !self.cli_boundaries.is_empty(),
+                restart: !self.cli_restart.is_empty(),
             });
         }
         if !self.distinct_checks.is_empty() {
@@ -378,9 +384,20 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     }
     let required = required_names(plan, facts);
     let transition = recovery(plan);
-    let retries = plan.requires_independent
-        && !plan.keyed_retries().is_empty()
-        && plan.cli_check_readable(|_| true);
+    let relaunches = if !plan.requires_independent || !plan.cli_check_readable(|_| true) {
+        0
+    } else if !plan.keyed_retries().is_empty() {
+        2
+    } else if !plan.cli_restart_criteria().is_empty() {
+        1
+    } else {
+        0
+    };
+    let relaunch_paths = if relaunches == 2 {
+        &mut missing.cli_retries
+    } else {
+        &mut missing.cli_restart
+    };
     let goal = plan.strategy == Strategy::Goal && plan.requires_independent;
     let measured = goal
         && plan
@@ -391,7 +408,7 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
         && plan.cli_entry.as_deref().is_some_and(javascript::script)
         && plan.criteria.iter().any(|c| c.kind == Kind::DataSemantics)
         && plan.cli_check_readable(|_| true);
-    if !transition && !retries && required < 2 && !measured && !boundaries {
+    if !transition && relaunches == 0 && required < 2 && !measured && !boundaries {
         return missing;
     }
     let mut ids = Vec::new();
@@ -497,11 +514,11 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
             }
             // A different discovery root or a repeated run never creates
             // a second method. Two separate single launches do not add up.
-            if (retries && relaunched.len() < 2 || distinct.len() < required)
+            if (relaunched.len() < relaunches || distinct.len() < required)
                 && let Some(test) = tests.get(path, canonical)
             {
                 let key = (path, tests.witness_name(test));
-                if retries && test.launches >= 2 {
+                if relaunches > 0 && test.launches >= 2 {
                     relaunched.insert(key);
                 }
                 if required >= 2 && distinct.len() < required {
@@ -514,8 +531,8 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
             if !suite_language(path) || !plan.changed_paths.contains(path) {
                 continue;
             }
-            if retries && process.actor == plan.developer {
-                missing.cli_retries.insert(path.to_owned());
+            if relaunches > 0 && process.actor == plan.developer {
+                relaunch_paths.insert(path.to_owned());
             }
             if !transition {
                 continue;
@@ -542,15 +559,15 @@ pub fn missing_evidence(plan: &Plan, facts: &Facts) -> MissingEvidence {
     if distinct.len() >= required {
         missing.distinct_checks.clear();
     }
-    if relaunched.len() >= 2 {
-        missing.cli_retries.clear();
+    if relaunched.len() >= relaunches {
+        relaunch_paths.clear();
     }
     // A newly written document changes the closed directory digest. A
     // preceding suite may still reveal a missing check, never satisfy one.
     // Re-bind through the normal index so no receipt, output or permission
     // checks are bypassed. Only inspect a wholly unchanged earlier tree.
-    if retries && relaunched.len() < 2 && missing.cli_retries.is_empty() {
-        remind_after_documentation(plan, facts, &index, &ids, &mut missing);
+    if relaunched.len() < relaunches && relaunch_paths.is_empty() {
+        remind_after_documentation(plan, facts, &index, &ids, relaunch_paths);
     }
     if followed {
         missing.transition.clear();
@@ -591,7 +608,7 @@ fn remind_after_documentation(
     facts: &Facts,
     index: &Index<'_>,
     ids: &[&str],
-    missing: &mut MissingEvidence,
+    relaunch_paths: &mut BTreeSet<String>,
 ) {
     let stale: Vec<_> = facts
         .processes
@@ -624,7 +641,7 @@ fn remind_after_documentation(
         if let Proof::Command(tests) = &record.proof {
             for (path, _) in tests.sources() {
                 if suite_language(path) && plan.changed_paths.contains(path) {
-                    missing.cli_retries.insert(path.to_owned());
+                    relaunch_paths.insert(path.to_owned());
                 }
             }
         }

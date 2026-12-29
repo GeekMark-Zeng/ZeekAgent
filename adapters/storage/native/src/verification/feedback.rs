@@ -76,16 +76,23 @@ impl Gaps {
     }
 }
 
+pub(super) enum FollowUp {
+    Review(Gaps),
+    CollectDeveloperReferences,
+}
+
 pub(super) fn admitted(
     db: &Connection,
     review: &FrozenReview,
     source: &Value,
-) -> Result<Option<Gaps>> {
+) -> Result<Option<FollowUp>> {
     let action = &source["decision"]["next"];
+    let collecting =
+        action == "collect_references" && source["observed_by"] == json!(review.developer);
     if review.observer.role != Role::Reviewer
         || !review.observer.read_only
         || review.project.fingerprint.is_some()
-        || source["observed_by"]["role"] != "reviewer"
+        || (!collecting && source["observed_by"]["role"] != "reviewer")
         || source["status"] != "blocked"
         || !matches!(
             action.as_str(),
@@ -115,7 +122,13 @@ pub(super) fn admitted(
             action.as_str(),
             field(&source["decision"], "operation_key")?
         ])?;
-    Ok(allowed.then(|| Gaps::read(&source["receipt"])))
+    Ok(allowed.then(|| {
+        if collecting {
+            FollowUp::CollectDeveloperReferences
+        } else {
+            FollowUp::Review(Gaps::read(&source["receipt"]))
+        }
+    }))
 }
 
 #[test]

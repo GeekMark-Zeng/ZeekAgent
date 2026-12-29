@@ -267,6 +267,44 @@ fn script_reuse_never_gives_the_collector_a_named_assertion() {
 }
 
 #[test]
+fn a_reference_collector_can_see_timing_and_counts_without_the_output_stream() {
+    let (plan, facts, _) = script_sample(SCRIPT, METRICS);
+    let catalog = AssertionCatalog::for_collection(&plan, &facts, true);
+    let sample = &catalog[0]["recorded_measurement"];
+    assert_eq!(sample["process_elapsed_ms"], 23_125);
+    assert_eq!(sample["metrics"], json!({"count":800, "latency":22.99}));
+    assert!(catalog[0]["tests"].as_array().unwrap().is_empty());
+    assert!(catalog[0]["receipt_only"].as_bool().unwrap());
+}
+
+#[test]
+fn a_later_failure_or_independent_measurement_requirement_hides_the_old_sample() {
+    let (mut plan, mut facts, _) = script_sample(SCRIPT, METRICS);
+    plan.strategy = Strategy::Goal;
+    let rows = AssertionCatalog::for_collection(&plan, &facts, true);
+    assert!(
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row.get("recorded_measurement").is_none())
+    );
+    plan.strategy = Strategy::Standard;
+    let mut failed = facts.processes[0].clone();
+    failed.operation_id = "later_op".into();
+    failed.process_id = "later_pid".into();
+    failed.sequence += 1;
+    failed.exit_code = Some(1);
+    facts.processes.push(failed);
+    let rows = AssertionCatalog::for_collection(&plan, &facts, true);
+    assert!(
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row.get("recorded_measurement").is_none())
+    );
+}
+
+#[test]
 fn explicit_remeasurement_of_a_script_never_substitutes_an_old_process() {
     let (plan, facts, request) = script_sample(SCRIPT, METRICS);
     for id in ["p1", "other"] {

@@ -322,6 +322,19 @@ fn needs_two_assertions(c: &Criterion, repeated: bool) -> bool {
 }
 
 impl Plan {
+    /// A persistent CLI scenario needs two launches in the same named test.
+    /// Use the formal predicate for both advance notices and review metadata.
+    pub fn cli_restart_criteria(&self) -> BTreeSet<&str> {
+        if !self.requires_cli_launch() {
+            return BTreeSet::new();
+        }
+        self.criteria
+            .iter()
+            .filter(|c| restart(c))
+            .map(|c| c.id.as_str())
+            .collect()
+    }
+
     /// Disclose exceptions to the single-witness rule without modifying the
     /// sealed criteria or granting credit for an unexamined reference.
     pub fn assertion_minima(&self) -> BTreeMap<&str, usize> {

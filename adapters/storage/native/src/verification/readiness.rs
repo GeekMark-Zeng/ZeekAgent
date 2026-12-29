@@ -200,9 +200,11 @@ impl Materialized {
         paths.measurements.retain(permitted);
         if self.plan().cli_check_readable(|path| read.readable(path)) {
             paths.cli_retries.retain(permitted);
+            paths.cli_restart.retain(permitted);
             paths.cli_boundaries.retain(permitted);
         } else {
             paths.cli_retries.clear();
+            paths.cli_restart.clear();
             paths.cli_boundaries.clear();
         }
         Ok(paths.gap())

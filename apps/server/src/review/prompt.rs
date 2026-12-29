@@ -61,12 +61,22 @@ pub(super) fn request(
         "label":format!("p{}",index+1),"criterion_id":source.criterion_id(),"requirement":source.text,
         "requires_execution":source.requires_execution,
     })).collect::<Vec<_>>();
+    let tools = surface.offered();
+    let execution = view.review_inputs(tools.iter().any(|t| t.name == "run_validation"));
     let mut description = json!({
         "assigned":sources,"checks":plan.criteria,"coverage":plan.coverage,
-        "changed_files":plan.changed_paths,"current_execution":view.available(),
+        "changed_files":plan.changed_paths,"current_execution":execution,
         "entry":plan.cli_entry,"post_recovery_write":plan.post_recovery_write,
         "policy":plan.strategy,
     });
+    let restarts = plan.cli_restart_criteria();
+    if !restarts.is_empty() {
+        for check in description["checks"].as_array_mut().unwrap() {
+            if check["id"].as_str().is_some_and(|id| restarts.contains(id)) {
+                check["minimum_launches_in_one_assertion"] = json!(2);
+            }
+        }
+    }
     let retries = plan.keyed_retries();
     if let Some(gaps) = view.evidence_gaps() {
         description["evidence_gaps"] = gaps;
@@ -155,7 +165,7 @@ pub(super) fn request(
         )),
         Message::user(description.to_string()),
     ]);
-    request.tools = surface.offered();
+    request.tools = tools;
     let submit = request.tools.len();
     request.tools.push(submit_tool(
         !plan.requires_process,

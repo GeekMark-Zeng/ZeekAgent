@@ -219,6 +219,7 @@ fn unbound_measurements_and_cli_checks_share_one_resumable_developer_turn() {
         distinct: false,
         measurement: true,
         boundaries: true,
+        restart: false,
     };
     let note = cursor.note_readiness_gap(gap, None).unwrap();
     assert!(note.contains("timing receipt"));
@@ -241,6 +242,27 @@ fn unbound_measurements_and_cli_checks_share_one_resumable_developer_turn() {
     saved["readiness"]["pending_execution"]["measurement"] = json!(false);
     saved["readiness"]["pending_execution"]["boundaries"] = json!(false);
     assert!(Cursor::resume(saved, "run", 1, "developer").is_err());
+}
+
+#[test]
+fn a_restart_gap_survives_a_checkpoint_without_asking_for_unrelated_keyed_retries() {
+    let mut cursor = Cursor::start("run", 1, "developer", true).unwrap();
+    cursor.accepted(&response(vec![]), "draft").unwrap();
+    let gap = ReadinessGap::ExecutionChecks {
+        transition: false,
+        cli_retries: false,
+        distinct: false,
+        measurement: false,
+        boundaries: false,
+        restart: true,
+    };
+    let note = cursor.note_readiness_gap(gap, None).unwrap();
+    assert!(note.contains("two launches") && !note.contains("same-key"));
+    let mut resumed = restore(&cursor);
+    assert!(matches!(projection(&resumed).request.messages.last(),
+        Some(Message::RuntimeContext(text)) if text == note));
+    resumed.accepted(&response(vec![]), "followup").unwrap();
+    assert!(restore(&resumed).note_readiness_gap(gap, None).is_err());
 }
 
 #[test]

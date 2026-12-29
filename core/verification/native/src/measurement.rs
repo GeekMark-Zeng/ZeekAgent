@@ -489,6 +489,52 @@ pub fn collected_script(
     )
 }
 
+/// The collector may see bounded scalar measurements from a validated
+/// script. Do not publish arbitrary JSON keys, text, arguments or logs.
+pub(crate) fn review_summary(plan: &Plan, facts: &Facts, row: &ProcessReceipt) -> Option<Value> {
+    let original = collected_script(plan, facts, &row.arguments, &row.input_paths)?;
+    if original.process_id != row.process_id || row.actor != plan.developer {
+        return None;
+    }
+    let ExecutionOutput::Command { stdout, .. } = &row.output else {
+        return None;
+    };
+    let data = zeekagent_domain::strict_json(stdout).ok()?;
+    let mut metrics = serde_json::Map::new();
+    for key in [
+        "seed",
+        "count",
+        "total",
+        "iterations",
+        "operations",
+        "requests",
+        "accepted",
+        "rejected",
+        "success",
+        "failed",
+        "elapsed_ms",
+        "ms",
+        "seconds",
+        "latency",
+        "rate",
+        "throughput",
+        "perSecond",
+        "opsPerSecond",
+        "writesPerSecond",
+        "requestsPerSecond",
+        "ops_per_second",
+        "writes_per_second",
+        "requests_per_second",
+    ] {
+        if data[key].is_number() {
+            metrics.insert(key.to_owned(), data[key].clone());
+        }
+    }
+    Some(
+        serde_json::json!({"source":"developer","process_elapsed_ms":row.elapsed_ms?,"metrics":metrics}),
+    )
+}
+
 fn same_script(a: &Value, b: &Value) -> bool {
     if script_path(a).is_none() {
         return false;

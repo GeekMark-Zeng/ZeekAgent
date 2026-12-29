@@ -160,6 +160,41 @@ fn record_inputs(
     facts.processes.push(receipt);
 }
 
+fn restart_assignment(source: &str) -> (Plan, Facts) {
+    let request = "Build a Node CLI. Check the saved state after a process restart.";
+    let (mut plan, facts) = project(request, source);
+    let mut rules = Requirements::for_turn("message", request, "shop", true).unwrap();
+    rules.protect(Strategy::Standard, false).unwrap();
+    plan.criteria = rules.criteria;
+    plan.requires_independent = true;
+    plan.cli_entry = Some(ENTRY.into());
+    plan.validate().unwrap();
+    assert!(plan.keyed_retries().is_empty());
+    assert_eq!(plan.cli_restart_criteria().len(), 1);
+    (plan, facts)
+}
+
+#[test]
+fn a_restart_without_a_keyed_retry_still_needs_one_relaunched_method_before_review() {
+    let (plan, mut facts) = restart_assignment(ORDERS);
+    record(&plan, &mut facts, METHOD, &[ENTRY]);
+    let missing = missing_evidence(&plan, &facts);
+    assert!(missing.cli_retries.is_empty());
+    assert_eq!(missing.cli_restart, [TEST.to_owned()].into());
+}
+
+#[test]
+fn one_observed_reopening_is_enough_for_a_restart_without_keyed_retries() {
+    let test = ORDERS.replace(
+        "assert.equal(result.status, 0);",
+        "assert.equal(result.status, 0); const next = spawnSync(process.execPath, [path, 'read']);
+        assert.equal(next.status, 0);",
+    );
+    let (plan, mut facts) = restart_assignment(&test);
+    record(&plan, &mut facts, METHOD, &[ENTRY, ENTRY]);
+    assert!(missing_evidence(&plan, &facts).cli_restart.is_empty());
+}
+
 #[test]
 fn a_verified_launch_disambiguates_a_nested_node_delivery() {
     let (plan, mut facts) = project(REQUEST, ORDERS);

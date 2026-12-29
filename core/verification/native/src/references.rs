@@ -164,6 +164,40 @@ impl AssertionCatalog {
         key
     }
 
+    /// Only the ordinary, read-only reference collector can receive a
+    /// developer's verified timing summary. It carries no assertion key.
+    pub fn for_collection(plan: &Plan, facts: &Facts, abbreviate: bool) -> Value {
+        let mut catalog = Self::observe(plan, facts, abbreviate);
+        let mut remaining = 3;
+        let mut attempts = 0;
+        for record in facts.processes.iter().rev() {
+            if record.actor != plan.developer
+                || crate::measurement::script_path(&record.arguments).is_none()
+            {
+                continue;
+            }
+            attempts += 1;
+            if attempts > 8 || remaining == 0 {
+                break;
+            }
+            let Some(row) = catalog
+                .rows
+                .iter_mut()
+                .find(|row| row["receipt_only"] == true && row["process_id"] == record.process_id)
+            else {
+                continue;
+            };
+            if let Some(sample) = crate::measurement::review_summary(plan, facts, record) {
+                row["recorded_measurement"] = sample;
+                row["reason"] = json!(
+                    "Existing timing only. Reuse for performance figures. A named assertion is separate."
+                );
+                remaining -= 1;
+            }
+        }
+        catalog.available()
+    }
+
     pub fn available(self) -> Value {
         let mut rows = self.rows;
         for row in &mut rows {

@@ -295,7 +295,7 @@ impl Evaluated {
 }
 
 pub struct Materialized {
-    gaps: Option<super::feedback::Gaps>,
+    follow_up: Option<super::feedback::FollowUp>,
     pub(super) project: super::configured::Checks,
     abbreviate: bool,
     pub(super) request: ReviewRequest,
@@ -414,9 +414,30 @@ impl Materialized {
     /// Only machine-checked gaps for this admitted follow-up. No prior
     /// reviewer messages, conclusions, assertion keys or file data.
     pub fn evidence_gaps(&self) -> Option<Value> {
-        self.gaps
-            .as_ref()
-            .map(|gaps| gaps.describe(&self.plan.coverage, &self.plan.passages))
+        match &self.follow_up {
+            Some(super::feedback::FollowUp::Review(gaps)) => {
+                Some(gaps.describe(&self.plan.coverage, &self.plan.passages))
+            }
+            _ => None,
+        }
+    }
+
+    /// Only the admitted reference collector may see numeric samples from
+    /// this developer. Separate verdicts and execution receipts remain required.
+    pub fn review_inputs(&self, validation_enabled: bool) -> Value {
+        if validation_enabled
+            && matches!(
+                self.follow_up,
+                Some(super::feedback::FollowUp::CollectDeveloperReferences)
+            )
+        {
+            return verify::AssertionCatalog::for_collection(
+                &self.plan,
+                &self.facts,
+                self.abbreviate,
+            );
+        }
+        self.available()
     }
 
     /// Current ids and observed checks only. Contents of unapproved files,
@@ -601,7 +622,7 @@ impl FrozenReview {
             plan.validate().map_err(|_| conflict())?;
         }
         Ok(Materialized {
-            gaps: self.gaps,
+            follow_up: self.follow_up,
             project: self.project,
             abbreviate: self.abbreviate,
             request,
