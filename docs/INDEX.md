@@ -43,7 +43,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Inspect, compress or clear session context](guides/context.md) | current | 2026-12-29 | 71b8775aad51 |
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-29 | f6b77ebd7ff6 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-29 | c50bcb94be11 |
-| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-29 | 324a9b90198f |
+| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-30 | 487ff3326d7f |
 | [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-29 | a76fdd340abd |
 | [Back up and recover native profiles](guides/native-recovery.md) | current | 2026-12-29 | 7aee91904810 |
 | [Cutover, observation and rollback](guides/profile-cutover.md) | current | 2026-12-29 | f85e86ae38b3 |
@@ -51,7 +51,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-29 | d64a0f72fa13 |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-29 | 6a236ad51029 |
 | [Review a change](guides/review.md) | current | 2026-12-30 | 8de62c0e0743 |
-| [Your first workspace session](guides/studio-client.md) | current | 2026-12-30 | 23b6d0fc7879 |
+| [Your first workspace session](guides/studio-client.md) | current | 2026-12-30 | b4346808d653 |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-29 | 18b0c8deb6c8 |
 | [Troubleshoot startup and task execution](guides/troubleshooting.md) | current | 2026-12-29 | 92540732b9ec |
 

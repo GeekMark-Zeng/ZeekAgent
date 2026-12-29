@@ -5,6 +5,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../../../../packages/design-system/ui";
+import { ComposerEditor } from "../conversation/ComposerEditor";
 import { useComposerHeight } from "../conversation/use-composer-height";
 import { goalCommand } from "../../../../../packages/client-core/conversation/goal-command";
 import { harnessMode, type HarnessMode } from "../../../../../packages/client-core/shared/harness-mode";
@@ -557,8 +558,8 @@ export function ObjectiveConversation({
             {volatileDrafts.has(slot) && <p role="status" className="hyper-read-error">
               This draft is only saved in this window.
             </p>}
-            <textarea
-              ref={textarea}
+            <ComposerEditor
+              editor={textarea}
               aria-label={t("Message HyperAgent")}
               placeholder={t("Message HyperAgent")}
               rows={3}

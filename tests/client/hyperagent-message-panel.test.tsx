@@ -1280,3 +1280,26 @@ it("keeps the storage-only qualifier next to the booking rate in a condensed rep
   const bubble = screen.getByRole("log").querySelector('[data-message-id="delivery-delivered"]')!;
   expect(bubble.textContent).toMatch(/4,397\.28.*WAL\/NORMAL.*\u4e0d\u542b CLI/u);
 });
+
+it("renders Markdown in a standalone HyperAgent instruction without activating links in that source", async () => {
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperObjectiveInputs" ? [
+    { id: "release-input", text: "### Release checklist\n\n- **Review** [changes](https://example.org)" },
+  ] : [] }));
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} />);
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByRole("heading", { name: "Release checklist" })).toBeTruthy();
+  expect(log.getByText("Review").tagName).toBe("STRONG");
+  expect(log.queryByRole("link")).toBeNull();
+  expect(log.getByRole("button", { name: "Copy message" })).toBeTruthy();
+});
+
+it("formats the decision summary in a blocked HyperAgent reply", async () => {
+  bridge.request.mockResolvedValue(ok({ items: [] }));
+  const detail = { id: "release", synthesis: { status: "blocked", reason: "workspace_acceptance_incomplete",
+    assessment_digest: "sha256:current", summary: "**Pending** tests for `import.mjs`." } };
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} detail={detail} />);
+  const log = within(screen.getByRole("log"));
+  await log.findByText("Delivery did not pass acceptance");
+  expect(log.getByText("Pending").tagName).toBe("STRONG");
+  expect(log.getByText("import.mjs").tagName).toBe("CODE");
+});

@@ -1,4 +1,7 @@
 {
+  "Preview Markdown": "\u9884\u89c8 Markdown",
+  "Edit draft": "\u7f16\u8f91\u8349\u7a3f",
+  "Markdown preview": "Markdown \u9884\u89c8",
   "Task incomplete, unread": "\u4efb\u52a1\u672a\u5b8c\u6210\uff0c\u672a\u8bfb",
   "Cancelled, unread": "\u5df2\u53d6\u6d88\uff0c\u672a\u8bfb",
   "The model request is unconfirmed. Check the recorded operation before continuing.": "\u6a21\u578b\u8bf7\u6c42\u7684\u7ed3\u679c\u5c1a\u672a\u786e\u8ba4\u3002\u8bf7\u5148\u6838\u5bf9\u8bf7\u6c42\u8bb0\u5f55\uff0c\u518d\u51b3\u5b9a\u662f\u5426\u7ee7\u7eed\u3002",

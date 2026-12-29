@@ -540,3 +540,28 @@ it("opens the original goal and its conversation from a workspace while another 
   await waitFor(() => expect(document.activeElement).toBe(original.closest(".message.user")));
   expect(screen.queryByText("Original: Check invoices")).toBeNull();
 });
+
+it("keeps a Markdown heading readable in the conversation list and header without trimming the message", async () => {
+  const source = "## **Release checks**\n\n| Team | Review |\n|---|---|\n| **API** | retries |";
+  const row = { id: "check", title: source.replace(/\s+/g, " "), objective_count: 0 };
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch", enabled: true });
+    if (op === "listHyperConversations") return ok({ items: [row, { id: "issue", title: "#123 C# | API" }] });
+    if (op === "getHyperConversation") return ok(row);
+    if (op === "listHyperConversationTurns") return ok({ items: [
+      { id: "source", conversation_id: "check", text: source, status: "reply", reply: "Received." },
+    ] });
+    return ok({ items: [] });
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  const title = await screen.findByRole("button", { name: "Release checks" });
+  expect(title.textContent).not.toContain("|");
+  expect(within(nav()).getByRole("button", { name: "#123 C# | API" })).toBeTruthy();
+  fireEvent.click(title);
+  const log = within(await screen.findByRole("log"));
+  expect(await log.findByRole("table")).toBeTruthy();
+  expect(document.querySelector(".hyper-chat-heading")?.textContent).toBe("Release checks");
+});

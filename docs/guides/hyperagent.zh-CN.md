@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # 协调多个工作区
@@ -20,6 +20,8 @@ flowchart LR
 ~~~
 
 协调模型只影响 HyperAgent 的协调决策。工作区执行模型和 Harness 按工单及工作区配置解析。做对照前分别确认这两项，派发后在工单详情核对实际执行设置。
+
+如果用表格列出各工作区的分工，发送前可以[预览 Markdown](studio-client.zh-CN.md#发送前预览-markdown)。预览不会改变当前任务、权限或派工设置。
 
 ## 派工前核对三件事
 

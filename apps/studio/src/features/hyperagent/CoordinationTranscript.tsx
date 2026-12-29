@@ -60,13 +60,7 @@ export function UserInstruction({
         </footer>
       }
     >
-      {source ? (
-        <div className="markdown-body" translate="no" data-no-i18n>
-          <p className="message-source-excerpt">{text(row.text)}</p>
-        </div>
-      ) : (
-        <MarkdownMessage text={text(row.text)} />
-      )}
+      <MarkdownMessage text={text(row.text)} inertLinks={source} userInput />
     </HyperMessage>
   );
 }

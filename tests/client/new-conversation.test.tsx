@@ -749,3 +749,18 @@ it.each([
     );
   },
 );
+
+it("sends the original workspace Markdown once from the preview", async () => {
+  await setup();
+  const source = "## Import\n\n| file | status |\n|---|---|\n| one.csv | **ready** |\n\n- [ ] Check duplicates";
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: source } });
+  fireEvent.click(screen.getByRole("button", { name: "Preview Markdown" }));
+  const preview = screen.getByRole("region", { name: "Markdown preview" });
+  expect(preview.querySelector("table strong")?.textContent).toBe("ready");
+  expect(preview.querySelector("input[type=checkbox]:disabled")).toBeTruthy();
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() => expect(calls("createSessionFromMessage")).toHaveLength(1));
+  expect(calls("createSessionFromMessage")[0][1].body.input.content_blocks).toEqual([{ type: "text", text: source }]);
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Markdown preview" })).toBeNull());
+});

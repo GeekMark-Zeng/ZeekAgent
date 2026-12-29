@@ -17,6 +17,8 @@ Open **Settings → Appearance** to choose English or Simplified Chinese, adjust
 
 Choose **Dark** or **Light** and pick a theme from the code samples. Each mode remembers its own choice. For example, select Iris Purple for dark and Mocha Brown for light, then choose **Follow system** to switch between them automatically. Code blocks, file previews and diffs share the syntax colors. Added and removed lines retain their green and red backgrounds.
 
+![The Appearance page showing display mode, language and six dark editor themes](../assets/appearance.png)
+
 ## Learn the workbench with a read-only task
 
 1. In **Sessions**, open a project folder and choose **New session**. Check the workspace name in the header. A workspace identifies a registered folder and can hold several independent conversations.
@@ -26,6 +28,14 @@ Choose **Dark** or **Light** and pick a theme from the code samples. Each mode r
 > Find the import entry point and show where data is first written. Cite files and line numbers. Keep this read-only.
 
 To use a specific model for a project, choose workspace scope in Settings, confirm the directory and save **Default session model** in **Model assignments**. Other projects keep their choices. The [HyperAgent](hyperagent.md) coordinator model is separate.
+
+## Preview Markdown before sending
+
+In a workspace session or HyperAgent, type a message and click the eye in the upper-right corner of the input box, or press `Ctrl+Shift+M`. Check headings, lists, tables and fenced code. Click the pencil or press `Esc` to return to your selection.
+
+<p><img src="../assets/markdown-draft.png" width="640" alt="A draft in Mocha Brown light mode with a checklist, highlighted JavaScript and an edit button in the upper-right corner"></p>
+
+Preview runs locally. It keeps links inactive, displays HTML as text and shows image descriptions without loading remote images. **Send** submits the Markdown source. Copying a code block leaves the draft in place.
 
 ## Select the mode before sending
 

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-29
+reviewed: 2026-12-30
 ---
 
 # Coordinate several workspaces
@@ -20,6 +20,8 @@ flowchart LR
 ~~~
 
 The coordinator model governs HyperAgent decisions. The work order and workspace configuration determine the execution model and harness. Check both before a comparison and verify the actual settings in the dispatched task.
+
+You can [preview Markdown](studio-client.md#preview-markdown-before-sending) before sending a table of assignments. Previewing a draft leaves the current task, permissions and dispatch settings unchanged.
 
 ## Three checks before dispatch
 

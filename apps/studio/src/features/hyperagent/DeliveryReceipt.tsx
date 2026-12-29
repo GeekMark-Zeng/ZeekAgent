@@ -32,10 +32,10 @@ export function UnacceptedDelivery({ objective }: { objective: RecordValue }) {
         <Glyph name="warning" size={15} /> <strong>{t("Delivery did not pass acceptance")}</strong>
       </header>
       {!summary && gaps.size ? [...gaps].map(([reason, sources]) => <section key={reason}>
-        <p className="hyper-reply-excerpt" data-no-i18n>{reason}</p>
+        <MarkdownMessage text={reason} inertLinks />
         <WorkspaceSessionLinks sources={sources} />
       </section>) : <>
-        {summary ? <p className="hyper-reply-excerpt" data-no-i18n>{summary}</p>
+        {summary ? <MarkdownMessage text={summary} inertLinks />
           : <p className="hyper-reply-excerpt">
             {t("Workspace execution has finished. Required evidence is incomplete, so this delivery is not accepted.")}
           </p>}
@@ -84,10 +84,10 @@ function Conclusion({ original, summary, next }: { original: string; summary: st
         <ol>{steps.map((step, i) => <li key={i}><MarkdownMessage text={step} /></li>)}</ol>
       </>}
     </div> : <>
-      <p className="hyper-reply-excerpt" data-no-i18n>{lead || summary}</p>
-      {!!steps.length && <p className="hyper-next-action" data-no-i18n>
-        <Glyph name="right" size={14} /> {briefWorkspaceSummary(steps[0], 132)}
-      </p>}
+      <MarkdownMessage text={lead || summary} inertLinks />
+      {!!steps.length && <div className="hyper-next-action" data-no-i18n>
+        <Glyph name="right" size={14} /> <MarkdownMessage text={briefWorkspaceSummary(steps[0], 132)} inertLinks />
+      </div>}
     </>}
     {expandable && <button type="button" className="text-button hyper-reply-link"
       aria-expanded={open} onClick={() => setOpen(!open)}>

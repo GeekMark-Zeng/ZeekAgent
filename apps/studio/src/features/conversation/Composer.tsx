@@ -18,6 +18,7 @@ import {
 import { IconButton, Badge, Button } from "../../../../../packages/design-system/ui";
 import { Localized } from "../../../../../packages/design-system/i18n";
 import { isInputMethodKey } from "../shared/input-method";
+import { ComposerEditor } from "./ComposerEditor";
 import { ComposerSettings } from "./ComposerSettings";
 import { ComposerWorkspace } from "./ComposerWorkspace";
 import { DraftSessionCreation } from "../../../../../packages/client-core/conversation/draft-session";
@@ -563,8 +564,8 @@ export function Composer({
               changeSkills(selectedSkills.filter((skill) => skill.id !== id))
             }
           />
-          <textarea
-            ref={input}
+          <ComposerEditor
+            editor={input}
             rows={3}
             aria-label="Message"
             aria-autocomplete="list"

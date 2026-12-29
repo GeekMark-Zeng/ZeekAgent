@@ -253,7 +253,8 @@
   color: var(--muted);
   line-height: 1.55;
 }
-.hyper-next-action svg { margin-block-start: 0.28em; flex: none; color: var(--blue); }
+.hyper-next-action .markdown-body { color: inherit; }
+.hyper-next-action > svg { margin-block-start: 0.28em; flex: none; color: var(--blue); }
 .hyper-decision ol { margin: 0; padding-inline-start: 1.6em; }
 .hyper-decision li + li { margin-block-start: var(--space-2); }
 .hyper-decision li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }

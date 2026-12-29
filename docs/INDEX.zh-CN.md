@@ -43,7 +43,7 @@ reviewed: 2026-12-30
 | [查看、压缩或清空会话上下文](guides/context.zh-CN.md) | 现行 | 2026-12-29 | 9fed7949a0dc |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-29 | 7df81ddbb5ff |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-29 | de980d7e46bf |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-29 | 9b4ceba9831e |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-30 | d9ce5f3975af |
 | [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-29 | 2f1867ac67df |
 | [备份与恢复原生资料](guides/native-recovery.zh-CN.md) | 现行 | 2026-12-29 | ad079e2acd48 |
 | [旧库切换、观察与回退](guides/profile-cutover.zh-CN.md) | 现行 | 2026-12-29 | 0f93b187798e |
@@ -51,7 +51,7 @@ reviewed: 2026-12-30
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-29 | 74dc1757780b |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-29 | 956623c305dd |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-30 | 94f3639a7da5 |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-30 | 659ea2a37373 |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-30 | 7c5cb7760b40 |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-29 | 3e0eb0a68cde |
 | [按现象排查启动和任务问题](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-29 | 641be78836ce |
 

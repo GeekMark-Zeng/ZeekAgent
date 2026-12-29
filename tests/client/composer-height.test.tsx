@@ -205,3 +205,33 @@ it("retains room for three lines after a successful send clears the draft", asyn
   await waitFor(() => expect(input.value).toBe(""));
   expect(input.style.height).toBe("76px");
 });
+
+it("returns from Markdown preview to the original caret, selection and scroll offset", () => {
+  const input = setup();
+  expect(screen.queryByRole("button", { name: "Preview Markdown" })).toBeNull();
+  const value = "## Check imports\n" + "- **same id**\n".repeat(30);
+  input.focus();
+  fireEvent.change(input, { target: { value } });
+  input.setSelectionRange(12, 17, "backward");
+  input.scrollTop = 98;
+  const height = input.closest(".composer-editor")?.clientHeight;
+  fireEvent.keyDown(input, { key: "M", ctrlKey: true, shiftKey: true });
+  const preview = screen.getByRole("region", { name: "Markdown preview" });
+  expect(preview.querySelector("h2")?.textContent).toBe("Check imports");
+  expect(document.activeElement).toBe(preview);
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  expect(input.closest(".composer-editor")?.clientHeight).toBe(height);
+  fireEvent.keyDown(preview, { key: "Escape" });
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe(value);
+  expect([input.selectionStart, input.selectionEnd, input.selectionDirection, input.scrollTop])
+    .toEqual([12, 17, "backward", 98]);
+});
+
+it("ignores the Markdown preview shortcut while the input method owns the keystroke", () => {
+  const input = setup();
+  fireEvent.change(input, { target: { value: "Draft" } });
+  fireEvent.keyDown(input, { key: "M", ctrlKey: true, shiftKey: true, keyCode: 229 });
+  expect(screen.queryByRole("region", { name: "Markdown preview" })).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Message" })).toBe(input);
+});

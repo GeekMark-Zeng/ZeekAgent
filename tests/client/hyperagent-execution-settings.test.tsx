@@ -317,3 +317,33 @@ it("keeps the current model visible and submits the work-item revision with the 
     ),
   );
 });
+
+it("previews a HyperAgent draft locally and submits only its Markdown source on Send", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const bodies: unknown[] = [];
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "createHyperObjective") bodies.push(options.body);
+    return { status: 200, headers: {}, data: op === "getHyperAgent" ? { database_epoch: "preview" } :
+      op === "createHyperObjective" ? { conversation_id: "chat", turn_id: "turn" } : { items: [] } };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  const input = await screen.findByRole("textbox", { name: "Message HyperAgent" });
+  const source = "**Review** [API](https://example.org) ![Receipt](https://example.org/a)\n\n" +
+    "~~~js\nconst id = 42;\n~~~\n\n<img src=x onerror=alert(1)>";
+  fireEvent.change(input, { target: { value: source } });
+  fireEvent.click(screen.getByRole("button", { name: "Preview Markdown" }));
+  const preview = screen.getByRole("region", { name: "Markdown preview" });
+  expect(preview.querySelector("strong")?.textContent).toBe("Review");
+  expect(preview.querySelector("code .hljs-keyword")?.textContent).toBe("const");
+  expect(preview.querySelector("a, img, script")).toBeNull();
+  expect(preview.textContent).toContain("Receipt");
+  fireEvent.click(screen.getByRole("button", { name: "Edit draft" }));
+  expect(document.activeElement).toBe(input);
+  expect(bodies).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Preview Markdown" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ text: source })]));
+  expect(screen.queryByRole("region", { name: "Markdown preview" })).toBeNull();
+});

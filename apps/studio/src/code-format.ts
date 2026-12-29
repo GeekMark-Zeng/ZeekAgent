@@ -49,7 +49,7 @@ export function normalizeLanguage(language: string): string {
     text: "plaintext",
     txt: "plaintext",
   };
-  const normalized = aliases[key] || key;
+  const normalized = Object.hasOwn(aliases, key) ? aliases[key] : key;
   return hljs.getLanguage(normalized) ? normalized : "plaintext";
 }
 export function highlightCode(code: string, language = "plaintext"): string {
@@ -178,11 +178,9 @@ export function languageForPath(path: string): string {
   if (/^(dockerfile|containerfile)(\.|$)/.test(name)) return "dockerfile";
   if (/^\.env(\.|$)/.test(name)) return "bash";
   const extension = name.split(".").at(-1)!;
-  return (
-    namedFileLanguages[name] ||
-    fileLanguages[extension] ||
-    normalizeLanguage(extension)
-  );
+  if (Object.hasOwn(namedFileLanguages, name)) return namedFileLanguages[name];
+  if (Object.hasOwn(fileLanguages, extension)) return fileLanguages[extension];
+  return normalizeLanguage(extension);
 }
 
 export async function highlightFile(

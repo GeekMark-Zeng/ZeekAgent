@@ -39,7 +39,7 @@ import { executionOnly, objectiveStatus } from "./objective-status";
 import { assessmentDigest } from "../../../../../packages/client-core/hyperagent/settled-workspace-report";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
-import { compactRequirement } from "../../../../../packages/client-core/hyperagent/requirement-text";
+import { compactRequirement, conversationHeading } from "../../../../../packages/client-core/hyperagent/requirement-text";
 import { WorkspaceActivity, type ActivitySelection } from "./WorkspaceActivity";
 import { taskDetailOptions } from "./use-task-detail";
 import type { NoticeFocus } from "./coordination-notices";
@@ -400,8 +400,7 @@ function Coordination({
     if (currentTitle) setKnownHeading({ id, title: currentTitle });
   }, [id, currentTitle]);
   const selectedTitle = currentTitle || (knownHeading.id === id ? knownHeading.title : "");
-  const heading = id === currentChat?.latest_objective_id && currentChat.topic
-    ? chatTitle : text(record(detail.row.planning).summary) || selectedTitle;
+  const heading = conversationHeading(chatTitle || text(record(detail.row.planning).summary) || selectedTitle);
   const chatOnly = !!activeChat && !id && chat.row.id === activeChat && number(chat.row.objective_count) === 0;
   const emptyHeading = activeChat ? "Conversation" : "New conversation";
   useEffect(() => {
@@ -489,12 +488,12 @@ function Coordination({
             if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
               setHistory(false);
           }}>
-            {chatOnly ? <strong className="hyper-chat-heading" data-no-i18n>{chatTitle}</strong> :
+            {chatOnly ? <strong className="hyper-chat-heading" data-no-i18n title={chatTitle}>{heading}</strong> :
             <button ref={historyTrigger} type="button" aria-label={t("Objective history")}
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
               <span data-no-i18n title={chatTitle || selectedTitle}>
-                {compactRequirement(chatTitle || heading) || t(emptyHeading)}
+                {compactRequirement(heading) || t(emptyHeading)}
               </span>
               <Glyph name="down" size={13} />
             </button>}

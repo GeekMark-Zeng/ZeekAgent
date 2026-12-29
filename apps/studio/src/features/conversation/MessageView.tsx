@@ -69,6 +69,7 @@ export const MessageView = memo(function MessageView({
           ) : block.type === "text" ? (
             <MarkdownMessage
               text={text(block.text)}
+              userInput={message.role === "user"}
               streaming={
                 message.status === "streaming" && index === blocks.length - 1
               }

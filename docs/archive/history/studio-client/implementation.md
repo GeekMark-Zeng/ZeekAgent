@@ -7,7 +7,7 @@ reviewed: 2026-12-30
 
 [简体中文](implementation.zh-CN.md) · [Handbook](../../../README.md)
 
-These 68 historical Studio observations are grouped by feature. Dates, samples, counts and limitations refer to the builds reviewed at the time. For current behavior, use the [Studio guide](../../../guides/studio-client.md) and [compatibility matrix](../../../verification/rust-port.md).
+These 69 historical Studio observations are grouped by feature. Dates, samples, counts and limitations refer to the builds reviewed at the time. For current behavior, use the [Studio guide](../../../guides/studio-client.md) and [compatibility matrix](../../../verification/rust-port.md).
 
 [Sessions and checkpoints](#sessions-and-checkpoints) · [Dispatch and reports](#dispatch-and-reports) · [Models and extensions](#models-and-extensions) · [Profiles and recovery](#profiles-and-recovery) · [Browser and permissions](#browser-and-permissions) · [Startup and shutdown](#startup-and-shutdown) · [Client and contracts](#client-and-contracts)
 
@@ -15,6 +15,7 @@ These 68 historical Studio observations are grouped by feature. Dates, samples, 
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-30 · Markdown drafts | Previewed a workspace message and a HyperAgent message in Windows Studio with an isolated service and a local test model. The preview made no model requests. Each message was stored once. Formatting and Windows paths survived reload. Regression checks covered copying without sending, inert links, literal HTML, unknown syntax labels, whitespace and verbatim dispatch excerpts. |
 | 2026-12-30 · Checkpoint explanations | A blocked item displayed a positive observation in place of the reason. The checkpoint view now requests the saved verifier explanations separately and keeps the original evidence intact. The legacy response shape remains the default. |
 | 2026-12-29 · Goal in the workspace composer | Reproduced the missing option. Selecting Goal on a new draft preserves the message, makes one Standard request with Goal review and sends no control turn. Active work keeps its own policy. Both affected files passed 15 client tests. |
 | 2026-12-28 · Checkpoint freshness | The timeline showed only five of eighteen checkpoints after switching away during execution. The last viewer now releases the list. Returning requests one fresh list. Finish and recovery events refresh the owning session only. Three regression cases failed before the fix. All 79 focused tests passed afterward. |

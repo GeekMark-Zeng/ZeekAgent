@@ -67,6 +67,36 @@ function remarkStrongLabels() {
   };
 }
 
+// Only restore literal paths if they account for every decoded escape in this text node.
+// Code, links, HTML and Markdown escapes outside a path keep their normal semantics.
+function preservePathSeparators(node: Nodes, source: string) {
+  if (node.type === "text" && node.position) {
+    const raw = source.slice(node.position.start.offset, node.position.end.offset);
+    if (raw === node.value) return;
+    const paths = /(?:[a-zA-Z]:\\|\\\\(?=[^\\/\s]+\\))[^\s<>:"|]*/g;
+    const escapedAsciiPunctuation = /\\([!-/:-@[-`{-~])/g;
+    const decoded = raw.replace(paths, path => path.replace(escapedAsciiPunctuation, "$1"));
+    if (node.value === decoded) node.value = raw;
+  } else if ("children" in node) {
+    node.children.forEach(child => preservePathSeparators(child, source));
+  }
+}
+
+function remarkUserInput() {
+  return (tree: Root, file: VFile) => {
+    const source = String(file);
+    if (source.includes("\\")) preservePathSeparators(tree, source);
+    // CommonMark trims plain paragraphs. Preserve whitespace in an unformatted instruction.
+    const paragraph = tree.children[0];
+    if (tree.children.length !== 1 || paragraph?.type !== "paragraph" || paragraph.children.length !== 1) return;
+    const part = paragraph.children[0];
+    if (part.type === "text" && part.value === source.trim()) part.value = source;
+  };
+}
+
+const messagePlugins = [remarkGfm, remarkStrongLabels];
+const inputPlugins = [...messagePlugins, remarkUserInput];
+
 export const CodeBlock = memo(function CodeBlock({
   code,
   language = "plaintext",
@@ -89,6 +119,7 @@ export const CodeBlock = memo(function CodeBlock({
           {t(languageLabels[normalized] || normalized)}
         </span>
         <button
+          type="button"
           className="icon-button"
           aria-label={t(copied ? "Copied" : "Copy code")}
           data-tooltip={t(copied ? "Copied" : "Copy code")}
@@ -161,25 +192,29 @@ const markdownComponents: Components = {
 };
 const recordedComponents: Components = {
   ...markdownComponents,
-  a: ({ children }) => <span>{children}</span>,
+  a: ({ children }) => <span className="markdown-link-label">{children}</span>,
 };
 export const MarkdownMessage = memo(function MarkdownMessage({
   text,
   streaming = false,
   inertLinks = false,
+  userInput = false,
 }: {
   text: string;
   streaming?: boolean;
   inertLinks?: boolean;
+  userInput?: boolean;
 }) {
   return (
     <div
       className={`markdown-body ${streaming ? "is-streaming" : ""}`}
       translate="no"
+      data-user-input={userInput || undefined}
     >
+      {/* Without a raw HTML plugin, react-markdown escapes markup in drafts and user messages as text. */}
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkStrongLabels]}
-        skipHtml
+        remarkPlugins={userInput ? inputPlugins : messagePlugins}
+        skipHtml={!userInput}
         components={inertLinks ? recordedComponents : markdownComponents}
       >
         {text}

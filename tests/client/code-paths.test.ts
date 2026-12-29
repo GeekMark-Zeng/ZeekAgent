@@ -22,6 +22,8 @@ it.each([
   ["src/data.rs", "rust"],
   ["README.md", "markdown"],
   ["blob.unknown", "plaintext"],
+  ["src/constructor", "plaintext"],
+  ["data.__proto__", "plaintext"],
 ])("identifies the syntax of %s", (path, expected) => {
   expect(languageForPath(path)).toBe(expected);
 });

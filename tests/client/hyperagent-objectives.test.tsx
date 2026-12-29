@@ -400,7 +400,9 @@ it("opens the receiving work item from a recorded dependency change after its re
   const source = { id: "report-1", kind: "needs_decision", task_id: "archive", workspace_name: "Archive",
     run_id: "report-run", generation: 1, version: 2, digest: "original-digest" };
   bridge.request.mockImplementation(async (op, params) => {
-    if (op === "getHyperTask") return reply({ id: params.path.task_id, session_id: "dashboard-chat", workspace_id: "dashboard" });
+    if (op === "getHyperTask") return reply({
+      id: params.path.task_id, objective_id: "orders", session_id: "dashboard-chat", workspace_id: "dashboard",
+    });
     if (op === "listHyperTaskReports" && params.query?.report_id === source.id)
       return reply({ items: [{ ...source, summary: "Ledger supplied the format." }] });
     return reply({ items: [] });
@@ -609,7 +611,9 @@ it("shows both joint attempts and the HTTP result for each tested page version",
       id: "source:0:31", state: "joint_verified", text: outcome, owner_task_id: "web",
       participants: [{ task_id: "web", workspace_name: "Ledger Web" }],
     }] });
-    if (op === "getHyperTask") return reply({ id: "web", dependency_count: 1, workspace_id: "work", session_id: "web" });
+    if (op === "getHyperTask") return reply({
+      id: "web", objective_id: goal.id, dependency_count: 1, workspace_id: "work", session_id: "web",
+    });
     if (op === "listHyperJointAttempts") return reply({ items: ["passed", "failed", "passed"].map((status, index) => ({
       process_id: "p" + index, report_artifact_id: "report" + index,
       snapshot_digest: "sha256:" + (index ? "b" : "a").repeat(64),
