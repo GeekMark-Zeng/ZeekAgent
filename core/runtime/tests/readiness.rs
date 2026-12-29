@@ -83,7 +83,7 @@ fn projection(cursor: &Cursor) -> Input {
         python: true,
         ..Default::default()
     };
-    Input::build(&access, cursor, &view, &model, &[], true).unwrap()
+    Input::build(&access, cursor, &view, &model, &Default::default(), true).unwrap()
 }
 
 #[test]

@@ -49,10 +49,13 @@ impl AdviceCache {
         spare: &mut u64,
         autonomous: bool,
     ) -> Offers {
-        let validation = request
-            .tools
-            .iter()
-            .any(|t| t.name == "run" && t.parameters["properties"].get("test_set").is_some());
+        let run = request.tools.iter().find(|t| t.name == "run");
+        let validation = run.is_some_and(|t| {
+            t.parameters["properties"]["target"]["enum"]
+                .as_array()
+                .is_some_and(|modes| modes.iter().any(|mode| mode == "validation"))
+        });
+        let suites = run.is_some_and(|t| t.parameters["properties"].get("test_set").is_some());
         let mut visible = Projection {
             feedback: (validation && autonomous).then(Feedback::default),
             ..Default::default()
@@ -99,7 +102,7 @@ impl AdviceCache {
                     }
                     match (call.name.as_str(), content.as_mut_slice()) {
                         ("read" | "write" | "edit", [Content::Text(result)]) if !*failed => {
-                            visible.file(self, scope, call, result, validation, spare);
+                            visible.file(self, scope, call, result, suites, spare);
                         }
                         ("run", [Content::Text(result)])
                             if call
@@ -134,13 +137,19 @@ pub(super) struct Source {
     pub written: bool,
 }
 
+struct ObservedInputs {
+    id: String,
+    paths: Vec<String>,
+    named_test: bool,
+}
+
 #[derive(Default)]
 struct Projection {
     inspected: usize,
     offers: Offers,
     bodies: BTreeMap<String, Source>,
     feedback: Option<Feedback>,
-    validated: VecDeque<(String, Vec<String>)>,
+    validated: VecDeque<ObservedInputs>,
 }
 
 fn path(call: &ToolCall) -> Option<&str> {
@@ -267,11 +276,24 @@ impl Projection {
             } else {
                 return;
             };
-        let passed = !failed
-            && row["exit_code"] == 0
+        // "changed inputs" invalidates an earlier observation. It conveys
+        // no assertion that a process executed tests or satisfied a requirement.
+        let named_test = row["stderr_preview_truncated"] == false
+            && row["stderr_truncated"] == false
+            && (call.arguments.contains_key("test_set")
+                || call
+                    .arguments
+                    .get("program")
+                    .is_some_and(|v| v == "python" || v == "python3"))
             && row["stderr"]
                 .as_str()
                 .is_some_and(|s| !passing_unittests(s).is_empty());
+        let passed = !failed
+            && row["exit_code"] == 0
+            && !inputs.is_empty()
+            && row["new_process_started"] == true
+            && row["reused_measurement"] != true
+            && (self.feedback.is_some() || named_test);
         let feedback = self.feedback.as_mut().and_then(|notes| {
             notes.observe(Execution {
                 call,
@@ -284,7 +306,11 @@ impl Projection {
             if self.validated.len() >= ACTIVE_FILES {
                 self.validated.pop_front();
             }
-            self.validated.push_back((id.to_owned(), inputs));
+            self.validated.push_back(ObservedInputs {
+                id: id.to_owned(),
+                paths: inputs,
+                named_test,
+            });
         }
         if let Some(info) = feedback {
             row["execution_feedback"] = info;
@@ -332,17 +358,28 @@ impl Projection {
         let short = suffix(scope, path, &hash);
         row["revision_ref"] = json!(format!("rev:{short}"));
         let changed = writing && row["before_digest"] != hash;
-        if changed && validation {
-            let mut overlap = vec![];
-            self.validated.retain(|(id, inputs)| {
-                let affected = inputs.iter().any(|root| below(root, path));
+        if changed && (validation || self.feedback.is_some()) {
+            let mut checks = Vec::new();
+            let mut commands = Vec::new();
+            self.validated.retain(|prior| {
+                let affected = prior.paths.iter().any(|root| below(root, path));
                 if affected {
-                    overlap.push(id.clone());
+                    let ids = if prior.named_test {
+                        &mut checks
+                    } else {
+                        &mut commands
+                    };
+                    ids.push(prior.id.clone());
                 }
                 !affected
             });
-            if !overlap.is_empty() {
-                row["check_changed_inputs"] = json!(&overlap[overlap.len().saturating_sub(4)..]);
+            for (field, ids) in [
+                ("check_changed_inputs", checks),
+                ("command_inputs_changed", commands),
+            ] {
+                if !ids.is_empty() {
+                    row[field] = json!(&ids[ids.len().saturating_sub(4)..]);
+                }
             }
         }
         let mut selections = Vec::new();

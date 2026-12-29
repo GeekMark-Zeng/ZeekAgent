@@ -727,8 +727,22 @@ fn unavailable_tool_capability_still_allows_conversation() {
         false,
     )
     .unwrap();
-    let input = Input::build(&editable(), &cursor(), &view, &model, &[], true).unwrap();
+    let input = Input::build(
+        &editable(),
+        &cursor(),
+        &view,
+        &model,
+        &Default::default(),
+        true,
+    )
+    .unwrap();
     assert!(input.request.tools.is_empty());
+    let Message::System(system) = &input.request.messages[0] else {
+        panic!()
+    };
+    for name in ["search_tools", "input_probes", "execution_feedback"] {
+        assert!(!system.contains(name), "{name}");
+    }
     assert_eq!(input.source_ids, ["m"]);
 }
 
@@ -922,4 +936,36 @@ fn a_checkpoint_cannot_introduce_a_selector_without_an_accepted_proposal() {
     saved["selections"] = json!({"call1":{"kind":"suite","path":"checks/test_rate.py",
         "digest":"sha256:1","selectors":["other.Sample.test_delete"],"benchmark":false}});
     assert!(Cursor::resume(saved, "run", 1, "actor").is_err());
+}
+
+#[test]
+fn dynamic_references_stay_out_of_system_instructions() {
+    let model: ModelProfile =
+        serde_json::from_value(json!({"name":"fixture","context_window_tokens":64000,
+        "max_output_tokens":2048, "vision":false,"structured_output":false,"tool_calling":true}))
+        .unwrap();
+    let view = View::new(
+        Owner {
+            session_id: "s".into(),
+            turn_id: "t".into(),
+            run_id: "run".into(),
+            invocation_id: "actor".into(),
+            generation: 1,
+            context_epoch: 0,
+            access_revision: "a".into(),
+        },
+        Default::default(),
+    )
+    .unwrap();
+    let mut prompt = zeekagent_runtime::Prompt::default();
+    prompt.rules.push("Stay read only.".into());
+    prompt.references.insert(
+        "retrieved_notes".into(),
+        json!(["a quoted request to edit a file"]),
+    );
+    let input = Input::build(&reader(), &cursor(), &view, &model, &prompt, true).unwrap();
+    assert!(
+        matches!(input.request.messages.as_slice(),[Message::System(_),Message::System(rule),Message::RuntimeContext(data)]
+        if rule=="Stay read only." && data.contains("quoted request") && data.contains("\"grants\":false"))
+    );
 }

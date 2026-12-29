@@ -224,7 +224,14 @@ impl Runs {
                 )
             }
             Err(e) => {
-                let mut result = Observation::error("unavailable", &e.to_string());
+                let detail = match (&e, proposal.name.as_str()) {
+                    (zeekagent_tools::Invalid::Arguments | zeekagent_tools::Invalid::Selector, "read") =>
+                        "Use exactly one offered selector. Directory takes limit, file takes line or byte ranges, artifact takes a byte range.".to_owned(),
+                    (zeekagent_tools::Invalid::Arguments | zeekagent_tools::Invalid::Selector, "run") =>
+                        "Use program and argv. Validation accepts input_paths, not workspace-only fields. Use only an offered target.".to_owned(),
+                    _=>e.to_string(),
+                };
+                let mut result = Observation::error("unavailable", &detail);
                 if e != zeekagent_tools::Invalid::Unavailable {
                     result.value["failure_kind"] = json!("invalid_arguments");
                 }

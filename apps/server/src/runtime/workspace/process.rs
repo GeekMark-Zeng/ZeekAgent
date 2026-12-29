@@ -701,6 +701,10 @@ impl Live {
             let prefix = String::from_utf8_lossy(&bytes[..bytes.len().min(16 * 1024)]);
             result[which] = json!(prefix);
             result[format!("{which}_preview_truncated")] = json!(bytes.len() > 16 * 1024);
+            if bytes.len() > 16 * 1024 {
+                let tail = &bytes[bytes.len() - 4096..];
+                result[format!("{which}_preview_tail")] = json!(String::from_utf8_lossy(tail));
+            }
             outputs.push(part);
         }
         Ok(outputs)

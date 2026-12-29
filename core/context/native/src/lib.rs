@@ -2,6 +2,8 @@
 //! context edit never edits history, grants access or creates evidence.
 #![forbid(unsafe_code)]
 mod project;
+mod receipt;
+pub use receipt::{observation, preview_chars};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

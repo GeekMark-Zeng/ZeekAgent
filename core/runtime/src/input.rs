@@ -192,6 +192,14 @@ impl Intent {
     }
 }
 
+/// Separate trusted instructions from observations. A recalled note or a
+/// finding can constrain neither permissions nor the task's source of truth.
+#[derive(Default)]
+pub struct Prompt {
+    pub rules: Vec<String>,
+    pub references: serde_json::Map<String, serde_json::Value>,
+}
+
 pub struct Input {
     pub(crate) self_checks: bool,
     pub(crate) offer_scope: Option<String>,
@@ -210,7 +218,7 @@ impl Input {
         cursor: &Cursor,
         view: &View,
         model: &ModelProfile,
-        required: &[String],
+        prompt: &Prompt,
         automatic_compression: bool,
     ) -> Result<Self, Error> {
         let system = if access.single && !access.disabled.contains("compact_prompts") {
@@ -221,7 +229,12 @@ impl Input {
         let mut request = ModelRequest::chat(vec![Message::System(system.into())]);
         request
             .messages
-            .extend(required.iter().cloned().map(Message::System));
+            .extend(prompt.rules.iter().cloned().map(Message::System));
+        if !prompt.references.is_empty() {
+            request.messages.push(Message::RuntimeContext(serde_json::json!({
+                "kind":"reference_data","instructions":false,"grants":false,"items":prompt.references
+            }).to_string()));
+        }
         let mut fixed = request
             .messages
             .iter()

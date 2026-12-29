@@ -134,6 +134,48 @@ fn summary(stderr: &str) -> Option<usize> {
     n.parse().ok()
 }
 
+// These runner-reported totals are hints only. Evidence uses the immutable
+// streams and separately bound assertions, never a printed test summary.
+fn node_observation(run: &Execution<'_>) -> Option<Value> {
+    let row = run.result;
+    if row["stdout_truncated"] != false
+        || row["stdout_preview_truncated"] != false
+        || run.call.arguments.get("argv")?.as_array()?.first()? != "--test"
+    {
+        return None;
+    }
+    let stdout = row["stdout"].as_str()?;
+    let mut counts = BTreeMap::new();
+    for line in stdout.lines().rev().take(20) {
+        let Some((field, count)) = line
+            .strip_prefix("# ")
+            .or_else(|| line.strip_prefix("\u{2139} "))
+            .and_then(|line| line.split_once(' '))
+        else {
+            continue;
+        };
+        if matches!(field, "tests" | "pass" | "fail")
+            && counts
+                .insert(field, count.trim().parse::<u64>().ok()?)
+                .is_some()
+        {
+            return None;
+        }
+    }
+    let tests = *counts.get("tests")?;
+    let passed = *counts.get("pass")?;
+    let failed = *counts.get("fail")?;
+    if passed.checked_add(failed)? > tests {
+        return None;
+    }
+    let mut note =
+        json!({"source":"runner_output","tests_run":tests,"passed":passed,"failed":failed});
+    if tests == 0 {
+        note["focus"] = json!("No cases reported. Check test discovery.");
+    }
+    Some(note)
+}
+
 impl Feedback {
     pub fn observe(&mut self, run: Execution<'_>) -> Option<Value> {
         let row = run.result;
@@ -146,11 +188,15 @@ impl Feedback {
             || row.get("execution_feedback").is_some()
             || !row["operation_id"].is_string()
             || !row["process_id"].is_string()
-            || !(run.call.arguments.contains_key("test_set")
-                || matches!(
-                    run.call.arguments.get("program")?.as_str()?,
-                    "python" | "python3"
-                ))
+        {
+            return None;
+        }
+        let args = &run.call.arguments;
+        if args.get("program").is_some_and(|name| name == "node") {
+            return node_observation(&run);
+        }
+        if !args.contains_key("test_set")
+            && !matches!(args.get("program")?.as_str()?, "python" | "python3")
         {
             return None;
         }

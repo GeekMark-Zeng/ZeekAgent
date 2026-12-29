@@ -671,9 +671,18 @@ fn prepare(
                     return Err(conflict());
                 }
                 let tool = pending.remove(0);
+                let text = zeekagent_context::observation(
+                    &tool,
+                    item["text"].as_str().ok_or_else(conflict)?,
+                    zeekagent_context::preview_chars(&lease.configuration["context"]),
+                    |id| {
+                        crate::delegations::artifact_allowed(db, lease, invocation, id)
+                            .unwrap_or(false)
+                    },
+                );
                 batch.push(original(Message::Tool {
                     call_id: tool.call_id,
-                    content: vec![item["text"].as_str().ok_or_else(conflict)?.into()],
+                    content: vec![Content::Text(text)],
                     failed: item["data"]["failed"] == true,
                 }));
                 if pending.is_empty() {

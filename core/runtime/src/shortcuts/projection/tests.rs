@@ -145,7 +145,15 @@ fn project(cursor: &Cursor, entries: Vec<(ToolCall, Value)>, cache: &mut AdviceC
         )
         .unwrap();
     }
-    let mut input = Input::build(&caller(), cursor, &view, &profile, &[], false).unwrap();
+    let mut input = Input::build(
+        &caller(),
+        cursor,
+        &view,
+        &profile,
+        &Default::default(),
+        false,
+    )
+    .unwrap();
     input.advise(&profile, cache);
     input
 }
@@ -672,4 +680,43 @@ fn multiple_sources_share_two_distinct_high_priority_examples() {
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(kinds, ["precision_loss", "mapping_shape"].into());
     assert!(result(&request, 5).get("execution_feedback").is_none());
+}
+
+#[test]
+fn an_empty_node_suite_is_a_hint_only_for_a_completed_runner() {
+    for (args, complete, hinted) in [
+        (json!(["--test", "test.mjs"]), true, true),
+        (json!(["--test", "test.mjs"]), false, false),
+        (json!(["report.mjs"]), true, false),
+    ] {
+        let mut run = validation_receipt(
+            json!({"program":"node","argv":args,"input_paths":["test.mjs"]}),
+            "",
+            0,
+        );
+        run.1["stdout"] = json!("# tests 0\n# suites 0\n# pass 0\n# fail 0\n");
+        run.1["stdout_truncated"] = json!(!complete);
+        run.1["stdout_preview_truncated"] = json!(false);
+        let input = project(&autonomous(), vec![run], &mut analyzed());
+        let row = result(&input, 0);
+        assert_eq!(row["execution_feedback"]["tests_run"] == 0, hinted);
+        assert!(row.get("verification").is_none());
+    }
+}
+
+#[test]
+fn a_validation_on_changed_inputs_is_not_current_even_without_language_specific_analysis() {
+    let run = validation_receipt(
+        json!({"program":"node","argv":["check.mjs"],"input_paths":["src"]}),
+        "",
+        0,
+    );
+    let input = project(
+        &autonomous(),
+        vec![run, receipt("src/lib.ts", "new contents")],
+        &mut analyzed(),
+    );
+    let current = result(&input, 1);
+    assert_eq!(current["command_inputs_changed"], json!(["proc"]));
+    assert!(current.get("check_changed_inputs").is_none());
 }
