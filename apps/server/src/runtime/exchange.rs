@@ -297,7 +297,7 @@ impl Runs {
                     return Ok(None);
                 }
             };
-        if access.single && access.can_write && cycle > 0 {
+        if access.can_write && cycle > 0 && input.advice_candidate() {
             // Analysis is pure and bounded. Never parse project source under
             // a database transaction or with a provider slot held.
             let profile = model.model().ok_or_else(invalid)?.clone();

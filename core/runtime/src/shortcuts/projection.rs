@@ -10,7 +10,9 @@ use std::{
 };
 use zeekagent_context::estimate;
 use zeekagent_model_api::{Content, Message, ModelRequest, ToolCall};
-use zeekagent_verification::{FileAdvice, bytes_digest, passing_unittests, python_advice};
+use zeekagent_verification::{
+    FileAdvice, bytes_digest, javascript_probes, passing_unittests, python_advice,
+};
 
 const SOURCE_LIMIT: usize = 256 * 1024;
 const ACTIVE_FILES: usize = 64;
@@ -20,6 +22,54 @@ const MAX_INSPECTED_BYTES: usize = 4 * 1024 * 1024;
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Clone, Copy)]
+pub(super) enum Audience<'a> {
+    Compact(&'a str),
+    Standard,
+    Reviewer,
+}
+
+fn script(path: &str) -> bool {
+    matches!(path.rsplit_once('.'), Some((_, "js" | "cjs" | "mjs")))
+}
+
+fn node_validation(request: &ModelRequest) -> bool {
+    request.tools.iter().any(|tool| {
+        if !matches!(tool.name.as_str(), "run" | "run_validation") {
+            return false;
+        }
+        let Some(properties) = tool.parameters.get("properties") else {
+            return false;
+        };
+        (tool.name == "run_validation"
+            || tool.name == "run"
+                && properties["target"]["enum"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|v| v == "validation")))
+            && properties["program"]["enum"]
+                .as_array()
+                .is_none_or(|a| a.iter().any(|v| v == "node"))
+    })
+}
+
+// Skip allocating a worker for ordinary conversations, quick checks and unrelated files.
+pub(super) fn candidate(request: &ModelRequest, reviewer: bool) -> bool {
+    node_validation(request)
+        && request
+            .messages
+            .iter()
+            .rev()
+            .take(2 * ACTIVE_FILES)
+            .any(|m| {
+                matches!(m, Message::Assistant { calls, .. } if calls.iter().any(|c| {
+                    let tracked = if reviewer { c.name == "read_file" } else {
+                        matches!(c.name.as_str(), "write_file" | "edit_file")
+                    };
+                    tracked && path(c).is_some_and(script) && request.tools.iter().any(|t| t.name == c.name)
+                }))
+            })
+}
 
 /// Scoped to one running invocation. Caching analysis never proves visibility,
 /// consumes a new read, stores a file body or survives a restart.
@@ -37,14 +87,21 @@ impl AdviceCache {
         if self.entries.len() >= ACTIVE_FILES {
             self.entries.pop_first();
         }
-        let found = Arc::new(python_advice(path, source));
+        let found = Arc::new(if script(path) {
+            FileAdvice {
+                probes: javascript_probes(path, source),
+                groups: None,
+            }
+        } else {
+            python_advice(path, source)
+        });
         self.entries.insert(key, found.clone());
         found
     }
 
     pub(super) fn project(
         &mut self,
-        scope: &str,
+        audience: Audience<'_>,
         request: &mut ModelRequest,
         spare: &mut u64,
         autonomous: bool,
@@ -57,6 +114,7 @@ impl AdviceCache {
         });
         let suites = run.is_some_and(|t| t.parameters["properties"].get("test_set").is_some());
         let mut visible = Projection {
+            node: node_validation(request),
             feedback: (validation && autonomous).then(Feedback::default),
             ..Default::default()
         };
@@ -101,8 +159,18 @@ impl AdviceCache {
                         continue;
                     }
                     match (call.name.as_str(), content.as_mut_slice()) {
-                        ("read" | "write" | "edit", [Content::Text(result)]) if !*failed => {
-                            visible.file(self, scope, call, result, suites, spare);
+                        ("read" | "write" | "edit", [Content::Text(result)])
+                            if !*failed && matches!(audience, Audience::Compact(_)) =>
+                        {
+                            visible.file(self, audience, call, result, suites, spare);
+                        }
+                        ("read_file" | "write_file" | "edit_file", [Content::Text(result)])
+                            if !*failed
+                                && !matches!(audience, Audience::Compact(_))
+                                && path(call).is_some_and(script)
+                                && request.tools.iter().any(|t| t.name == call.name) =>
+                        {
+                            visible.file(self, audience, call, result, false, spare);
                         }
                         ("run", [Content::Text(result)])
                             if call
@@ -112,14 +180,20 @@ impl AdviceCache {
                         {
                             visible.tested(call, result, *failed, spare);
                         }
-                        ("delete_file" | "delete_directory" | "write" | "edit", _) => {
+                        (
+                            "delete_file" | "delete_directory" | "write" | "edit" | "write_file"
+                            | "edit_file",
+                            _,
+                        ) => {
                             if let Some(path) = path(call) {
                                 visible.drop_tree(path);
                             } else {
                                 visible.invalidate();
                             }
                         }
-                        ("run" | "git_pull" | "run_workflow", _) => visible.invalidate(),
+                        ("run" | "run_shell" | "git_pull" | "run_workflow", _) => {
+                            visible.invalidate()
+                        }
                         (name, _) if name.starts_with("mcp_tool_") => visible.invalidate(),
                         _ => {}
                     }
@@ -145,6 +219,7 @@ struct ObservedInputs {
 
 #[derive(Default)]
 struct Projection {
+    node: bool,
     inspected: usize,
     offers: Offers,
     bodies: BTreeMap<String, Source>,
@@ -174,16 +249,20 @@ fn body(previous: Option<&str>, call: &ToolCall, row: &Value) -> Option<String> 
         return None;
     }
     let text = match call.name.as_str() {
-        "write" => args
+        "write" | "write_file" => args
             .get("content")?
             .as_str()
             .filter(|s| s.len() <= SOURCE_LIMIT)?
             .to_owned(),
-        "read" if row["start_line"] == 1 && row["next_line"].is_null() => row["text"]
-            .as_str()
-            .filter(|s| s.len() <= SOURCE_LIMIT)?
-            .to_owned(),
-        "edit" => {
+        "read" | "read_file"
+            if row["start_line"] == 1 && row["next_line"].is_null() && row["truncated"] != true =>
+        {
+            row["text"]
+                .as_str()
+                .filter(|s| s.len() <= SOURCE_LIMIT)?
+                .to_owned()
+        }
+        "edit" | "edit_file" => {
             let mut text = previous?.to_owned();
             if row["before_digest"] != bytes_digest(text.as_bytes()) {
                 return None;
@@ -321,7 +400,7 @@ impl Projection {
     fn file(
         &mut self,
         cache: &mut AdviceCache,
-        scope: &str,
+        audience: Audience<'_>,
         call: &ToolCall,
         result: &mut String,
         validation: bool,
@@ -336,9 +415,14 @@ impl Projection {
         let Ok(mut row) = serde_json::from_str::<Value>(result) else {
             return;
         };
-        let writing = call.name != "read";
+        let writing = !matches!(call.name.as_str(), "read" | "read_file");
+        if matches!(audience, Audience::Reviewer) && (writing || !row["operation_id"].is_string()) {
+            return;
+        }
         if row["path"] != path
             || row.get("revision_ref").is_some()
+            || row.get("input_probes").is_some()
+            || row.get("error").is_some()
             || writing
                 && (!matches!(row["status"].as_str(), Some("created" | "updated"))
                     || !row["operation_id"].is_string())
@@ -355,8 +439,13 @@ impl Projection {
         else {
             return;
         };
-        let short = suffix(scope, path, &hash);
-        row["revision_ref"] = json!(format!("rev:{short}"));
+        let short = if let Audience::Compact(scope) = audience {
+            let short = suffix(scope, path, &hash);
+            row["revision_ref"] = json!(format!("rev:{short}"));
+            Some(short)
+        } else {
+            None
+        };
         let changed = writing && row["before_digest"] != hash;
         if changed && (validation || self.feedback.is_some()) {
             let mut checks = Vec::new();
@@ -383,15 +472,14 @@ impl Projection {
             }
         }
         let mut selections = Vec::new();
-        if validation
+        if (validation && path.ends_with(".py") || self.node && script(path))
             && self.inspected < MAX_INSPECTED_BYTES
-            && path.ends_with(".py")
             && let Some(source) = body(prior.as_ref().map(|p| p.text.as_str()), call, &row)
             && source.len() <= MAX_INSPECTED_BYTES - self.inspected
         {
             self.inspected += source.len();
             let advice = cache.analyze(path, &hash, &source);
-            if changed {
+            if changed || matches!(audience, Audience::Reviewer) {
                 let new = advice
                     .probes
                     .iter()
@@ -408,7 +496,7 @@ impl Projection {
                     row["input_probes"] = json!(new);
                 }
             }
-            if let Some(groups) = &advice.groups {
+            if let (Some(short), Some(groups)) = (&short, &advice.groups) {
                 let quick = format!("quick:{short}");
                 let bench = format!("benchmark:{short}");
                 row["test_sets"] = json!({"quick":quick,"benchmark":bench,
@@ -440,6 +528,12 @@ impl Projection {
                     written,
                 },
             );
+        }
+        if short.is_none() {
+            if row.get("input_probes").is_some() {
+                publish(result, &row, spare);
+            }
+            return;
         }
         if !publish(result, &row, spare) {
             self.bodies.remove(path);

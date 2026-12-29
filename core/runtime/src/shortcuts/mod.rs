@@ -201,12 +201,41 @@ fn identifier(id: &str) -> bool {
         && id.bytes().all(|c| c == b'_' || c.is_ascii_alphanumeric())
 }
 
+impl AdviceCache {
+    pub fn review_candidate(request: &zeekagent_model_api::ModelRequest) -> bool {
+        projection::candidate(request, true)
+    }
+
+    /// Independent readers only see advice from their own retained, complete reads.
+    pub fn review(
+        request: &mut zeekagent_model_api::ModelRequest,
+        context: &mut zeekagent_context::ActorProjection,
+    ) {
+        let available = context.remaining_input;
+        if available > 0 {
+            Self::default().project(
+                projection::Audience::Reviewer,
+                request,
+                &mut context.remaining_input,
+                false,
+            );
+            context.estimated_input += available - context.remaining_input;
+        }
+    }
+}
+
 impl Input {
+    pub fn advice_candidate(&self) -> bool {
+        self.offer_scope.is_some() || projection::candidate(&self.request, false)
+    }
+
     /// Append only to existing visible results and respect the remaining
     /// physical context capacity. A hint never evicts an original message.
     pub fn advise(&mut self, profile: &ModelProfile, cache: &mut AdviceCache) {
-        let Some(scope) = &self.offer_scope else {
-            return;
+        let audience = match self.offer_scope.as_deref() {
+            Some(scope) => projection::Audience::Compact(scope),
+            None if projection::candidate(&self.request, false) => projection::Audience::Standard,
+            None => return,
         };
         let Some(capacity) = profile.input_capacity(profile.max_output_tokens) else {
             return;
@@ -215,7 +244,7 @@ impl Input {
         if spare == 0 {
             return;
         }
-        self.offers = cache.project(scope, &mut self.request, &mut spare, self.self_checks);
+        self.offers = cache.project(audience, &mut self.request, &mut spare, self.self_checks);
         self.estimated_input = capacity - spare;
     }
 }

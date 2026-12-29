@@ -150,9 +150,19 @@ impl Runs {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        let (request, projection) =
+        let (mut request, mut projection) =
             context::actor_view(&self.store, owner.clone(), invocation, request.into_owned())
                 .await?;
+        if matches!(activity, Activity::Verification)
+            && zeekagent_runtime::AdviceCache::review_candidate(&request)
+        {
+            (request, projection) = tokio::task::spawn_blocking(move || {
+                zeekagent_runtime::AdviceCache::review(&mut request, &mut projection);
+                (request, projection)
+            })
+            .await
+            .map_err(|_| Error::unavailable())?;
+        }
         let (projected, image_grants) = inference::run::project_tool_images(
             &self.store,
             &owner,

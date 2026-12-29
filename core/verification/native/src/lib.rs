@@ -11,6 +11,7 @@ mod contract;
 mod decision;
 mod inspection;
 mod javascript;
+pub use javascript::javascript_probes;
 mod markdown;
 mod measurement;
 mod readiness;

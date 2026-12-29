@@ -20,6 +20,8 @@ pub fn rereadable(call: &ToolCall) -> bool {
 pub struct ActorProjection {
     pub stats: WorkingStats,
     pub estimated_input: u64,
+    /// Space left after selecting all complete exchanges, including protected receipts.
+    pub remaining_input: u64,
     /// One entry per original assistant turn. Bind opaque continuations by
     /// their original position even when an older complete exchange drops out.
     pub retained: Vec<bool>,
@@ -115,6 +117,10 @@ pub fn project_actor(
     Ok(ActorProjection {
         stats,
         estimated_input: projected + tools,
+        remaining_input: model
+            .input_capacity(model.max_output_tokens)
+            .ok_or(Error::Capacity)?
+            .saturating_sub(projected + tools),
         retained,
     })
 }

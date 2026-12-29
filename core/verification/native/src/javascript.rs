@@ -3,6 +3,8 @@
 use std::ops::ControlFlow;
 use tree_sitter::{Node, ParseOptions, Parser};
 
+mod advice;
+pub use advice::javascript_probes;
 mod measurement;
 mod suite;
 pub(super) use measurement::recorded;
