@@ -72,6 +72,44 @@ it("applies a standalone Sim command locally on the first Enter", async () => {
   expect(bridge.request.mock.calls.map(call => call[0])).not.toContain("createSessionFromMessage");
 });
 
+it("starts a standard draft with independent Goal review from the picker and preserves the typed message", async () => {
+  bridge.request.mockImplementation(async operation => ({
+    status: 200, headers: {}, data: operation === "getWorkspaceAvailability" ? { status: "available" } : {},
+  }));
+  const context = setup({ workspace_id: "ws" });
+  const started = { session: { id: "new" }, run: { run_id: "first", harness_selection_applied: true } };
+  const create = vi.spyOn(context.api, "mutate").mockResolvedValueOnce({ status: 201, headers: {}, data: started });
+  vi.spyOn(context.api, "acceptSessionStart").mockReturnValue(started.session);
+  const input = screen.getByRole("textbox", { name: "Message" });
+  const text = "Verify the saved draft.";
+  fireEvent.change(input, { target: { value: text } });
+  const mode = screen.getByRole("button", { name: "New task mode" });
+  fireEvent.click(mode);
+  fireEvent.click(await screen.findByRole("option", { name: "Goal" }));
+  expect(create).not.toHaveBeenCalled();
+  const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+  expect(create.mock.calls[0][0]).toBe("createSessionFromMessage");
+  expect(create.mock.calls[0][1]?.body).toMatchObject({
+    harness_mode: "standard",
+    verification_strategy: "goal",
+    input: { content_blocks: [{ type: "text", text }] },
+  });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Turn off Goal" })).toBeNull());
+});
+
+it("cannot modify a running development through the new task picker", async () => {
+  setup({ id: "session", version: 1 }, {
+    id: "current", development_id: "development-1", status: "running", generation: 1,
+  });
+  await screen.findByRole("button", { name: "Turn off Goal" });
+  fireEvent.click(screen.getByRole("button", { name: "New task mode" }));
+  await screen.findByRole("option", { name: "Standard mode" });
+  expect(screen.queryByRole("option", { name: "Goal" })).toBeNull();
+});
+
 it("selects Standard for a Goal draft and restores Sim when Goal is turned off", async () => {
   setup();
   const input = screen.getByRole("textbox", { name: "Message" });

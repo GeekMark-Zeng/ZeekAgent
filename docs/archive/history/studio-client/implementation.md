@@ -7,7 +7,7 @@ reviewed: 2026-12-29
 
 [简体中文](implementation.zh-CN.md) · [Handbook](../../../README.md)
 
-These 65 historical Studio observations are grouped by feature. Dates, samples, counts and limitations refer to the builds reviewed at the time. For current behavior, use the [Studio guide](../../../guides/studio-client.md) and [compatibility matrix](../../../verification/rust-port.md).
+These 66 historical Studio observations are grouped by feature. Dates, samples, counts and limitations refer to the builds reviewed at the time. For current behavior, use the [Studio guide](../../../guides/studio-client.md) and [compatibility matrix](../../../verification/rust-port.md).
 
 [Sessions and checkpoints](#sessions-and-checkpoints) · [Dispatch and reports](#dispatch-and-reports) · [Models and extensions](#models-and-extensions) · [Profiles and recovery](#profiles-and-recovery) · [Browser and permissions](#browser-and-permissions) · [Startup and shutdown](#startup-and-shutdown) · [Client and contracts](#client-and-contracts)
 
@@ -15,6 +15,7 @@ These 65 historical Studio observations are grouped by feature. Dates, samples, 
 
 | Change | Verified behavior |
 | --- | --- |
+| 2026-12-29 · Goal in the workspace composer | Reproduced the missing option. Selecting Goal on a new draft preserves the message, makes one Standard request with Goal review and sends no control turn. Active work keeps its own policy. Both affected files passed 15 client tests. |
 | 2026-12-28 · Checkpoint freshness | The timeline showed only five of eighteen checkpoints after switching away during execution. The last viewer now releases the list. Returning requests one fresh list. Finish and recovery events refresh the owning session only. Three regression cases failed before the fix. All 79 focused tests passed afterward. |
 | 2026-12-28 · Recovery and evidence | In the final Windows client, the saved Goal answer and the matching checkpoint showed the same single gap among 19 requirements. All 27 checkpoints remained visible. Sol had one progress update and one linked blocker. Both directions of navigation worked, all nine checkpoints remained visible and resume stayed disabled. Reopening the records added no model calls. |
 | 2026-12-27 · Edited files | In Studio the original message and change tree both showed +1 and −0 for the saved note. The separate replay had no edits. A three-line test fixture kept its original counts in four API views after a manual edit and service restart. |

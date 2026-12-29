@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "../../../../../packages/design-system/i18n";
 import { useQuery } from "../../state/queries";
 import { record } from "../../../../../packages/client-core/records";
-import { MenuSelect } from "../shared/MenuSelect";
-import { harnessMode, simHint, standardHint, simUnavailable, type HarnessMode } from "../../../../../packages/client-core/shared/harness-mode";
+import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
+import {
+  harnessMode, simHint, standardHint, simUnavailable, type HarnessMode,
+} from "../../../../../packages/client-core/shared/harness-mode";
 
 const selections = new Map<string, HarnessMode>();
 
@@ -33,27 +35,39 @@ export function useHarnessSelection(key: string, workspace: string) {
   };
 }
 
-export function HarnessPicker({ value, inherited, choose, sim, disabled }: {
+export function HarnessPicker({ value, inherited, choose, enableGoal, sim, disabled }: {
   value?: HarnessMode;
   inherited: HarnessMode;
   choose(value?: HarnessMode): void;
+  enableGoal?: () => void;
   sim: boolean;
   disabled: boolean;
 }) {
   const t = useTranslation();
+  const options: MenuOption[] = [
+    { value: "standard", icon: "layout", label: t("Standard mode"), description: t(standardHint) },
+  ];
+  if (enableGoal) {
+    options.push({
+      value: "goal",
+      icon: "goal",
+      label: "Goal",
+      description: t("Goal continues independent verification while progress is made."),
+    });
+  }
+  options.push({
+    value: "sim", icon: "feather", label: t("Sim"), description: t(sim ? simHint : simUnavailable), disabled: !sim,
+  });
   return (
     <MenuSelect
       label="New task mode"
       value={value ?? inherited}
-      onChange={next => choose(harnessMode(next))}
+      onChange={next => next === "goal" ? enableGoal?.() : choose(harnessMode(next))}
       icon="layout"
       className={`harness-picker${value ? " is-configured" : ""}`}
       disabled={disabled}
       panelWidth={296}
-      options={[
-        { value: "standard", icon: "layout", label: t("Standard mode"), description: t(standardHint) },
-        { value: "sim", icon: "feather", label: t("Sim"), description: t(sim ? simHint : simUnavailable), disabled: !sim },
-      ]}
+      options={options}
       renderInWindow
       selectCurrent
       hint="For the next new task only. Goal uses Standard mode."

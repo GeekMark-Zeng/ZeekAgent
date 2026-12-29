@@ -26,10 +26,10 @@ To use a specific model for a project, choose workspace scope in Settings, confi
 | Desired outcome | Choose near the composer | What to inspect |
 | --- | --- | --- |
 | Read or implement, with delegation if useful | Standard | Answer, changed files and applicable review results |
-| Independently check each requirement | Standard with Goal enabled | Recorded checkpoint results and outstanding items |
+| Independently check each requirement | Goal (Standard with independent review) | Recorded checkpoint results and outstanding items |
 | Let one agent decide how to test and repair | Sim | Actual execution, results and limitations |
 
-Goal selects Standard for a new task. Turning Goal off before sending can restore the draft selection. Follow-ups retain the original policy. Changing a default cannot raise permissions on that task. See the [mode comparison](../architecture/execution.md).
+Open **New task mode** in the workspace composer and choose **Goal** before sending a new task. The draft keeps its text. The selector shows Standard next to the Goal control. Click Goal again to restore the previous mode. The menu cannot change the policy of an active task. Follow-ups retain the original policy. Changing a default cannot raise permissions on that task. See the [mode comparison](../architecture/execution.md).
 
 In a workspace composer you can also start with `/sim` or `/standard`. Sending either command alone changes the selection. Use `/goal on`, `/goal off` and `/goal status` separately. Turn off Goal before changing a Goal draft to Sim.
 

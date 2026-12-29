@@ -653,6 +653,9 @@ export function Composer({
                     value={selectedMode}
                     inherited={harness.inherited}
                     sim={harness.sim}
+                    enableGoal={
+                      busy || updatingSettings || isSlashCommand || modeCommand ? undefined : goal.enableDraft
+                    }
                     disabled={!!goal.draftStrategy || sending || (!sessionId && creationStarted)}
                     choose={mode => {
                       if (modeCommand) setDraft(modeCommand.text);

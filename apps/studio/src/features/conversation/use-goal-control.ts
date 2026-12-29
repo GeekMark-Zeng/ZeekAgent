@@ -53,6 +53,18 @@ export function useGoalControl(
       void api.read("listSessionDevelopments", options, true).catch(() => {});
   }, [api, sessionId, run.id, run.status, run.generation]);
   const enabled = active ? policy.strategy === "goal" : draftGoals.has(scope);
+  const enableDraft = () => {
+    draftGoals.add(scope);
+    if (target)
+      draftTargets.set(scope, {
+        development_id: target.id,
+        expected_revision: number(
+          record(target.verification_policy).revision,
+        ),
+      });
+    update((value) => value + 1);
+    notice(t("Goal is ready for the next task."));
+  };
   const command = async (action: GoalAction) => {
     if (pending.current || !connected) return;
     if (run.development_id && (!tasks.loaded || tasks.error))
@@ -60,16 +72,7 @@ export function useGoalControl(
     const commandTarget =
       action === "status" && !draftGoals.has(scope) ? target : active;
     if (!commandTarget) {
-      if (action === "on") {
-        draftGoals.add(scope);
-        if (target)
-          draftTargets.set(scope, {
-            development_id: target.id,
-            expected_revision: number(
-              record(target.verification_policy).revision,
-            ),
-          });
-      }
+      if (action === "on") return enableDraft();
       if (action === "off") {
         draftGoals.delete(scope);
         draftTargets.delete(scope);
@@ -156,6 +159,8 @@ export function useGoalControl(
   };
   return {
     enabled,
+    enableDraft: connected && !pendingScope && !active && !enabled &&
+      (!run.development_id || (target && tasks.loaded && !tasks.error)) ? enableDraft : undefined,
     pending: pendingScope === scope,
     hint: t(
       active
