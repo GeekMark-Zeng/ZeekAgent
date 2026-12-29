@@ -39,3 +39,43 @@ test("an incomplete revision reports an argument rejection without dispatching t
     assert.equal(await readFile(join(folder, file), "utf8"), "original");
   });
 });
+
+test("three equivalent workspace errors pause despite distinct operation receipts", async (t) => {
+  const { folder, restart } = await project(t);
+  const fixture = await chat(t, (data) => {
+    const selection = scope(data);
+    if (selection) return selection;
+    return observations(data).length < 3
+      ? tool("run", { program: "node", argv: ["-e", "process.exit(3)"], input_paths: [] })
+      : answer("The command failed.");
+  });
+  await restart(async (client) => {
+    await configure(client, fixture.endpoint, { model_profiles: [model("fixture", { tool_calling: true })] });
+    const task = await begin(client, "Check the local executable.", { workspace_id: await workspace(client, folder) });
+    const run = await result(client, task);
+    fixture.check();
+    const results = (await messages(client, task)).flatMap((m) => m.content_blocks)
+      .filter((b) => b.type === "tool_result" && b.tool_name === "run");
+    assert.equal(new Set(results.map((r) => r.data.operation_id)).size, 3);
+    assert.ok(results.every((r) => r.data.failed && JSON.parse(r.text).exit_code === 3));
+    assert.equal(run.status, "paused");
+  });
+});
+
+test("different failures of an unchanged command do not count as no progress", async (t) => {
+  const { folder, restart } = await project(t);
+  const fixture = await chat(t, (data) => {
+    const selection = scope(data);
+    if (selection) return selection;
+    return observations(data).length < 3
+      ? tool("run", { program: "node", argv: ["-e", "console.error(process.pid);process.exit(3)"], input_paths: [] })
+      : answer("The results differed.");
+  });
+  await restart(async (client) => {
+    await configure(client, fixture.endpoint, { model_profiles: [model("fixture", { tool_calling: true })] });
+    const task = await begin(client, "Compare command outputs.", { workspace_id: await workspace(client, folder) });
+    const run = await result(client, task);
+    fixture.check();
+    assert.equal(run.status, "succeeded");
+  });
+});

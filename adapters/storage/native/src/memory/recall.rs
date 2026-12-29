@@ -95,11 +95,26 @@ pub fn relevant(
     query: &str,
     requested: usize,
 ) -> Result<Vec<Value>> {
+    permitted(db, workspace, query, requested, true)
+}
+
+pub(super) fn permitted(
+    db: &Connection,
+    workspace: Option<&str>,
+    query: &str,
+    requested: usize,
+    include_user: bool,
+) -> Result<Vec<Value>> {
     let size = limit(db, requested)?;
     if size == 0 {
         return Ok(vec![]);
     }
-    let mut scopes = vec![Scope::load(db, Some("user"), None, None, false)?];
+    let mut scopes = Vec::new();
+    if include_user {
+        scopes.push(Scope::load(db, Some("user"), None, None, false)?);
+    } else if workspace.is_none() {
+        return Ok(vec![]);
+    }
     if let Some(ws) = workspace {
         scopes.push(Scope::load(db, Some("workspace"), Some(ws), None, false)?)
     }

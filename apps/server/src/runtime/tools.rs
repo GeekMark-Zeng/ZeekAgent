@@ -724,6 +724,39 @@ pub(super) fn publish_start(
     )
 }
 
+// The ledger keeps the original receipt. Only the no-progress detector ignores
+// per-attempt identities. Never merge changed inputs, outputs or permissions.
+fn failure_digest(db: &Connection, owner: &Lease, result: &Observation) -> Result<String> {
+    let revision = execution::permission_revision(db, &owner.session_id)?;
+    let mut signature = result.value.clone();
+    if signature["operation_id"].is_string()
+        && let Some(object) = signature.as_object_mut()
+    {
+        object.remove("operation_id");
+        if result.name == "run_validation"
+            && object.get("manifest_digest").is_some_and(Value::is_string)
+        {
+            for key in [
+                "process_id",
+                "elapsed_ms",
+                "before_snapshot_id",
+                "after_snapshot_id",
+                "stdout_artifact_id",
+                "stderr_artifact_id",
+                "launch_refs",
+            ] {
+                object.remove(key);
+            }
+        }
+    }
+    effects::digest(&json!([
+        owner.generation,
+        owner.working_copy_id,
+        revision,
+        signature
+    ]))
+}
+
 fn record_result(
     db: &Connection,
     req: &Call,
@@ -733,7 +766,12 @@ fn record_result(
     result: Observation,
     starting: bool,
 ) -> Result<Option<Frame>> {
-    let hash = effects::digest(&result.value)?;
+    let hash = if result.failed {
+        failure_digest(db, &frame.owner, &result)?
+    } else {
+        // Successful settlements clear the streak without comparing payloads.
+        "success".to_owned()
+    };
     let is_answer = frame.cursor.step() == Step::AwaitAnswer;
     if !zeekagent_storage::verification::self_directed(&frame.owner.configuration)
         && matches!(

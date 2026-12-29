@@ -2,6 +2,7 @@
 //! Neither names, aliases nor successful argument validation grant authority.
 #![forbid(unsafe_code)]
 
+mod compact;
 mod definitions;
 mod repository;
 pub use repository::{GIT_PROPOSALS, GIT_READS};
@@ -492,7 +493,6 @@ impl Surface {
                 });
             }
             if public == "read" {
-                tool.description="Select a file by path, folder by directory, or authorized artifact by artifact_id. Use only one available selector.".into();
                 if name == "list_directory" {
                     let field = tool.parameters["properties"]
                         .as_object_mut()
@@ -508,7 +508,11 @@ impl Surface {
                     .into_iter()
                     .filter_map(|(k, v)| self.selected.contains(k).then_some(v))
                     .collect();
-                tool.description = if self.selected.contains("run_validation") {
+                tool.description = if self.selected.contains("run_validation")
+                    && !self.selected.contains("run_shell")
+                {
+                    definitions::VALIDATION.into()
+                } else if self.selected.contains("run_validation") {
                     format!(
                         "{} Workspace commands require explicit target workspace.",
                         definitions::VALIDATION
@@ -519,8 +523,10 @@ impl Surface {
                 // The compact alias uses direct argv throughout. Literal shell
                 // syntax belongs to the standard tool, not to validation.
                 if name == "run_shell" {
-                    for keyword in ["oneOf", "if", "then"] {
-                        tool.parameters.remove(keyword);
+                    tool.parameters.remove("oneOf");
+                    if self.selected.contains("run_validation") {
+                        tool.parameters.remove("if");
+                        tool.parameters.remove("then");
                     }
                     let props = tool.parameters["properties"].as_object_mut().unwrap();
                     props.remove("command");
@@ -573,6 +579,12 @@ impl Surface {
                 tools.insert(public, tool);
             }
         }
+        if let Some(tool) = tools.get_mut("read") {
+            self.read_contract(tool);
+        }
+        if let Some(tool) = tools.get_mut("run") {
+            self.run_contract(tool);
+        }
         tools.into_values().collect()
     }
 
@@ -580,22 +592,7 @@ impl Surface {
         let mut args = Value::Object(call.arguments.clone());
         let name = if self.mode == Mode::Single {
             match call.name.as_str() {
-                "read" => {
-                    let names: Vec<_> = ["directory", "path", "artifact_id"]
-                        .into_iter()
-                        .filter(|key| args.get(key).is_some())
-                        .collect();
-                    match names.as_slice() {
-                        ["directory"] => {
-                            args["path"] =
-                                args.as_object_mut().unwrap().remove("directory").unwrap();
-                            "list_directory"
-                        }
-                        ["path"] => "read_file",
-                        ["artifact_id"] => "read_artifact",
-                        _ => return Err(Invalid::Selector),
-                    }
-                }
+                "read" => compact::select_reader(&mut args)?,
                 "write" => "write_file",
                 "edit" => "edit_file",
                 "run" => {

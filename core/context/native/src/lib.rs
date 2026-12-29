@@ -90,7 +90,14 @@ pub struct State {
 enum Edit {
     Pinned,
     Released,
-    Summary { summary: String },
+    Summary {
+        summary: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        following: Vec<String>,
+    },
+    Covered {
+        by: String,
+    },
     Restored,
 }
 
@@ -111,6 +118,7 @@ struct Instruction {
 pub struct View {
     owner: Owner,
     groups: Vec<Group>,
+    positions: BTreeMap<String, usize>,
     state: State,
 }
 
@@ -149,6 +157,7 @@ impl View {
         Ok(Self {
             owner,
             groups: Vec::new(),
+            positions: BTreeMap::new(),
             state,
         })
     }
@@ -163,8 +172,8 @@ impl View {
         self.groups.iter().filter_map(|group| {
             (group.category == "tools"
                 && !matches!(
-                    self.state.changes.get(&group.key),
-                    Some(Edit::Released | Edit::Summary { .. })
+                    self.active(group),
+                    Some(Edit::Released | Edit::Summary { .. } | Edit::Covered { .. })
                 ))
             .then_some(group.messages.as_slice())
         })
@@ -224,7 +233,7 @@ impl View {
                 identity
             ]))?[..32]
         );
-        if self.groups.iter().any(|g| g.key == key) {
+        if self.positions.contains_key(&key) {
             return Err(Error::Incomplete);
         }
         let (items, messages) = items
@@ -251,6 +260,7 @@ impl View {
                 )
             })
             .unzip();
+        self.positions.insert(key.clone(), self.groups.len());
         self.groups.push(Group {
             key,
             items,
@@ -303,6 +313,7 @@ impl View {
                 summary
             ]))?[..32]
         );
+        self.positions.insert(key.clone(), self.groups.len());
         self.groups.push(Group {
             key,
             items,
@@ -328,12 +339,55 @@ impl View {
         ))
     }
 
-    fn active(&self, g: &Group) -> Option<&Edit> {
-        if g.editable {
-            self.state.changes.get(&g.key)
-        } else {
-            None
+    // The original batch keys bind the complete source versions. Any missing,
+    // reordered or newly protected member reopens the whole segment.
+    fn segment(&self, key: &str) -> Option<&[Group]> {
+        let root = match self.state.changes.get(key)? {
+            Edit::Covered { by } => by,
+            Edit::Summary { .. } => key,
+            _ => return None,
+        };
+        let Edit::Summary { following, .. } = self.state.changes.get(root)? else {
+            return None;
+        };
+        let start = *self.positions.get(root)?;
+        let range = self.groups.get(start..=start + following.len())?;
+        if !range[0].editable || !range.iter().any(|g| g.key == key) ||
+            range[1..].iter().zip(following).any(|(g, expected)|
+                !g.editable || g.key != *expected ||
+                !matches!(self.state.changes.get(expected), Some(Edit::Covered { by }) if by == root))
+        {
+            return None;
         }
+        Some(range)
+    }
+
+    fn active(&self, g: &Group) -> Option<&Edit> {
+        if !g.editable {
+            return None;
+        }
+        let edit = self.state.changes.get(&g.key)?;
+        if matches!(edit, Edit::Summary { .. } | Edit::Covered { .. }) {
+            self.segment(&g.key)?;
+        }
+        Some(edit)
+    }
+
+    // Only accept stable, unambiguous abbreviations from this view. The
+    // caller must still hold the current revision before any abbreviation resolves.
+    fn position(&self, key: &str) -> Option<usize> {
+        if let Some(index) = self.positions.get(key) {
+            return Some(*index);
+        }
+        if key.len() != 14 || !key.starts_with("g_") {
+            return None;
+        }
+        let mut found = self
+            .positions
+            .range(key.to_owned()..)
+            .take_while(|(id, _)| id.starts_with(key));
+        let (_, index) = found.next()?;
+        found.next().is_none().then_some(*index)
     }
 
     fn inspect(&self, offset: usize) -> Result<Value> {
@@ -345,12 +399,37 @@ impl View {
                 let state = match self.active(g) {
                     Some(Edit::Released) => "archived",
                     Some(Edit::Pinned) => "pinned",
-                    Some(Edit::Summary { .. }) => "summarized",
+                    Some(Edit::Summary { .. } | Edit::Covered { .. }) => "summarized",
                     Some(Edit::Restored) => "restored",
                     None => "active",
                 };
-                json!({"id":g.key,"category":g.category,"tools":g.names,"state":state,
-                "result_tokens_estimate":g.tokens})
+                let short = &g.key[..14];
+                let key = if self.position(short).is_some() {
+                    short
+                } else {
+                    &g.key
+                };
+                let mut entry = json!({"id":key,"category":g.category,"tools":g.names,"state":state,
+                    "result_tokens_estimate":self.projected_cost(g)});
+                // Do not expose host paths, search strings, file contents, or arbitrary command arguments.
+                if let [Message::Assistant { calls, .. }, Message::Tool { .. }] =
+                    g.messages.as_slice()
+                    && let [call] = calls.as_slice()
+                    && matches!(call.name.as_str(), "read" | "list_directory" | "read_file")
+                    && let Some(path) = call
+                        .arguments
+                        .get("path")
+                        .or_else(|| call.arguments.get("directory"))
+                        .and_then(Value::as_str)
+                    && path.len() <= 96
+                    && !path.starts_with(['/', '\\'])
+                    && !path.contains(':')
+                    && !path.split(['/', '\\']).any(|p| p == "..")
+                    && !path.contains(char::is_control)
+                {
+                    entry["path"] = json!(path);
+                }
+                entry
             })
             .collect();
         let next = available.next().map(|_| offset + groups.len());
@@ -382,38 +461,83 @@ impl View {
         {
             return Err(Error::Invalid);
         }
-        let next = match action.action.as_str() {
+        let mut indices = action
+            .groups
+            .iter()
+            .map(|key| self.position(key).ok_or(Error::Scope))
+            .collect::<Result<Vec<_>>>()?;
+        indices.sort_unstable();
+        if indices.windows(2).any(|w| w[0] == w[1]) {
+            return Err(Error::Invalid);
+        }
+        let (first, rest) = indices.split_first().ok_or(Error::Invalid)?;
+        let head = self.groups[*first].key.clone();
+        let edit = match action.action.as_str() {
             "archive" | "release" => Some(Edit::Released),
             "restore" | "recall" => Some(Edit::Restored),
             "summarize" => Some(Edit::Summary {
                 summary: action.summary,
+                following: rest.iter().map(|i| self.groups[*i].key.clone()).collect(),
             }),
             "pin" => Some(Edit::Pinned),
             "unpin" => None,
             _ => return Err(Error::Invalid),
         };
-        for key in &action.groups {
-            let group = self
-                .groups
-                .iter()
-                .find(|g| &g.key == key)
-                .ok_or(Error::Scope)?;
-            let pin = matches!(self.active(group), Some(Edit::Pinned));
+        let mut reopen = BTreeSet::new();
+        for index in &indices {
+            let group = &self.groups[*index];
+            let pinned = matches!(self.active(group), Some(Edit::Pinned));
             if !group.editable
-                || (pin && !matches!(action.action.as_str(), "unpin" | "pin"))
-                || (!pin && next.is_none())
+                || (pinned && !matches!(action.action.as_str(), "unpin" | "pin"))
+                || (!pinned && edit.is_none())
             {
                 return Err(Error::Protected);
             }
-        }
-        for key in action.groups {
-            if let Some(ref edit) = next {
-                self.state.changes.insert(key, edit.clone());
-            } else {
-                self.state.changes.remove(&key);
+            if let Some(range) = self.segment(&group.key) {
+                reopen.extend(range.iter().map(|g| g.key.clone()));
             }
         }
-        self.inspect(0)
+        if matches!(edit, Some(Edit::Summary { .. }))
+            && indices.windows(2).any(|w| w[1] != w[0] + 1)
+        {
+            return Err(Error::Invalid);
+        }
+
+        let changed = indices
+            .iter()
+            .map(|i| self.groups[*i].key.as_str())
+            .chain(reopen.iter().map(String::as_str))
+            .collect::<BTreeSet<_>>()
+            .len();
+        let before = self.projected_total();
+        let restoring = matches!(edit, Some(Edit::Restored));
+        for key in &reopen {
+            if restoring {
+                self.state.changes.insert(key.clone(), Edit::Restored);
+            } else {
+                self.state.changes.remove(key);
+            }
+        }
+        for index in indices {
+            let key = self.groups[index].key.clone();
+            match &edit {
+                None => {
+                    self.state.changes.remove(&key);
+                }
+                Some(Edit::Summary { .. }) if key != head => {
+                    self.state
+                        .changes
+                        .insert(key, Edit::Covered { by: head.clone() });
+                }
+                Some(value) => {
+                    self.state.changes.insert(key, value.clone());
+                }
+            }
+        }
+        let after = self.projected_total();
+        Ok(json!({"revision":self.revision()?, "action":action.action,
+            "changed":changed,
+            "saved_tokens_estimate": (before as i64).saturating_sub(after as i64)}))
     }
 }
 

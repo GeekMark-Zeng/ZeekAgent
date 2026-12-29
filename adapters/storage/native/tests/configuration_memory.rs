@@ -214,6 +214,26 @@ async fn assigning_a_different_physical_directory_does_not_transfer_the_old_cred
 }
 
 #[tokio::test]
+async fn workspace_model_retrieves_authorized_notes_before_ranking_and_deduplication() {
+    isolated(async |store, root| {
+        let project = workspace(store, &root.join("project")).await?;
+        let ws = id(&project).to_string();
+        manual(store, "other", "Ledger.").await?;
+        let local = post(store, "createMemory", "own",
+            json!({"content":"Ledger guidance for a new storage release.","category":"decision","workspace_id":ws})
+        ).await?;
+        let (mut lease, _) = execution_context(store, "Ledger instructions").await?;
+        lease.workspace_id = Some(ws.clone());
+        lease.configuration["model_scope"] = json!(ws);
+        lease.configuration["memory"] = json!({"retrieval_enabled":true,"top_k":1});
+        let recall = store.read(move |db| memory::recall_for_run(db, &lease, "ledger")).await?;
+        assert_eq!(recall.references.len(),1);
+        assert_eq!(recall.references[0]["id"],local["id"]);
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
 async fn exact_replay_and_scope_stay_bound_to_the_original_profile() {
     isolated(async |store, root| {
         let text = "Read the audit summary.";

@@ -267,3 +267,116 @@ fn a_summary_cannot_inherit_another_epoch_or_duplicate_a_source() {
     }
     assert_eq!(v.groups().len(), 2)
 }
+
+fn notes() -> View {
+    let mut v = View::new(owner(), State::default()).unwrap();
+    for name in ["first", "next", "last"] {
+        v.add(vec![note(name, &name.repeat(200))], true).unwrap();
+    }
+    v
+}
+fn condense(v: &mut View, members: &[usize]) -> Result<Value, Error> {
+    let ids = members
+        .iter()
+        .map(|i| v.groups()[*i].key())
+        .collect::<Vec<_>>();
+    v.manage(
+        json!({"action":"summarize","revision":v.revision().unwrap(),
+        "groups":ids,"summary":"One combined note."}),
+        true,
+    )
+}
+
+#[test]
+fn a_multi_source_summary_survives_restart_as_one_record() {
+    let mut v = notes();
+    condense(&mut v, &[1, 0]).unwrap();
+    let state = serde_json::to_value(v.state()).unwrap();
+    let mut next = View::new(owner(), serde_json::from_value(state.clone()).unwrap()).unwrap();
+    for name in ["first", "next", "last"] {
+        next.add(vec![note(name, &name.repeat(200))], true).unwrap();
+    }
+    let output = next.project(room(5000)).unwrap();
+    assert_eq!(output.messages.len(), 2);
+    assert_eq!(output.source_ids, ["last"]);
+    assert_eq!(state.to_string().matches("One combined note.").count(), 1);
+}
+
+#[test]
+fn a_summary_cannot_bridge_a_protected_boundary() {
+    let mut v = view();
+    v.add(
+        vec![source("next", Message::user("new instruction"))],
+        false,
+    )
+    .unwrap();
+    v.add(vec![note("later", "report")], true).unwrap();
+    let before = v.revision().unwrap();
+    assert!(condense(&mut v, &[1, 3]).is_err());
+    assert_eq!(v.revision().unwrap(), before);
+}
+
+#[test]
+fn restoring_one_member_reopens_the_entire_summary_without_losing_sources() {
+    let mut v = notes();
+    condense(&mut v, &[0, 1]).unwrap();
+    v.manage(action(&v, "restore", 1), true).unwrap();
+    assert_eq!(
+        v.project(room(5000)).unwrap().source_ids,
+        ["first", "next", "last"]
+    );
+}
+
+#[test]
+fn a_superseded_member_invalidates_the_entire_summary() {
+    let mut v = notes();
+    condense(&mut v, &[0, 1]).unwrap();
+    let mut next = View::new(owner(), v.state().clone()).unwrap();
+    let mut changed = note("first", "changed");
+    changed.version += 1;
+    next.add(vec![changed], true).unwrap();
+    next.add(vec![note("next", &"next".repeat(200))], true)
+        .unwrap();
+    assert_eq!(
+        next.project(room(5000)).unwrap().source_ids,
+        ["first", "next"]
+    );
+}
+
+#[test]
+fn context_mutation_reports_only_the_delta_including_negative_savings() {
+    let mut v = view();
+    let mut command = action(&v, "summarize", 1);
+    command["summary"] = json!("expanded ".repeat(90));
+    let result = v.manage(command, true).unwrap();
+    assert!(result.get("groups").is_none());
+    assert_eq!(result["revision"], v.revision().unwrap());
+    assert!(result["saved_tokens_estimate"].as_i64().unwrap() < 0);
+}
+
+#[test]
+fn inspection_uses_revision_bound_short_references_and_only_relative_file_hints() {
+    for (path, exported) in [
+        ("src/lib.rs", true),
+        ("C:/private/file", false),
+        ("../other", false),
+    ] {
+        let mut v = View::new(owner(), State::default()).unwrap();
+        let mut group = batch(false);
+        if let Message::Assistant { calls, .. } = &mut group[0].message {
+            calls[0].arguments.insert("path".into(), json!(path));
+        }
+        v.add(group, true).unwrap();
+        let info = v.manage(json!({"action":"inspect"}), true).unwrap();
+        let item = &info["groups"][0];
+        assert_eq!(item.get("path").is_some(), exported);
+        let short = item["id"].as_str().unwrap();
+        assert!(short.len() < v.groups()[0].key().len());
+        let mut command = action(&v, "archive", 0);
+        command["groups"] = json!([short, v.groups()[0].key()]);
+        assert_eq!(v.manage(command.clone(), true), Err(Error::Invalid));
+        command["groups"] = json!([short]);
+        v.manage(command.clone(), true).unwrap();
+        assert_eq!(v.manage(command, true), Err(Error::Stale));
+    }
+}

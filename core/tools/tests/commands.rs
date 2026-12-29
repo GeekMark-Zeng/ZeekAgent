@@ -89,6 +89,33 @@ fn an_explicit_empty_snapshot_is_supported_without_inheriting_file_or_host_acces
 }
 
 #[test]
+fn compact_command_contract_keeps_workspace_only_fields_out_of_validation() {
+    let surface = local(Mode::Single, false);
+    let run = surface
+        .offered()
+        .into_iter()
+        .find(|t| t.name == "run")
+        .unwrap();
+    let validator = jsonschema::validator_for(&Value::Object(run.parameters)).unwrap();
+    for args in [
+        json!({"program":"node","argv":[],"input_paths":["a"],"background":true}),
+        json!({"program":"node","argv":[],"input_paths":["a"],"write_paths":["a"]}),
+        json!({"program":"node","argv":[],"input_paths":[],"cwd":"src"}),
+        json!({"program":"node","argv":[],"target":"workspace","input_paths":[]}),
+        json!({"program":"node","argv":[],"target":"workspace","sandbox_permissions":"require_escalated"}),
+        json!({"program":"node","argv":[],"target":"workspace","remeasure_process_id":"process"}),
+        json!({"program":"node","argv":[],"target":"workspace","background":true}),
+        json!({"program":"node","argv":[],"target":"validation","input_paths":[]}),
+    ] {
+        assert_eq!(
+            validator.is_valid(&args),
+            surface.resolve(&proposal("run", args.clone())).is_ok(),
+            "{args}"
+        );
+    }
+}
+
+#[test]
 fn a_bare_version_query_can_only_infer_no_workspace_inputs() {
     let surface = local(Mode::Single, false);
     for arg in ["--version", "-v"] {
@@ -344,4 +371,38 @@ fn the_single_agent_container_alias_only_selects_direct_workspace_programs() {
             .resolve(&proposal("run", json!({"program":"node","argv":[]})))
             .is_err()
     );
+}
+
+#[test]
+fn read_selectors_and_branch_fields_match_the_offered_contract() {
+    for artifact in [false, true] {
+        let mut names =
+            std::collections::BTreeSet::from(["read_file".to_owned(), "list_directory".into()]);
+        if artifact {
+            names.insert("read_artifact".into());
+        }
+        let api = Surface::new(Mode::Single, names.clone(), names);
+        let schema = api
+            .offered()
+            .into_iter()
+            .find(|t| t.name == "read")
+            .unwrap();
+        let validator = jsonschema::validator_for(&Value::Object(schema.parameters)).unwrap();
+        for args in [
+            json!({"path":"main.rs","max_lines":9}),
+            json!({"directory":".","limit":22}),
+            json!({"artifact_id":"stored","offset":40}),
+            json!({}),
+            json!({"directory":".","path":"main.rs"}),
+            json!({"directory":".","max_lines":1}),
+            json!({"path":"main.rs","limit":4}),
+            json!({"artifact_id":"stored","start_line":1}),
+        ] {
+            assert_eq!(
+                validator.is_valid(&args),
+                api.resolve(&proposal("read", args.clone())).is_ok(),
+                "{args}"
+            );
+        }
+    }
 }

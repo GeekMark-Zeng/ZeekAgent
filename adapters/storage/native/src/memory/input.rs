@@ -51,7 +51,9 @@ pub fn recall_for_run(db: &Connection, lease: &Lease, query: &str) -> Result<Rec
     if n == 0 || query.trim().is_empty() {
         return Ok(view);
     }
-    for item in relevant(db, lease.workspace_id.as_deref(), query, n)? {
+    // Rank and deduplicate only within the model's current disclosure scope.
+    let include_user = lease.configuration["model_scope"] == "";
+    for item in recall::permitted(db, lease.workspace_id.as_deref(), query, n, include_user)? {
         if !allowed(lease, &item) {
             continue;
         }

@@ -58,17 +58,25 @@ pub struct Projection {
 }
 
 impl View {
+    pub(super) fn projected_cost(&self, group: &Group) -> u64 {
+        match self.active(group) {
+            Some(Edit::Released | Edit::Covered { .. }) => 0,
+            Some(Edit::Summary { summary, .. }) => estimate(&summary_record(group, summary)),
+            _ => group.tokens,
+        }
+    }
+
+    pub(super) fn projected_total(&self) -> u64 {
+        self.groups.iter().map(|g| self.projected_cost(g)).sum()
+    }
+
     /// Bound only the outbound copy. A tool call and all of its answers stay
     /// together. Restore reopens the original instead of repeating the effect.
     pub fn project(&self, window: Window) -> Result<Projection> {
         let mut counts = Vec::with_capacity(self.groups.len());
         let mut total = 0u64;
         for group in &self.groups {
-            let size = match self.active(group) {
-                Some(Edit::Released) => 0,
-                Some(Edit::Summary { summary }) => estimate(&summary_record(group, summary)),
-                _ => group.tokens,
-            };
+            let size = self.projected_cost(group);
             counts.push(size);
             total = total.saturating_add(size);
         }
@@ -81,6 +89,7 @@ impl View {
                 }
                 if !group.editable
                     || index + 1 == self.groups.len()
+                    || matches!(self.active(group),Some(Edit::Summary { following, .. }) if index + 1 + following.len() == self.groups.len())
                     || matches!(self.active(group), Some(Edit::Pinned | Edit::Restored))
                 {
                     continue;
@@ -103,7 +112,7 @@ impl View {
                 output.omitted.push(group.key.clone());
                 continue;
             }
-            if let Some(Edit::Summary { summary }) = self.active(group) {
+            if let Some(Edit::Summary { summary, .. }) = self.active(group) {
                 output.messages.push(summary_record(group, summary));
                 output.omitted.push(group.key.clone());
             } else {
