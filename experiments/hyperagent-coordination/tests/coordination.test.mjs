@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CAPACITY, chatEntries, coordinate, counts, initialGoal, newGoal } from "../src/coordination.mjs";
+import { copy as catalog } from "../src/content.js";
 
-const fixture = readFileSync(new URL("../content.zh.md", import.meta.url), "utf8");
-const catalog = JSON.parse(fixture.match(/```json\s*([\s\S]*?)\s*```/)[1]);
 const { samples } = catalog;
 function updateGoal(goal, action) {
   return coordinate([goal], goal.id, action, catalog)[0];
