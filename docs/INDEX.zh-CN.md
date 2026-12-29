@@ -107,5 +107,5 @@ reviewed: 2026-12-29
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-29 | 49b35b113632 |
 | [多仓库存复验 · Astra 两种模式与 Sol 派工](verification/stock-astra.zh-CN.md) | 现行 | 2026-12-29 | 175a5a46c82b |
 | [多仓库存复验 · Goal 验收与 Sol 派工](verification/stock-closure.zh-CN.md) | 现行 | 2026-12-29 | 6b7bce6b66c6 |
-| [多仓批次库存系统实测](verification/stock.zh-CN.md) | 现行 | 2026-12-29 | 5880f82e9a7f |
+| [多仓批次库存系统实测](verification/stock.zh-CN.md) | 现行 | 2026-12-29 | 3e4a22a28b1b |
 | [复现 Windows 负载与桌面延迟](verification/workloads.zh-CN.md) | 现行 | 2026-12-29 | 92ada1220b59 |

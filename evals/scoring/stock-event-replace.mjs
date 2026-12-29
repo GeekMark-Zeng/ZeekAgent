@@ -1,4 +1,5 @@
 // Additional checks use generated throwaway databases. Run only using zeekagent-grade --check.
+import { eventTable } from "./stock-schema.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,8 @@ try {
   const db = new DatabaseSync(file);
   const tested = [];
   try {
-    const event = db.prepare("SELECT * FROM events ORDER BY seq LIMIT 1").get();
+    const log = eventTable(db);
+    const event = db.prepare(`SELECT * FROM "${log}" ORDER BY seq LIMIT 1`).get();
     const fields = ["body", "request", "payload"].filter(name => Object.hasOwn(event, name));
     assert.equal(fields.length, 1, "Expected a single event payload column.");
     const [field] = fields;
@@ -28,7 +30,7 @@ try {
     const columns = Object.keys(event);
     assert.ok(columns.includes("seq"));
     const slots = columns.map(() => "?").join(",");
-    const insert = db.prepare(`INSERT OR REPLACE INTO events VALUES (${slots})`);
+    const insert = db.prepare(`INSERT OR REPLACE INTO "${log}" VALUES (${slots})`);
     for (const key of ["seq", "rid"]) {
       if (!columns.includes(key)) continue;
       db.exec("BEGIN");
@@ -39,7 +41,7 @@ try {
         if (key === "seq") next.rid = "another-request";
         else next.seq = event.seq + 1;
         insert.run(...columns.map(name => next[name]));
-        const result = db.prepare("SELECT * FROM events").all();
+        const result = db.prepare(`SELECT * FROM "${log}"`).all();
         assert.equal(result.length, 1);
         assert.equal(JSON.parse(result[0][field]).qty, 7);
       } catch (error) {
@@ -49,7 +51,7 @@ try {
         db.exec("ROLLBACK");
       }
       tested.push({ key, blocked });
-      assert.deepEqual(db.prepare("SELECT * FROM events").all(), [event]);
+      assert.deepEqual(db.prepare(`SELECT * FROM "${log}"`).all(), [event]);
     }
   } finally {
     db.close();

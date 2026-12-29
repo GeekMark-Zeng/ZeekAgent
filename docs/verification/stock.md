@@ -91,7 +91,7 @@ The first 16 digits of each original SHA-256 digest identify the version scored.
 | `stock-1228-astra-sim` | `06cd56d17d429018` | `8dc2ab81f908f375` | `7b0f923985f9e5ff` | `83f21aa5a4a8b25a` |
 
 1. Create one empty staging folder per submission under `.dev/studio-client/tmp`. Copy only the four deliverables and check their digests. Exclude credentials and workspace settings.
-2. Copy the [behavior checks](../../evals/scoring/stock.mjs) as `audit-stock.mjs` to avoid replacing the submission's `stock.mjs`. Also copy `stock-load.mjs` and `stock-integrity.mjs`. These last two probes depend on the exported interfaces and schemas of the two tested implementations.
+2. Copy the [behavior checks](../../evals/scoring/stock.mjs) as `audit-stock.mjs` to avoid replacing the submission's `stock.mjs`. Copy `stock-load.mjs`, `stock-integrity.mjs` and their [schema helper](../../evals/scoring/stock-schema.mjs) `stock-schema.mjs` to the same directory. The load requires a supported public interface. Database checks identify a unique ordinary table with `seq` and one payload column (`request`, `body` or `payload`). If the log is ambiguous or unsupported, stop and inspect the schema before judging the product.
 3. Run `cargo build --locked --release -p zeekagent-eval --bin zeekagent-grade`. On Windows invoke `target/release/zeekagent-grade.exe --check <absolute-stage-path> <script-name>` for each check. Inspect the sandbox result, exit code and any failed cases.
 
 [Compare with meeting-room results](results.md) · [Next, test both modes with Astra](stock-astra.md)

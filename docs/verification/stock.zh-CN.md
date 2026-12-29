@@ -91,7 +91,7 @@ reviewed: 2026-12-29
 | `stock-1228-astra-sim` | `06cd56d17d429018` | `8dc2ab81f908f375` | `7b0f923985f9e5ff` | `83f21aa5a4a8b25a` |
 
 1. 在 `.dev/studio-client/tmp` 下为每份作品建立空暂存目录，仅复制四份交付文件并核对摘要。不要复制凭据或工作区配置。
-2. 将[行为脚本](../../evals/scoring/stock.mjs)另存为 `audit-stock.mjs`，避免覆盖作品的 `stock.mjs`。把 `stock-load.mjs` 和 `stock-integrity.mjs` 也放到暂存目录。后两者面向这两份实现的导出接口和数据库表结构。
+2. 将[行为脚本](../../evals/scoring/stock.mjs)另存为 `audit-stock.mjs`，避免覆盖作品的 `stock.mjs`。把 `stock-load.mjs`、`stock-integrity.mjs` 和[表结构识别模块](../../evals/scoring/stock-schema.mjs) `stock-schema.mjs` 一起复制到暂存目录。统一负载需要兼容的导出接口。数据库检查按 `seq` 和唯一的内容列（`request`、`body` 或 `payload`）识别普通表。找不到或匹配多张表时先核对表结构，不能据此判定作品失败。
 3. 执行 `cargo build --locked --release -p zeekagent-eval --bin zeekagent-grade`。在 Windows 上分别使用 `target/release/zeekagent-grade.exe --check <暂存目录绝对路径> <检查脚本名>` 运行三个脚本。只读沙箱返回 JSON，核对返回码、失败项及输出。
 
 [对照会议室任务](results.zh-CN.md) · [下一轮用 Astra 同时测两种模式](stock-astra.zh-CN.md)

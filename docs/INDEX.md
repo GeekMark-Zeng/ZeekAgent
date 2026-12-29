@@ -107,5 +107,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Windows stability checks](verification/stability.md) | current | 2026-12-29 | 15faf3ceaa22 |
 | [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | 95fe72773a0e |
 | [Inventory retest with Astra Goal and Sol dispatch](verification/stock-closure.md) | current | 2026-12-29 | e9fd64b81a9d |
-| [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | 1c15fb8d72a8 |
+| [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | 96cf791d2f1b |
 | [Reproduce Windows load and desktop latency](verification/workloads.md) | current | 2026-12-29 | 089cafa8960a |

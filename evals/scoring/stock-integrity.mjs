@@ -1,4 +1,5 @@
-// Each submitted project uses a table named events. Probe scratch databases only.
+// Probe scratch databases only.
+import { eventTable } from "./stock-schema.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -24,15 +25,16 @@ try {
   assert.ok((await cli(initial)).ok);
   const state = await cli({ op: "stock" });
   const move = { op: "transfer", rid: "Move", qty: 5, from: "A", to: "B" };
+  const logTable = inspect(eventTable);
   inspect(db => {
-    const events = db.prepare("SELECT * FROM events ORDER BY seq");
+    const events = db.prepare(`SELECT * FROM "${logTable}" ORDER BY seq`);
     const original = events.all();
     assert.ok(original.length);
-    for (const statement of ["UPDATE events SET seq=seq", "DELETE FROM events"]) {
+    for (const statement of [`UPDATE "${logTable}" SET seq=seq`, `DELETE FROM "${logTable}"`]) {
       assert.throws(() => db.exec(statement), /immutable|append[- ]only/i);
       assert.deepEqual(events.all(), original);
     }
-    db.exec("CREATE TRIGGER audit BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT,'forced interruption'); END;");
+    db.exec(`CREATE TRIGGER audit BEFORE INSERT ON "${logTable}" BEGIN SELECT RAISE(ABORT,'forced interruption'); END;`);
   });
   const rejected = await cli(move);
   assert.equal(rejected.ok, false);
@@ -56,10 +58,10 @@ try {
     // Remove every non-log row, including cached receipts. Let foreign keys
     // settle at commit so the ordering of the projection tables is irrelevant.
     const tables = db.prepare(
-      "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name <> 'events'"
-    ).all();
+      "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name <> ?"
+    ).all(logTable);
     assert.ok(tables.length > 0);
-    const events = () => db.prepare("SELECT * FROM events ORDER BY seq").all();
+    const events = () => db.prepare(`SELECT * FROM "${logTable}" ORDER BY seq`).all();
     const log = events();
     assert.ok(log.length > 0);
     db.exec("BEGIN; PRAGMA defer_foreign_keys=ON");
