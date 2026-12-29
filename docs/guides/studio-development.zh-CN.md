@@ -1,11 +1,17 @@
 ---
 status: current
-reviewed: 2026-12-27
+reviewed: 2026-12-29
 ---
 
 # 构建与调试 Studio
 
 [English](studio-development.md) · [使用手册](../README.zh-CN.md)
+
+**日常开发**只需要在根目录启动 Studio。内置服务会随它启动。仅在调试单独的服务端时使用[独立服务命令](core-service.zh-CN.md)。
+
+[日常命令](#日常命令) · [空白资料与调试](#隔离开发和调试) · [程序和数据目录](#数据目录与程序更新) · [发布核对](#分发前的核对)
+
+## 首次构建
 
 在 Windows x64 上准备 Node.js 22.12+、npm、Rust 的 `x86_64-pc-windows-msvc` 工具链、MSVC C++ 构建工具和 Windows SDK。用 `rustc -vV` 核对主机架构后，在仓库根目录运行以下命令。
 
@@ -19,18 +25,18 @@ npm run desktop:dev
 [启动器](../../tooling/development/start-desktop.mjs)会在打开 Electron 前准备 Rust 程序。若要单独测量窗口启动耗时，请先关闭 Studio，运行 `npm run prepare:sidecar`。[构建指纹](../../tooling/packaging/sidecar-fingerprint.mjs)未变且已打包文件的摘要全部相符时，可以复用内置运行时。指纹覆盖编译时嵌入的服务数据，包括离线迁移表结构。重新编译可能超过桌面测试的 45 秒窗口启动时限。
 
 ~~~mermaid
-flowchart LR
-  A[根目录命令] --> B[tooling/development]
-  B --> C[校验原生运行时]
-  C --> D[构建宿主和预加载脚本]
-  D --> F[Electron 主实例锁]
-  F <-->|私有启动通道| E[Vite 端口 1420]
-  F --> G[服务监管进程]
-  G --> H[本地服务]
-  H <-->|专用通道配对| F
+flowchart TD
+  A[根目录启动器] --> B[准备服务与桌面程序]
+  B --> F[Electron 主实例]
+  F <-->|开发窗口| E[Vite 端口 1420]
+  F --> G[内置服务监管进程]
+  G --> H[本机服务]
+  H <-->|私有配对| F
 ~~~
 
-### 日常命令
+**怎样知道启动成功**　窗口显示会话列表，连接设置能看到实际服务目录。开发日志中的 `service_ready` 给出本次进程标识。Vite 在 1420 端口就绪只代表界面可访问。出现连接提示时先看[启动排查](troubleshooting.zh-CN.md)。
+
+## 日常命令
 
 | 目的 | 命令 |
 | --- | --- |
@@ -46,7 +52,7 @@ flowchart LR
 
 开发模式下，持有配置目录锁的 Electron 主实例通知启动器在 localhost:1420 启动 Vite。端口被其他程序占用时停止启动。正常关闭过程中再次启动，清理完成后只重开一次。从启动器终止或关停失败时取消重开。
 
-### 在独立 Windows 环境检查安装包
+## 在独立 Windows 环境检查安装包
 
 将 [portable-service.mjs](../../tooling/development/portable-service.mjs) 复制到受信任的发行版旁。在包含 `resources` 的目录打开 PowerShell，运行下列检查。它使用随包 Node，无需仓库、编译器或模型账号。
 
@@ -58,7 +64,7 @@ flowchart LR
 
 **嵌套工作区中的 Node.js。** 优先使用已登记的系统 Node。若已校验的随包 Node 因上级项目在授权范围外而无法判断独立 `.js` 入口的模块类型，启动器会将工作区作为 Node 虚拟文件系统的根目录。按模块相对位置读取文件仍然可用。此时 `__filename`、`__dirname` 和 `import.meta.url` 可能显示虚拟路径。需要实际路径时可使用工作目录，也可以在项目内用有效的 `package.json` 指定模块类型。本地配置损坏时仍会报错。启动器不会创建配置文件或申请读取上级目录。
 
-### 隔离开发和调试
+## 隔离开发和调试
 
 开发版默认使用 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`，安装版使用同级的 `core`。需要空白测试环境时，新开 PowerShell 窗口运行以下命令。测试后关闭该窗口。此设置仅影响配置、数据和日志，无法用来指定可执行文件。
 
@@ -71,7 +77,7 @@ npm run desktop:dev
 
 在 VS Code 中运行 **ZeekAgent: Full stack**，启动桌面宿主并附加本地 Vite 渲染器。调试 Rust 时，在启动完成后选 **CoreService: Attach native**。打开配置目录中的 `logs\studio-dev.log`，找到本次启动的 `service_ready` 事件，填写 `fields.service_pid`。这是本次启动已核对的 `zeekagent-server.exe` 进程号。保留当前构建及 `target\x86_64-pc-windows-msvc\release` 下对应的符号文件。
 
-### 目录指令
+## 目录指令
 
 即使模型未启用工具，会话也能加载 UTF-8 编码的 `AGENTS.md`。私有规则放在实际服务数据目录。默认先读目录内的 `home/.agents/AGENTS.md`，再读根部的 `AGENTS.md`。独立启动服务并显式设置 `ZEEK_USER_HOME` 时，第一份改从该主目录下的 `.agents/AGENTS.md` 读取。若主目录在服务目录外，请单独备份这份文件。
 
@@ -79,7 +85,7 @@ npm run desktop:dev
 
 准备写入时，若出现尚未展示的新规则或内容变化，工具先返回 `instructions_required` 并保持文件不变，下一次模型请求会带上最新规则。按原字节复制时会同时核对源目录与目标目录的规则。递归删除会复用已采集的子树清单。在独立快照上运行的子任务只使用快照内可读的文件和自身的修改。
 
-### 数据目录与程序更新
+## 数据目录与程序更新
 
 变更数据库版本或受支持的存储格式时，先在独立副本上验证，再按[离线恢复清单](recovery.zh-CN.md)处理现有开发库，核对其工作区、会话与检查点。Studio 启动时不会自动迁移。
 
@@ -93,6 +99,8 @@ npm run desktop:dev
 浏览器预览保存在 Studio 配置目录的 `tmp/browser-previews/electron-dev` 或 `tmp/browser-previews/electron` 下。只有内置服务直接使用原入口且完成私有配对后，才会核对并回收该目录中身份匹配的过期预览。外部连接和转换后的配置均不访问旧目录中的预览。
 
 请选择独立的项目目录。工作区不能覆盖当前服务库、配对的原库、恢复后停用的源库、切换备份或 Studio 的私有目录（包括 Electron 数据和浏览器预览），也不能位于这些目录内。通过目录链接或单独的 Git 元数据目录访问这些位置同样会被拒绝。无关的同级目录仍可使用。切换或恢复后，HyperAgent 可以在已获授权的项目父目录下新建工作区。
+
+### 切换观察期与程序保护
 
 两个目录必须位于同一 Studio 配置根下。原入口保留旧数据库和旧服务停用标记。操作员激活后，连接窗口显示实际存放数据库、受保护凭据、设置和附件的同级目录。任一目录身份变化、标记不符或候选库待复核时，请停下并离线检查状态。不要手动重建丢失的目录。
 
@@ -110,7 +118,7 @@ Windows 安装程序会在改动文件前检查选定位置和原有安装目录
 
 Windows 封包检查使用 MSVC `dumpbin` 核对 6 个 Rust 程序、隔离执行程序和浏览器 SDK 的 Node 程序所需的动态库。开发机预装的 VC 运行库可能掩盖缺失依赖。发布版 Rust 程序采用静态运行库，导入表检查属于干净系统验收的一部分。
 
-### 分发前的核对
+## 分发前的核对
 
 - 用 `npm run test:build` 检查缓存失效和程序替换中断的恢复，再对装配完成的构建运行 `npm run test:windows-package`。
 - 通过[离线交接检查](recovery.zh-CN.md#离线验证范围)核对数据与写入归属。导入成功后，候选库仍处于核验状态。确认将要使用的实际程序和资料目录绑定无误后，再决定是否激活。

@@ -1,41 +1,56 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # Your first workspace session
 
 [简体中文](studio-client.zh-CN.md) · [Handbook](../README.md)
 
-Start [Studio](studio-development.md) and [test a model](providers-and-models.md). A workspace is a registered folder. A session keeps one conversation in that workspace. A task can span multiple tool calls and checkpoints.
+Start [Studio](studio-development.md) and [connect a model](providers-and-models.md). For a first session, choose a familiar project and check that a read-only task finds the right code. Remote models may receive messages, file excerpts and tool results. Check the project's data policy before sending.
 
-![Workspaces, conversation and file preview in Studio](../assets/workbench.png)
+![Workspaces, conversation and file preview](../assets/workbench.png)
 
-### Choose the task mode
+## Learn the workbench with a read-only task
 
-To use one model for a project, open **Settings → Workspace → Model assignments** and check the folder name before saving **Default session model**. This leaves other workspaces unchanged. The coordinator model is chosen separately in HyperAgent.
+1. In **Sessions**, open a project folder and choose **New session**. Check the workspace name in the header. A workspace identifies a registered folder and can hold several independent conversations.
+2. Select a tool-capable model and **Workspace read-only** in the composer. Try the message below, replacing “import” with a familiar feature.
+3. Expand the execution trace to see which files were read. Open the cited paths and compare the call chain. If the agent read only documentation but claimed to run tests, execution evidence is still missing.
 
-Select **Sim** for a single agent that decides how to test, repair and finish. Read the final reply for what it actually checked. Choose **Standard** for delegation or formal review. Enabling **Goal** selects Standard for the new task. Turning Goal off before sending restores your draft selection. A follow-up keeps the existing task’s policy and permissions.
+> Find the import entry point and show where data is first written. Cite files and line numbers. Keep this read-only.
 
-### Read before writing
+To use a specific model for a project, choose workspace scope in Settings, confirm the directory and save **Default session model** in **Model assignments**. Other projects keep their choices. The [HyperAgent](hyperagent.md) coordinator model is separate.
 
-1. In Sessions, open a project folder and select **New session**. Check the workspace name in the header.
-2. Choose the model and read-only permission. Ask *“Trace one input from the command line to storage. Cite the entry point and the write.”*
-3. Expand execution history to check the actual files read. If the evidence is insufficient, ask for a narrower check or specify a missing path.
+## Select the mode before sending
 
-### Make a change
+| Desired outcome | Choose near the composer | What to inspect |
+| --- | --- | --- |
+| Read or implement, with delegation if useful | Standard | Answer, changed files and applicable review results |
+| Independently check each requirement | Standard with Goal enabled | Recorded checkpoint results and outstanding items |
+| Let one agent decide how to test and repair | Sim | Actual execution, results and limitations |
 
-Choose workspace write access only when you want edits. Specify the scope and a testable outcome. For example, *“In the parser only, reject duplicate IDs. Add a regression test and run it.”*
+Goal selects Standard for a new task. Turning Goal off before sending can restore the draft selection. Follow-ups retain the original policy. Changing a default cannot raise permissions on that task. See the [mode comparison](../architecture/execution.md).
 
-| Signal | What to do |
+In a workspace composer you can also start with `/sim` or `/standard`. Sending either command alone changes the selection. Use `/goal on`, `/goal off` and `/goal status` separately. Turn off Goal before changing a Goal draft to Sim.
+
+## Make a change you can check
+
+Choose workspace write access when you intend to edit. State both the allowed scope and expected result in one message.
+
+> Only change the import parser and its tests. Reject duplicate IDs and confirm that existing records stay intact. Run the regression and explain the result.
+
+Inspect the edited files below that task's final reply. Open a file to check the diff and use the execution history to confirm that tests ran after the final edit. See [review and recovery](review.md).
+
+## Interpret task status
+
+| Signal | Action |
 | --- | --- |
-| Sending | The local service has not confirmed receipt yet. Check the pending state before resending. |
-| Running indicator | The current activity shares a row with the reply timestamp and fork action. Hover over the reply to see the time. Switch sessions freely. A dot marks an unread result. Its label distinguishes completed, incomplete and cancelled work. |
-| Approval or question | Review the target and limits. For a host command, read the script or exact argument list, the working directory and the reason. Approving once does not change your session permission. |
-| Final message | Inspect [changed files](review.md), test failures and any unmet requirements. |
-| Answer saved, verification incomplete | Open the line under the answer for evidence gaps and continuation options. For a single gap, read the recorded explanation there or open the corresponding checkpoint. The files and answer remain visible. A failed check does not trigger a restart. |
-| Model request unconfirmed | Follow the HyperAgent update to the workspace session. Check the operation before taking further action. Opening a link does not repeat a request. |
+| Sending | Wait for local acknowledgement. Check pending state before sending again |
+| Running or an unread dot | You can switch sessions. Read the completion, incomplete or cancellation label on return. Hover for message times |
+| Approval or question | Check the path, arguments, working directory and reason. A one-time approval leaves the session permission unchanged |
+| Answer saved, verification incomplete | Expand the explanation and inspect a gap or checkpoint. Files and the answer remain available. Viewing does not rerun checks |
+| Unconfirmed model request | Open the workspace conversation to check the operation. Following a link does not send a new request. See [troubleshooting](troubleshooting.md) |
 
-Hover for a timestamp. Use search for older sessions. Archiving retains history. Deletion can remove private messages and attachments and may require stopping active work. Backups and exported copies have separate lifetimes.
+The Chinese interface localizes built-in tool names. Hover in the input estimate for original identifiers. Commands, file content and third-party tool names keep their original spelling.
 
-In Chinese, built-in tools have descriptive names. Hover over a tool in the input estimate to see its identifier. Commands, file contents and external tool names retain their original spelling.
+Search finds earlier sessions. Archiving retains history. Deletion may remove private messages and attachments and can require stopping active work. Backups and exports have separate lifetimes. To change only future input, see [context controls](context.md).

@@ -1,11 +1,15 @@
 ---
 status: current
-reviewed: 2026-12-26
+reviewed: 2026-12-29
 ---
 
 # Find data and logs
 
 [简体中文](development-artifacts.zh-CN.md) · [Handbook](../README.md)
+
+**Start with the active profile.** In Studio open Settings → General → Manage connection and read the data and log paths. A standalone server, test profiles and an installed build can coexist. Check the active connection before using default paths.
+
+## Default locations
 
 | Windows location | Contents |
 | --- | --- |
@@ -20,7 +24,17 @@ Use an absolute `STUDIO_PROFILE_DIR` for an isolated desktop test. Its own data,
 
 Keep temporary files under `.dev/core-service` or `.dev/studio-client`, grouped by task. Inspect owners and outstanding operations before cleanup. Never bulk-delete `.dev` assuming it contains only caches. See [offline maintenance](recovery.md).
 
-### Reclaim build space
+## Which log to read
+
+| Symptom | Start with | Record |
+| --- | --- | --- |
+| Window fails to open or connect | Launcher terminal and `studio-dev.log` | Startup time, `service_ready` and actual profile |
+| Connected but work stays queued | Matching session and service log | Working copy readiness, approvals and other active work |
+| Reply present but verification incomplete | Checkpoint for that reply | Missing requirement, relevant file and command. Keep private history out of reports |
+
+After cutover the active data may be in `core-dev.native` or `core.native`. The original entry still protects the binding. Exclude it from cache cleanup.
+
+## Reclaim build space
 
 | Directory | Before removing anything |
 | --- | --- |

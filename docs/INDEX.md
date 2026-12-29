@@ -38,18 +38,21 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Reuse a procedure](guides/automation.md) | current | 2026-12-19 | 333a8e5c56ac |
-| [Control what reaches the next turn](guides/context.md) | current | 2026-12-27 | fa54addd31c4 |
-| [Run CoreService separately](guides/core-service.md) | current | 2026-12-27 | 12a15bae4b10 |
-| [Find data and logs](guides/development-artifacts.md) | current | 2026-12-26 | 733322d72dbd |
-| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-27 | f7110cca78ca |
-| [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-27 | e6bcf9139517 |
-| [Connect a model](guides/providers-and-models.md) | current | 2026-12-27 | bcd4056370de |
-| [Protect and recover data](guides/recovery.md) | current | 2026-12-27 | 40e6d5d319b9 |
-| [Review a change](guides/review.md) | current | 2026-12-28 | e09efd7fc4aa |
-| [Your first workspace session](guides/studio-client.md) | current | 2026-12-28 | ae17228da44d |
-| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-27 | 9b4142f419fa |
-| [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-28 | 9123da9e1538 |
+| [Reuse a procedure](guides/automation.md) | current | 2026-12-29 | 6ff3e7bb5852 |
+| [Inspect, compress or clear session context](guides/context.md) | current | 2026-12-29 | 07b79c930f3a |
+| [Run CoreService separately](guides/core-service.md) | current | 2026-12-29 | f6b77ebd7ff6 |
+| [Find data and logs](guides/development-artifacts.md) | current | 2026-12-29 | c50bcb94be11 |
+| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-29 | 324a9b90198f |
+| [Run an isolated MCP server in a Linux image](guides/mcp-container.md) | current | 2026-12-29 | 08abe35e201d |
+| [Back up and recover native profiles](guides/native-recovery.md) | current | 2026-12-29 | 7aee91904810 |
+| [Cutover, observation and rollback](guides/profile-cutover.md) | current | 2026-12-29 | f85e86ae38b3 |
+| [Export an older profile and review a candidate offline](guides/profile-migration.md) | current | 2026-12-29 | acfb8923ed49 |
+| [Connect a model](guides/providers-and-models.md) | current | 2026-12-29 | d64a0f72fa13 |
+| [Protect and recover data](guides/recovery.md) | current | 2026-12-29 | 6a236ad51029 |
+| [Review a change](guides/review.md) | current | 2026-12-29 | 1d6f328ff5df |
+| [Your first workspace session](guides/studio-client.md) | current | 2026-12-29 | 3d7755c6c76c |
+| [Build and debug Studio](guides/studio-development.md) | current | 2026-12-29 | 939845bd6b3d |
+| [Troubleshoot startup and task execution](guides/troubleshooting.md) | current | 2026-12-29 | 92540732b9ec |
 
 ## implementation/core-service
 

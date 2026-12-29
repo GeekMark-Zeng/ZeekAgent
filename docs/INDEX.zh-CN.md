@@ -38,18 +38,21 @@ reviewed: 2026-12-29
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-19 | 337141458062 |
-| [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-27 | 2a2feaa522bd |
-| [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-27 | 2f1d440f088d |
-| [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-26 | 6a5b745a55d3 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-27 | f11097fb9f7b |
-| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-27 | ebb23a4af643 |
-| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-27 | 47bce22c61e3 |
-| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-27 | a3fe5f3929c9 |
-| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-28 | 40fe75cb378f |
-| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-28 | 3b020417d6d2 |
-| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-27 | 5d16379fdf94 |
-| [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-28 | eb42aceb0a93 |
+| [复用一套工作步骤](guides/automation.zh-CN.md) | 现行 | 2026-12-29 | 25a88710c500 |
+| [查看、压缩或清空会话上下文](guides/context.zh-CN.md) | 现行 | 2026-12-29 | 4489a18fd3dd |
+| [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-29 | 7df81ddbb5ff |
+| [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-29 | de980d7e46bf |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-29 | 9b4ceba9831e |
+| [在 Linux 镜像中运行隔离的 MCP 服务](guides/mcp-container.zh-CN.md) | 现行 | 2026-12-29 | d88f77660d78 |
+| [备份与恢复原生资料](guides/native-recovery.zh-CN.md) | 现行 | 2026-12-29 | ad079e2acd48 |
+| [旧库切换、观察与回退](guides/profile-cutover.zh-CN.md) | 现行 | 2026-12-29 | 0f93b187798e |
+| [从旧库导出并只读核对候选库](guides/profile-migration.zh-CN.md) | 现行 | 2026-12-29 | bfcee79a15ae |
+| [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-29 | 74dc1757780b |
+| [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-29 | 956623c305dd |
+| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-29 | fed543d31e7a |
+| [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-29 | acf90e0dc402 |
+| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-29 | 0de21958a199 |
+| [按现象排查启动和任务问题](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-29 | 641be78836ce |
 
 ## implementation/core-service
 

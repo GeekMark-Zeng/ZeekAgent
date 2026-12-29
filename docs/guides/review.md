@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # Review a change
 
 [简体中文](review.zh-CN.md) · [Handbook](../README.md)
 
-![Side-by-side code review](../assets/diff.png)
+Choose the two points in time first. Git workspace reflects the current checkout, edited files belong to one answer, and a checkpoint records one step. Their line counts can legitimately differ.
 
 | Question | Open |
 | --- | --- |
@@ -15,6 +15,10 @@ reviewed: 2026-12-28
 | Which files did this task edit? | The task's final reply → edited files |
 | What did one checkpoint record? | Changes → Recent task → By checkpoint |
 | Which check blocked delivery? | Checkpoints → expand the recorded results |
+
+![Side-by-side code review](../assets/diff.png)
+
+## Trace an edit from the final answer
 
 When you return to an inactive session, the timeline fetches the latest checkpoint list. A finished run or a recovery request also updates replay availability in the visible session.
 
@@ -24,7 +28,11 @@ When you return to an inactive session, the timeline fetches the latest checkpoi
 
 When switching from edited files or all changes to a checkpoint, Studio keeps the selected file if present. If the preview omits it, Studio checks the full list before falling back to the first file.
 
-### Continue, replay or fork?
+## Locate an incomplete check
+
+Expand the checkpoint's recorded results. Start with a blocked or failed item and follow the associated file and test. Expand any remaining paths if needed. For example, after a passing API test and a later serializer edit, check whether the final version still has a matching run. See [evidence and revisions](../architecture/evidence.md).
+
+## Continue, replay or fork?
 
 | Action | Use it for | What to check |
 | --- | --- | --- |
@@ -35,3 +43,5 @@ When switching from edited files or all changes to a checkpoint, Studio keeps th
 Replaying a checkpoint uses the current files. To undo a local edit, use the project’s own version history. If files, permissions or the task generation change after preview, open a new preview. An unknown effect needs reconciliation before another attempt.
 
 For a web change, try the same flow at desktop and narrow widths. Verify the visible result after reload and keep the actual viewport with the evidence. A simulated viewport does not establish physical device compatibility.
+
+**Example.** To explore another design, fork the conversation and decide whether you need a separate directory. Check both the inherited message boundary and the file snapshot in the [fork preview](../../adapters/storage/native/src/conversations/forks/preview.rs). If no unique snapshot matches, the service does not silently select an earlier one. A workspace fork still refers to the same registered project directory. Keep a separate project backup. If you need a database back, use [profile recovery](recovery.md) to restore a backup.
