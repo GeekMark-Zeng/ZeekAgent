@@ -5,15 +5,21 @@ reviewed: 2026-12-29
 
 # Multi-warehouse inventory trial
 
-[简体中文](stock.zh-CN.md) · [Verification guide](README.md) · [Room booking trial](results.md) · [Astra paired retest](stock-astra.md)
+[简体中文](stock.zh-CN.md) · [Verification guide](README.md) · [Metrics](metrics.md)
+
+**First · three paths** → [Second · one model in two modes](stock-astra.md) → [Third · review and dispatch](stock-closure.md)
 
 **Two of three runs** delivered all four files. Both submissions passed all 35 external checks. Terra stopped at 26/28 in formal review. Sol issued no work item. Astra finished autonomously in Sim.
+
+[Setup](#windows-setup) · [Quality](#scores-for-the-original-submissions) · [Matched load](#performance-and-reliability) · [Replays](#changes-and-verification) · [Reproduction](#reproduce-the-external-checks)
 
 ## Windows setup
 
 The production build came from the primary working tree at `b90edfd`. All seven package checks passed with `npm run desktop:pack`. Studio started with `npm run desktop:run` using the built renderer and the same native service bytes as the distribution, with SHA-256 prefix `31dc894fc21d`. Each workspace started empty. Only the Sol workspace received a local model binding through Settings. The runs used workspace write permission and ran sequentially. Each conversation received one original message, with no steering or manual retry.
 
 The [shared task](../../evals/scenarios/stock.json) specified an offline Node.js and SQLite CLI. It covered lot allocation by expiry and identifier, transfers, whole-order reservation and expiry, shipment, release, idempotency, immutable event replay, concurrent contention and 10,000 seeded mixed writes. The coordinator message added the designated workspace, one work item and reporting expectations.
+
+### From submission to delivery
 
 | Model and route | Time | Model requests | Tools passed | Processes passed | Files | Recorded outcome |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -22,6 +28,8 @@ The [shared task](../../evals/scenarios/stock.json) specified an offline Node.js
 | GPT-6.3-Astra · Sim | 147.59 s | 13 | 8/12 (66.67%) | 3/4 | 4/4 | Autonomous completion, no formal review required |
 
 [Run metrics](../../evals/runners/metrics.mjs) count active time including automatic corrections and review. Sol has only elapsed coordinator request time. Tool totals include local argument refusals and failed tests. Terra and Astra both corrected their initial test failure. Terra also tried to read a private recovery snapshot. Astra omitted the validation input manifest once and had two edit argument refusals.
+
+### Model usage
 
 | Run | Input tokens | Cached input | Hit rate | Output tokens | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -59,9 +67,17 @@ The [shared load](../../evals/scoring/stock-load.mjs) uses one seed, three wareh
 
 ## Changes and verification
 
-1. **Dispatch**. A fresh conversation offered a nonexistent current task. A rejected route and unclear intent produced the same question. The old build reproduced this symptom with the original task and that destination. No raw provider decision was retained, so the exact field in Sol's response is unknown. The service now offers available targets and records rejection reasons. A single matching order with a verbatim dispatch authorization can correct an unavailable current destination. A controlled replay produced one plan, one work item, one workspace session and both report kinds. The scripted workspace wrote four files and ran two validations. Missing review evidence still prevented closure. With automatic dispatch disabled, the service only recorded a plan.
-2. **Tools**. Workspace writes retain revision data and omit private recovery handles. Validation and workspace commands declare their input needs separately. Edits rejected before dispatch retain the prior visible revision. Offline playback confirmed that a corrected call can use it while the normal digest check remains active.
-3. **Goal**. The developer benchmarked once, then again after changing product code. Two reviewers ran the benchmark through the test runner and as a plain script. Neither run provided named assertions. CLI boundary probes also produced only process output. The service now looks for [missing execution evidence](../architecture/verification.md) before the first review. Authorization and review requirements remain in force. An isolated copy kept the product and benchmark scripts unchanged. A controlled response added two real CLI boundary tests and a named benchmark assertion to the test file. Both boundary tests have their own verified CLI launch records. A single readiness intervention and a single independent review passed all 28 items.
+### A missing dispatch target
+
+A fresh conversation offered a nonexistent current task. A rejected route and unclear intent produced the same question. The old build reproduced this symptom with the original task and that destination. No raw provider decision was retained, so the exact field in Sol's response is unknown. The service now offers available targets and records rejection reasons. A single matching order with a verbatim dispatch authorization can correct an unavailable current destination. A controlled replay produced one plan, one work item, one workspace session and both report kinds. The scripted workspace wrote four files and ran two validations. Missing review evidence still prevented closure. With automatic dispatch disabled, the service only recorded a plan.
+
+### Write receipts and validation inputs
+
+Workspace writes retain revision data and omit private recovery handles. Validation and workspace commands declare their input needs separately. Edits rejected before dispatch retain the prior visible revision. Offline playback confirmed that a corrected call can use it while the normal digest check remains active.
+
+### Goal lacked citable assertions
+
+The developer benchmarked once, then again after changing product code. Two reviewers ran the benchmark through the test runner and as a plain script. Neither run provided named assertions. CLI boundary probes also produced only process output. The service now looks for [missing execution evidence](../architecture/verification.md) before the first review. Authorization and review requirements remain in force. An isolated copy kept the product and benchmark scripts unchanged. A controlled response added two real CLI boundary tests and a named benchmark assertion to the test file. Both boundary tests have their own verified CLI launch records. A single readiness intervention and a single independent review passed all 28 items.
 
 The corrected build at `5dca400` passed all seven package checks again, with server SHA-256 prefix `67604bb0edfc`. These replays used locally scripted provider responses and real tools, databases and checks. No further paid request occurred. The original verdicts remain unchanged.
 
@@ -77,3 +93,5 @@ The first 16 digits of each original SHA-256 digest identify the version scored.
 1. Create one empty staging folder per submission under `.dev/studio-client/tmp`. Copy only the four deliverables and check their digests. Exclude credentials and workspace settings.
 2. Copy the [behavior checks](../../evals/scoring/stock.mjs) as `audit-stock.mjs` to avoid replacing the submission's `stock.mjs`. Also copy `stock-load.mjs` and `stock-integrity.mjs`. These last two probes depend on the exported interfaces and schemas of the two tested implementations.
 3. Run `cargo build --locked --release -p zeekagent-eval --bin zeekagent-grade`. On Windows invoke `target/release/zeekagent-grade.exe --check <absolute-stage-path> <script-name>` for each check. Inspect the sandbox result, exit code and any failed cases.
+
+[Compare with meeting-room results](results.md) · [Next, test both modes with Astra](stock-astra.md)

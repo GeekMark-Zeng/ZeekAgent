@@ -5,9 +5,13 @@ reviewed: 2026-12-29
 
 # Inventory retest with Astra Goal and Sol dispatch
 
-[简体中文](stock-closure.zh-CN.md) · [Verification guide](README.md) · [Previous trial](stock-astra.md)
+[简体中文](stock-closure.zh-CN.md) · [Verification guide](README.md) · [Metrics](metrics.md)
+
+[First · three paths](stock.md) → [Second · one model in two modes](stock-astra.md) → **Third · review and dispatch**
 
 **Astra Goal completed 28/28 autonomously. Sol dispatched one work item and delivered all four files. Its live session stopped at 27/28.** Both models fixed a real precision defect after the first review. Sol lacked evidence for one cross-process check. Following the service fixes, an isolated replay of the original files and proposal passed 28/28. The historical verdict stands.
+
+[Setup](#two-live-assignments) · [Quality](#from-self-tests-to-delivered-quality) · [Matched load](#performance-under-matched-conditions) · [Replays](#service-fixes-and-isolated-checks) · [Reproduction](#reproduction-and-identification)
 
 ## Two live assignments
 
@@ -15,12 +19,16 @@ Windows Studio ran the build from `4a680d2`. The active server and release binar
 
 Both runs used workspace write access in the trusted local environment. Neither received follow-up guidance or a manual retry. With one sample per path, both delivered the implementation, tests, benchmark and README. One completed formal acceptance automatically. These samples cannot establish a long-term success rate.
 
+### From submission to delivery
+
 | Live path | Time | Model requests | Tools passed | Processes passed | Self-tests | Formal review |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Astra · Goal | 467.94 s | 28 | 25/26 (96.15%) | 8/9 | 14/14 | 24/28 → 28/28 |
 | Sol · HyperAgent | 570.58 s | 31 | 31/34 (91.18%) | 8/11 | 11/11 | 24/28 → 27/28 |
 
 The direct session uses active time from [run metrics](../../evals/runners/metrics.mjs). Sol uses wall time from submission to the blocked summary. Dispatch took 13.73 s and the worker was active for 556.82 s. Tool counts include failed tests and probes that identified genuine defects. Neither run had tool argument rejections. The review column starts at the first substantive verdict.
+
+### Model usage
 
 | Live path | Input tokens | Cached input | Hit rate | Output tokens | Total tokens |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -36,12 +44,16 @@ Compared with the [previous trial](stock-astra.md), Goal advanced from 27 to 28,
 - **Astra** encountered a Windows lock during temporary database cleanup. After adjusting the connection close order, 13/13 tests passed. Independent review found that `1000000.00000000001` rounded to an integer and changed inventory. After a repair to raw numeric validation and a regression test, the second review passed all requirements.
 - **Sol** initially passed 7/9 tests. Corrections to expiry and contention cases brought that to 9/9. Two review probes exposed decimal rounding and request ID collisions. After repair, 11/11 tests passed. The cross-process idempotency evidence was still incomplete. HyperAgent reported the blockage accurately and linked to the workspace session.
 
+### Scores for the originals
+
 The scoring rubric remains unchanged. Each [independent CLI check](../../evals/scoring/stock.mjs) earns two points. The other categories reflect manual assessment of coverage and reproducibility, transaction and recovery design, and instructions and limitations. Scores apply only to the original files.
 
 | Submission | Behavior /70 | Tests and benchmark /15 | Design /10 | Docs /5 | Total /100 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Astra · Goal | 70 | 14 | 7 | 5 | **96** |
 | Sol · HyperAgent | 70 | 15 | 9 | 5 | **99** |
+
+### Gaps outside the project tests
 
 Both passed 35/35 behavior checks and the [six new raw number checks](../../evals/scoring/stock-precision.mjs). The latter send JSON text directly to the CLI to exercise quantities, dates, repeat requests and a fraction sharing a request ID with a valid integer. Both Astra originals from the previous trial scored 0/6 on these additions. Their historical scores are unchanged.
 
@@ -80,7 +92,7 @@ A local replay used the same Sol script and changed only an unrelated test. Thre
 
 ## Reproduction and identification
 
-Follow the [first trial's sandbox instructions](stock.md) and additionally stage and run `stock-precision.mjs` and `stock-event-replace.mjs`. The table shows the first 16 characters of each SHA-256 digest. Full digests matched the corresponding scoring copies.
+Follow the [first trial's sandbox instructions](stock.md#reproduce-the-external-checks) and additionally stage and run `stock-precision.mjs` and `stock-event-replace.mjs`. The table shows the first 16 characters of each SHA-256 digest. Full digests matched the corresponding scoring copies.
 
 | Workspace or copy | stock.mjs | test.mjs | bench.mjs | README.md |
 | --- | --- | --- | --- | --- |

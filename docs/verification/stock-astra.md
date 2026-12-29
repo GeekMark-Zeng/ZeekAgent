@@ -5,15 +5,21 @@ reviewed: 2026-12-29
 
 # Inventory retest with Astra in two modes and Sol as coordinator
 
-[简体中文](stock-astra.zh-CN.md) · [Verification guide](README.md) · [First trial](stock.md) · [Goal and Sol follow-up](stock-closure.md)
+[简体中文](stock-astra.zh-CN.md) · [Verification guide](README.md) · [Metrics](metrics.md)
+
+[First · three paths](stock.md) → **Second · one model in two modes** → [Third · review and dispatch](stock-closure.md)
 
 **Two runs delivered all four files. Only Sim finished autonomously.** Astra Goal reached **27/28** in the live run. The verifier could not attribute the cross-process idempotency evidence. Sol dispatched one work item in 13.87 seconds, but the first write was blocked and no files were delivered. After the fixes, the original Goal files and evidence proposal passed 28/28 in an isolated replay. Controlled checks separately confirmed Sol's first write and the full handoff workflow. The original session results are unchanged.
+
+[Setup](#live-comparison) · [Quality](#quality-and-performance) · [Matched load](#matched-workload) · [Replays](#isolated-verification-after-fixes) · [Reproduction](#reproduction-and-file-identification)
 
 ## Live comparison
 
 The Windows run used the built Studio from main at `19aa57c`. Both the running service and the packaged binary had SHA-256 prefix `67604bb0edfc`. Three new ZeekTest directories and sessions received the [original inventory task](../../evals/scenarios/stock.json) in sequence. Both direct sessions selected GPT-6.3-Astra, overriding the first trial's Goal model in the scenario file. Both the coordinator and worker used GPT-6.2-Sol for the third session. Its dispatch prefix changed only the registered workspace name. Studio had saved just the model binding in that directory before submission.
 
 Each run had workspace permissions and one user submission, with no steering or manual retry. Request counts include autonomous model calls. All checks, fixes and replays after the trial ran offline.
+
+### From submission to delivery
 
 | Path | Duration | Model calls | Tools passed | Processes passed | Files | Live outcome |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -22,6 +28,8 @@ Each run had workspace permissions and one user submission, with no steering or 
 | Sol · HyperAgent | 164.91 s | 19 | 9/11 (81.82%) | 1/1 | 0/4 | Dispatched, objective still blocked |
 
 Direct durations come from active time in [run metrics](../../evals/runners/metrics.mjs). Sol measures wall time from submission to the blocked summary. The worker ran for 151.00 seconds and its one successful process inspected the environment. Tools include rejected arguments and failed tests. The first environment check supplied an empty input list under Goal and omitted it under Sim. Both corrected the argument in about three seconds.
+
+### Model usage
 
 | Path | Input tokens | Of which cached | Cache hit rate | Output tokens | Total tokens |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -59,7 +67,7 @@ Both submissions passed [fault and concurrency checks](../../evals/scoring/stock
 
 ## Isolated verification after fixes
 
-The package from `e8c523c` passed seven package checks. After restarting Studio, both the active service and release binary had SHA-256 prefix `47d8df67091c`. The replays used local model fixtures with actual service execution, sandboxed tools, databases and assertions. There is no new live sample on this build.
+The package from `e8c523c` passed seven package checks. After restarting Studio, both the active service and release binary had SHA-256 prefix `47d8df67091c`. The replays used local model fixtures with actual service execution, sandboxed tools, databases and assertions. Only controlled replays followed the fixes in this round. The [third trial](stock-closure.md) used the same service digest for its live samples.
 
 | Finding | Change and evidence |
 | --- | --- |
@@ -68,13 +76,15 @@ The package from `e8c523c` passed seven package checks. After restarting Studio,
 | Sol first write | The live run created one objective, one work item and one worker session. Unconfirmed scope blocked `stock.mjs`. The worker also tried a same-named subfolder. The blocker and end summary arrived automatically. The raw scope proposal was not retained, so the exact field remains unknown. The original prompt reproduced a parser error that treated library and business constraints as path restrictions. The fix checks quoted text and individual clauses, retains read-only, subtree and exclusion constraints, and records reason codes. |
 | Reviews without files | The blocked worker spent six calls and 34,103 tokens on two review rounds while waiting for write scope. The fix preserves the blocked outcome and skips these rounds only when a current scope question remains open, with no files, changes or evidence. Existing work still goes through review. |
 
+### Originals and repaired copies
+
 Replaying the original rejected Sol write within a verified workspace scope produced a single isolated CLI that passed 35/35. The original work item still delivered nothing. A separate full workflow used the four Astra Goal files as fixtures. One work item completed writing, validation, progress, result and delivery reporting, and closure. Neither check establishes a complete autonomous Sol submission.
 
 The separate `stock-1229-astra-sim-fixed` copy adds a pre-insert conflict guard and two regression assertions. It passed its own test, all 35 checks, both replacement cases, fault and concurrency checks, the original seeded benchmark and the shared 10,000-write check. The original files are unchanged.
 
 ## Reproduction and file identification
 
-Use the [first trial's sandbox steps](stock.md). For this Astra pair, also copy and run `stock-event-replace.mjs`, which targets their event schemas. The updated workload and fault checks also passed on both first-trial projects. The table lists the first 16 hexadecimal digits of each file's SHA-256.
+Use the [first trial's sandbox steps](stock.md#reproduce-the-external-checks). For this Astra pair, also copy and run `stock-event-replace.mjs`, which targets their event schemas. The updated workload and fault checks also passed on both first-trial projects. The table lists the first 16 hexadecimal digits of each file's SHA-256.
 
 | Workspace or copy | stock.mjs | test.mjs | bench.mjs | README.md |
 | --- | --- | --- | --- | --- |

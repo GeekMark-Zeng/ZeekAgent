@@ -1,13 +1,21 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # Windows stability checks
 
-[简体中文](stability.zh-CN.md) · [Handbook](../README.md)
+[简体中文](stability.zh-CN.md) · [Handbook](../README.md) · [Verification guide](README.md)
 
-Read the [reproduction guide](README.md) before comparing a build. Use the same hardware, workload, concurrency, timeouts and model simulator. These checks do not spend a provider quota.
+Read the [reproduction guide](workloads.md) before comparing a build. Use the same hardware, workload, concurrency, timeouts and model simulator. These checks do not spend a provider quota.
+
+[Saturation](#native-windows-package-27-december) · [Earlier pairs](#earlier-paired-runs) · [Restart and memory](#durability-and-memory) · [Desktop](#desktop-responsiveness) · [Six runs](#28-december--six-runs-on-the-final-archive)
+
+| Question | Observed on this Windows host |
+| --- | --- |
+| Does a saturated run finish? | All three runs on 27 December finished 28/28 work orders. Median duration was 5.45 s |
+| Does a restart prevent repeated execution? | 400/400 orders completed. Resubmitting the last request added no model calls. Short runs cannot exclude day-long memory growth |
+| Did both windows meet their targets? | On 28 December the medians of six P95 measurements were **61.75 ms** to expand and **61.8 ms** to show details. Expansion exceeded 60 ms. Detail was within 100 ms |
 
 ## Saturated execution
 
@@ -41,9 +49,9 @@ The baseline counts individual lock acquisitions while the native service measur
 
 `Run 20 rounds → stop and verify → restart and deduplicate → run 20 more rounds → verify again`
 
-The [400-order replay](README.md#reproduce-the-400-work-order-replay) exercises duplicate submissions, pause, continuation, one restart, bounded rate limits and browser shutdown. A stopped database must satisfy integrity and foreign key checks. Unknown effects, extra provider calls during deduplication and surviving browsers invalidate the result.
+The [400-order replay](workloads.md#reproduce-the-400-work-order-replay) exercises duplicate submissions, pause, continuation, one restart, bounded rate limits and browser shutdown. A stopped database must satisfy integrity and foreign key checks. Unknown effects, extra provider calls during deduplication and surviving browsers invalidate the result.
 
-Compare samples at the same phase within each service lifetime. Working set includes reserved capacity. Live heap, committed heap and database counters can overlap. Short runs can find a leak candidate but cannot exclude long-term growth. The [24-hour check](README.md#interpret-a-day-long-replay) remains separate.
+Compare samples at the same phase within each service lifetime. Working set includes reserved capacity. Live heap, committed heap and database counters can overlap. Short runs can find a leak candidate but cannot exclude long-term growth. The [24-hour check](workloads.md#interpret-a-day-long-replay) remains separate.
 
 **27 December sample**　All 400 orders finished. The 40 measured rounds totalled 119.02 seconds, excluding startup, shutdown and the restart. Of 1,653 local requests, 13 returned injected HTTP 429s. Resubmitting the last pre-restart request triggered zero new calls. Both integrity and foreign key checks passed.
 
@@ -83,6 +91,8 @@ On the same 32 Hz desktop, three runs of `a13222b6c401` preceded six runs of the
 The six expansion P95s were 61.8, 61.7, 62.0, 61.6, 61.3 and 61.9 ms. Across 144 clicks, the slowest document update for verified details took 14.8 ms. The first visible panel was observed at 34.6–36.4 ms at P95. The next observation still waits for a separate frame. Idle frames were about 31.2 ms apart. No long animation frames were recorded. CSS containment yielded no consistent benefit and was removed. The display settings, frame checks and thresholds were unchanged.
 
 Each activation starts one shared read. The heading is available immediately, while links, instructions and controls depend on a matching task and objective. All 144 clicks returned exactly one matching successful detail request, including 24 reopens. All 120 background work orders completed. The [request observer](../../tests/client/helpers/hyperagent-mixed-timing.cjs) now uses a single host clock and counts overlapping waits once. Older request counts could miss reads due to clock skew. They cannot establish a reduction in traffic.
+
+### Single saturation check on 28 December
 
 A separate 24-slot check on this build completed 28/28 orders in 5.65 s. It reached 24 active runs and 10 concurrent model requests, with 142 loopback requests overall. Writer queue P95 was 124.71 ms and claim P95 was 51.30 ms. The service working set peaked at 120.67 MiB and measured 112.55 MiB after release. This is one run with the original timeouts.
 

@@ -99,10 +99,12 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-29 | 8261bb883f5f |
-| [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-28 | 25a2f5a82a62 |
-| [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-28 | b936f11834ba |
-| [Windows stability checks](verification/stability.md) | current | 2026-12-28 | ee2950b733f4 |
-| [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | e5113411012e |
-| [Inventory retest with Astra Goal and Sol dispatch](verification/stock-closure.md) | current | 2026-12-29 | bfd12bfb4616 |
-| [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | a682d3857a8e |
+| [Compare two development runs](verification/metrics.md) | current | 2026-12-29 | 2f9f5125da4a |
+| [Choose a verification path](verification/README.md) | current | 2026-12-29 | 24dd32eec95f |
+| [Live comparison · meeting-room reservations](verification/results.md) | current | 2026-12-29 | 3dd2c4bffd83 |
+| [CoreService compatibility record](verification/rust-port.md) | current | 2026-12-29 | e111813dc8fd |
+| [Windows stability checks](verification/stability.md) | current | 2026-12-29 | 15faf3ceaa22 |
+| [Inventory retest with Astra in two modes and Sol as coordinator](verification/stock-astra.md) | current | 2026-12-29 | 95fe72773a0e |
+| [Inventory retest with Astra Goal and Sol dispatch](verification/stock-closure.md) | current | 2026-12-29 | e9fd64b81a9d |
+| [Multi-warehouse inventory trial](verification/stock.md) | current | 2026-12-29 | 1c15fb8d72a8 |
+| [Reproduce Windows load and desktop latency](verification/workloads.md) | current | 2026-12-29 | 04139e72c7f4 |

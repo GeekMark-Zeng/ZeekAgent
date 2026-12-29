@@ -1,13 +1,19 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # Live comparison · meeting-room reservations
 
-[简体中文](results.zh-CN.md) · [Handbook](../README.md)
+[简体中文](results.zh-CN.md) · [Handbook](../README.md) · [Verification guide](README.md)
+
+**Why did both working programs remain blocked?** In round five, Terra Goal and Sol both passed all 30 external checks. Terra lacked named assertions the reviewer could cite and reached 1/19. Sol lacked accessible assignment evidence and reached 18/19. Both 19/19 verdicts came from subsequent offline replays. The Terra replay used modified tests.
+
+[First four runs](#direct-sessions-on-windows) · [Reruns](#reruns-after-test-recognition-and-provider-fixes) · [Sol dispatch](#sol-dispatch-and-messages) · [Round four](#28-december--fourth-sample) · [Round five](#28-december--fifth-sample) · [Offline replay](#what-the-fixes-prove) · [Reproduce](#check-the-actual-files)
 
 Each direct session starts in a separate empty workspace with the same [request](../../evals/scenarios/booking.json). The deliverable is an offline Node.js CLI with an event log in SQLite, automated tests, a fixed-seed 10,000-request benchmark and a README. The operator submits one message. The controller may perform automatic repairs. The measurements include those repairs.
+
+To compare paths, see [modes and verification strategies](../architecture/execution.md) and the [metrics guide](metrics.md). `30/30` counts external checks. `18/18` or `19/19` counts that run’s formal requirements.
 
 ## Direct sessions on Windows
 
@@ -19,6 +25,8 @@ Each direct session starts in a separate empty workspace with the same [request]
 | gpt-6.3-astra · Sim | 117.77 | 10/10 | 5/5 | 54,946 + 6,500 | 81.76% | Autonomous | 30/30 |
 
 [Run metrics](../../evals/runners/metrics.mjs) count recorded tool attempts, including reviewer tools, and provider cache reads divided by input tokens. The initial Terra Standard attempt paused before producing files after 63.86 s, 3/11 successful tool calls and 49,706 tokens. A file-creation request carried a digest for a missing target. The table uses the subsequent independent workspace. The earlier attempt is excluded from its totals.
+
+### Review gaps and failed probes
 
 **What the reviewer missed.** Both formal runs used three reviews. A test file named `test.mjs` was missed. Local helpers could obscure the identity of a second CLI invocation. The runtime now recognizes the source and real relaunches, and signals insufficient distinct cases before review. Replaying the two suites exposed three named tests per suite. Running many operations in one test does not provide a separate observation for every criterion. The stored verdicts are unchanged.
 
@@ -36,6 +44,8 @@ These are new sessions, not continuations. Each starts with one user message in 
 Both suites now exposed seven named tests. Standard took 25.4% less active time than its first complete run and used 9.6% more tokens. Its first independent reviewer mistyped the last character of the eighth requirement ID. The second reviewer closed all items. The [review adapter](../../apps/server/src/review/criteria.rs) subsequently gained assignment-local references that restore the complete canonical ID before recording a new response. Unknown IDs still block acceptance.
 
 Goal took 43.4% less time. Its one nonzero exit came from a probe with four fractional digits. The CLI documented and enforced its three-digit precision limit. The first reviewer correctly left the independent combination open. The test compared two computed lists after several mutations without specifying what the surviving records and times should be. The separate CLI checks cannot replace that missing assertion. No product repair was admitted in either recorded rerun.
+
+### Benchmark executions
 
 | Measurement | Initial executions | Rerun executions | Interpretation |
 | --- | ---: | ---: | --- |
@@ -67,6 +77,8 @@ The initial gpt-6.2-sol request was rejected upstream in 1.90 s before dispatch.
 | Request for a decision | 72.97 |
 | Workspace result | 82.11 |
 | Execution summary and blocked status | 136.07 |
+
+### Scope and duplicate reports in round two
 
 The worker checked the empty workspace and the SQLite module. A policy proposal misread the registered name as a required nested directory and blocked the first file. No deliverable, benchmark or passing review followed. The workspace used 116,153 tokens, with 11/12 successful tools. Dispatch used 2,107 tokens and a review of the blocker used 979. Total use was 119,239 tokens. The three workspace reports were recorded without a separate summarization request.
 
@@ -129,6 +141,8 @@ After the sample, [routing tests](../../tests/compatibility/providers/routing.te
 | Total tokens · cached input | 152,935 · 73.14% | 226,001 · 74.45% |
 | Runs of the same 10,000-request benchmark | 3 | 2 |
 
+### Why complete submissions still stalled
+
 **Terra.** In `rust-1228-r5-terra-goal`, the developer printed seven successful labels through a custom runner. A twelve-process race produced one winner. A timer measured 9,946 successful requests and 54 conflicts in 18.761 s. Neither the printed labels nor repeated processes bound named tests to the requirements. Only the inspection of an inapplicable dimension passed. The verifier also received test evidence before documenting its own prediction. Relative to the fourth sample, elapsed time grew 47.1% and tokens grew 9.6%.
 
 **Sol.** In `rust-1228-r5-sol-hyper`, one work item was created after 10.90 s. The coordinator used 1,876 tokens and the worker used 224,125. Stage, file and review updates appeared in the conversation without a refresh or a separate summary request. The 10 registered tests passed, including a synchronized two-process race. The developer measured 10,000 non-overlapping bookings in 19.52 s. The two benchmarks used different distributions. After 330.68 s the coordinator surfaced the blocked result. The workspace verifier had no proof of dispatch count, identity and exclusive scope for the first requirement. The host had attached that information only to initial subdirectory observations. This project used the registered root.
@@ -154,6 +168,16 @@ The replays used scripted loopback responses and real isolated processes. They t
 
 The first 22 checks include interval boundaries, malformed input, atomic changes, replay and two simultaneous writers on new and existing databases. Seven more exercise parallel rooms, dates, identifiers and invalid changes. A thirtieth check removes a recognized projection from a scratch copy and tests replay from the log. Report it as untested if the projection cannot be identified or cleared.
 
-All four initial projects rejected direct edits and deletion of event rows in this sample. Only the Astra project accepted an explicit `+00:00` offset and repopulated the stored projection after deletion. The other projects accepted the UTC `Z` form and produced the right replay list. The task did not specify either implementation choice. Ten complete projects and the partial Sol CLI passed all 30 checks. In round four only Sol accepted `+00:00`. Neither project repopulated the deleted projection. In round five both projects required the UTC `Z` form and returned the replayed list without repopulating the table. The two initial Sim samples show a trade-off. Astra took 13.5% longer and used 32.4% more tokens than Terra while handling both extras. This sample cannot establish a model ranking.
+### Behavior outside the independent score
+
+Ten complete projects and the partial Sol CLI passed all 30 checks. The task did not require `+00:00` support or repopulation of a projection table. These are additional observations.
+
+| Sample | Time zone and replay behavior |
+| --- | --- |
+| First four projects | All rejected direct updates and deletion of event rows. Only Astra accepted `+00:00` and repopulated the cleared projection. The others accepted UTC `Z` and returned the correct replay list |
+| Round four | Only Sol accepted `+00:00`. Neither repopulated the deleted projection |
+| Round five | Both required UTC `Z`, returned the replayed list and left the projection table empty |
+
+In the first two Sim samples, Astra took 13.5% longer and used 32.4% more tokens while supporting both additional behaviors. This sample is too small to rank models.
 
 [Runtime comparison](rust-port.md) · [Load checks](stability.md)

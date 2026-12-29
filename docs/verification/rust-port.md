@@ -1,13 +1,17 @@
 ---
 status: current
-reviewed: 2026-12-28
+reviewed: 2026-12-29
 ---
 
 # CoreService compatibility record
 
-[简体中文](rust-port.zh-CN.md) · [Handbook](../README.md)
+[简体中文](rust-port.zh-CN.md) · [Handbook](../README.md) · [Verification guide](README.md)
 
 Use the matrix to decide which claim a check supports. A contract match proves that clients can address an operation. An end-to-end test must still demonstrate its effects and failure cases.
+
+[API](#public-surface) · [Coverage](#behavior-and-limits) · [Windows](#windows-integration-checks) · [Restoration](#what-the-packaged-client-restored) · [Regressions](#regressions-caught-by-the-side-by-side-review) · [Round five](#28-december--fifth-sample-on-windows) · [Safe recovery](#restore-safely)
+
+**For an existing profile**, start with [offline migration and identity binding](../guides/profile-migration.md) and check the actual database against the [cutover guide](../guides/profile-cutover.md). This record applies to the stated builds and test inputs.
 
 ## Public surface
 
@@ -51,6 +55,8 @@ An isolated Studio profile used real file operations and controlled local model 
 | Scope and recovery | A verified recipient no longer supplies a nested target. A real subdirectory constraint survives. Workflow paths and imported restrictions retain their old checks. A generic continuation cannot release a pending restriction. |
 | Endpoint selection | The 36-case service run had 35 successes and one failure before provider registration. Windows assigned ports from 1,024 through 15,000, a range that overlaps the [Fetch exclusions](https://fetch.spec.whatwg.org/#port-blocking). The rejected port number was not logged. The targeted managed continuation passed after fixing dynamic listeners. |
 | Desktop history | The final profile inspections completed 13 and 18 read-only calls with unchanged data. The two-window expansion check remains above target on this display. See [measurements](stability.md). |
+
+### Counts from different builds
 
 The Rust workspace run recorded 1,921 passes, four failures and 26 opt-in cases. The four failures passed on targeted reruns after correcting validation input, container approval fixtures and pinned workflow handling. The client run recorded 1,812 passes and 74 skipped cases. A separate desktop run passed 46 tests. A previous service compatibility run passed 181 cases. These runs cover different builds and overlapping behavior. They are not a single final-build pass count.
 
