@@ -2,7 +2,7 @@ use super::*;
 use execution::Delta;
 use inference::run::{self, Reply};
 use tokio::sync::mpsc;
-use zeekagent_model_api::ModelEvent;
+use zeekagent_model_api::{Completion, ModelEvent};
 use zeekagent_storage::context::Activity;
 
 struct FailedResponse {
@@ -451,10 +451,12 @@ impl Runs {
                             {
                                 db.execute_batch("RELEASE assistant_output")?;
                                 frame.cursor.bind_visible(&input, result.tool_calls());
-                                if !result.tool_calls().is_empty() {
+                                if let Completion::Completed { tool_calls } = result.completion
+                                    && !tool_calls.is_empty()
+                                {
                                     frame.issued = Some((
-                                        context::Proposal::issued(value)?,
-                                        result.tool_calls().iter().cloned().collect(),
+                                        Arc::new(context::Proposal::issued(value)?),
+                                        tool_calls.into(),
                                     ));
                                 }
                                 if frame.cursor.calls_remaining() == 0 {

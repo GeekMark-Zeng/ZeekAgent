@@ -43,7 +43,7 @@ struct Frame {
     invocation: String,
     cursor: Cursor,
     // Ephemeral only. Recovery reconstructs pending calls from the signed journal.
-    issued: Option<(context::Proposal, std::collections::VecDeque<ToolCall>)>,
+    issued: Option<(Arc<context::Proposal>, std::collections::VecDeque<ToolCall>)>,
 }
 
 fn invalid() -> Error {
